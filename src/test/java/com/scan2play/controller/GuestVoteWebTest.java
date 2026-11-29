@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * CSRF token, and a vote without it is refused before anything is counted.
  */
 @WebMvcTest(GuestController.class)
-@Import({PollView.class, SecurityConfig.class, com.scan2play.service.PlansOffConfig.class,
+@Import({PollView.class, BingoView.class, SecurityConfig.class, com.scan2play.service.PlansOffConfig.class,
         com.scan2play.service.PartySchedulesConfig.class, com.scan2play.service.GuestRequestService.class})
 class GuestVoteWebTest {
 
@@ -53,6 +53,8 @@ class GuestVoteWebTest {
     private com.scan2play.service.DeckSetService deckSetService;
     @MockitoBean
     private com.scan2play.service.PollService pollService;
+    @MockitoBean
+    private com.scan2play.service.BingoService bingoService;
     @MockitoBean
     private com.scan2play.service.LibraryHintService libraryHintService;
     @MockitoBean

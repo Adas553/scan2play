@@ -96,7 +96,8 @@ class StaffPermissionEndpointsTest {
                                 mock(PartySettingsCommandService.class), codesAsTexts()),
                         WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(),
                                 mock(PartySettingsCommandService.class), codesAsTexts()),
-                        new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()))
+                        new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
+                        new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
     }
 
@@ -171,7 +172,15 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.POLLS, post("/dj/polls/1/end").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.POLLS, post("/dj/polls/1/results").param("partyCode", PUB).param("hidden", "false")),
                 Arguments.of(StaffPermission.POLLS, post("/dj/polls/1/tv").param("partyCode", PUB).param("onTv", "false")),
-                Arguments.of(StaffPermission.POLLS, post("/dj/polls/1/delete").param("partyCode", PUB)));
+                Arguments.of(StaffPermission.POLLS, post("/dj/polls/1/delete").param("partyCode", PUB)),
+                // "Bingo muzyczne" (V88): the guests' games, the same permission
+                Arguments.of(StaffPermission.POLLS, get("/dj/bingo").param("party", PUB)),
+                Arguments.of(StaffPermission.POLLS, get("/dj/bingo/1/live").param("party", PUB)),
+                Arguments.of(StaffPermission.POLLS, post("/dj/bingo/start").param("partyCode", PUB).param("artists", PollControllers.twelveArtists())),
+                Arguments.of(StaffPermission.POLLS, post("/dj/bingo/1/end").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.POLLS, post("/dj/bingo/1/mark").param("partyCode", PUB).param("cell", "0").param("on", "true")),
+                Arguments.of(StaffPermission.POLLS, post("/dj/bingo/1/give").param("partyCode", PUB).param("code", "7K2")),
+                Arguments.of(StaffPermission.POLLS, post("/dj/bingo/1/delete").param("partyCode", PUB)));
     }
 
     @ParameterizedTest(name = "{1}: {0}")

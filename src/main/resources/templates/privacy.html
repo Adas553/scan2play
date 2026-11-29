@@ -56,6 +56,10 @@
                 your session’s identifier, so that your vote counts once and you can change it — no name, no e-mail address, no IP address.
                 The DJ, the TV screen and the other guests see only how many votes each answer has, never who answered what. It goes neither
                 to the AI nor to the server’s logs</li>
+            <li>A “Music bingo” card, when the DJ starts a game and you open the party page: a hash (SHA-256) of your session’s identifier and
+                the moment the card was made (the card itself is not stored — it is worked out from that hash), and when you win, a code of
+                three characters, the time of the win and whether the DJ handed the prize over. No name, no e-mail address, no IP address; the
+                DJ and the TV screen see only the codes. It goes neither to the AI nor to the server’s logs</li>
             <li>A session identifier (a cookie) — for the limits of requests and of wishes before the party, and to recognise your earlier requests, your 👍 and your answer to the DJ’s question at the party (marked “Yours”, a vote counted once); no personal data</li>
             <li>IP address — Cloudflare and the hosting provider (section 6), which every connection to the site passes through, see it. The application itself keeps it in the server’s memory only, for the limits of requests, of 👍 and of wishes before the party from one network (against abuse); it never stores it in the database or in its own logs</li>
         </ul>
@@ -111,6 +115,8 @@
                 years after the event was made at the latest), earlier when the DJ deletes the event or their account; the plan alone also when the DJ clears it</li>
             <li>Questions for the guests (the DJ’s question, its answers and the guests’ votes): deleted by themselves 90 days after the
                 question was last used (made, asked or ended), earlier when the DJ deletes the question or their account</li>
+            <li>Music bingo (the DJ’s game, its list of artists and the guests’ cards with the codes of the wins): deleted by themselves 90
+                days after the game started, earlier when the DJ deletes the game or their account</li>
             <li>The DJ’s e-mail address and phone number for bookings: until the DJ changes or deletes them, or deletes their account</li>
             <li>Feedback and the account’s plan: until the DJ deletes their account</li>
             <li>When the account had a trial of the Pro plan: a hash (SHA-256) of the Google account’s identifier or, for an account with a password, of its e-mail address — the hash alone: no name, not the address itself, nothing of a party — stays after the account is deleted too, for as long as Scan2Play offers a trial of the Pro plan, so that the same account gets no second trial (our legitimate interest: preventing abuse of the trial)</li>

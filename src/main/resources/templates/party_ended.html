@@ -17,6 +17,7 @@
             <div th:replace="~{fragments/components :: back-to-dashboard}"></div>
             <!--/* the DJ's question (V74): a DJ who closed the requests asks the room alone — the question first, the page under it */-->
             <section th:replace="~{fragments/guest-poll :: guestPoll}"></section>
+            <section th:replace="~{fragments/guest-bingo :: guestBingo}"></section>
             <div class="card p-4 p-sm-5">
                 <!--/* the DJ's logo (V45) in place of the wave */-->
                 <th:block th:replace="~{fragments/components :: djLogo}"></th:block>
@@ -46,6 +47,7 @@
 </div>
 <div th:replace="~{fragments/components :: footer}"></div>
 <script th:if="${pollOn == true}" src="/js/guest-poll.js" th:src="@{/js/guest-poll.js}"></script>
+<script th:if="${bingoOn == true}" src="/js/guest-bingo.js" th:src="@{/js/guest-bingo.js}"></script>
 
 </body>
 </html>

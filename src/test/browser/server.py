@@ -28,6 +28,10 @@ the REAL static js and css of the repo, and answers the few endpoints the dashbo
                                      guest-poll-answer.html); the X-Requested-With header is logged with the form's fields
   GET  /dj/polls/3/results           the REAL results of the question asked (V74, polls.js: state 'pollResults' — polls-results.html,
                                      polls-results-next.html, PollsPageRenderTest)
+  GET  /p/ABC12/bingo                the REAL bingo card alone (V88, guest-bingo.js: state 'guestBingo' — guest-bingo-card-won.html,
+                                     GuestBingoWebTest)
+  GET  /dj/bingo/5/live              the REAL live part of the game running (V88, bingo.js: state 'bingoLive' — bingo-live.html,
+                                     bingo-live-next.html, BingoPageRenderTest)
   GET  /__log                        {"requests": [{"m", "p", "q"}...], "state": {...}}
   POST /__result?name=NAME           a scenario's verdict: written to <results>/NAME.json and handed to the runner
 
@@ -156,6 +160,9 @@ def default_state():
         'guestPoll': 'guest-poll-card-ended',
         'pollAnswer': 'guest-poll-answer',
         'pollResults': 'polls-results',
+        # "Bingo muzyczne" (V88): what GET /p/ABC12/bingo (the card fetched again) and GET /dj/bingo/<id>/live answer
+        'guestBingo': 'guest-bingo-card-won',
+        'bingoLive': 'bingo-live',
         'voteAnswer': 'guest-vote-answer',   # what POST /p/ABC12/vote answers ('guest-vote-gone': the song was played meanwhile)
         'requests': [],
     }
@@ -368,6 +375,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/p/') and path.endswith('/poll'):   # the DJ's question fetched again (V74, guest-poll.js)
             with open(os.path.join(stand.rendered, state['guestPoll'] + '.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/p/') and path.endswith('/bingo'):   # the guest's bingo card fetched again (V88, guest-bingo.js)
+            with open(os.path.join(stand.rendered, state['guestBingo'] + '.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/dj/bingo/') and path.endswith('/live'):   # the DJ's running game (V88, bingo.js)
+            with open(os.path.join(stand.rendered, state['bingoLive'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/dj/polls/') and path.endswith('/results'):   # the DJ's live results (V74, polls.js)
             with open(os.path.join(stand.rendered, state['pollResults'] + '.html'), encoding='utf-8') as f:

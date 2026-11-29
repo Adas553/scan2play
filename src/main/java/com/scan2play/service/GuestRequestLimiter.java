@@ -247,6 +247,15 @@ public class GuestRequestLimiter {
     }
 
     /**
+     * A new bingo card (V88) from an address: counted as the 👍 are, apart — only a card drawn for the first time (a guest's later looks
+     * cost nothing), so a script dropping its cookie gets no thousand cards from one address.
+     */
+    public Optional<Long> tryAcquireBingoCard(String clientIp, String partyCode) {
+        return acquire(voteWindows, clientIp + "|" + partyCode + "|bingo", perClientVoteLimit, clientWindow,
+                "one address's bingo cards @ " + partyCode);
+    }
+
+    /**
      * The organiser's "Odblokuj prośby gości": the party's 24-hour window starts again. One guest with a script can spend the
      * party's whole day (60 per 10 min from one address reach 300 in under an hour), and every other guest would be refused until
      * the next day, with nothing the DJ could do. The addresses keep their windows, so the one that spent it is

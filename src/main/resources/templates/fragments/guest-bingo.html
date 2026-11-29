@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/*
+    "Bingo muzyczne" (V88) on the guest's page (BingoView, GuestBingoController): the guest's card folded to one line under the DJ's
+    question — "🎱 Bingo · 5 z 9 ▾" —, the guests came to ask for a song and the field stays near the top. Unfolded: the 3 × 3 card of
+    the DJ's artists, the ticked ones ✅. A full card opens by itself: "🎉 BINGO! Pokaż DJ-owi kod 7K2". guest-bingo.js fetches the card
+    again when the guest comes back to the page and on "↻ Sprawdź kartę" — no timer. An empty, hidden place when no game is shown.
+*/-->
+<section th:fragment="guestBingo" id="guestBingo" class="w-100 s2p-mw-500 mb-4 s2p-bingo"
+         th:if="${bingoOn == true}" th:hidden="${bingoCard == null}" aria-live="polite"
+         th:attr="data-url=@{/p/{code}/bingo(code=${partyCode})}">
+    <div th:if="${bingoCard != null}" class="card text-white s2p-bingo-card" th:classappend="${bingoCard.won()} ? 's2p-bingo-won'"
+         th:with="running=${bingoCard.game().running()}">
+        <details class="s2p-fold s2p-bingo-fold" id="bingoFold" th:open="${bingoOpen == true}">
+            <summary class="s2p-fold-summary">
+                <h2 class="s2p-fold-name s2p-bingo-name" id="bingoName"><span class="s2p-poll-kicker d-block" th:text="#{guest.bingo.kicker}">🎱 Music bingo</span><span
+                        th:text="${bingoCard.won()} ? #{guest.bingo.won.short} : (${running} ? #{guest.bingo.ticked(${bingoCard.ticked()})} : #{guest.bingo.ended})">5 of 9 ticked</span></h2>
+                <span class="s2p-fold-state" id="bingoFoldState" th:classappend="${bingoCard.won()} ? 's2p-bingo-code-state'"
+                      th:text="${bingoCard.won()} ? ${bingoCard.code()} : #{guest.bingo.lines(${bingoCard.lines()})}">0 lines</span>
+            </summary>
+            <div class="s2p-fold-body">
+                <div th:if="${bingoCard.won()}" class="s2p-bingo-win-box mb-3" id="bingoWin">
+                    <p class="mb-1 fw-bold" th:text="#{guest.bingo.won}">🎉 BINGO! Show the DJ your code:</p>
+                    <p class="s2p-bingo-code mb-1" id="bingoCode" th:text="${bingoCard.code()}">7K2</p>
+                    <p class="small mb-0" th:text="${bingoCard.given()} ? #{guest.bingo.given} : #{guest.bingo.won.help}">The code is on the TV too.</p>
+                </div>
+                <ol class="s2p-bingo-grid list-unstyled m-0" id="bingoGrid">
+                    <li th:each="field : ${bingoCard.fields()}" class="s2p-bingo-cell" th:classappend="${field.ticked()} ? 's2p-bingo-ticked'">
+                        <span class="s2p-bingo-cell-mark" aria-hidden="true" th:text="${field.ticked()} ? '✅' : ''"></span>
+                        <span class="s2p-bingo-cell-artist" th:text="${field.artist()}">Wilki</span>
+                        <span th:if="${field.ticked()}" class="visually-hidden" th:text="#{guest.bingo.cell.ticked}">played</span>
+                    </li>
+                </ol>
+                <p class="small text-secondary mt-2 mb-0" id="bingoHelp"
+                   th:text="${running} ? #{guest.bingo.help} : #{guest.bingo.ended.help}">A field is ticked when the DJ plays that artist.</p>
+                <button th:if="${running and !bingoCard.won()}" type="button" class="btn btn-sm btn-outline-light mt-3 s2p-poll-refresh" data-bingo-refresh
+                        th:text="#{guest.bingo.check}">↻ Check the card</button>
+            </div>
+        </details>
+    </div>
+</section>
+</body>
+</html>

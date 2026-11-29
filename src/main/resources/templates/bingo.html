@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" th:lang="#{html.lang}">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{bingo.page.title}">Music bingo - Scan2Play</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- a dark page already: a browser's own dark mode (Samsung Internet) must not darken it again — it greyed our logo -->
+    <meta name="color-scheme" content="dark">
+    <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+    <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
+</head>
+<!--/* "Bingo muzyczne" (V88, DjBingoController): the game running — each artist of the list with what ticked it, "✔ Zagrane" for one
+     the program did not send, the winners' codes with "Wydaj nagrodę" (fetched again every few seconds, bingo.js) —, the list for a new
+     game (the last game's again, the party's earlier lists and the library's artists to add, bingo.js), the earlier games. Plain forms,
+     a page load each, the page back where it was; "Usuń" and a new game while one runs ask first (data-confirm, dj-nav.js). */-->
+<body class="page-dj">
+<div class="container mt-3 mt-md-5 p-3 p-md-4">
+    <div th:replace="~{fragments/components :: dj-nav(activeTab='settings', isActive=${isActive}, partyCode=${partyCode})}"></div>
+
+    <div class="s2p-mw-800 s2p-dj-page-body d-flex flex-column gap-3">
+    <a th:href="@{/dj/settings(party=${partyCode})}" id="backToSettings" class="s2p-back-link" th:text="#{polls.back}">← Party settings</a>
+    <div>
+        <h1 class="h3 text-white mb-2"><span th:text="#{bingo.title}">Music bingo</span><th:block
+                th:if="${plan.pro('BINGO')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
+        <p class="s2p-card-help mb-0" th:text="#{bingo.help}">Each guest gets a card of nine of your artists…</p>
+    </div>
+
+    <div th:if="${bingoDone != null}" id="bingoDone" class="s2p-undo-toast s2p-done-toast" role="status"
+         th:with="refused=${bingoDone == 'invalid' or bingoDone == 'too_many' or bingoDone == 'no_code' or bingoDone == 'not_running'}"
+         th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
+        <span th:text="${#messages.msg('bingo.done.' + bingoDone, bingoMin, bingoGameMax, bingoDoneCount)}">Started</span>
+        <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
+    </div>
+
+    <th:block th:if="${plan.pro('BINGO')}"><div th:replace="~{fragments/components :: proOffer(#{plan.bingo.offer})}"></div></th:block>
+
+    <!--/* the game running — or ended less than a quarter of an hour ago, while its winners come up with their codes: its fields and
+         winners live */-->
+    <section th:if="${bingoRunning != null}" class="card bg-dark border-secondary p-3 text-white" id="bingoRunningCard"
+             th:classappend="${bingoRunning.running()} ? 's2p-bingo-running'" th:attr="data-bingo-id=${bingoRunning.id()}">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+            <h2 class="s2p-card-title mb-1" th:text="${bingoRunning.running()} ? #{bingo.running.title(${T(com.scan2play.util.Times).clock(bingoRunning.startedAt())})}
+                    : #{bingo.ended.title(${T(com.scan2play.util.Times).clock(bingoRunning.endedAt())})}">The game since 21:05</h2>
+            <span th:if="${bingoRunning.running()}" class="badge text-bg-info flex-shrink-0" th:text="#{bingo.running.badge}">running</span>
+            <span th:unless="${bingoRunning.running()}" class="badge text-bg-secondary flex-shrink-0" th:text="#{bingo.ended.badge}">ended</span>
+        </div>
+        <p th:unless="${bingoRunning.running()}" class="small text-secondary mb-1" id="bingoEndedHelp" th:text="#{bingo.ended.help}">The winners…</p>
+        <div th:attr="data-bingo-live=@{/dj/bingo/{id}/live(id=${bingoRunning.id()},party=${partyCode})}">
+            <div th:replace="~{fragments/bingo-live :: bingoLive}"></div>
+        </div>
+        <div class="s2p-btn-row mt-3">
+            <form th:if="${bingoRunning.running()}" th:action="@{/dj/bingo/{id}/end(id=${bingoRunning.id()})}" method="POST" class="m-0" th:data-confirm="#{bingo.end.confirm}">
+                <input type="hidden" name="partyCode" th:value="${partyCode}">
+                <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap" id="bingoEndBtn" th:text="#{bingo.end}">End the game</button>
+            </form>
+            <a th:href="@{/p/{code}/tv(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}" target="_blank" rel="noopener"
+               class="btn btn-sm btn-link text-nowrap" th:text="#{polls.tv}">Open the TV screen ↗</a>
+        </div>
+    </section>
+
+    <!--/* a new game: the list, one artist a line — open at once without a game, folded behind a line while one runs */-->
+    <section th:unless="${plan.pro('BINGO')}" class="card bg-dark border-secondary p-3" id="bingoNewCard">
+        <details class="s2p-bingo-new" th:open="${bingoRunning == null or !bingoRunning.running()}"
+                 th:with="another=${bingoRunning != null and bingoRunning.running()}">
+            <summary class="s2p-card-title mb-0" th:text="${another} ? #{bingo.new.title.again} : #{bingo.new.title}">New game</summary>
+            <form th:action="@{/dj/bingo/start}" method="POST" class="m-0 mt-3" id="bingoNewForm"
+                  th:attr="data-confirm=${another} ? #{bingo.new.confirm} : null">
+                <input type="hidden" name="partyCode" th:value="${partyCode}">
+                <label for="bingoArtists" class="form-label small text-secondary mb-1" th:text="#{bingo.new.artists(${bingoMin}, ${bingoMax})}">Artists, one a line (12–60)</label>
+                <textarea id="bingoArtists" name="artists" rows="10" class="form-control bg-black text-light border-secondary"
+                          autocomplete="off" spellcheck="false" th:placeholder="#{bingo.new.placeholder}" aria-describedby="bingoArtistsCount bingoArtistsHelp"
+                          th:attr="data-min=${bingoMin},data-max=${bingoMax},data-text-count=#{bingo.new.count},data-text-few=#{bingo.new.few}"
+                          th:text="${bingoList}"></textarea>
+                <p class="small text-secondary mt-2 mb-0" id="bingoArtistsCount" aria-live="polite"></p>
+                <p class="small text-secondary mt-1 mb-0" id="bingoArtistsHelp" th:text="#{bingo.new.help}">Only artists you will surely play…</p>
+                <!--/* the library's artists with the most songs: a tap adds one to the list (bingo.js) */-->
+                <div th:unless="${#lists.isEmpty(bingoLibrary)}" class="mt-3" id="bingoLibrary">
+                    <p class="small text-secondary mb-1" th:text="#{bingo.new.library}">From your library (tap to add):</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button th:each="artist : ${bingoLibrary}" type="button" class="btn btn-sm btn-outline-secondary s2p-bingo-add"
+                                th:attr="data-bingo-add=${artist}" th:text="'+ ' + ${artist}">+ Wilki</button>
+                    </div>
+                </div>
+                <!--/* the party's earlier lists: one tap puts that list in the field */-->
+                <div th:if="${#lists.size(bingoGames) > 1}" class="mt-3" id="bingoEarlierLists">
+                    <p class="small text-secondary mb-1" th:text="#{bingo.new.earlier}">Your earlier lists:</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button th:each="game, it : ${bingoGames}" th:if="${!it.first}" type="button" class="btn btn-sm btn-outline-secondary s2p-bingo-use"
+                                th:attr="data-bingo-use=${#strings.listJoin(game.artists(), ';')}"
+                                th:text="#{bingo.new.use(${T(com.scan2play.util.Times).day(game.startedAt())}, ${#lists.size(game.artists())})}">28.11 · 25</button>
+                    </div>
+                </div>
+                <div class="s2p-btn-row mt-3">
+                    <button type="submit" class="btn btn-sm btn-action" id="bingoStartBtn" th:text="#{bingo.new.start}">Start the game</button>
+                </div>
+            </form>
+        </details>
+    </section>
+
+    <!--/* the earlier games: when, how many cards and winners; "Usuń" */-->
+    <section th:if="${#lists.size(bingoGames) > (bingoRunning != null and bingoRunning.running() ? 1 : 0)}" class="card bg-dark border-secondary p-3 text-white" id="bingoGamesCard">
+        <h2 class="s2p-card-title" th:text="#{bingo.games.title}">Earlier games</h2>
+        <ul class="list-unstyled m-0 d-flex flex-column gap-2">
+            <li th:each="game : ${bingoGames}" th:unless="${game.running()}" class="d-flex flex-wrap align-items-center gap-2 s2p-bingo-game"
+                th:attr="data-bingo-id=${game.id()}">
+                <span class="small" th:text="#{bingo.games.line(${T(com.scan2play.util.Times).day(game.startedAt())}, ${T(com.scan2play.util.Times).clock(game.startedAt())}, ${#lists.size(game.artists())}, ${game.cardCount()}, ${bingoWinCounts.getOrDefault(game.id(), 0)})}">28.11 21:05 · 25 artists · 214 cards · 3 winners</span>
+                <form th:action="@{/dj/bingo/{id}/delete(id=${game.id()})}" method="POST" class="m-0 ms-auto" th:data-confirm="#{bingo.delete.confirm}">
+                    <input type="hidden" name="partyCode" th:value="${partyCode}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" th:text="#{polls.delete}">Delete</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+    </div>
+</div>
+
+
+<script src="/js/bingo.js" th:src="@{/js/bingo.js}"></script>
+<div th:replace="~{fragments/components :: formRefused}"></div>
+<div th:replace="~{fragments/components :: footer}"></div>
+</body>
+</html>

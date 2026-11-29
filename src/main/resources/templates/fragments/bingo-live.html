@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* the game's live part: the winners first (the DJ hands prizes over), then each artist and what ticked it. For a game running, or
+     one ended less than a quarter of an hour ago (BingoService.SHOWN_AFTER_END): the guests come up with their codes after the end,
+     and a card full at the end still wins in that time — so the winners and their buttons stay; "✔ Zagrane" only while it runs. */-->
+<th:block th:fragment="bingoLive" th:if="${bingoRunning != null}" th:with="running=${bingoRunning.running()}">
+    <p class="small text-secondary mt-1 mb-2" id="bingoCards" th:text="#{bingo.running.cards(${bingoRunning.cardCount()}, ${#maps.size(bingoPlays)}, ${#lists.size(bingoRunning.artists())})}">214 cards · 7 of 25 artists played</p>
+    <div th:unless="${#lists.isEmpty(bingoWins)}" class="mb-3" id="bingoWins">
+        <h3 class="h6 text-white mb-2" th:text="#{bingo.wins.title(${#lists.size(bingoWins)})}">🎉 Winners (2)</h3>
+        <ul class="list-unstyled m-0 d-flex flex-column gap-2">
+            <li th:each="win : ${bingoWins}" class="d-flex flex-wrap align-items-center gap-2 s2p-bingo-win">
+                <span class="s2p-bingo-code" th:text="${win.code()}">7K2</span>
+                <span class="small text-secondary" th:text="${T(com.scan2play.util.Times).clock(win.wonAt())}">22:41</span>
+                <span th:if="${win.givenAt() != null}" class="small text-success ms-auto"
+                      th:text="#{bingo.wins.given(${T(com.scan2play.util.Times).clock(win.givenAt())})}">✔ handed over 22:45</span>
+                <form th:if="${win.givenAt() == null}" th:action="@{/dj/bingo/{id}/give(id=${bingoRunning.id()})}" method="POST" class="m-0 ms-auto">
+                    <input type="hidden" name="partyCode" th:value="${partyCode}">
+                    <input type="hidden" name="code" th:value="${win.code()}">
+                    <button type="submit" class="btn btn-sm btn-action text-nowrap" th:text="#{bingo.wins.give}"
+                            th:attr="aria-label=${#messages.msg('bingo.wins.give') + ': ' + win.code()}">Hand the prize over</button>
+                </form>
+            </li>
+        </ul>
+        <p class="small text-secondary mt-2 mb-0" th:text="#{bingo.wins.check}">Look at the guest's phone: the code and nine ✅.</p>
+    </div>
+    <ul class="list-unstyled m-0 s2p-bingo-artists" id="bingoArtistsList">
+        <li th:each="artist, it : ${bingoRunning.artists()}" th:with="play=${bingoPlays.get(it.index)}"
+            class="d-flex align-items-center gap-2 s2p-bingo-row" th:classappend="${play != null} ? 's2p-bingo-played'">
+            <span class="s2p-bingo-row-name text-break" th:text="${artist}">Wilki</span>
+            <span th:if="${play != null}" class="small text-secondary text-nowrap"
+                  th:text="#{${'bingo.source.' + play.source().name()}(${T(com.scan2play.util.Times).clock(play.at())})}">🎧 21:30</span>
+            <form th:if="${running and (play == null or play.source().name() == 'DJ')}" th:action="@{/dj/bingo/{id}/mark(id=${bingoRunning.id()})}" method="POST" class="m-0 ms-auto">
+                <input type="hidden" name="partyCode" th:value="${partyCode}">
+                <input type="hidden" name="cell" th:value="${it.index}">
+                <input type="hidden" name="on" th:value="${play == null}">
+                <button type="submit" class="btn btn-sm text-nowrap s2p-bingo-mark-btn" th:classappend="${play == null} ? 'btn-outline-light' : 'btn-outline-secondary'"
+                        th:text="${play == null} ? #{bingo.mark} : #{bingo.unmark}" th:attr="aria-label=${(play == null ? #messages.msg('bingo.mark') : #messages.msg('bingo.unmark')) + ': ' + artist}">✔ Played</button>
+            </form>
+        </li>
+    </ul>
+</th:block>
+</body>
+</html>
