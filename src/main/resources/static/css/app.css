@@ -1965,6 +1965,17 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-poll-change > summary::after { content: "▾"; margin-left: 0.4em; color: var(--s2p-text-muted); }
 .s2p-poll-change[open] > summary::after { content: "▴"; }
 .s2p-poll-change-body { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--s2p-border); }
+/* a guessing game (V87): the right answer in green — on the DJ's page always, on the guest's once the question ended — and whether
+   the guest got it */
+.s2p-poll-correct .s2p-poll-bar { color: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-bar::-webkit-progress-value { background: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-bar::-moz-progress-bar { background: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-answer,
+.s2p-poll-saved-answers .s2p-poll-correct { color: var(--s2p-green); font-weight: 700; }
+.s2p-poll-correct-mark { color: var(--s2p-green); font-size: 0.85rem; white-space: nowrap; }
+.s2p-poll-got-it { color: var(--s2p-green); font-weight: 600; }
+.s2p-fold-state.s2p-poll-right { color: var(--s2p-green); font-weight: 700; }
+.s2p-fold-state.s2p-poll-wrong { color: var(--s2p-light); }
 /* the DJ's page: the question asked now stands out from the saved and ended ones */
 .s2p-poll-asked { border-color: var(--s2p-action) !important; }
 

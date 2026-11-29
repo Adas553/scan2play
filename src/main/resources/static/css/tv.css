@@ -11,6 +11,7 @@
     --tv-cyan: #0dcaf0;      /* the logo's "2": ours in every theme */
     --tv-accent: #0dcaf0;    /* the address under the code: the guests' theme's accent (guest-themes.css, V59) */
     --tv-yellow: #ffc107;
+    --tv-green: #4ade80;     /* the right answer of a guessing game (V87) */
 }
 
 * {
@@ -338,6 +339,31 @@ body {
 
 .tv-poll-lead .tv-poll-bar::-moz-progress-bar {
     background: var(--tv-accent);
+}
+
+/* a guessing game that ended (V87): the right answer in green, whatever the room picked — and how many got it */
+.tv-poll-correct .tv-name,
+.tv-poll-correct .tv-poll-share {
+    color: var(--tv-green);
+    font-weight: 700;
+}
+
+.tv-poll-correct .tv-poll-bar {
+    color: var(--tv-green);
+}
+
+.tv-poll-correct .tv-poll-bar::-webkit-progress-value {
+    background: var(--tv-green);
+}
+
+.tv-poll-correct .tv-poll-bar::-moz-progress-bar {
+    background: var(--tv-green);
+}
+
+.tv-poll-got-it {
+    color: var(--tv-green);
+    font-size: 3.6vh;
+    font-weight: 700;
 }
 
 /* the results kept for later (V75): a line in their place, the votes under it growing */

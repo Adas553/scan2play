@@ -27,6 +27,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   of the set asked first, the starts exact in the hour the clocks go back, 🙋 on the right play, the TV's bar on two lines, the guide,
   `/pro`, tests of the locks and Pro; the owner's picks: "JUŻ GRAŁO" in amber instead of "NIE", "Wyczyść historię" starts
   "Już leciało" again (V86). Waits for the owner: which branch goes to #319 / #320; Flyway at v86.
+- **2026-11-29 — `claude/zealous-knuth-onh7p4` (from `main` = `4beb2e1`, V87):** "Zgadnij piosenkę" — a question with a right answer,
+  hidden from the guests and the TV until it ends, then ✅ / "Trafione!" and "Zgadło 62% sali" (`docs/ideas.md` item 22,
+  `05-1j-polls.md`). Next: the analysis of "Bingo muzyczne" (item 22, 3). Waits for the owner: a look, a PR, Flyway at v87.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

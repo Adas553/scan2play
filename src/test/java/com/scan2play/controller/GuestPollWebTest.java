@@ -313,4 +313,77 @@ class GuestPollWebTest {
         write("tv-poll-long.html", mockMvc.perform(get("/p/" + PARTY + "/tv").param("lang", "pl")).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8));
     }
+
+    /**
+     * "Zgadnij piosenkę" (V87) while it is asked: neither the right answer nor a number in the guest's card or the TV — not even in the
+     * page's source (a guest would read it, a bar leading would give it away) —, only the guest's own answer and how many voted.
+     */
+    @Test
+    void aGuessingGame_whileAsked_hidesTheRightAnswerAndTheNumbers_fromTheGuestsAndTheTv() throws Exception {
+        PollService.Poll quiz = TestPolls.quiz(TestPolls.asked(5, PARTY, "Co to za piosenka?",
+                List.of("Dżem - Wehikuł czasu", "Perfect - Autobiografia", "Lady Pank - Mniej niż zero"), 18), 0);
+        when(pollService.shown(PARTY)).thenReturn(Optional.of(quiz));
+        when(pollService.results(quiz)).thenReturn(new PollService.Results(quiz, List.of(new PollService.Row(0, quiz.answers().get(0), 11, 61, true),
+                new PollService.Row(1, quiz.answers().get(1), 5, 28, false), new PollService.Row(2, quiz.answers().get(2), 2, 11, false)), 18));
+        String first = mockMvc.perform(get("/p/" + PARTY + "/poll").header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(first).contains(">🎵 Zgadnij!<", ">Co to za piosenka?<", "id=\"pollForm\"", ">Dżem - Wehikuł czasu<")
+                .doesNotContain("poprawna", "s2p-poll-correct", "s2p-poll-bar", "%");
+
+        when(pollService.choiceOf(eq(5L), anyString())).thenReturn(Optional.of(1));
+        String answered = mockMvc.perform(get("/p/" + PARTY + "/poll").header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(answered).contains(">Twoja: Perfect - Autobiografia<", "Odpowiedź pokaże DJ.", "↻ Sprawdź odpowiedź", ">Głosy: 18<",
+                "id=\"pollChangeForm\"").doesNotContain("poprawna", "s2p-poll-correct", "s2p-poll-bar", "%", "Trafione", "Nie tym razem");
+        verify(pollService, never()).results(any());
+
+        String tv = mockMvc.perform(get("/p/" + PARTY + "/tv/list").param("lang", "pl")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(tv).contains(">Zgadnij!<", ">Guess!<", "Zeskanuj kod i odpowiedz na telefonie", "Odpowiedź pokaże DJ", ">Głosy: 18<")
+                .doesNotContain("%", "tv-poll-bar", "tv-poll-lead", "tv-poll-correct", "✅");
+        write("guest-poll-quiz.html", mockMvc.perform(get("/p/" + PARTY).header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * "Zgadnij piosenkę" (V87) once it ended: the right answer marked ✅ for everyone, whether the guest got it, and how much of the
+     * room did — on the phone and on the TV (where the right answer, not the most picked one, stands out).
+     */
+    @Test
+    void aGuessingGame_thatEnded_marksTheRightAnswer_andTellsTheGuestWhetherTheyGotIt() throws Exception {
+        PollService.Poll quiz = TestPolls.quiz(TestPolls.ended(5, PARTY, "Co to za piosenka?",
+                List.of("Dżem - Wehikuł czasu", "Perfect - Autobiografia", "Lady Pank - Mniej niż zero"), 18), 1);
+        // the guest's session, made while the question was asked (they answered it then); an ended one makes none
+        Cookie session = mockMvc.perform(get("/p/" + PARTY)).andReturn().getResponse().getCookie("SESSION");
+        assertThat(session).isNotNull();
+        when(pollService.shown(PARTY)).thenReturn(Optional.of(quiz));
+        when(pollService.results(quiz)).thenReturn(new PollService.Results(quiz, List.of(new PollService.Row(0, quiz.answers().get(0), 11, 61, true),
+                new PollService.Row(1, quiz.answers().get(1), 5, 28, false), new PollService.Row(2, quiz.answers().get(2), 2, 11, false)), 18));
+
+        when(pollService.choiceOf(eq(5L), anyString())).thenReturn(Optional.of(1));
+        String right = mockMvc.perform(get("/p/" + PARTY + "/poll").cookie(session).header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(right).contains(">🎵 Odpowiedź<", "s2p-poll-right", ">✅ Trafione!<", "s2p-poll-correct", "✅ poprawna",
+                ">Zgadło 28% sali<").doesNotContain("<form", "Nie tym razem");
+        write("guest-poll-quiz-right.html", right);
+
+        when(pollService.choiceOf(eq(5L), anyString())).thenReturn(Optional.of(0));
+        String wrong = mockMvc.perform(get("/p/" + PARTY + "/poll").cookie(session).header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(wrong).contains("s2p-poll-wrong", ">❌ Nie tym razem<", "✓ Twoja", "✅ poprawna").doesNotContain("Trafione");
+
+        when(pollService.choiceOf(eq(5L), anyString())).thenReturn(Optional.empty());
+        String none = mockMvc.perform(get("/p/" + PARTY + "/poll").cookie(session).header("Accept-Language", "pl-PL")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(none).contains(">Odpowiedź: Perfect - Autobiografia<").doesNotContain("Trafione", "Nie tym razem");
+
+        String tv = mockMvc.perform(get("/p/" + PARTY + "/tv/list").param("lang", "pl")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(tv).contains(">Odpowiedź<", ">The answer<", "tv-poll-correct", "✅", ">Zgadło 28% sali<", ">28% got it right<")
+                .doesNotContain("tv-poll-lead", "Zeskanuj kod i odpowiedz");
+        when(qrCodeService.generateQrCodeBase64(anyString(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenAnswer(call -> new QrCodeService().generateQrCodeBase64(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
+        write("tv-poll-quiz.html", mockMvc.perform(get("/p/" + PARTY + "/tv").param("lang", "pl")).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
+    }
 }

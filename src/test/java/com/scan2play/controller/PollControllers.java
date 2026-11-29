@@ -34,7 +34,7 @@ final class PollControllers {
         when(polls.results(any(PollService.Poll.class))).thenAnswer(call -> new PollService.Results(call.getArgument(0), List.of(), 0));
         when(polls.resultsOf(anyList())).thenAnswer(call -> call.<List<PollService.Poll>>getArgument(0).stream()
                 .map(one -> new PollService.Results(one, List.of(), 0)).toList());
-        when(polls.create(anyString(), anyString(), anyList(), anyBoolean(), anyBoolean())).thenReturn(Optional.of(poll));
+        when(polls.create(anyString(), anyString(), anyList(), anyBoolean(), any(), anyBoolean())).thenReturn(Optional.of(poll));
         when(polls.ask(partyCode, POLL)).thenReturn(true);
         when(polls.end(partyCode, POLL)).thenReturn(true);
         when(polls.setOnTv(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(POLL), anyBoolean())).thenReturn(true);
@@ -42,7 +42,7 @@ final class PollControllers {
                 .thenReturn(true);
         when(polls.delete(partyCode, POLL)).thenReturn(true);
         when(polls.edit(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(POLL), anyString(), anyList(),
-                anyBoolean())).thenReturn(PollService.Edited.EDITED);
+                anyBoolean(), any())).thenReturn(PollService.Edited.EDITED);
         return polls;
     }
 }

@@ -31,7 +31,7 @@
 
     <!--/* what the last form did: at the bottom of the screen, over the page; a success goes by itself, a refusal stays until read */-->
     <div th:if="${pollDone != null}" id="pollDone" class="s2p-undo-toast s2p-done-toast" role="status"
-         th:with="refused=${pollDone == 'invalid' or pollDone == 'too_many' or pollDone == 'not_editable'}"
+         th:with="refused=${pollDone == 'invalid' or pollDone == 'invalid_correct' or pollDone == 'too_many' or pollDone == 'not_editable'}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
         <span th:text="${#messages.msg('polls.done.' + pollDone, pollMax)}">Saved</span>
         <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
@@ -56,6 +56,8 @@
              th:classappend="${state == 'ASKED'} ? 's2p-poll-asked'" th:attr="data-poll-id=${poll.id()}">
         <div class="d-flex align-items-start justify-content-between gap-2">
             <h2 class="s2p-card-title mb-1 text-break" th:text="${poll.question()}">Disco polo — tak czy nie?</h2>
+            <span th:if="${poll.quiz()}" class="badge flex-shrink-0 text-bg-dark border border-secondary s2p-poll-quiz"
+                  th:text="#{polls.quiz.badge}">🎵 guessing game</span>
             <span class="badge flex-shrink-0 s2p-poll-state"
                   th:classappend="${state == 'ASKED'} ? 'text-bg-info' : 'text-bg-secondary'"
                   th:text="#{${'polls.state.' + state}}">asked now</span>
@@ -63,29 +65,38 @@
         <div th:if="${state != 'SAVED'}" class="mt-2" th:attr="data-poll-live=${state == 'ASKED'} ? @{/dj/polls/{id}/results(id=${poll.id()},party=${partyCode})} : null">
             <div th:replace="~{polls :: pollResults}"></div>
         </div>
-        <p th:if="${state == 'SAVED'}" class="small text-secondary mt-1 mb-0" th:text="${#strings.listJoin(poll.answers(), ' · ')}">Tak · Nie</p>
+        <p th:if="${state == 'SAVED' and !poll.quiz()}" class="small text-secondary mt-1 mb-0" th:text="${#strings.listJoin(poll.answers(), ' · ')}">Tak · Nie</p>
+        <p th:if="${state == 'SAVED' and poll.quiz()}" class="small text-secondary mt-1 mb-0 s2p-poll-saved-answers"><th:block
+                th:each="answer, it : ${poll.answers()}"><th:block th:unless="${it.first}"> · </th:block><span
+                th:classappend="${poll.correct() == it.index} ? 's2p-poll-correct'" th:text="${answer}">Tak</span><th:block
+                th:if="${poll.correct() == it.index}"> <span class="s2p-poll-correct-mark" th:text="#{polls.quiz.correct}">✅ right</span></th:block></th:block></p>
         <p th:if="${state == 'ASKED'}" class="small text-secondary mt-2 mb-0" th:text="#{polls.asked.help(${askedHours})}">The guests see it above the form…</p>
         <!--/* the state in one line: whether the guests and the TV see the numbers (V75: the DJ always does), what the TV shows (V76) */-->
         <p th:if="${state != 'SAVED'}" class="small mt-2 mb-0 s2p-poll-status"><span class="s2p-poll-visibility"
-                th:classappend="${poll.resultsHidden()} ? 'text-warning' : 'text-secondary'"
-                th:text="${poll.resultsHidden()} ? #{polls.results.hidden} : #{polls.results.shown}">Results: visible to the guests</span><th:block
+                th:classappend="${poll.resultsHidden() or (poll.quiz() and state == 'ASKED')} ? 'text-warning' : 'text-secondary'"
+                th:text="${poll.quiz()} ? (${state == 'ASKED'} ? #{polls.quiz.hidden} : #{polls.quiz.shown})
+                                     : (${poll.resultsHidden()} ? #{polls.results.hidden} : #{polls.results.shown})">Results: visible to the guests</span><th:block
                 th:if="${state == 'ASKED'}"><span class="text-secondary"> · </span><span class="s2p-poll-tv"
                 th:classappend="${poll.onTv()} ? 'text-secondary' : 'text-warning'"
                 th:text="${poll.onTv()} ? #{polls.tv.question} : #{polls.tv.songs}">TV: the question</span></th:block></p>
+        <p th:if="${state == 'SAVED' and poll.quiz()}" class="small text-secondary mt-1 mb-0 s2p-poll-visibility"
+           th:text="#{polls.quiz.later}">A guessing game: the guests see the answer when you end the question.</p>
         <p th:if="${state == 'SAVED' and poll.resultsHidden()}" class="small text-warning mt-1 mb-0 s2p-poll-visibility"
            th:text="#{polls.results.later}">Results for the guests: only when you show them.</p>
 
         <div class="s2p-btn-row mt-3">
             <form th:if="${state == 'ASKED'}" th:action="@{/dj/polls/{id}/end(id=${poll.id()})}" method="POST" class="m-0">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
-                <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap s2p-poll-end" th:text="#{polls.end}">End the question</button>
+                <button type="submit" class="btn btn-sm text-nowrap s2p-poll-end" th:classappend="${poll.quiz()} ? 'btn-action' : 'btn-outline-warning'"
+                        th:text="${poll.quiz()} ? #{polls.quiz.end} : #{polls.end}">End the question</button>
             </form>
             <form th:if="${state != 'ASKED' and !plan.pro('POLLS')}" th:action="@{/dj/polls/{id}/ask(id=${poll.id()})}" method="POST" class="m-0">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <button type="submit" class="btn btn-sm btn-outline-light text-nowrap s2p-poll-ask"
                         th:text="${state == 'SAVED'} ? #{polls.ask} : #{polls.ask_again}">Ask now</button>
             </form>
-            <form th:if="${state != 'SAVED'}" th:action="@{/dj/polls/{id}/results(id=${poll.id()})}" method="POST" class="m-0">
+            <!--/* not for a guessing game: its numbers are shown when it ends, with the answer */-->
+            <form th:if="${state != 'SAVED' and !poll.quiz()}" th:action="@{/dj/polls/{id}/results(id=${poll.id()})}" method="POST" class="m-0">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <input type="hidden" name="hidden" th:value="${!poll.resultsHidden()}">
                 <button type="submit" class="btn btn-sm text-nowrap s2p-poll-results-toggle"
@@ -137,8 +148,11 @@
 
 <!--/* the results of one question: a row per answer and every vote — the page's and, fetched again, the asked one's (polls.js) */-->
 <th:block th:fragment="pollResults" th:if="${p != null}">
-    <ul th:replace="~{fragments/guest-poll :: pollRows(${p}, null)}"></ul>
-    <p class="small text-secondary mt-2 mb-0 s2p-poll-total" th:text="#{guest.poll.total(${p.total()})}">Votes: 12</p>
+    <!--/* the DJ sees the right answer always: the guests and the TV only once the question ended */-->
+    <ul th:replace="~{fragments/guest-poll :: pollRows(${p}, null, ${p.poll().correct()})}"></ul>
+    <p class="small text-secondary mt-2 mb-0 s2p-poll-total"><span th:text="#{guest.poll.total(${p.total()})}">Votes: 12</span><th:block
+            th:if="${p.correctRow() != null and p.total() > 0}"> · <span class="s2p-poll-got-it"
+            th:text="#{guest.poll.quiz.got_it(${p.correctRow().percent()})}">62% got it right</span></th:block></p>
     <!--/* fetched again by polls.js: the question ended meanwhile — the page loads again, as it is now */-->
     <span th:unless="${p.poll().asked()}" hidden data-poll-ended></span>
 </th:block>

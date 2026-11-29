@@ -100,7 +100,7 @@ class PollsPageRenderTest {
                 new PollService.Row(1, "Kuba", 0, 0, false)), 0));
         when(polls.results(ended)).thenReturn(new PollService.Results(ended, List.of(new PollService.Row(0, "Wolniej", 2, 22, false),
                 new PollService.Row(1, "Szybciej", 6, 67, true), new PollService.Row(2, "Tak jak jest", 1, 11, false)), 9));
-        when(polls.create(anyString(), anyString(), anyList(), anyBoolean(), anyBoolean())).thenReturn(Optional.of(asked));
+        when(polls.create(anyString(), anyString(), anyList(), anyBoolean(), any(), anyBoolean())).thenReturn(Optional.of(asked));
         when(polls.resultsOf(anyList())).thenAnswer(call -> call.<List<PollService.Poll>>getArgument(0).stream().map(polls::results).toList());
     }
 
@@ -209,16 +209,16 @@ class PollsPageRenderTest {
     void askingWithNoAnswerTyped_isYesOrNo_inTheDjsLanguage_andOneAnswerIsRefused() {
         DjPollsController controller = controller(Plans.off());
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
-        assertThat(controller.create(PARTY, "Disco polo?", List.of("", " ", "", ""), false, true, user("owner"), new MockHttpSession(), flash, PL))
+        assertThat(controller.create(PARTY, "Disco polo?", List.of("", " ", "", ""), false, null, true, user("owner"), new MockHttpSession(), flash, PL))
                 .isEqualTo("redirect:/dj/polls?party=POLL1");
-        verify(polls).create(PARTY, "Disco polo?", List.of("Tak", "Nie"), false, true);
+        verify(polls).create(PARTY, "Disco polo?", List.of("Tak", "Nie"), false, null, true);
         assertThat(flash.getFlashAttributes().get("pollDone")).isEqualTo("asked");
 
         RedirectAttributesModelMap refused = new RedirectAttributesModelMap();
-        controller.create(PARTY, "Disco polo?", List.of("Tak", "", "", ""), false, false, user("owner"), new MockHttpSession(), refused, PL);
+        controller.create(PARTY, "Disco polo?", List.of("Tak", "", "", ""), false, null, false, user("owner"), new MockHttpSession(), refused, PL);
         assertThat(refused.getFlashAttributes().get("pollDone")).isEqualTo("invalid");
-        controller.create(PARTY, "   ", List.of(), false, false, user("owner"), new MockHttpSession(), refused, PL);
-        verify(polls, never()).create(eq(PARTY), anyString(), eq(List.of("Tak")), anyBoolean(), anyBoolean());
+        controller.create(PARTY, "   ", List.of(), false, null, false, user("owner"), new MockHttpSession(), refused, PL);
+        verify(polls, never()).create(eq(PARTY), anyString(), eq(List.of("Tak")), anyBoolean(), any(), anyBoolean());
     }
 
     /**
@@ -262,29 +262,29 @@ class PollsPageRenderTest {
     @Test
     void savingTheChanges_editsTheQuestion_orSaysItWasAsked() {
         DjPollsController controller = controller(Plans.off());
-        when(polls.edit(eq(PARTY), eq(2L), anyString(), anyList(), anyBoolean())).thenReturn(PollService.Edited.EDITED);
+        when(polls.edit(eq(PARTY), eq(2L), anyString(), anyList(), anyBoolean(), any())).thenReturn(PollService.Edited.EDITED);
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
-        assertThat(controller.edit(2L, PARTY, " Kto pierwszy? ", List.of("Ania", "", "Kuba", ""), true, user("owner"),
+        assertThat(controller.edit(2L, PARTY, " Kto pierwszy? ", List.of("Ania", "", "Kuba", ""), true, null, user("owner"),
                 new MockHttpSession(), flash, PL)).isEqualTo("redirect:/dj/polls?party=POLL1");
-        verify(polls).edit(PARTY, 2L, "Kto pierwszy?", List.of("Ania", "Kuba"), true);
+        verify(polls).edit(PARTY, 2L, "Kto pierwszy?", List.of("Ania", "Kuba"), true, null);
         assertThat(flash.getFlashAttributes().get("pollDone")).isEqualTo("edited");
 
-        when(polls.edit(eq(PARTY), eq(3L), anyString(), anyList(), anyBoolean())).thenReturn(PollService.Edited.ASKED_BEFORE);
+        when(polls.edit(eq(PARTY), eq(3L), anyString(), anyList(), anyBoolean(), any())).thenReturn(PollService.Edited.ASKED_BEFORE);
         RedirectAttributesModelMap asked = new RedirectAttributesModelMap();
-        controller.edit(3L, PARTY, "Disco polo?", List.of(), false, user("owner"), new MockHttpSession(), asked, PL);
-        verify(polls).edit(PARTY, 3L, "Disco polo?", List.of("Tak", "Nie"), false);
+        controller.edit(3L, PARTY, "Disco polo?", List.of(), false, null, user("owner"), new MockHttpSession(), asked, PL);
+        verify(polls).edit(PARTY, 3L, "Disco polo?", List.of("Tak", "Nie"), false, null);
         assertThat(asked.getFlashAttributes().get("pollDone")).isEqualTo("not_editable");
 
         when(polls.poll(PARTY, 2L)).thenReturn(Optional.of(saved));
         RedirectAttributesModelMap invalid = new RedirectAttributesModelMap();
-        assertThat(controller.edit(2L, PARTY, "  ", List.of("Ania"), false, user("owner"), new MockHttpSession(), invalid, PL))
+        assertThat(controller.edit(2L, PARTY, "  ", List.of("Ania"), false, null, user("owner"), new MockHttpSession(), invalid, PL))
                 .as("back where the DJ was").isEqualTo("redirect:/dj/polls?party=POLL1");
         assertThat(invalid.getFlashAttributes().get("pollDone")).isEqualTo("invalid");
         assertThat(invalid.getFlashAttributes().get("pollEditOpen")).as("its form open again").isEqualTo(2L);
         assertThat(asked.getFlashAttributes().get("pollEditOpen")).isEqualTo(3L);
 
-        when(polls.edit(eq(PARTY), eq(99L), anyString(), anyList(), anyBoolean())).thenReturn(PollService.Edited.NOT_FOUND);
-        assertThatThrownBy(() -> controller.edit(99L, PARTY, "Disco polo?", List.of(), false, user("owner"), new MockHttpSession(),
+        when(polls.edit(eq(PARTY), eq(99L), anyString(), anyList(), anyBoolean(), any())).thenReturn(PollService.Edited.NOT_FOUND);
+        assertThatThrownBy(() -> controller.edit(99L, PARTY, "Disco polo?", List.of(), false, null, user("owner"), new MockHttpSession(),
                 new RedirectAttributesModelMap(), PL)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
@@ -298,13 +298,71 @@ class PollsPageRenderTest {
     @Test
     void withoutPro_nothingIsMadeOrAsked() {
         DjPollsController controller = controller(Plans.enforced());
-        assertThatThrownBy(() -> controller.create(PARTY, "Disco polo?", List.of(), false, true, user("owner"), new MockHttpSession(),
+        assertThatThrownBy(() -> controller.create(PARTY, "Disco polo?", List.of(), false, null, true, user("owner"), new MockHttpSession(),
                 new RedirectAttributesModelMap(), PL)).isInstanceOf(com.scan2play.service.PlanRequiredException.class);
         assertThatThrownBy(() -> controller.ask(2L, PARTY, user("owner"), new MockHttpSession(), new RedirectAttributesModelMap()))
                 .isInstanceOf(com.scan2play.service.PlanRequiredException.class);
-        assertThatThrownBy(() -> controller.edit(2L, PARTY, "Disco polo?", List.of(), false, user("owner"), new MockHttpSession(),
+        assertThatThrownBy(() -> controller.edit(2L, PARTY, "Disco polo?", List.of(), false, null, user("owner"), new MockHttpSession(),
                 new RedirectAttributesModelMap(), PL)).isInstanceOf(com.scan2play.service.PlanRequiredException.class);
-        verify(polls, never()).edit(anyString(), org.mockito.ArgumentMatchers.anyLong(), anyString(), anyList(), anyBoolean());
+        verify(polls, never()).edit(anyString(), org.mockito.ArgumentMatchers.anyLong(), anyString(), anyList(), anyBoolean(), any());
         verify(polls, never()).ask(anyString(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    /**
+     * "Zgadnij piosenkę" (V87): the field marked as the right answer is found again among the answers kept — the empty fields before
+     * it left out —; none typed, the first is "Tak"; an empty field marked is refused, nothing made.
+     */
+    @Test
+    void aGuessingGame_keepsTheMarkedAnswer_andAnEmptyOneMarkedIsRefused() {
+        DjPollsController controller = controller(Plans.off());
+        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+        controller.create(PARTY, "Co to za piosenka?", List.of("", "Wehikuł czasu", "", "Sen o Victorii"), true, 3, true, user("owner"),
+                new MockHttpSession(), flash, PL);
+        verify(polls).create(PARTY, "Co to za piosenka?", List.of("Wehikuł czasu", "Sen o Victorii"), true, 1, true);
+        assertThat(flash.getFlashAttributes().get("pollDone")).isEqualTo("asked");
+
+        controller.create(PARTY, "Czy to disco polo?", List.of("", "", "", ""), false, 0, false, user("owner"), new MockHttpSession(),
+                new RedirectAttributesModelMap(), PL);
+        verify(polls).create(PARTY, "Czy to disco polo?", List.of("Tak", "Nie"), false, 0, false);
+
+        RedirectAttributesModelMap refused = new RedirectAttributesModelMap();
+        controller.create(PARTY, "Co to za piosenka?", List.of("Wehikuł czasu", "Sen o Victorii", "", ""), false, 2, true, user("owner"),
+                new MockHttpSession(), refused, PL);
+        assertThat(refused.getFlashAttributes().get("pollDone")).isEqualTo("invalid_correct");
+        verify(polls, org.mockito.Mockito.times(2)).create(anyString(), anyString(), anyList(), anyBoolean(), any(), anyBoolean());
+
+        when(polls.edit(eq(PARTY), eq(2L), anyString(), anyList(), anyBoolean(), any())).thenReturn(PollService.Edited.EDITED);
+        controller.edit(2L, PARTY, "Kto pierwszy?", List.of("Ania", "Kuba"), false, 1, user("owner"), new MockHttpSession(),
+                new RedirectAttributesModelMap(), PL);
+        verify(polls).edit(PARTY, 2L, "Kto pierwszy?", List.of("Ania", "Kuba"), false, 1);
+    }
+
+    /**
+     * A guessing game on the DJ's page: marked as one, the right answer ✅ always (the DJ knows it), "Zakończ i pokaż odpowiedź" while
+     * asked, no results' switch (its numbers come with the answer); its form has the right answer picked. Leaves
+     * {@code polls-quiz.html} for the page audit.
+     */
+    @Test
+    void aGuessingGame_onTheDjsPage_showsTheRightAnswer_andEndsWithIt() throws IOException {
+        PollService.Poll quiz = TestPolls.quiz(TestPolls.asked(3, PARTY, "Co to za piosenka?", List.of("Wehikuł czasu", "Sen o Victorii"),
+                12), 1);
+        PollService.Poll savedQuiz = TestPolls.quiz(TestPolls.saved(2, PARTY, "A to?", List.of("Autobiografia", "Kryzysowa narzeczona")), 0);
+        when(polls.pollsOf(PARTY)).thenReturn(List.of(quiz, savedQuiz));
+        when(polls.results(quiz)).thenReturn(new PollService.Results(quiz, List.of(new PollService.Row(0, "Wehikuł czasu", 7, 58, true),
+                new PollService.Row(1, "Sen o Victorii", 5, 42, false)), 12));
+        when(polls.results(savedQuiz)).thenReturn(new PollService.Results(savedQuiz, List.of(), 0));
+        String page = render(Plans.off(), Map.of());
+        String asked = card(page, 3);
+        assertThat(asked).contains("🎵 zgadywanka", "s2p-poll-correct", "✅ poprawna", "Zgadło 42% sali", ">Zakończ i pokaż odpowiedź<",
+                "Zgadywanka: goście i TV zobaczą odpowiedź i wyniki, gdy zakończysz pytanie")
+                .doesNotContain("/dj/polls/3/results\" method", "Pokaż wyniki (goście i TV)");
+        assertThat(asked).as("its copy's form has the right answer picked")
+                .containsPattern("<option value=\"1\" (data-label=\"Odpowiedź 2\" )?selected=\"selected\"( data-label=\"Odpowiedź 2\")?>Odpowiedź 2: Sen o Victorii</option>");
+        String saved = card(page, 2);
+        assertThat(saved).contains("🎵 zgadywanka", "s2p-poll-correct\">Autobiografia<", "Zgadywanka: goście zobaczą odpowiedź");
+        assertThat(page).as("the new question's form: none picked").contains("id=\"pollCorrect\"")
+                .containsPattern("id=\"pollCorrect\"[^>]*>\\s*<option value=\"\" selected=\"selected\">Brak — zwykłe pytanie</option>");
+        DashboardPageRenderTest.assertNothingInline(page);
+        write("polls-quiz.html", page);
     }
 }

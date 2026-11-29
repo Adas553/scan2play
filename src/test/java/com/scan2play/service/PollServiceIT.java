@@ -38,7 +38,7 @@ class PollServiceIT extends PostgresIntegrationTest {
     }
 
     private PollService.Poll asked(String party) {
-        return polls.create(party, "Disco polo?", List.of("Tak", "Nie", "Nie wiem"), false, true).orElseThrow();
+        return polls.create(party, "Disco polo?", List.of("Tak", "Nie", "Nie wiem"), false, null, true).orElseThrow();
     }
 
     private int[] votes(PollService.Poll poll) {
@@ -103,7 +103,7 @@ class PollServiceIT extends PostgresIntegrationTest {
         String party = party();
         PollService.Poll first = asked(party);
         polls.vote(party, first.id(), "voter-a", 1);
-        PollService.Poll second = polls.create(party, "Wolniej czy szybciej?", List.of("Wolniej", "Szybciej"), false, false).orElseThrow();
+        PollService.Poll second = polls.create(party, "Wolniej czy szybciej?", List.of("Wolniej", "Szybciej"), false, null, false).orElseThrow();
         assertThat(second.state()).isEqualTo(PollService.State.SAVED);
         assertThat(polls.vote(party, second.id(), "voter-a", 0)).as("a saved one takes no vote").isEqualTo(PollService.Voted.NOT_ASKED);
         assertThat(polls.asked(party)).map(PollService.Poll::id).contains(first.id());
@@ -134,7 +134,7 @@ class PollServiceIT extends PostgresIntegrationTest {
     @Test
     void resultsKeptForLater_areShownWhenTheDjSays_andTheQuestionStaysAWhileFromThen() {
         String party = party();
-        PollService.Poll poll = polls.create(party, "Kto pierwszy na parkiet?", List.of("Ania", "Kuba"), true, true).orElseThrow();
+        PollService.Poll poll = polls.create(party, "Kto pierwszy na parkiet?", List.of("Ania", "Kuba"), true, null, true).orElseThrow();
         assertThat(poll.resultsHidden()).isTrue();
         assertThat(poll.revealedAt()).isNull();
         assertThat(polls.end(party, poll.id())).isTrue();
@@ -151,7 +151,7 @@ class PollServiceIT extends PostgresIntegrationTest {
         assertThat(polls.setResultsHidden(party, poll.id(), true)).isTrue();
         assertThat(polls.poll(party, poll.id()).orElseThrow().resultsHidden()).isTrue();
         assertThat(polls.setResultsHidden("NOPE1", poll.id(), false)).as("another party's question").isFalse();
-        assertThat(polls.create(party, "Disco polo?", List.of("Tak", "Nie"), false, false).orElseThrow().resultsHidden()).isFalse();
+        assertThat(polls.create(party, "Disco polo?", List.of("Tak", "Nie"), false, null, false).orElseThrow().resultsHidden()).isFalse();
     }
 
     /**
@@ -196,7 +196,7 @@ class PollServiceIT extends PostgresIntegrationTest {
         assertThat(left.closedAt()).isEqualTo(left.openedAt().plus(PollService.ASKED_FOR));
         assertThat(polls.vote(party, poll.id(), "voter-b", 1)).isEqualTo(PollService.Voted.NOT_ASKED);
 
-        PollService.Poll next = polls.create(party, "Wolniej czy szybciej?", List.of("Wolniej", "Szybciej"), false, true).orElseThrow();
+        PollService.Poll next = polls.create(party, "Wolniej czy szybciej?", List.of("Wolniej", "Szybciej"), false, null, true).orElseThrow();
         assertThat(polls.asked(party)).map(PollService.Poll::id).contains(next.id());
         assertThat(jdbc.queryForObject("SELECT closed_at = opened_at + interval '12 hours' FROM party_poll WHERE id = ?", Boolean.class,
                 poll.id())).as("the one left ended when it ended by itself, not now").isTrue();
@@ -213,8 +213,8 @@ class PollServiceIT extends PostgresIntegrationTest {
     @Test
     void onlyAQuestionSavedForLater_isEdited() {
         String party = party();
-        PollService.Poll saved = polls.create(party, "Disco plo?", List.of("Tak", "Ni"), false, false).orElseThrow();
-        assertThat(polls.edit(party, saved.id(), "Disco polo?", List.of("Tak", "Nie", "Nie wiem"), true))
+        PollService.Poll saved = polls.create(party, "Disco plo?", List.of("Tak", "Ni"), false, null, false).orElseThrow();
+        assertThat(polls.edit(party, saved.id(), "Disco polo?", List.of("Tak", "Nie", "Nie wiem"), true, null))
                 .isEqualTo(PollService.Edited.EDITED);
         PollService.Poll edited = polls.poll(party, saved.id()).orElseThrow();
         assertThat(edited.question()).isEqualTo("Disco polo?");
@@ -224,16 +224,16 @@ class PollServiceIT extends PostgresIntegrationTest {
 
         PollService.Poll asked = asked(party);
         polls.vote(party, asked.id(), "voter-a", 1);
-        assertThat(polls.edit(party, asked.id(), "Coś innego?", List.of("A", "B"), false)).isEqualTo(PollService.Edited.ASKED_BEFORE);
+        assertThat(polls.edit(party, asked.id(), "Coś innego?", List.of("A", "B"), false, null)).isEqualTo(PollService.Edited.ASKED_BEFORE);
         polls.end(party, asked.id());
-        assertThat(polls.edit(party, asked.id(), "Coś innego?", List.of("A", "B"), false)).as("ended")
+        assertThat(polls.edit(party, asked.id(), "Coś innego?", List.of("A", "B"), false, null)).as("ended")
                 .isEqualTo(PollService.Edited.ASKED_BEFORE);
         PollService.Poll kept = polls.poll(party, asked.id()).orElseThrow();
         assertThat(kept.question()).isEqualTo("Disco polo?");
         assertThat(kept.answers()).containsExactly("Tak", "Nie", "Nie wiem");
         assertThat(votes(kept)).containsExactly(0, 1, 0);
 
-        assertThat(polls.edit("NOPE1", saved.id(), "Cudze?", List.of("A", "B"), false)).isEqualTo(PollService.Edited.NOT_FOUND);
+        assertThat(polls.edit("NOPE1", saved.id(), "Cudze?", List.of("A", "B"), false, null)).isEqualTo(PollService.Edited.NOT_FOUND);
         assertThat(polls.poll(party, saved.id()).orElseThrow().question()).isEqualTo("Disco polo?");
     }
 
@@ -256,7 +256,7 @@ class PollServiceIT extends PostgresIntegrationTest {
         polls.vote(party, first.id(), "voter-b", 2);
         PollService.Poll second = asked(party);
         polls.vote(party, second.id(), "voter-a", 0);
-        PollService.Poll saved = polls.create(party, "Na później", List.of("Tak", "Nie"), false, false).orElseThrow();
+        PollService.Poll saved = polls.create(party, "Na później", List.of("Tak", "Nie"), false, null, false).orElseThrow();
         polls.forgetCaches();
         List<PollService.Results> results = polls.resultsOf(polls.pollsOf(party));
         assertThat(results).extracting(r -> r.poll().id()).containsExactly(saved.id(), second.id(), first.id());
@@ -271,7 +271,7 @@ class PollServiceIT extends PostgresIntegrationTest {
         String party = party();
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            ids.add(polls.create(party, "Pytanie " + i, List.of("Tak", "Nie"), false, false).orElseThrow().id());
+            ids.add(polls.create(party, "Pytanie " + i, List.of("Tak", "Nie"), false, null, false).orElseThrow().id());
         }
         List<Boolean> answers = atOnce(6, n -> polls.ask(party, ids.get(n)));
         assertThat(answers).containsOnly(true);
@@ -283,12 +283,12 @@ class PollServiceIT extends PostgresIntegrationTest {
     void aParty_keepsAtMostItsQuestions_andDeletingOneMakesRoom() {
         String party = party();
         for (int i = 0; i < PollService.MAX_POLLS; i++) {
-            assertThat(polls.create(party, "Pytanie " + i, List.of("Tak", "Nie"), false, false)).isPresent();
+            assertThat(polls.create(party, "Pytanie " + i, List.of("Tak", "Nie"), false, null, false)).isPresent();
         }
-        assertThat(polls.create(party, "Jeszcze jedno", List.of("Tak", "Nie"), false, true)).isEmpty();
+        assertThat(polls.create(party, "Jeszcze jedno", List.of("Tak", "Nie"), false, null, true)).isEmpty();
         assertThat(polls.pollsOf(party)).hasSize(PollService.MAX_POLLS).first().extracting(PollService.Poll::question).isEqualTo("Pytanie 29");
         assertThat(polls.delete(party, polls.pollsOf(party).get(0).id())).isTrue();
-        assertThat(polls.create(party, "Jeszcze jedno", List.of("Tak", "Nie"), false, true)).isPresent();
+        assertThat(polls.create(party, "Jeszcze jedno", List.of("Tak", "Nie"), false, null, true)).isPresent();
     }
 
     @Test
@@ -302,9 +302,9 @@ class PollServiceIT extends PostgresIntegrationTest {
 
         java.sql.Timestamp longAgo = java.sql.Timestamp.from(Instant.now().minus(91, ChronoUnit.DAYS));
         jdbc.update("UPDATE party_poll SET created_at = ?, opened_at = ?, closed_at = ? WHERE id = ?", longAgo, longAgo, longAgo, poll.id());
-        PollService.Poll fresh = polls.create(moved, "Świeże", List.of("Tak", "Nie"), false, false).orElseThrow();
+        PollService.Poll fresh = polls.create(moved, "Świeże", List.of("Tak", "Nie"), false, null, false).orElseThrow();
         // made long ago, but asked yesterday: last used yesterday — kept (the privacy policy: 90 days from the last use)
-        PollService.Poll old = polls.create(moved, "Stałe pytanie", List.of("Tak", "Nie"), false, false).orElseThrow();
+        PollService.Poll old = polls.create(moved, "Stałe pytanie", List.of("Tak", "Nie"), false, null, false).orElseThrow();
         jdbc.update("UPDATE party_poll SET created_at = ?, opened_at = now() - interval '1 day', closed_at = now() - interval '1 day'"
                 + " WHERE id = ?", longAgo, old.id());
         assertThat(polls.purgeBefore(Instant.now().minus(PollService.KEPT_DAYS, ChronoUnit.DAYS))).isGreaterThanOrEqualTo(1);
@@ -315,6 +315,32 @@ class PollServiceIT extends PostgresIntegrationTest {
 
         jdbc.update("DELETE FROM party_settings WHERE party_code = ?", moved);
         assertThat(polls.pollsOf(moved)).isEmpty();
+    }
+
+    /**
+     * "Zgadnij piosenkę" (V87): the right answer kept and read back, never the results kept for later with it (its numbers come with
+     * the answer), changed by "Edytuj" while saved; the column refuses an answer the question has not.
+     */
+    @Test
+    void aGuessingGame_keepsItsRightAnswer_andTheColumnRefusesOneOutOfRange() {
+        String party = party();
+        PollService.Poll quiz = polls.create(party, "Co to za piosenka?", List.of("Wehikuł czasu", "Sen o Victorii"), true, 1, false)
+                .orElseThrow();
+        assertThat(quiz.correct()).isEqualTo(1);
+        assertThat(quiz.resultsHidden()).as("a guessing game's numbers come with its answer").isFalse();
+        assertThat(polls.poll(party, quiz.id()).orElseThrow().correct()).isEqualTo(1);
+        assertThat(polls.edit(party, quiz.id(), "Co to za piosenka?", List.of("Wehikuł czasu", "Sen o Victorii"), true, null))
+                .isEqualTo(PollService.Edited.EDITED);
+        PollService.Poll plain = polls.poll(party, quiz.id()).orElseThrow();
+        assertThat(plain.correct()).isNull();
+        assertThat(plain.resultsHidden()).as("no longer a game: the DJ's choice of the results again").isTrue();
+        assertThat(polls.edit(party, quiz.id(), "Co to za piosenka?", List.of("A", "B", "C"), false, 2)).isEqualTo(PollService.Edited.EDITED);
+        assertThat(polls.poll(party, quiz.id()).orElseThrow().correct()).isEqualTo(2);
+        assertThat(asked(party).correct()).as("an ordinary question").isNull();
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("UPDATE party_poll SET correct = 2 WHERE id = ?",
+                polls.create(party, "Dwie?", List.of("A", "B"), false, null, false).orElseThrow().id()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     private interface Numbered<T> {

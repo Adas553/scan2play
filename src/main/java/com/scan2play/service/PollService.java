@@ -78,10 +78,11 @@ public class PollService {
      * One question of a party, its answers in their order and how many voted; when it was last asked ({@code openedAt}) and when
      * it ended ({@code closedAt} — the DJ's "Zakończ pytanie", or {@link #ASKED_FOR} after it was asked); whether the guests see
      * its results ({@code resultsHidden}: not until the DJ shows them, V75), when the DJ last showed them ({@code revealedAt}), and
-     * whether the TV shows it ({@code onTv}, V76) or keeps the most wanted songs.
+     * whether the TV shows it ({@code onTv}, V76) or keeps the most wanted songs; its right answer's index ({@code correct}, V87:
+     * "Zgadnij piosenkę"), null for a question without one.
      */
     public record Poll(long id, String partyCode, String question, List<String> answers, int voteCount, Instant createdAt,
-                       Instant openedAt, Instant closedAt, boolean resultsHidden, Instant revealedAt, boolean onTv) {
+                       Instant openedAt, Instant closedAt, boolean resultsHidden, Instant revealedAt, boolean onTv, Integer correct) {
 
         public State state() {
             return openedAt == null ? State.SAVED : closedAt == null ? State.ASKED : State.ENDED;
@@ -89,6 +90,27 @@ public class PollService {
 
         public boolean asked() {
             return state() == State.ASKED;
+        }
+
+        /** A question with a right answer (V87, "Zgadnij piosenkę"). */
+        public boolean quiz() {
+            return correct != null;
+        }
+
+        /**
+         * Whether the guests' page and the TV may show the right answer: once the question ended. While it is asked the room must not
+         * read it — not even in the page's source.
+         */
+        public boolean answerShown() {
+            return quiz() && !asked();
+        }
+
+        /**
+         * Whether the guests' page and the TV may show the numbers: not while the DJ keeps them for later (V75), and not while a
+         * question with a right answer is asked — the leading bar would give it away, and a late guest would copy the room.
+         */
+        public boolean resultsShown() {
+            return !resultsHidden && !(quiz() && asked());
         }
     }
 
@@ -98,6 +120,12 @@ public class PollService {
 
     /** A question's results: a row per answer, in the answers' order, and every vote. */
     public record Results(Poll poll, List<Row> rows, int total) {
+
+        /** The right answer's row of a question that has one (V87), else null. */
+        public Row correctRow() {
+            Integer correct = poll.correct();
+            return correct == null || correct >= rows.size() ? null : rows.get(correct);
+        }
     }
 
     /** What became of a guest's vote. */
@@ -108,11 +136,11 @@ public class PollService {
         return new Poll(row.getLong("id"), row.getString("party_code"), row.getString("question"), answers(row.getArray("answers")),
                 row.getInt("vote_count"), instant(row.getTimestamp("created_at")), openedAt,
                 endOf(openedAt, instant(row.getTimestamp("closed_at")), Instant.now()), row.getBoolean("results_hidden"),
-                instant(row.getTimestamp("revealed_at")), row.getBoolean("on_tv"));
+                instant(row.getTimestamp("revealed_at")), row.getBoolean("on_tv"), row.getObject("correct", Integer.class));
     };
 
     private static final String COLUMNS = "id, party_code, question, answers, vote_count, created_at, opened_at, closed_at,"
-            + " results_hidden, revealed_at, on_tv";
+            + " results_hidden, revealed_at, on_tv, correct";
 
     private final JdbcTemplate jdbc;
     /** A question's votes per answer, by its id — counted at most every {@link #RESULTS_FRESH}, at once after a vote. */
@@ -197,15 +225,19 @@ public class PollService {
      *
      * @param question a question {@link #tidyQuestion} kept
      * @param answers  answers {@link #tidyAnswers} kept
-     * @param hideResults the guests see no numbers until the DJ shows them (V75)
+     * @param hideResults the guests see no numbers until the DJ shows them (V75) — not for a question with a right answer: its
+     *                    numbers are shown when it ends, with the answer
+     * @param correct     the right answer's index in {@code answers} ({@link #correctOf}), null for none (V87)
      */
     @Transactional
-    public Optional<Poll> create(String partyCode, String question, List<String> answers, boolean hideResults, boolean ask) {
+    public Optional<Poll> create(String partyCode, String question, List<String> answers, boolean hideResults, Integer correct,
+                                 boolean ask) {
         if (!lockParty(partyCode) || count(partyCode) >= MAX_POLLS) {
             return Optional.empty();
         }
-        Long id = jdbc.queryForObject("INSERT INTO party_poll (party_code, question, answers, results_hidden) VALUES (?, ?, ?, ?)"
-                + " RETURNING id", Long.class, partyCode, question, answers.toArray(String[]::new), hideResults);
+        Long id = jdbc.queryForObject("INSERT INTO party_poll (party_code, question, answers, results_hidden, correct)"
+                + " VALUES (?, ?, ?, ?, ?) RETURNING id", Long.class, partyCode, question, answers.toArray(String[]::new),
+                hideResults && correct == null, correct);
         if (ask) {
             askLocked(partyCode, id);
         }
@@ -226,10 +258,12 @@ public class PollService {
      *
      * @param question a question {@link #tidyQuestion} kept
      * @param answers  answers {@link #tidyAnswers} kept
+     * @param correct  the right answer's index in {@code answers}, null for none (V87)
      */
-    public Edited edit(String partyCode, long id, String question, List<String> answers, boolean hideResults) {
-        int changed = jdbc.update("UPDATE party_poll SET question = ?, answers = ?, results_hidden = ? WHERE party_code = ? AND id = ?"
-                + " AND opened_at IS NULL", question, answers.toArray(String[]::new), hideResults, partyCode, id);
+    public Edited edit(String partyCode, long id, String question, List<String> answers, boolean hideResults, Integer correct) {
+        int changed = jdbc.update("UPDATE party_poll SET question = ?, answers = ?, results_hidden = ?, correct = ?"
+                + " WHERE party_code = ? AND id = ? AND opened_at IS NULL", question, answers.toArray(String[]::new),
+                hideResults && correct == null, correct, partyCode, id);
         if (changed == 1) {
             log.info("Party [{}]: question {} edited", partyCode, id);
             return Edited.EDITED;
@@ -449,6 +483,31 @@ public class PollService {
             }
         }
         return answers.size() < MIN_ANSWERS ? null : List.copyOf(answers);
+    }
+
+    /**
+     * The right answer's index among the answers as kept, from the field the DJ marked ({@code marked}: its place among the typed
+     * fields, 0 …): the empty fields and repeats {@link #tidyAnswers} leaves out move the others up, so the field's words are found
+     * again among the kept ones. Null when the marked field is out of range or empty — the DJ marked an answer that is not there.
+     *
+     * @param typed the answer fields as typed (or the default "Tak" / "Nie" when none was)
+     * @param kept  what {@link #tidyAnswers} kept of them
+     */
+    public static Integer correctOf(List<String> typed, int marked, List<String> kept) {
+        if (typed == null || kept == null || marked < 0 || marked >= typed.size()) {
+            return null;
+        }
+        String one = typed.get(marked);
+        String answer = Texts.oneLine(one == null ? null : one.replaceAll("\\p{Cc}+", " "), ANSWER_MAX);
+        if (answer.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < kept.size(); i++) {
+            if (kept.get(i).equalsIgnoreCase(answer)) {
+                return i;
+            }
+        }
+        return null;   // past MAX_ANSWERS kept ones: not among them
     }
 
     private static List<String> answers(Array array) throws SQLException {
