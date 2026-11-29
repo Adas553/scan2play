@@ -66,6 +66,7 @@ class PlanFeatureEndpointsTest {
     private PartySettingsCommandService settings;
     private com.scan2play.service.WishService wishes;
     private com.scan2play.service.PollService polls;
+    private com.scan2play.service.BingoService bingo;
     private com.scan2play.service.DeckSetService deckSet;
 
     private static OAuth2AuthenticationToken user(String sub) {
@@ -79,6 +80,7 @@ class PlanFeatureEndpointsTest {
         settings = mock(PartySettingsCommandService.class);
         wishes = WishControllers.wishes(PUB);
         polls = PollControllers.polls(PUB);
+        bingo = PollControllers.bingo(PUB);
         deckSet = mock(com.scan2play.service.DeckSetService.class);
         when(staff.partiesOf(anyString())).thenReturn(List.of(pub));
         when(staff.accessOf(pub, ORGANISER)).thenReturn(Optional.of(new PartyStaffService.Access(pub, true, StaffPermission.all())));
@@ -109,6 +111,7 @@ class PlanFeatureEndpointsTest {
                         WishControllers.djWishes(wishes, helper, plans, settings, codesAsTexts()),
                         WishControllers.djPlan(wishes, helper, plans, settings, codesAsTexts()),
                         new DjPollsController(polls, helper, plans, codesAsTexts()),
+                        new DjBingoController(bingo, helper, plans),
                         new DjDeviceController(devices(), deckWatch(), helper, plans, deckSet, settings))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
     }
@@ -219,6 +222,8 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/create").param("partyCode", PUB).param("question", "Disco polo?")),
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/1/ask").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/1/edit").param("partyCode", PUB).param("question", "Disco polo?")),
+                // "Bingo muzyczne" (V88): no game started
+                Arguments.of(PlanFeature.BINGO, true, post("/dj/bingo/start").param("partyCode", PUB).param("artists", PollControllers.twelveArtists())),
                 // "Zagrane samo" (item 19, V78): the program's pairing code and the list of computers
                 Arguments.of(PlanFeature.DECK, true, post("/dj/devices/code").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.DECK, true, get("/dj/devices").param("partyCode", PUB)),
@@ -239,6 +244,7 @@ class PlanFeatureEndpointsTest {
         verify(settings, never()).updateSettings(anyString(), any());
         org.mockito.Mockito.verifyNoInteractions(wishes);
         org.mockito.Mockito.verifyNoInteractions(polls);
+        org.mockito.Mockito.verifyNoInteractions(bingo);
         org.mockito.Mockito.verifyNoInteractions(deckSet);
         verify(settings, never()).setNowPlayingShown(anyString(), org.mockito.ArgumentMatchers.anyBoolean());
     }
@@ -301,7 +307,14 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(post("/dj/polls/1/end").param("partyCode", PUB)),
                 Arguments.of(post("/dj/polls/1/results").param("partyCode", PUB).param("hidden", "false")),
                 Arguments.of(post("/dj/polls/1/tv").param("partyCode", PUB).param("onTv", "false")),
-                Arguments.of(post("/dj/polls/1/delete").param("partyCode", PUB)));
+                Arguments.of(post("/dj/polls/1/delete").param("partyCode", PUB)),
+                // nor a bingo game started before (V88): seen, ended, ticked, handed over, deleted
+                Arguments.of(get("/dj/bingo").param("party", PUB)),
+                Arguments.of(get("/dj/bingo/1/live").param("party", PUB)),
+                Arguments.of(post("/dj/bingo/1/end").param("partyCode", PUB)),
+                Arguments.of(post("/dj/bingo/1/mark").param("partyCode", PUB).param("cell", "0").param("on", "true")),
+                Arguments.of(post("/dj/bingo/1/give").param("partyCode", PUB).param("code", "7K2")),
+                Arguments.of(post("/dj/bingo/1/delete").param("partyCode", PUB)));
     }
 
     @ParameterizedTest(name = "{0}")

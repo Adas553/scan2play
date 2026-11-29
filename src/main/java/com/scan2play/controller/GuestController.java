@@ -58,6 +58,7 @@ public class GuestController {
     private final LibraryHintService libraryHintService;
     private final PollView pollView;
     private final DeckSetService deckSetService;
+    private final BingoView bingoView;
 
     /**
      * The party page. It takes no {@code HttpSession} of its own (review 2026-10-14 W3): a parameter of that type made a session — a
@@ -74,11 +75,13 @@ public class GuestController {
             if (!settings.isActive()) {
                 // the DJ's question (V74) stands here too: a DJ who closed the requests asks the room alone
                 pollView.addForGuest(model, settings, request);
+                bingoView.addForGuest(model, settings, request);   // a game the DJ ended a moment ago stays a while (V88)
                 return partyEnded(model, partyCode, settings);
             }
 
             // the DJ's question (V74) above the form, before the list: the session its form needs is made before the page is drawn
             pollView.addForGuest(model, settings, request);
+            bingoView.addForGuest(model, settings, request);   // the guest's bingo card (V88) under it, folded
             model.addAttribute(GLOBAL_VIBE, settings.getGlobalVibe());
             model.addAttribute(VIBE_NOTE, settings.getVibeNote());
             model.addAttribute(DJ_NAME, settings.getDjName());

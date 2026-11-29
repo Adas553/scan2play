@@ -230,6 +230,9 @@
                              beside the code the guests scan for it (whoever has POLLS, with the plan for it) */-->
                         <a th:if="${access.may('POLLS') and (plan == null or plan.allows('POLLS'))}" th:href="@{/dj/polls(party=${partyCode})}"
                            id="pollsLink" class="btn btn-sm btn-outline-light" th:text="#{dashboard.qr.polls}">🗳 Question for the guests</a>
+                        <!--/* "Bingo muzyczne" (V88): the guests' cards of the DJ's artists — the game is played during the party, so here too */-->
+                        <a th:if="${access.may('POLLS') and (plan == null or plan.allows('BINGO'))}" th:href="@{/dj/bingo(party=${partyCode})}"
+                           id="bingoLink" class="btn btn-sm btn-outline-light" th:text="#{dashboard.qr.bingo}">🎱 Music bingo</a>
                     </div>
                 </div>
             </section>

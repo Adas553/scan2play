@@ -31,22 +31,37 @@
     </section>
 
     <section id="tvList" class="tv-list" th:fragment="tvList" th:classappend="${poll == null and isActive and nowPlaying != null} ? 'tv-list-now'" th:attr="data-url=@{/p/{code}/tv/list(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}">
+        <!--/* "Bingo muzyczne" (V88): the winners' codes not yet handed their prize — the room sees who goes to the DJ —, else while the
+             game runs one line that the cards are on the phones */-->
+        <p th:if="${bingoGame != null and !#lists.isEmpty(bingoCodes)}" class="tv-bingo tv-bingo-won" id="tvBingoWon">
+            <span aria-hidden="true">🎉</span> <span th:if="${#locale.language == 'pl'}" lang="pl">Bingo! Podejdź do DJ-a:</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">Bingo! Come to the DJ:</span>
+            <span class="tv-bingo-codes"><span th:each="code : ${bingoCodes}" class="tv-bingo-code" th:text="${code}">7K2</span></span></p>
+        <p th:if="${bingoGame != null and bingoGame.running() and #lists.isEmpty(bingoCodes)}" class="tv-bingo" id="tvBingo">
+            <span aria-hidden="true">🎱</span> <span th:if="${#locale.language == 'pl'}" lang="pl">Bingo trwa — Twoja karta jest na telefonie</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">Bingo is on — your card is on your phone</span></p>
         <!--/* the DJ's question (V74) in place of the list while it is asked, and its results a quarter of an hour after: the
              question and the answers in the DJ's own words, the rest in the screen's languages */-->
         <th:block th:if="${poll != null}">
-        <h2><span aria-hidden="true">🗳</span> <span th:if="${#locale.language == 'pl'}" lang="pl" th:text="${poll.asked() or pollResults == null} ? 'Pytanie DJ-a' : 'Wyniki pytania'">Pytanie DJ-a</span>
+        <!--/* a guessing game (V87): "Zgadnij!" while it is asked — no numbers, they would give the answer away —, "Odpowiedź" once it
+             ended, the right one marked ✅ and the share of the room that got it */-->
+        <h2 th:unless="${poll.quiz()}"><span aria-hidden="true">🗳</span> <span th:if="${#locale.language == 'pl'}" lang="pl" th:text="${poll.asked() or pollResults == null} ? 'Pytanie DJ-a' : 'Wyniki pytania'">Pytanie DJ-a</span>
             <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'" th:text="${poll.asked() or pollResults == null} ? 'The DJ asks' : 'The results'">The DJ asks</span></h2>
+        <h2 th:if="${poll.quiz()}" id="tvQuizTitle"><span aria-hidden="true">🎵</span> <span th:if="${#locale.language == 'pl'}" lang="pl" th:text="${poll.asked()} ? 'Zgadnij!' : 'Odpowiedź'">Zgadnij!</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'" th:text="${poll.asked()} ? 'Guess!' : 'The answer'">Guess!</span></h2>
         <p class="tv-poll-question" id="tvPollQuestion" th:text="${poll.question()}">Disco polo — tak czy nie?</p>
         <p th:if="${poll.asked()}" class="tv-hint" id="tvPollHint">
             <span th:if="${#locale.language == 'pl'}" lang="pl">Zeskanuj kod i odpowiedz na telefonie</span>
             <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">Scan the code and answer on your phone</span></p>
         <!--/* the DJ keeps the results for later (V75): the votes coming in, and the moment they are shown is here */-->
         <p th:if="${pollResults == null}" class="tv-poll-hidden" id="tvPollHidden">
-            <span th:if="${#locale.language == 'pl'}" lang="pl">Wyniki pokaże DJ</span>
-            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">The DJ will show the results</span></p>
+            <span th:if="${#locale.language == 'pl'}" lang="pl" th:text="${poll.quiz()} ? 'Odpowiedź pokaże DJ' : 'Wyniki pokaże DJ'">Wyniki pokaże DJ</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'" th:text="${poll.quiz()} ? 'The DJ will reveal the answer' : 'The DJ will show the results'">The DJ will show the results</span></p>
         <ol th:if="${pollResults != null}" class="tv-poll" id="tvPoll">
-            <li th:each="row : ${pollResults.rows()}" class="tv-poll-row" th:classappend="${row.leads()} ? 'tv-poll-lead'">
-                <span class="tv-poll-answer"><span class="tv-name" th:text="${row.answer()}">Tak</span>
+            <li th:each="row : ${pollResults.rows()}" class="tv-poll-row"
+                th:with="right=${poll.answerShown() and row.choice() == poll.correct()}"
+                th:classappend="${right} ? 'tv-poll-correct' : (${row.leads() and !poll.quiz()} ? 'tv-poll-lead')">
+                <span class="tv-poll-answer"><span class="tv-name"><span th:if="${right}" aria-hidden="true">✅ </span><span th:text="${row.answer()}">Tak</span></span>
                     <span class="tv-poll-share" th:text="${row.percent()} + '%'">58%</span></span>
                 <progress class="tv-poll-bar" max="100" th:value="${row.percent()}" th:attr="aria-label=${row.answer()}"
                           th:text="${row.percent()} + '%'">58%</progress>
@@ -54,6 +69,9 @@
         </ol>
         <p class="tv-poll-total" id="tvPollTotal"><span th:if="${#locale.language == 'pl'}" lang="pl" th:text="'Głosy: ' + ${pollResults != null ? pollResults.total() : poll.voteCount()}">Głosy: 12</span>
             <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'" th:text="'Votes: ' + ${pollResults != null ? pollResults.total() : poll.voteCount()}">Votes: 12</span></p>
+        <p th:if="${poll.answerShown() and pollResults != null and pollResults.total() > 0}" class="tv-poll-total tv-poll-got-it" id="tvPollGotIt"
+           th:with="got=${pollResults.correctRow().percent()}"><span th:if="${#locale.language == 'pl'}" lang="pl" th:text="'Zgadło ' + ${got} + '% sali'">Zgadło 62% sali</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'" th:text="${got} + '% got it right'">62% got it right</span></p>
         </th:block>
         <th:block th:if="${poll == null}">
         <!--/* the guest's request the DJ's program plays now (NowPlayingService): its name only, never its dedication */-->

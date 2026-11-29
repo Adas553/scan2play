@@ -74,3 +74,17 @@ line, the form of `fragments/poll-form.html`; no page load, nothing above it mov
 make the votes say what nobody chose, and a card drawn before the change would send a tap to another answer —: it has "Popraw jako
 nowe", a new question's form with its words; the old one keeps its votes and ends when the new one is asked. A refused save opens the
 card's form again (`pollEditOpen`). Without Pro the offer; questions made before may be ended and deleted. Not in the evening summary (yet).
+
+**"Zgadnij piosenkę" — a question with a right answer** (V87, `party_poll.correct`; `docs/ideas.md` item 22): the DJ plays an intro and
+asks "Co to za piosenka?"; the form's "Poprawna odpowiedź (zgadywanka)" picks the field of the right one ("Brak — zwykłe pytanie" by
+default; its options named as the answers are typed, `polls.js`). The field's place is found again among the answers kept
+(`PollService.correctOf`: the empty fields and repeats `tidyAnswers` leaves out move the others up); an empty field marked is refused
+("invalid_correct"); none typed, the first is "Tak". A guessing game never keeps its results for later (`results_hidden` written false,
+the form's choice off — `polls.js` —, no "Pokaż / Ukryj wyniki" on its card): **while it is asked the guests and the TV see neither the
+right answer nor a number** (`Poll.resultsShown`, `answerShown` — not in the page's source: a leading bar would give the answer away,
+and a late guest would copy the room); the guest's answer, "Odpowiedź pokaże DJ.", how many voted, "↻ Sprawdź odpowiedź"; the TV
+"🎵 Zgadnij! / Guess!". **Once it ended** ("Zakończ i pokaż odpowiedź", or by itself): the right one ✅ in green, "✅ Trafione!" or
+"❌ Nie tym razem" on the guest's line (no gender, no points, no name — nothing kept but the vote), "Odpowiedź: …" for one who did not
+answer, "Zgadło 62% sali" (the right answer's share); on the TV "🎵 Odpowiedź / The answer", the right row green instead of the
+leading one (`tv-poll-quiz`). The DJ's page shows the right answer always, with "🎵 zgadywanka" on the card. "Zadaj ponownie" hides it
+again while it is asked; "Edytuj" (saved for later) may change or remove it.

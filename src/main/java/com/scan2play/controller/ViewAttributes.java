@@ -393,4 +393,33 @@ public final class ViewAttributes {
     public static final String POLL_DONE = "pollDone";
     /** The settings' card: the question asked now, or null. */
     public static final String POLL_ASKED = "pollAsked";
+
+    // --- "Bingo muzyczne" (V88) ---
+    /** Whether the party may play bingo at all (its plan): the guests' page keeps a place for a card only then. */
+    public static final String BINGO_ON = "bingoOn";
+    /** The game the guests' page or the TV shows (running, or ended a moment ago), or null. */
+    public static final String BINGO_GAME = "bingoGame";
+    /** The guest's card of it, or null. */
+    public static final String BINGO_CARD = "bingoCard";
+    /** The guest's card comes back unfolded (they opened it, or it just won). */
+    public static final String BINGO_OPEN = "bingoOpen";
+    /** The TV: the winners' codes not yet handed their prize. */
+    public static final String BINGO_CODES = "bingoCodes";
+    /** The DJ's page: the party's games, the one running with its fields and winners, the limits the form says. */
+    public static final String BINGO_GAMES = "bingoGames";
+    public static final String BINGO_RUNNING = "bingoRunning";
+    public static final String BINGO_PLAYS = "bingoPlays";
+    public static final String BINGO_WINS = "bingoWins";
+    public static final String BINGO_LIST = "bingoList";
+    public static final String BINGO_LIBRARY = "bingoLibrary";
+    public static final String BINGO_MIN = "bingoMin";
+    public static final String BINGO_MAX = "bingoMax";
+    public static final String BINGO_ARTIST_MAX = "bingoArtistMax";
+    public static final String BINGO_GAME_MAX = "bingoGameMax";
+    /** Flash: what the DJ's page says after a form ({@code bingo.done.*}). */
+    public static final String BINGO_DONE = "bingoDone";
+    /** The evening summary: the evening's games. */
+    public static final String EVENING_BINGO = "eveningBingo";
+    /** The settings' card: the game running now, or null. */
+    public static final String BINGO_ACTIVE = "bingoActive";
 }

@@ -39,6 +39,7 @@
     --s2p-print-soft:    #333;
     --s2p-print-rule:    #999;
     --s2p-green:         #1DB954;
+    --s2p-green-soft:    rgba(29, 185, 84, 0.22);   /* a ticked bingo field (V88) */
     --s2p-green-hover:   #1ed760;
     --s2p-green-ink:     #0b2e13;   /* text on the green: white on it was 2.6 : 1 */
     --s2p-red:           #ff4444;
@@ -1965,6 +1966,43 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-poll-change > summary::after { content: "▾"; margin-left: 0.4em; color: var(--s2p-text-muted); }
 .s2p-poll-change[open] > summary::after { content: "▴"; }
 .s2p-poll-change-body { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--s2p-border); }
+/* a guessing game (V87): the right answer in green — on the DJ's page always, on the guest's once the question ended — and whether
+   the guest got it */
+.s2p-poll-correct .s2p-poll-bar { color: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-bar::-webkit-progress-value { background: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-bar::-moz-progress-bar { background: var(--s2p-green); }
+.s2p-poll-correct .s2p-poll-answer,
+.s2p-poll-saved-answers .s2p-poll-correct { color: var(--s2p-green); font-weight: 700; }
+.s2p-poll-correct-mark { color: var(--s2p-green); font-size: 0.85rem; white-space: nowrap; }
+.s2p-poll-got-it { color: var(--s2p-green); font-weight: 600; }
+.s2p-fold-state.s2p-poll-right { color: var(--s2p-green); font-weight: 700; }
+.s2p-fold-state.s2p-poll-wrong { color: var(--s2p-light); }
+/* "Bingo muzyczne" (V88): the guest's card (fragments/guest-bingo.html) — 3 × 3, each field an artist, ticked ones green; a full
+   card's code large, to show the DJ; the DJ's page (bingo.html): the list's artists, the played ones dimmed, the winners' codes */
+.s2p-bingo { text-align: start; }
+.s2p-bingo-fold { border: 0; }
+.s2p-bingo-name { font-size: 1.05rem; line-height: 1.3; margin: 0; color: var(--s2p-white); font-weight: 700; }
+.s2p-bingo-name .s2p-poll-kicker { font-size: 0.75rem; margin-bottom: 0.15rem; }
+.s2p-bingo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.s2p-bingo-cell {
+    position: relative; display: flex; align-items: center; justify-content: center; min-height: 4.5rem; padding: 0.4rem 0.3rem;
+    border: 1px solid var(--s2p-border); border-radius: 0.5rem; background: var(--s2p-bg-hover); text-align: center;
+    font-size: 0.85rem; line-height: 1.2; color: var(--s2p-light); overflow-wrap: anywhere; hyphens: auto;
+}
+.s2p-bingo-ticked { border-color: var(--s2p-green); background: var(--s2p-green-soft); color: var(--s2p-white); font-weight: 700; }
+.s2p-bingo-mark { position: absolute; top: 0.15rem; right: 0.25rem; font-size: 0.75rem; }
+.s2p-bingo-win-box { padding: 0.75rem; border: 2px solid var(--s2p-green); border-radius: 0.75rem; text-align: center; }
+.s2p-bingo-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 2.2rem; font-weight: 700; letter-spacing: 0.2em; color: var(--s2p-white); }
+.s2p-bingo-won { border-color: var(--s2p-green) !important; }
+.s2p-fold-state.s2p-bingo-code-state { color: var(--s2p-green); font-weight: 700; letter-spacing: 0.1em; }
+.s2p-bingo-artists { display: flex; flex-direction: column; gap: 0.35rem; }
+.s2p-bingo-artist { min-height: 44px; padding: 0.25rem 0; border-bottom: 1px solid var(--s2p-border); }
+.s2p-bingo-artist .btn, .s2p-bingo-win .btn { min-height: 44px; }
+.s2p-bingo-played .s2p-bingo-artist-name { color: var(--s2p-green); font-weight: 600; }
+.s2p-bingo-win .s2p-bingo-code { font-size: 1.4rem; }
+.s2p-bingo-new > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.s2p-bingo-add, .s2p-bingo-use { min-height: 44px; }
+.s2p-bingo-running { border-color: var(--s2p-action) !important; }
 /* the DJ's page: the question asked now stands out from the saved and ended ones */
 .s2p-poll-asked { border-color: var(--s2p-action) !important; }
 

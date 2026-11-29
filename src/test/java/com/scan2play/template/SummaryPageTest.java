@@ -183,7 +183,7 @@ class SummaryPageTest {
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.require(any(), any(), any(), any()))
                 .thenReturn(PartySettingsEntity.builder().partyCode(PARTY).djName(djName).logoVersion(logoVersion).build());
-        DjSummaryController controller = new DjSummaryController(new EveningSummaryService(repository, libraries, kept, deckSet), sessionHelper, messages, com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl");
+        DjSummaryController controller = new DjSummaryController(new EveningSummaryService(repository, libraries, kept, deckSet, org.mockito.Mockito.mock(com.scan2play.service.BingoService.class)), sessionHelper, messages, com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl");
 
         ConcurrentModel model = new ConcurrentModel();
         String template = controller.summary(evening, null, view, model, null, new MockHttpSession());
@@ -448,7 +448,7 @@ class SummaryPageTest {
             com.scan2play.repository.PartySettingsRepository parties = mock(com.scan2play.repository.PartySettingsRepository.class);
             when(parties.findByPartyCode(PARTY)).thenReturn(java.util.Optional.of(PartySettingsEntity.builder().partyCode(PARTY).djName("DJ Koko").build()));
             com.scan2play.controller.SharedSummaryController controller = new com.scan2play.controller.SharedSummaryController(
-                    new EveningSummaryService(repositoryOf(wedding()), libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class)), parties, com.scan2play.service.Plans.off());
+                    new EveningSummaryService(repositoryOf(wedding()), libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class), org.mockito.Mockito.mock(com.scan2play.service.BingoService.class)), parties, com.scan2play.service.Plans.off());
 
             ConcurrentModel model = new ConcurrentModel();
             MockHttpServletResponse response = new MockHttpServletResponse();
@@ -541,7 +541,7 @@ class SummaryPageTest {
         when(repository.findRequestedBetween(eq(PARTY), any(), any(), any())).thenReturn(wedding());
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(PartySettingsEntity.builder().partyCode(PARTY).build());
-        DjSummaryController controller = new DjSummaryController(new EveningSummaryService(repository, libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class)), sessionHelper, messages, com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl");
+        DjSummaryController controller = new DjSummaryController(new EveningSummaryService(repository, libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class), org.mockito.Mockito.mock(com.scan2play.service.BingoService.class)), sessionHelper, messages, com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl");
 
         ResponseEntity<byte[]> csv = controller.csv(null, null, Locale.ENGLISH, null, new MockHttpSession());
 
@@ -572,7 +572,7 @@ class SummaryPageTest {
                     ">Bajm - Biała armia<", "class=\"library-similar\"").doesNotContain("Sanah - Szampan", "Nirvana");
             assertThat(gaps.indexOf("Zenek Martyniuk")).as("the most wanted first").isLessThan(gaps.indexOf("Varius Manx"));
 
-            ResponseEntity<byte[]> csv = new DjSummaryController(new EveningSummaryService(repositoryOf(wedding()), libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class)),
+            ResponseEntity<byte[]> csv = new DjSummaryController(new EveningSummaryService(repositoryOf(wedding()), libraries, kept, org.mockito.Mockito.mock(com.scan2play.service.DeckSetService.class), org.mockito.Mockito.mock(com.scan2play.service.BingoService.class)),
                     sessionHelperOf(), messages, com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl").csv(null, null, Locale.ENGLISH, null, new MockHttpSession());
             assertThat(new String(csv.getBody(), StandardCharsets.UTF_8).split("\r\n")[0])
                     .endsWith(";AI comment;Added by the DJ;From the kiosk;Waited (min);Artist;Title;Dedications;Why the AI rejected it;In your library");
