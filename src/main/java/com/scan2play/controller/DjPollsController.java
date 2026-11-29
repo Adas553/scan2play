@@ -90,22 +90,26 @@ public class DjPollsController {
 
     /**
      * "Zadaj teraz" ({@code ask=true}) or "Zapisz na później": a new question with the answers given — none typed is "Tak" / "Nie" in
-     * the DJ's language —, its results shown to the guests after their vote or kept for later ({@code hideResults}, V75). Pro.
+     * the DJ's language —, its results shown to the guests after their vote or kept for later ({@code hideResults}, V75), and the
+     * field of its right answer, if it has one ({@code correct}: the field's place, 0 …; V87 "Zgadnij piosenkę"). Pro.
      */
     @PostMapping("/create")
     public String create(@RequestParam String partyCode, @RequestParam(required = false) String question,
                          @RequestParam(name = "answer", required = false) List<String> answers,
                          @RequestParam(defaultValue = "false") boolean hideResults,
+                         @RequestParam(required = false) Integer correct,
                          @RequestParam(defaultValue = "false") boolean ask, OAuth2AuthenticationToken authentication,
                          HttpSession session, RedirectAttributes redirectAttributes, Locale locale) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.POLLS, authentication, session), PlanFeature.POLLS);
         String kept = PollService.tidyQuestion(question);
-        List<String> keptAnswers = keptAnswers(answers, locale);
-        if (kept == null || keptAnswers == null) {
-            done(redirectAttributes, "invalid");
+        List<String> typed = typedAnswers(answers, locale);
+        List<String> keptAnswers = PollService.tidyAnswers(typed);
+        Integer keptCorrect = correct == null ? null : PollService.correctOf(typed, correct, keptAnswers);
+        if (kept == null || keptAnswers == null || (correct != null && keptCorrect == null)) {
+            done(redirectAttributes, kept != null && keptAnswers != null ? "invalid_correct" : "invalid");
             return back(partyCode);
         }
-        return pollService.create(partyCode, kept, keptAnswers, hideResults, ask).map(made -> {
+        return pollService.create(partyCode, kept, keptAnswers, hideResults, keptCorrect, ask).map(made -> {
             done(redirectAttributes, ask ? "asked" : "saved");
             return back(partyCode);
         }).orElseGet(() -> {
@@ -122,18 +126,21 @@ public class DjPollsController {
     @PostMapping("/{id}/edit")
     public String edit(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) String question,
                        @RequestParam(name = "answer", required = false) List<String> answers,
-                       @RequestParam(defaultValue = "false") boolean hideResults, OAuth2AuthenticationToken authentication,
+                       @RequestParam(defaultValue = "false") boolean hideResults,
+                       @RequestParam(required = false) Integer correct, OAuth2AuthenticationToken authentication,
                        HttpSession session, RedirectAttributes redirectAttributes, Locale locale) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.POLLS, authentication, session), PlanFeature.POLLS);
         String kept = PollService.tidyQuestion(question);
-        List<String> keptAnswers = keptAnswers(answers, locale);
-        if (kept == null || keptAnswers == null) {
+        List<String> typed = typedAnswers(answers, locale);
+        List<String> keptAnswers = PollService.tidyAnswers(typed);
+        Integer keptCorrect = correct == null ? null : PollService.correctOf(typed, correct, keptAnswers);
+        if (kept == null || keptAnswers == null || (correct != null && keptCorrect == null)) {
             found(pollService.poll(partyCode, id).isPresent());
-            done(redirectAttributes, "invalid");
+            done(redirectAttributes, kept != null && keptAnswers != null ? "invalid_correct" : "invalid");
             redirectAttributes.addFlashAttribute(POLL_EDIT_OPEN, id);
             return back(partyCode);
         }
-        switch (pollService.edit(partyCode, id, kept, keptAnswers, hideResults)) {
+        switch (pollService.edit(partyCode, id, kept, keptAnswers, hideResults, keptCorrect)) {
             case EDITED -> done(redirectAttributes, "edited");
             case ASKED_BEFORE -> {
                 done(redirectAttributes, "not_editable");
@@ -144,12 +151,13 @@ public class DjPollsController {
         return back(partyCode);
     }
 
-    /** The answers as kept ({@link PollService#tidyAnswers}); none typed: "Tak" / "Nie" in the DJ's language. Null: too few. */
-    private List<String> keptAnswers(List<String> answers, Locale locale) {
+    /**
+     * The answer fields as the DJ typed them; none typed: "Tak" / "Nie" in the DJ's language — the fields' placeholders, so the first
+     * field marked as the right answer is "Tak".
+     */
+    private List<String> typedAnswers(List<String> answers, Locale locale) {
         boolean noneTyped = answers == null || answers.stream().allMatch(one -> one == null || one.isBlank());
-        return PollService.tidyAnswers(noneTyped
-                ? Stream.of("polls.yes", "polls.no").map(key -> messageSource.getMessage(key, null, locale)).toList()
-                : answers);
+        return noneTyped ? Stream.of("polls.yes", "polls.no").map(key -> messageSource.getMessage(key, null, locale)).toList() : answers;
     }
 
     /** "Zadaj teraz" / "Zadaj ponownie": the question asked — the one asked before ends. Pro. */
@@ -157,6 +165,11 @@ public class DjPollsController {
     public String ask(@PathVariable long id, @RequestParam String partyCode, OAuth2AuthenticationToken authentication,
                       HttpSession session, RedirectAttributes redirectAttributes) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.POLLS, authentication, session), PlanFeature.POLLS);
+        // a guessing game that ended is not asked again: the room saw its answer and its votes stay (its card has no button for it)
+        if (pollService.poll(partyCode, id).filter(poll -> poll.quiz() && poll.state() == PollService.State.ENDED).isPresent()) {
+            done(redirectAttributes, "quiz_ended");
+            return back(partyCode);
+        }
         found(pollService.ask(partyCode, id));
         done(redirectAttributes, "asked");
         return back(partyCode);

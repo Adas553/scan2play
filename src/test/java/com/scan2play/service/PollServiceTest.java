@@ -72,4 +72,40 @@ class PollServiceTest {
         assertThat(voter).hasSize(32).matches("[0-9a-f]+").isEqualTo(PollService.voterOf(one)).isNotEqualTo(PollService.voterOf(two));
         assertThat(voter).doesNotContain(one.getId());
     }
+
+    /** "Zgadnij piosenkę" (V87): the marked field found again among the answers kept, the empty ones and repeats left out before it. */
+    @Test
+    void theRightAnswer_followsItsWords_pastTheEmptyFields_andAnEmptyOneIsNone() {
+        List<String> typed = Arrays.asList("", "Wehikuł czasu", null, " Sen o Victorii ");
+        List<String> kept = PollService.tidyAnswers(typed);
+        assertThat(kept).containsExactly("Wehikuł czasu", "Sen o Victorii");
+        assertThat(PollService.correctOf(typed, 1, kept)).isZero();
+        assertThat(PollService.correctOf(typed, 3, kept)).isEqualTo(1);
+        assertThat(PollService.correctOf(typed, 0, kept)).as("an empty field").isNull();
+        assertThat(PollService.correctOf(typed, 2, kept)).as("a missing one").isNull();
+        assertThat(PollService.correctOf(typed, 4, kept)).as("past the fields").isNull();
+        assertThat(PollService.correctOf(typed, -1, kept)).isNull();
+        List<String> twice = List.of("Tak", "TAK", "Nie");
+        assertThat(PollService.correctOf(twice, 1, PollService.tidyAnswers(twice))).as("a repeat is its first").isZero();
+    }
+
+    /** While a guessing game is asked the room sees neither the answer nor the numbers; once it ended, both. */
+    @Test
+    void aGuessingGame_showsItsAnswerAndNumbers_onlyOnceItEnded() {
+        PollService.Poll asked = TestPolls.quiz(TestPolls.asked(1, "P", "Q", List.of("A", "B"), 3), 1);
+        assertThat(asked.quiz()).isTrue();
+        assertThat(asked.answerShown()).isFalse();
+        assertThat(asked.resultsShown()).isFalse();
+        PollService.Poll ended = TestPolls.quiz(TestPolls.ended(1, "P", "Q", List.of("A", "B"), 3), 1);
+        assertThat(ended.answerShown()).isTrue();
+        assertThat(ended.resultsShown()).isTrue();
+        assertThat(PollService.results(ended, new int[]{1, 2}).correctRow().percent()).isEqualTo(67);
+
+        PollService.Poll plain = TestPolls.asked(1, "P", "Q", List.of("A", "B"), 3);
+        assertThat(plain.quiz()).isFalse();
+        assertThat(plain.answerShown()).isFalse();
+        assertThat(plain.resultsShown()).as("an ordinary question: after the vote, as before").isTrue();
+        assertThat(PollService.results(plain, new int[]{1, 2}).correctRow()).isNull();
+        assertThat(TestPolls.resultsHidden(plain).resultsShown()).isFalse();
+    }
 }

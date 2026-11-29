@@ -16,7 +16,8 @@ import static com.scan2play.controller.ViewAttributes.*;
 
 /**
  * What a guest's page and the TV show of "Pytanie do gości" (V74): the question asked now — or the one ended a moment ago, with its
- * results —, its results once the guest answered (none while the DJ keeps them hidden, V75), and the guest's answer. Nothing without
+ * results —, its results once the guest answered (none while the DJ keeps them hidden, V75, or while a question with a right answer is
+ * asked, V87), and the guest's answer. Nothing without
  * the plan's {@link PlanFeature#POLLS}.
  */
 @Component
@@ -61,8 +62,10 @@ class PollView {
         }
         pollService.shown(settings.getPartyCode()).filter(poll -> !screen || poll.onTv()).ifPresent(poll -> {
             model.addAttribute(POLL, poll);
-            // results the DJ keeps hidden (V75) are not in the page at all — not hidden by the look: its source would tell them
-            if (!poll.resultsHidden()) {
+            // results the DJ keeps hidden (V75), or those of a question with a right answer while it is asked (V87), are not in the
+            // page at all — not hidden by the look: its source would tell them. The right answer itself only once it ended
+            // (Poll.answerShown, in the templates).
+            if (poll.resultsShown()) {
                 model.addAttribute(POLL_RESULTS, pollService.results(poll));
             }
         });

@@ -14,7 +14,9 @@
          th:attr="data-url=@{/p/{code}/poll(code=${partyCode})},data-text-failed=#{guest.poll.failed}">
     <div th:if="${poll != null}" class="card text-white s2p-poll-card"
          th:with="asked=${poll.asked()},answered=${pollMine != null},showResults=${pollMine != null or !poll.asked()},
-                  kicker=${asked or pollResults == null} ? #{guest.poll.kicker} : #{guest.poll.kicker.ended}">
+                  revealed=${poll.answerShown()},right=${poll.answerShown() and pollMine != null and pollMine == poll.correct()},
+                  kicker=${poll.quiz()} ? (${asked} ? #{guest.poll.quiz.kicker} : #{guest.poll.quiz.kicker.ended})
+                                        : (${asked or pollResults == null} ? #{guest.poll.kicker} : #{guest.poll.kicker.ended})">
 
         <!--/* not answered yet: the question in full, one tap answers */-->
         <div th:if="${asked and !answered}" class="p-3 p-sm-4">
@@ -33,24 +35,29 @@
                 <h2 class="s2p-fold-name s2p-poll-question s2p-poll-question-folded" id="pollQuestion"><span
                         class="s2p-poll-kicker d-block" th:text="${kicker}">🗳 The DJ asks</span><span
                         th:text="${poll.question()}">Disco polo — yes or no?</span></h2>
-                <span class="s2p-fold-state" id="pollFoldState"
-                      th:text="${answered} ? #{guest.poll.yours(${poll.answers()[pollMine]})}
-                                         : #{guest.poll.total(${pollResults != null ? pollResults.total() : poll.voteCount()})}">Yours: No</span>
+                <!--/* a guessing game that ended (V87): whether the guest got it — never while it is asked */-->
+                <span class="s2p-fold-state" id="pollFoldState" th:classappend="${revealed and answered} ? (${right} ? 's2p-poll-right' : 's2p-poll-wrong')"
+                      th:text="${revealed} ? (${answered} ? (${right} ? #{guest.poll.quiz.right} : #{guest.poll.quiz.wrong})
+                                                         : #{guest.poll.quiz.answer(${poll.answers()[poll.correct()]})})
+                                       : (${answered} ? #{guest.poll.yours(${poll.answers()[pollMine]})}
+                                         : #{guest.poll.total(${pollResults != null ? pollResults.total() : poll.voteCount()})})">Yours: No</span>
             </summary>
             <div class="s2p-fold-body">
-                <th:block th:if="${pollResults != null}"><ul th:replace="~{fragments/guest-poll :: pollRows(${pollResults}, ${pollMine})}"></ul></th:block>
+                <th:block th:if="${pollResults != null}"><ul th:replace="~{fragments/guest-poll :: pollRows(${pollResults}, ${pollMine}, ${revealed ? poll.correct() : null})}"></ul></th:block>
+                <p th:if="${revealed and pollResults != null and pollResults.total() > 0}" class="small mt-2 mb-0 s2p-poll-got-it" id="pollGotIt"
+                   th:text="#{guest.poll.quiz.got_it(${pollResults.correctRow().percent()})}">62% got it right</p>
                 <!--/* the DJ keeps the results for later (V75): the guest's own answer, how many voted, and a way to look again — the page
                      asks the server only when someone looks, so the moment the DJ shows them is on the TV, and here on "↻" */-->
                 <th:block th:if="${pollResults == null}">
                     <p th:if="${answered}" class="mb-1 s2p-poll-mine" id="pollMineHidden"><span class="s2p-poll-answer"
                             th:text="${poll.answers()[pollMine]}">Kuba</span> <span class="s2p-poll-mine-mark" th:text="#{guest.poll.mine}">✓ Yours</span></p>
-                    <p class="mb-0 text-secondary" id="pollHidden" th:text="#{guest.poll.hidden}">The DJ will show the results.</p>
+                    <p class="mb-0 text-secondary" id="pollHidden" th:text="${poll.quiz()} ? #{guest.poll.quiz.hidden} : #{guest.poll.hidden}">The DJ will show the results.</p>
                 </th:block>
                 <p class="small text-secondary mt-2 mb-0" id="pollTotal">
                     <span th:text="#{guest.poll.total(${pollResults != null ? pollResults.total() : poll.voteCount()})}">Votes: 12</span><th:block
                         th:if="${!asked}"> · <span th:text="#{guest.poll.ended}">The DJ ended the question.</span></th:block></p>
                 <button th:if="${pollResults == null}" type="button" class="btn btn-sm btn-outline-light mt-3 s2p-poll-refresh" data-poll-refresh
-                        th:text="#{guest.poll.check}">↻ Check the results</button>
+                        th:text="${poll.quiz()} ? #{guest.poll.quiz.check} : #{guest.poll.check}">↻ Check the results</button>
                 <!--/* answered, still asked: the other answers, to change one's mind */-->
                 <form th:if="${asked and answered}" th:action="@{/p/{code}/poll/{id}(code=${partyCode},id=${poll.id()})}" method="POST"
                       class="m-0 mt-3 d-flex flex-wrap align-items-center gap-2 s2p-poll-form" id="pollChangeForm">
@@ -67,12 +74,15 @@
 </section>
 
 <!--/* The results as rows (the guest's card and the DJ's page): the answer, its share and votes, a bar; the guest's own marked ✓,
-     the leading ones in the accent colour. */-->
-<ul th:fragment="pollRows(results, mine)" class="list-unstyled m-0 d-flex flex-column gap-2 s2p-poll-results">
+     the leading ones in the accent colour; the right answer of a guessing game ("correct", V87 — null where it may not be shown)
+     marked ✅ in green. */-->
+<ul th:fragment="pollRows(results, mine, correct)" class="list-unstyled m-0 d-flex flex-column gap-2 s2p-poll-results">
     <li th:each="row : ${results.rows()}" class="s2p-poll-row"
-        th:classappend="${(row.leads() ? 's2p-poll-lead ' : '') + (mine != null and row.choice() == mine ? 's2p-poll-mine' : '')}">
+        th:classappend="${(row.leads() ? 's2p-poll-lead ' : '') + (mine != null and row.choice() == mine ? 's2p-poll-mine ' : '')
+                          + (correct != null and row.choice() == correct ? 's2p-poll-correct' : '')}">
         <div class="d-flex justify-content-between align-items-baseline gap-2">
             <span class="s2p-poll-answer text-break"><span th:text="${row.answer()}">Yes</span><th:block
+                    th:if="${correct != null and row.choice() == correct}"> <span class="s2p-poll-correct-mark" th:text="#{polls.quiz.correct}">✅ right</span></th:block><th:block
                     th:if="${mine != null and row.choice() == mine}"> <span class="s2p-poll-mine-mark" th:text="#{guest.poll.mine}">✓ your answer</span></th:block></span>
             <span class="s2p-poll-share text-nowrap"><span class="fw-bold" th:text="${row.percent()} + '%'">58%</span> <span
                     class="text-secondary" th:text="'(' + ${row.votes()} + ')'">(7)</span></span>

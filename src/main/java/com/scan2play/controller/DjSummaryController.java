@@ -51,6 +51,7 @@ import static com.scan2play.controller.ViewAttributes.LIBRARY_GAPS;
 import static com.scan2play.controller.ViewAttributes.PARTY_CODE;
 import static com.scan2play.controller.ViewAttributes.REFUSALS;
 import static com.scan2play.controller.ViewAttributes.EVENING_SET;
+import static com.scan2play.controller.ViewAttributes.EVENING_BINGO;
 import static com.scan2play.controller.ViewAttributes.SHARED;
 import static com.scan2play.controller.ViewAttributes.SHARE_LINK;
 import static com.scan2play.controller.ViewAttributes.SHARE_UNTIL;
@@ -135,6 +136,8 @@ public class DjSummaryController {
         model.addAttribute(SUMMARY, shown == null ? null : EveningSummaryService.summarize(shown, requests));
         // "Cały set" (V83): every song the DJ's program saw that evening, the requests among them marked
         model.addAttribute(EVENING_SET, shown == null ? List.of() : service.set(settings.getPartyCode(), shown, requests));
+        // "Bingo muzyczne" (V88): the evening's games — when, the cards, the winners
+        model.addAttribute(EVENING_BINGO, shown == null ? List.of() : service.bingo(settings.getPartyCode(), shown));
         return requests;
     }
 

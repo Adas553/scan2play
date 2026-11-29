@@ -2,7 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
 <body>
 <!--/*
-    A question's form: its words, two to four answers (none typed is "Tak" / "Nie") and when the guests see the results. Filled from a
+    A question's form: its words, two to four answers (none typed is "Tak" / "Nie"), the right one if it is a guessing game (V87) and
+    when the guests see the results. Filled from a
     question ("filled"); "editId" set: it saves the changes of that one (saved for later), else it makes a new one — "Zadaj teraz" or
     "Zapisz na później". "prefix" makes its fields' ids its own (one form a card); "folded": inside a card's "Edytuj" / "Popraw jako
     nowe", with "Anuluj" (polls.js folds it back, the words as they were).
@@ -24,9 +25,19 @@
         </div>
     </div>
     <p class="small text-secondary mt-2 mb-0" th:id="${prefix + 'AnswersHelp'}" th:text="#{polls.new.answers.help}">Leave them empty for Yes / No.</p>
+    <!--/* "Zgadnij piosenkę" (V87): the field of the right answer, or none — the guests and the TV see it, and how the room did, when
+         the question ends; until then no numbers at all (the leading bar would give it away), so the results' choice below is off */-->
+    <label th:for="${prefix + 'Correct'}" class="form-label small text-secondary mt-3 mb-1" th:text="#{polls.new.correct}">The right answer (a guessing game)</label>
+    <select th:id="${prefix + 'Correct'}" name="correct" class="form-select bg-black text-light border-secondary s2p-poll-correct-select"
+            th:attr="aria-describedby=${prefix + 'CorrectHelp'}" th:with="marked=${filled != null ? filled.correct() : null}">
+        <option value="" th:selected="${marked == null}" th:text="#{polls.new.correct.none}">None — an ordinary question</option>
+        <option th:each="i : ${#numbers.sequence(1, pollMaxAnswers)}" th:value="${i - 1}" th:selected="${marked != null and marked == i - 1}" th:attr="data-label=#{polls.new.answer(${i})}"
+                th:text="${filled != null and i <= filled.answers().size()} ? #{polls.new.correct.answer_named(${i}, ${filled.answers()[i - 1]})} : #{polls.new.answer(${i})}">Answer 1</option>
+    </select>
+    <p class="small text-secondary mt-2 mb-0" th:id="${prefix + 'CorrectHelp'}" th:text="#{polls.new.correct.help}">E.g. play an intro…</p>
     <!--/* the guests' results (V75): after their vote, or kept for later — a game told at the end, shown when the DJ says so */-->
     <label th:for="${prefix + 'HideResults'}" class="form-label small text-secondary mt-3 mb-1" th:text="#{polls.new.results}">Results for the guests</label>
-    <select th:id="${prefix + 'HideResults'}" name="hideResults" class="form-select bg-black text-light border-secondary"
+    <select th:id="${prefix + 'HideResults'}" name="hideResults" class="form-select bg-black text-light border-secondary s2p-poll-results-select"
             th:with="hidden=${filled != null and filled.resultsHidden()}">
         <option value="false" th:selected="${!hidden}" th:text="#{polls.new.results.after_vote}">Right after their vote</option>
         <option value="true" th:selected="${hidden}" th:text="#{polls.new.results.later}">Only when I show them (a game)</option>

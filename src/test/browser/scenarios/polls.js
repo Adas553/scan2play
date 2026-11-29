@@ -314,4 +314,59 @@
             t.check('nothing sideways', fits());
         }
     });
+
+    // "Zgadnij piosenkę" (V87). The DJ's form: the right answer's choice names the answers as they are typed, and with one picked the
+    // results' choice is off (a guessing game shows its numbers when it ends). The guest's phone and the TV once it ended.
+    S2P.scenario({
+        name: 'polls-quiz-form',
+        title: 'the DJ\'s form: the right answer\'s choice names the typed answers; picked, the results\' choice is off; none, on again',
+        page: 'polls',
+        viewport: '390,844',
+        run: async function (t) {
+            const form = document.getElementById('pollNewForm');
+            const correct = document.getElementById('pollCorrect');
+            const results = document.getElementById('pollHideResults');
+            const second = document.getElementById('pollAnswer2');
+            second.value = 'Wehikuł czasu';
+            second.dispatchEvent(new Event('input', { bubbles: true }));
+            t.step('the second answer named as typed, the empty first not', [correct.options[1].textContent, correct.options[2].textContent],
+                ['Odpowiedź 1', 'Odpowiedź 2: Wehikuł czasu']);
+            t.check('the results\' choice on while none is picked', !results.disabled);
+            correct.value = '1';
+            correct.dispatchEvent(new Event('change', { bubbles: true }));
+            t.check('a right answer picked: the results\' choice off', results.disabled);
+            correct.value = '';
+            correct.dispatchEvent(new Event('change', { bubbles: true }));
+            t.check('none again: on again', !results.disabled);
+            correct.value = '1';
+            correct.dispatchEvent(new Event('change', { bubbles: true }));
+            form.reset();
+            await t.sleep(50);
+            t.step('"reset": the choice and the names as the page drew them', [correct.value, results.disabled, correct.options[2].textContent],
+                ['', false, 'Odpowiedź 2']);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({ name: 'guest-poll-quiz-phone-320', title: 'a guessing game asked, on a small phone (320 × 640): above the field, tappable, nothing sideways',
+        page: 'guest-poll-quiz', viewport: '320,640', run: phone });
+
+    S2P.scenario({
+        name: 'tv-poll-quiz',
+        title: 'the TV (1280 × 720) once a guessing game ended: the right answer stands out in green, the share that got it on the screen',
+        page: 'tv-poll-quiz',
+        viewport: '1280,720',
+        run: async function (t) {
+            const rows = Array.from(document.querySelectorAll('.tv-poll-row'));
+            t.step('three answers, one of them the right one, every one on the screen', [rows.length,
+                document.querySelectorAll('.tv-poll-correct').length, rows.filter(function (r) {
+                    return r.getBoundingClientRect().bottom > window.innerHeight;
+                }).length], [3, 1, 0]);
+            const right = document.querySelector('.tv-poll-correct .tv-name');
+            const other = document.querySelector('.tv-poll-row:not(.tv-poll-correct) .tv-name');
+            t.check('the right answer not in the others\' colour', getComputedStyle(right).color !== getComputedStyle(other).color);
+            t.check('"Zgadło …" on the screen', document.getElementById('tvPollGotIt').getBoundingClientRect().bottom <= window.innerHeight);
+            t.check('nothing sideways', fits());
+        }
+    });
 })();
