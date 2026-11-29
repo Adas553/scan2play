@@ -87,6 +87,7 @@ class BingoView {
             case SWAPPED -> null;
             case NOT_RUNNING, NO_CARD -> "guest.bingo.note.ended";
             case WON -> "guest.bingo.note.won";
+            case NONE_LEFT -> "guest.bingo.note.none_left";
             case INVALID -> "guest.bingo.note.invalid";
         };
     }

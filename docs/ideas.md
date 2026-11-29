@@ -443,7 +443,8 @@ piece of work or when a task names an item. A finished item stays here until its
    (Claude's pick); a code shown to the DJ and on the TV; details `docs/context/05-1k-bingo.md`. The guest picking (the owner,
    2026-11-29: "nie lepiej by gość też sam wybierał wykonawców … bo teraz gość nic nie robi tylko patrzy"; of Claude's three — (a)
    swap a field of the drawn card, (b) pick all nine, (c) as it is — "a) wymiana pól, krótsza wersja jak uważasz, może zostać
-   długa"): **"⇄ Wymień" built**, V90 — a field swapped counts from the swap; the card stays 3 × 3. **4** — only if DJs ask (the
+   długa"): **"⇄ Wymień" built**, V90 — a field swapped counts from the swap, 3 swaps a card (the owner: "tak, rób z limitem 3", of
+   Claude's 3 a card rather than once a field); the card stays 3 × 3. **4** — only if DJs ask (the
    MC's domain, not the guests'). **Not:** a photo wall or the
    guests' words on the TV (moderation, the privacy policy), the tables' ranking with points, games of reaction time (the guest's page
    asks only when looked at).

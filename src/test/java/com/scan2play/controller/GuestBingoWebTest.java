@@ -195,7 +195,7 @@ class GuestBingoWebTest {
     @Test
     void aRunningCard_offersASwap_forTheListsOtherArtists_andATapPicksTheField() throws Exception {
         String html = page("/p/" + PARTY);
-        assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę<", "action=\"/p/ABC12/bingo/swap\"", "name=\"position\"",
+        assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę · zostało 3 z 3<", "action=\"/p/ABC12/bingo/swap\"", "name=\"position\"",
                 "<option value=\"0\">Artist 0 ✅</option>", "<option value=\"5\">Artist 5</option>", "<option value=\"24\">Artist 24</option>",
                 "Nowe pole liczy piosenki od teraz", "data-bingo-position=\"0\"", "data-bingo-position=\"8\"");
         String cells = html.substring(html.indexOf("id=\"bingoSwapCell\""), html.indexOf("</select>", html.indexOf("id=\"bingoSwapCell\"")));
@@ -248,6 +248,26 @@ class GuestBingoWebTest {
         mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").param("position", "0").param("cell", "12")
                 .param("_csrf", swapToken(page.getResponse().getContentAsString(StandardCharsets.UTF_8)))).andExpect(status().isForbidden());
         verify(bingoService, never()).swap(any(), anyString(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void aCardWithNoSwapsLeft_saysSo_andOffersNone() throws Exception {
+        BingoService.Card used = card(5, null);
+        when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(new BingoService.Card(game, used.fields(), 5, 1, null,
+                null, false, 0)));
+        assertThat(page("/p/" + PARTY)).contains("id=\"bingoSwapsUsed\"", "Wszystkie wymiany wykorzystane (3 z 3).")
+                .doesNotContain("id=\"bingoSwap\"", "data-bingo-position");
+
+        MvcResult page = mockMvc.perform(get("/p/" + PARTY).header("Accept-Language", "pl-PL")).andExpect(status().isOk()).andReturn();
+        when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(card(5, null)));
+        String token = swapToken(mockMvc.perform(get("/p/" + PARTY).cookie(page.getResponse().getCookie("SESSION")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        when(bingoService.swap(eq(game), anyString(), eq(1), eq(15))).thenReturn(BingoService.Swapped.NONE_LEFT);
+        String refused = mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").cookie(page.getResponse().getCookie("SESSION"))
+                        .header("X-Requested-With", "fetch").header("Accept-Language", "pl-PL").param("position", "1").param("cell", "15")
+                        .param("_csrf", token))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(refused).contains("id=\"bingoNote\"", "Nie zostało już żadnych wymian na tej karcie.");
     }
 
     @Test

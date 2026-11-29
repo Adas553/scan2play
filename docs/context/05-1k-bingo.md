@@ -25,7 +25,9 @@ SHA-256 of the session's id); the card's nine places are not kept — drawn from
 Fisher–Yates), the same at every look — until the guest swaps a field. **"⇄ Wymień"** (V90, `BingoService.swap`, `POST /p/{code}/bingo/swap`):
 while the game runs and the card has not won, a field gets another artist of the list, one the card has not; from then on the nine
 places are kept (`cells` smallint[9]) with, for each field, the moment of its swap (`cells_from`, NULL elements for the fields as drawn).
-A swapped field counts only the songs played from the swap on — swapping in an artist who has just played gives nothing. Under the
+A swapped field counts only the songs played from the swap on — swapping in an artist who has just played gives nothing. At most
+`MAX_SWAPS` = 3 a card (`swaps`; one field twice counts twice): a few make the card the guest's own, more would let it follow the
+queue of requests on the guests' page and win ahead of a guest who only looks. Under the
 card row's lock; a code is written only for the fields the card was found full with (`win` … `AND cells = …`), so a swap a moment
 before gives no win of the old fields. An address's limit apart (`tryAcquireBingoSwap`, 300 / 10 min). Made at the guest's first look while the game runs (`seen_at`), under the game row's lock, at most
 `MAX_CARDS` = 5 000 a game; a new card spends the address's limit (`GuestRequestLimiter.tryAcquireBingoCard`, as the 👍, counted apart:
@@ -40,8 +42,8 @@ code at once: the second draws again; `BingoServiceIT`). "✔ Wydane" (`given_at
 
 **The guest's page** (`BingoView`, `fragments/guest-bingo.html`, `js/guest-bingo.js`; `GuestBingoController` `GET /p/{code}/bingo`): the
 card under the DJ's question, above the request form, folded to one line — "🎱 Bingo muzyczne · Zaznaczone: 5 z 9 · Linie: 1 z 8 ▾" —;
-unfolded the 3 × 3 grid (the ticked fields green ✅, a swapped one "⇄ od 22:10"), "↻ Sprawdź kartę" and, folded, "⇄ Wymień wykonawcę"
-(two lists — "Pole", "Na wykonawcę z listy DJ-a" —, "Wymień"; a tap on a field opens it with that field picked; sent in the background,
+unfolded the 3 × 3 grid (the ticked fields green ✅, a swapped one "⇄ od 22:10"), "↻ Sprawdź kartę" and, folded, "⇄ Wymień wykonawcę ·
+zostało 2 z 3" ("Wszystkie wymiany wykorzystane (3 z 3)." once none are left, and no tap on a field) (two lists — "Pole", "Na wykonawcę z listy DJ-a" —, "Wymień"; a tap on a field opens it with that field picked; sent in the background,
 the card back in place, a note when it was not swapped, `guest.bingo.note.*`). A full card comes open: "🎉 BINGO! Pokaż DJ-owi swój kod:
 7K2". Fetched again when the guest comes back to the page and on "↻" (`?open=true` keeps it unfolded) — no timer, and the card says so
 ("Karta nie odświeża się sama"). The session is made before the page is drawn while a game runs (as a question to answer); the card

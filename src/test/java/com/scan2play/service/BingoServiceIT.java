@@ -261,6 +261,36 @@ class BingoServiceIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aCard_hasThreeSwaps_oneFieldSwappedTwiceSpendsTwo() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "chooser", true).orElseThrow();
+        assertThat(drawn.swapsLeft()).isEqualTo(BingoService.MAX_SWAPS);
+        List<Integer> others = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).boxed().toList();
+        assertThat(bingo.swap(game, "chooser", 0, others.get(0))).isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.swap(game, "chooser", 0, others.get(1))).as("the same field again").isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.card(game, "chooser", false).orElseThrow().swapsLeft()).isEqualTo(1);
+        assertThat(bingo.swap(game, "chooser", 5, others.get(2))).isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.swap(game, "chooser", 6, others.get(3))).as("a fourth").isEqualTo(BingoService.Swapped.NONE_LEFT);
+        BingoService.Card card = bingo.card(game, "chooser", false).orElseThrow();
+        assertThat(card.swapsLeft()).isZero();
+        assertThat(card.holds(others.get(3))).isFalse();
+        assertThat(jdbc.queryForObject("SELECT swaps FROM party_bingo_card WHERE bingo_id = ? AND voter = 'chooser'", Integer.class,
+                game.id())).isEqualTo(BingoService.MAX_SWAPS);
+        // two at once never pass the limit
+        BingoService.Card other = bingo.card(game, "racer", true).orElseThrow();
+        List<Integer> free = IntStream.range(0, ARTISTS.size()).filter(cell -> !other.holds(cell)).boxed().toList();
+        bingo.swap(game, "racer", 0, free.get(0));
+        bingo.swap(game, "racer", 1, free.get(1));
+        try {
+            List<BingoService.Swapped> both = atOnce(2, n -> bingo.swap(game, "racer", 2 + n, free.get(2 + n)));
+            assertThat(both).containsExactlyInAnyOrder(BingoService.Swapped.SWAPPED, BingoService.Swapped.NONE_LEFT);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
     void aCardFullOfItsOldFields_winsNothing_onceAFieldWasSwapped() {
         String party = party();
         BingoService.Game game = started(party);

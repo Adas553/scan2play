@@ -77,6 +77,11 @@ public class BingoService {
     public static final Duration WIN_ON_TV = Duration.ofMinutes(15);
     /** The codes the TV shows at most. */
     public static final int TV_CODES = 6;
+    /**
+     * Swaps a card has ("⇄ Wymień", V90): a few, so the guest makes the card theirs — but cannot keep it following the queue of
+     * requests (the next songs are on the guests' page) and win ahead of a guest who only looks.
+     */
+    public static final int MAX_SWAPS = 3;
     /** The plays read for one game: more than a night's set and its requests. */
     static final int PLAYS_MAX = 1_000;
     static final Duration PLAYS_FRESH = Duration.ofSeconds(10);
@@ -107,8 +112,15 @@ public class BingoService {
     /** What ticked a field: the program's set, a request marked played, the DJ's "✔". */
     public enum Source { SET, REQUEST, DJ }
 
-    /** A guest's card as they see it: its nine fields, how many are ticked, the lines done, and the code once it is full. */
-    public record Card(Game game, List<Field> fields, int ticked, int lines, String code, Instant wonAt, boolean given) {
+    /**
+     * A guest's card as they see it: its nine fields, how many are ticked, the lines done, the code once it is full, and the swaps it
+     * has left ({@link #MAX_SWAPS} at first).
+     */
+    public record Card(Game game, List<Field> fields, int ticked, int lines, String code, Instant wonAt, boolean given, int swapsLeft) {
+
+        public Card(Game game, List<Field> fields, int ticked, int lines, String code, Instant wonAt, boolean given) {
+            this(game, fields, ticked, lines, code, wonAt, given, MAX_SWAPS);
+        }
 
         public boolean won() {
             return code != null;
@@ -162,22 +174,23 @@ public class BingoService {
 
     /**
      * A card's row: when it was made, its code once won, and — once the guest swapped a field — its nine places ({@code cells}) and
-     * since when each counts ({@code from}, null elements for the fields as drawn); both null for a card as drawn.
+     * since when each counts ({@code from}, null elements for the fields as drawn); both null for a card as drawn; how many swaps it had.
      */
-    private record CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt, int[] cells, Instant[] from) {
+    private record CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt, int[] cells, Instant[] from, int swaps) {
 
         CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt) {
-            this(seenAt, code, wonAt, givenAt, null, null);
+            this(seenAt, code, wonAt, givenAt, null, null, 0);
         }
     }
 
-    private static final String CARD_COLUMNS = "seen_at, code, won_at, given_at, cells, cells_from";
+    private static final String CARD_COLUMNS = "seen_at, code, won_at, given_at, cells, cells_from, swaps";
 
     private static final RowMapper<CardRow> CARD_ROW = (row, n) -> {
         Array cells = row.getArray("cells");
         Array from = row.getArray("cells_from");
         return new CardRow(row.getTimestamp("seen_at").toInstant(), row.getString("code"), instant(row.getTimestamp("won_at")),
-                instant(row.getTimestamp("given_at")), cells == null ? null : places(cells), from == null ? null : moments(from));
+                instant(row.getTimestamp("given_at")), cells == null ? null : places(cells), from == null ? null : moments(from),
+                row.getInt("swaps"));
     };
 
     public BingoService(JdbcTemplate jdbc, TransactionTemplate transaction) {
@@ -451,12 +464,13 @@ public class BingoService {
     }
 
     /** What became of "⇄ Wymień". */
-    public enum Swapped { SWAPPED, NO_CARD, NOT_RUNNING, WON, INVALID }
+    public enum Swapped { SWAPPED, NO_CARD, NOT_RUNNING, WON, NONE_LEFT, INVALID }
 
     /**
      * "⇄ Wymień": the field at {@code position} (0 … {@value #CELLS} − 1, the card's order) gets the artist at {@code cell} of the
      * game's list — one the card has not —, and counts only the songs played from now on (an artist who has just played gives
-     * nothing). While the game runs and the card has not won; under the card row's lock, so two swaps at once keep both.
+     * nothing). While the game runs and the card has not won, {@value #MAX_SWAPS} times a card (one field twice counts twice); under the
+     * card row's lock, so two swaps at once keep both and never pass the limit.
      */
     public Swapped swap(Game game, String voter, int position, int cell) {
         if (!game.running()) {
@@ -479,13 +493,16 @@ public class BingoService {
         if (locked.get().code() != null) {
             return Swapped.WON;
         }
+        if (locked.get().swaps() >= MAX_SWAPS) {
+            return Swapped.NONE_LEFT;
+        }
         int[] cells = cellsOf(game, voter, locked.get()).clone();
         if (Arrays.stream(cells).anyMatch(one -> one == cell)) {
             return Swapped.INVALID;
         }
         cells[position] = cell;
         jdbc.update("UPDATE party_bingo_card SET cells = ?::smallint[], cells_from = coalesce(cells_from,"
-                + " array_fill(NULL::timestamptz, ARRAY[" + CELLS + "])) WHERE bingo_id = ? AND voter = ?",
+                + " array_fill(NULL::timestamptz, ARRAY[" + CELLS + "])), swaps = swaps + 1 WHERE bingo_id = ? AND voter = ?",
                 Arrays.stream(cells).boxed().toArray(Integer[]::new), game.id(), voter);
         jdbc.update("UPDATE party_bingo_card SET cells_from[?] = now() WHERE bingo_id = ? AND voter = ?", position + 1, game.id(), voter);
         return Swapped.SWAPPED;
@@ -594,7 +611,7 @@ public class BingoService {
                 lines++;
             }
         }
-        return new Card(game, fields, count, lines, row.code(), row.wonAt(), row.givenAt() != null);
+        return new Card(game, fields, count, lines, row.code(), row.wonAt(), row.givenAt() != null, Math.max(0, MAX_SWAPS - row.swaps()));
     }
 
     /** For tests: a card of a row made at {@code seenAt}, not yet won. */
@@ -604,7 +621,7 @@ public class BingoService {
 
     /** For tests: a card whose fields were swapped in at {@code swappedAt} (null elements: as the card counts). */
     static Card cardOf(Game game, int[] cells, Instant seenAt, Instant[] swappedAt, Map<Integer, Play> plays) {
-        return cardOf(game, cells, new CardRow(seenAt, null, null, null, cells, swappedAt), plays);
+        return cardOf(game, cells, new CardRow(seenAt, null, null, null, cells, swappedAt, 1), plays);
     }
 
     /**

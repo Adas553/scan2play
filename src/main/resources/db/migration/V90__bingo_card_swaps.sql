@@ -4,10 +4,14 @@
 --   cells_from  — for each field, when it was put there by a swap (NULL element: the field counts as the card does — from the start,
 --                 or the card's making when late); a swapped field counts only the songs played from then on, so swapping in an
 --                 artist who has just played gives nothing
--- Both NULL together. Only adds columns; no row is moved.
+--   swaps       — how many swaps the card has had: at most BingoService.MAX_SWAPS (3) a card, so a guest cannot keep the card
+--                 following the queue of requests
+-- cells and cells_from NULL together. Only adds columns; no row is moved.
 ALTER TABLE public.party_bingo_card
     ADD COLUMN cells      smallint[],
     ADD COLUMN cells_from timestamptz[],
+    ADD COLUMN swaps      smallint NOT NULL DEFAULT 0,
+    ADD CONSTRAINT ck_party_bingo_card_swaps CHECK (swaps >= 0),
     ADD CONSTRAINT ck_party_bingo_card_cells CHECK (
         (cells IS NULL) = (cells_from IS NULL)
         AND (cells IS NULL OR (cardinality(cells) = 9 AND cardinality(cells_from) = 9)));
