@@ -206,6 +206,8 @@ public class EveningSummaryService {
     private final EveningSummaryRepository eveningSummaryRepository;
     /** The night's set (V83): "Cały set" beside the requests. */
     private final DeckSetService deckSetService;
+    /** The evening's bingo games (V88): the summary's line. */
+    private final BingoService bingoService;
 
     /** The party's evenings with requests, the latest first. */
     @Transactional(readOnly = true)
@@ -702,6 +704,11 @@ public class EveningSummaryService {
             rows.add(new SetRow(songs.get(i).startedAt(), songs.get(i).name(), requested[i]));
         }
         return rows;
+    }
+
+    /** The games of "Bingo muzyczne" (V88) started that evening, the first first: when, how many cards, how many winners. */
+    public List<BingoService.Played> bingo(String partyCode, LocalDate evening) {
+        return bingoService.playedBetween(partyCode, startOf(evening), startOf(evening.plusDays(1)));
     }
 
     /** How many songs the evening's whole set has (V83; up to {@value DeckSetService#EVENING_MAX}): the morning e-mail's line. */

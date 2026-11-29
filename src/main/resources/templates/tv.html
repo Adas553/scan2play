@@ -31,6 +31,15 @@
     </section>
 
     <section id="tvList" class="tv-list" th:fragment="tvList" th:classappend="${poll == null and isActive and nowPlaying != null} ? 'tv-list-now'" th:attr="data-url=@{/p/{code}/tv/list(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}">
+        <!--/* "Bingo muzyczne" (V88): the winners' codes not yet handed their prize — the room sees who goes to the DJ —, else while the
+             game runs one line that the cards are on the phones */-->
+        <p th:if="${bingoGame != null and !#lists.isEmpty(bingoCodes)}" class="tv-bingo tv-bingo-won" id="tvBingoWon">
+            <span aria-hidden="true">🎉</span> <span th:if="${#locale.language == 'pl'}" lang="pl">Bingo! Podejdź do DJ-a:</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">Bingo! Come to the DJ:</span>
+            <span class="tv-bingo-codes"><span th:each="code : ${bingoCodes}" class="tv-bingo-code" th:text="${code}">7K2</span></span></p>
+        <p th:if="${bingoGame != null and bingoGame.running() and #lists.isEmpty(bingoCodes)}" class="tv-bingo" id="tvBingo">
+            <span aria-hidden="true">🎱</span> <span th:if="${#locale.language == 'pl'}" lang="pl">Bingo trwa — Twoja karta jest na telefonie</span>
+            <span lang="en" th:class="${#locale.language == 'pl'} ? 'second'">Bingo is on — your card is on your phone</span></p>
         <!--/* the DJ's question (V74) in place of the list while it is asked, and its results a quarter of an hour after: the
              question and the answers in the DJ's own words, the rest in the screen's languages */-->
         <th:block th:if="${poll != null}">

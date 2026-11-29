@@ -45,6 +45,7 @@ public class TvScreenController {
     private final PartyScheduleService partyScheduleService;
     private final PollView pollView;
     private final NowPlayingService nowPlayingService;
+    private final BingoView bingoView;
 
     @Value("${scan2play.guest-url}")
     private String rawBaseUrl;
@@ -73,6 +74,7 @@ public class TvScreenController {
 
     private void addList(Model model, PartySettingsEntity settings) {
         model.addAttribute(IS_ACTIVE, settings.isActive());
+        bingoView.addForScreen(model, settings);   // the bingo's winners (V88) above the question or the list
         // the DJ's question (V74) in place of the list while it is asked, and its results a while after: the room sees them
         if (pollView.addForScreen(model, settings)) {
             return;   // the screen shows the question alone: the songs and the opening hour are not counted for nothing

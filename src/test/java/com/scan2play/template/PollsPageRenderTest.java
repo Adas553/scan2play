@@ -157,6 +157,8 @@ class PollsPageRenderTest {
                 ">Wolniej czy szybciej?<", ">zakończone<", ">Zadaj ponownie<", "action=\"/dj/polls/1/ask\"",
                 "data-confirm=\"Usunąć to pytanie razem z głosami?\"");
         assertThat(html).containsOnlyOnce("data-poll-live=");
+        // the other game for the guests (V88): its own page
+        assertThat(html).contains("id=\"bingoFromPolls\"", "href=\"/dj/bingo?party=POLL1\"", ">🎱 Bingo muzyczne →<");
         // the guests' results (V75): picked when made; on each question asked or ended, whether they see them and the switch
         assertThat(html).contains("name=\"hideResults\"", ">Od razu po oddaniu głosu<", ">Dopiero gdy je pokażę (np. zabawa)<",
                 ">Wyniki: widoczne dla gości i na TV<", "action=\"/dj/polls/3/results\"", ">🙈 Ukryj wyniki (goście i TV)<",

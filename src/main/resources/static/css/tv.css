@@ -341,6 +341,42 @@ body {
     background: var(--tv-accent);
 }
 
+/* "Bingo muzyczne" (V88): one line above the question or the list — the winners' codes large, for the room to see who goes */
+.tv-bingo {
+    margin: 0 0 1.6vh;
+    color: var(--tv-muted);
+    font-size: 2.6vh;
+    line-height: 1.25;
+}
+
+.tv-bingo .second {
+    display: inline;
+    margin-left: 0.6vw;
+    font-size: 1em;
+}
+
+.tv-bingo-won {
+    color: var(--tv-green);
+    font-size: 3.4vh;
+    font-weight: 700;
+}
+
+.tv-bingo-codes {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 1vw;
+    margin-left: 1vw;
+}
+
+.tv-bingo-code {
+    padding: 0.2vh 1vw;
+    border: 2px solid var(--tv-green);
+    border-radius: 1vh;
+    color: var(--tv-white);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.15em;
+}
+
 /* a guessing game that ended (V87): the right answer in green, whatever the room picked — and how many got it */
 .tv-poll-correct .tv-name,
 .tv-poll-correct .tv-poll-share {

@@ -49,5 +49,10 @@ public enum PlanFeature {
      * /pro names it), no code is made, and a paired program's songs are refused ({@code 403 {"error": "plan"}}); the computers stay
      * paired, and "Odłącz" needs no plan.
      */
-    DECK
+    DECK,
+    /**
+     * "Bingo muzyczne" (V88): the guests' cards of the DJ's artists, ticked by what plays. Without Pro no game is started and the
+     * guests' page and the TV show none; the games are kept, and ending or deleting one needs no plan.
+     */
+    BINGO
 }

@@ -27,6 +27,9 @@
         <h1 class="h3 text-white mb-2"><span th:text="#{polls.title}">Question for the guests</span><th:block
                 th:if="${plan.pro('POLLS')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
         <p class="s2p-card-help mb-0" th:text="#{polls.help}">Ask the room a question of your own…</p>
+        <!--/* the other game for the guests (V88): its own page, the same permission */-->
+        <a th:if="${plan.allows('BINGO') or plan.pro('BINGO')}" th:href="@{/dj/bingo(party=${partyCode})}" id="bingoFromPolls"
+           class="btn btn-sm btn-outline-light mt-2" th:text="#{polls.to_bingo}">🎱 Music bingo →</a>
     </div>
 
     <!--/* what the last form did: at the bottom of the screen, over the page; a success goes by itself, a refusal stays until read */-->

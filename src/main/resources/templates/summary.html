@@ -318,6 +318,12 @@
         </details>
     </section>
 
+    <!--/* "Bingo muzyczne" (V88): the evening's games, a line each — when, the cards, the winners */-->
+    <section th:unless="${eveningBingo == null or #lists.isEmpty(eveningBingo)}" id="eveningBingo">
+        <p th:each="game : ${eveningBingo}" class="legend mb-1"
+           th:text="#{summary.bingo(${times.clock(game.startedAt())}, ${game.cards()}, ${game.wins()})}">🎱 Bingo at 21:05: cards 214, winners 3</p>
+    </section>
+
     <p th:if="${summary.truncated}" class="note" th:text="#{summary.truncated(${summary.requests})}">Only the first 2000.</p>
 
     <!--/* "Ostatnie wieczory": this evening beside its neighbours (up to 8), counted in the evenings' query — a club's Fridays side by

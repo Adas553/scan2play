@@ -436,7 +436,10 @@ piece of work or when a task names an item. A finished item stays here until its
    piosenek", 3 "Bingo muzyczne", 4 "Wyzwanie na parkiet"). **1 built** on `claude/zealous-knuth-onh7p4`, V87: a question of "Pytanie do
    gości" (15) with one right answer — hidden from the guests and the TV, with the numbers, until it ends; then ✅, "Trafione!" / "Nie
    tym razem" on the guest's phone and "Zgadło 62% sali" (no points, no names, as 15 rejected); details `docs/context/05-1j-polls.md`.
-   **2** — two requests of the queue against each other, the winner to the top — not started. **3** — the analysis next (cards of
-   artists, ticked by the night's set, V83). **4** — only if DJs ask (the MC's domain, not the guests'). **Not:** a photo wall or the
+   **2** — two requests of the queue against each other, the winner to the top — not started. **3 built** (the analysis
+   https://claude.ai/artifact/PzPHeW2asRMd5shLEgDo3w; the owner, 2026-11-29: "Wariant B, Trzy etapy, PRO, Nagroda jak uważasz, karta
+   jak uważasz"; V88): the DJ's list of 12–60 artists, a 3 × 3 card a guest, ticked by the set, a played request or the DJ's "✔"; only
+   the full card wins (Claude's pick: a line comes after 4–6 songs, too soon); the card folded under the question above the field
+   (Claude's pick); a code shown to the DJ and on the TV; details `docs/context/05-1k-bingo.md`. **4** — only if DJs ask (the MC's domain, not the guests'). **Not:** a photo wall or the
    guests' words on the TV (moderation, the privacy policy), the tables' ranking with points, games of reaction time (the guest's page
    asks only when looked at).

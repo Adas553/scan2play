@@ -18,6 +18,7 @@
     <!--/* The DJ's question to the room (V74, GuestPollController): above the form while it is asked — the DJ said "zeskanujcie kod"
          for it —, its results a while after; an empty place otherwise, filled when the guest comes back to the page. */-->
     <section th:replace="~{fragments/guest-poll :: guestPoll}"></section>
+    <section th:replace="~{fragments/guest-bingo :: guestBingo}"></section>
 
     <!--/* The party page in the order a guest uses it (the design review, 2026-10-09: the field came only after the profiles and the
          tip): who plays, the vibe in one quiet line, the field and "Wyślij prośbę", the list — and the DJ's profiles and tip under it. */-->
@@ -114,6 +115,7 @@
 <script src="/js/guest-party.js" th:src="@{/js/guest-party.js}"></script>
 
 <script th:if="${pollOn == true}" src="/js/guest-poll.js" th:src="@{/js/guest-poll.js}"></script>
+<script th:if="${bingoOn == true}" src="/js/guest-bingo.js" th:src="@{/js/guest-bingo.js}"></script>
 
 <script src="/js/song-autocomplete.js" th:src="@{/js/song-autocomplete.js}"></script>
 

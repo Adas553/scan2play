@@ -62,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * browser tests.
  */
 @WebMvcTest({GuestController.class, GuestPollController.class, TvScreenController.class})
-@Import({PollView.class, SecurityConfig.class, com.scan2play.service.PlansOffConfig.class,
+@Import({PollView.class, BingoView.class, SecurityConfig.class, com.scan2play.service.PlansOffConfig.class,
         com.scan2play.service.PartySchedulesConfig.class, com.scan2play.service.GuestRequestService.class, GuestPollWebTest.Sessions.class,
         com.scan2play.service.NowPlayingService.class})
 class GuestPollWebTest {
@@ -88,6 +88,8 @@ class GuestPollWebTest {
     private com.scan2play.service.DeckSetService deckSetService;
     @MockitoBean
     private PollService pollService;
+    @MockitoBean
+    private com.scan2play.service.BingoService bingoService;
     @MockitoBean
     private com.scan2play.service.LibraryHintService libraryHintService;
     @MockitoBean
