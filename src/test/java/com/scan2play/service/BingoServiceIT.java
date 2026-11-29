@@ -216,40 +216,46 @@ class BingoServiceIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void aSwappedField_isKept_andCountsFromTheSwap_andASwapIsRefused_whenItCannotBe() {
+    void aSwappedField_isKept_andCountsFromSwapGraceAfterTheSwap_andASwapIsRefused_whenItCannotBe() {
         String party = party();
-        BingoService.Game game = started(party);
-        BingoService.Card drawn = bingo.card(game, "swapper", true).orElseThrow();
+        BingoService.Game drawnGame = started(party);
+        BingoService.Card drawn = bingo.card(drawnGame, "swapper", true).orElseThrow();
         int out = drawn.fields().get(4).cell();
         int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
-        Instant before = Instant.now().plusSeconds(1);
-        played(party, ARTISTS.get(in), "Before", before);   // played before the swap: not the swapped field's
-        bingo.forgetCaches();
-        assertThat(bingo.card(game, "swapper", false).orElseThrow().holds(in)).isFalse();
+        assertThat(bingo.swap(drawnGame, "swapper", 4, in)).isEqualTo(BingoService.Swapped.SWAPPED);
+        // an hour of the game behind: started and the card made an hour ago, the swap ten minutes ago
+        BingoService.Game game = movedBack(party, drawnGame, "swapper", 4, Duration.ofMinutes(10));
 
-        jdbc.update("UPDATE deck_play SET started_at = now() - interval '1 minute' WHERE party_code = ?", party);
-        assertThat(bingo.swap(game, "swapper", 4, in)).isEqualTo(BingoService.Swapped.SWAPPED);
-        bingo.forgetCaches();
         BingoService.Card swapped = bingo.card(game, "swapper", false).orElseThrow();
         assertThat(swapped.fields().get(4).cell()).isEqualTo(in);
         assertThat(swapped.fields().get(4).swappedAt()).isNotNull();
-        assertThat(swapped.fields().get(4).ticked()).as("its artist played before the swap").isFalse();
         assertThat(swapped.holds(out)).isFalse();
+        assertThat(swapped.swapsLeft()).isEqualTo(BingoService.MAX_SWAPS - 1);
         assertThat(swapped.fields()).extracting(BingoService.Field::cell).as("the other eight stay where they were")
                 .containsExactlyElementsOf(IntStream.range(0, BingoService.CELLS)
                         .mapToObj(i -> i == 4 ? in : drawn.fields().get(i).cell()).toList());
-        played(party, ARTISTS.get(in), "After", Instant.now().plusSeconds(1));
+
+        played(party, ARTISTS.get(in), "Before", Instant.now().minus(Duration.ofMinutes(12)));
         bingo.forgetCaches();
-        assertThat(bingo.card(game, "swapper", false).orElseThrow().fields().get(4).ticked()).as("played after it").isTrue();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().fields().get(4).ticked()).as("played before the swap").isFalse();
+        played(party, ARTISTS.get(in), "At the swap", Instant.now().minus(Duration.ofMinutes(7)));
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().fields().get(4).ticked()).as("within SWAP_GRACE of it").isFalse();
+        played(party, ARTISTS.get(in), "After", Instant.now());
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().fields().get(4).ticked()).as("past SWAP_GRACE").isTrue();
 
         assertThat(bingo.swap(game, "swapper", 0, in)).as("on the card already").isEqualTo(BingoService.Swapped.INVALID);
         assertThat(bingo.swap(game, "swapper", 9, out)).as("no such field").isEqualTo(BingoService.Swapped.INVALID);
         assertThat(bingo.swap(game, "swapper", 0, ARTISTS.size())).as("no such artist").isEqualTo(BingoService.Swapped.INVALID);
+        assertThat(bingo.swap(game, "swapper", 4, out)).as("a ticked field").isEqualTo(BingoService.Swapped.TICKED);
         assertThat(bingo.swap(game, "nobody", 0, out)).isEqualTo(BingoService.Swapped.NO_CARD);
         assertThatThrownBy(() -> jdbc.update("UPDATE party_bingo_card SET cells = '{1,2}' WHERE bingo_id = ? AND voter = 'swapper'",
                 game.id())).as("nine places or none").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE party_bingo_card SET cells = '{1,NULL,2,3,4,5,6,7,8}' WHERE bingo_id = ?"
+                + " AND voter = 'swapper'", game.id())).as("no empty place").isInstanceOf(DataIntegrityViolationException.class);
 
-        // the whole list played after the swap: the card wins, and is swapped no more
+        // the whole list played now: the card wins, and is swapped no more
         ARTISTS.forEach(artist -> played(party, artist, "All", Instant.now().plusSeconds(2)));
         bingo.forgetCaches();
         assertThat(bingo.card(game, "swapper", false).orElseThrow().won()).isTrue();
@@ -258,6 +264,50 @@ class BingoServiceIT extends PostgresIntegrationTest {
         bingo.end(party, game.id());
         bingo.forgetCaches();
         assertThat(bingo.swap(bingo.game(party, game.id()).orElseThrow(), "swapper", 0, out)).isEqualTo(BingoService.Swapped.NOT_RUNNING);
+    }
+
+    /**
+     * The game and the card moved an hour back (as if made then), the swap of {@code position} {@code swapAgo} back: songs can be
+     * put before and after it — the plays read stop a minute ahead. The game read again.
+     */
+    private BingoService.Game movedBack(String party, BingoService.Game game, String voter, int position, Duration swapAgo) {
+        jdbc.update("UPDATE party_bingo SET started_at = started_at - interval '1 hour' WHERE id = ?", game.id());
+        jdbc.update("UPDATE party_bingo_card SET seen_at = seen_at - interval '1 hour', cells_from[?] = now() - make_interval(secs => ?)"
+                + " WHERE bingo_id = ? AND voter = ?", position + 1, swapAgo.toSeconds(), game.id(), voter);
+        bingo.forgetCaches();
+        return bingo.game(party, game.id()).orElseThrow();
+    }
+
+    @Test
+    void theSongPlayingAtTheSwap_doesNotTickTheSwappedField_whenTheDjMarksItAfter() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "listener", true).orElseThrow();
+        int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
+        played(party, ARTISTS.get(in), "Playing now", Instant.now());   // the song starts; the room hears it
+        assertThat(bingo.swap(game, "listener", 4, in)).isEqualTo(BingoService.Swapped.SWAPPED);   // the guest swaps it in
+        assertThat(bingo.mark(party, game.id(), in, true)).isTrue();   // the DJ's "✔ Zagrane" during the song or after it
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "listener", false).orElseThrow().fields().get(4).ticked()).as("the song of the swap").isFalse();
+
+        // the same mark, the swap six minutes before it: a song played past SWAP_GRACE counts
+        jdbc.update("UPDATE party_bingo_card SET cells_from[5] = now() - interval '6 minutes' WHERE bingo_id = ? AND voter = 'listener'",
+                game.id());
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "listener", false).orElseThrow().fields().get(4).ticked()).isTrue();
+    }
+
+    @Test
+    void aSwap_afterTheGameEnded_isRefused_evenWithTheGameAsThePagesMemoryHadIt() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "late", true).orElseThrow();
+        int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
+        bingo.end(party, game.id());
+        assertThat(game.running()).as("the game as read before the end").isTrue();
+        assertThat(bingo.swap(game, "late", 0, in)).isEqualTo(BingoService.Swapped.NOT_RUNNING);
+        assertThat(jdbc.queryForObject("SELECT swaps FROM party_bingo_card WHERE bingo_id = ? AND voter = 'late'", Integer.class,
+                game.id())).isZero();
     }
 
     @Test
@@ -291,17 +341,41 @@ class BingoServiceIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void aCardFullOfItsOldFields_winsNothing_onceAFieldWasSwapped() {
+    void aTickedField_isNotSwapped_andACardFullBeforeTheGuestLooked_winsInsteadOfLosingAField() {
         String party = party();
         BingoService.Game game = started(party);
-        BingoService.Card drawn = bingo.card(game, "late-swap", true).orElseThrow();
+        BingoService.Card drawn = bingo.card(game, "unlucky", true).orElseThrow();
+        // the guest's screen still says 0 of 9; meanwhile every field played
         drawn.fields().forEach(field -> played(party, ARTISTS.get(field.cell()), "Hit", Instant.now().plusSeconds(1)));
         int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
-        assertThat(bingo.swap(game, "late-swap", 0, in)).isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.swap(game, "unlucky", 0, in)).as("a field that has played, though the screen says not")
+                .isEqualTo(BingoService.Swapped.TICKED);
+        BingoService.Card card = bingo.card(game, "unlucky", false).orElseThrow();
+        assertThat(card.won()).isTrue();
+        assertThat(card.holds(drawn.fields().getFirst().cell())).isTrue();
+        assertThat(card.swapsLeft()).isEqualTo(BingoService.MAX_SWAPS);
+    }
+
+    @Test
+    void theWin_isWrittenOnlyForTheCardAsItWasFoundFull_notAfterAFieldSwappedAwayAndBack() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "aba", true).orElseThrow();
+        int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
+        assertThat(bingo.swap(game, "aba", 0, in)).isEqualTo(BingoService.Swapped.SWAPPED);
+        jdbc.update("UPDATE party_bingo_card SET cells_from[1] = now() - interval '10 minutes' WHERE bingo_id = ? AND voter = 'aba'",
+                game.id());
         bingo.forgetCaches();
-        BingoService.Card card = bingo.card(game, "late-swap", false).orElseThrow();
-        assertThat(card.ticked()).isEqualTo(BingoService.CELLS - 1);
-        assertThat(card.won()).isFalse();
+        BingoService.Card kept = bingo.card(game, "aba", false).orElseThrow();   // this row stays in the memory
+        // meanwhile (another request, its row put in the memory after the swap's forgetting): the field swapped away and back —
+        // the same nine places, the field counting from now
+        jdbc.update("UPDATE party_bingo_card SET cells_from[1] = now(), swaps = swaps + 2 WHERE bingo_id = ? AND voter = 'aba'", game.id());
+        kept.fields().forEach(field -> played(party, ARTISTS.get(field.cell()), "Hit", Instant.now().plusSeconds(1)));
+        int elsewhere = IntStream.range(0, ARTISTS.size()).filter(cell -> !kept.holds(cell)).findFirst().orElseThrow();
+        bingo.mark(party, game.id(), elsewhere, true);   // the plays read again, the card's row still the one kept
+        BingoService.Card card = bingo.card(game, "aba", false).orElseThrow();
+        assertThat(card.won()).as("full only by the row kept, not by the card as it is").isFalse();
+        assertThat(card.fields().getFirst().ticked()).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM party_bingo_card WHERE bingo_id = ? AND code IS NOT NULL", Integer.class,
                 game.id())).isZero();
     }

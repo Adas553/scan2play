@@ -90,8 +90,14 @@ class BingoServiceTest {
         assertThat(card.fields().get(1).swappedAt()).isNull();
         assertThat(card.holds(9)).isTrue();
         assertThat(card.holds(0)).as("swapped out").isFalse();
+        // the song the room hears at the swap, marked "Zagrane" by the DJ a few minutes later: within the margin, nothing
+        Map<Integer, BingoService.Play> marked = Map.of(9, new BingoService.Play(START.plus(Duration.ofMinutes(24)), BingoService.Source.REQUEST));
+        assertThat(BingoService.cardOf(game, cells, START, swapped, marked).fields().getFirst().ticked()).as("within SWAP_GRACE").isFalse();
         Map<Integer, BingoService.Play> after = Map.of(9, new BingoService.Play(START.plus(Duration.ofMinutes(25)), BingoService.Source.SET));
-        assertThat(BingoService.cardOf(game, cells, START, swapped, after).fields().getFirst().ticked()).isTrue();
+        BingoService.Card ticked = BingoService.cardOf(game, cells, START, swapped, after);
+        assertThat(ticked.fields().getFirst().ticked()).as("from SWAP_GRACE after the swap").isTrue();
+        assertThat(ticked.fields().getFirst().countsFrom()).isEqualTo(swapped[0].plus(BingoService.SWAP_GRACE));
+        assertThat(ticked.fields().get(1).countsFrom()).isNull();
     }
 
     @Test

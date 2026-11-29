@@ -23,9 +23,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-11-29 — merged (#323 / #324, `main` = `5c706e0`, not deployed yet — the weekend's window):** "Zgadnij piosenkę" (V87) and
   "Bingo muzyczne" (V88, Pro) with the fixes of the review (`docs/history/review-2026-11-29-guest-games.md`; V89 an index). Waits: the
   deploy (Flyway at v89), a look on a phone and a TV; the owner's P6 (the codes on the TV) and P14 ("Nowości", the landing pages).
-- **2026-11-29 — `claude/nice-pasteur-wdsivb` (from `main`, V90), no PR yet:** "⇄ Wymień" — a guest swaps a field of the bingo card
-  for another artist of the DJ's list, counting from the swap (the owner's pick (a) of "the guest picks the artists"; the card stays
-  3 × 3, the full card wins). Waits for the owner: a look, the PR.
+- **2026-11-29 — `claude/nice-pasteur-wdsivb` (from `main`, V90), PRs #325 (`main`) / #326 (`dev`):** "⇄ Wymień" — a guest swaps a
+  field not ticked for another artist of the DJ's list, counting from 5 min after the swap, 3 a card (`05-1k-bingo.md`). Review
+  `docs/history/review-2026-11-29-bingo-swaps.md`; its fixes (P1–P10, V90's CHECK) on `claude/magical-volta-gsbnp7` (the PR's branch
+  merged in): to bring onto the PR's branch before the merge — then Flyway at v90. Waits for the owner: a look on a phone.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

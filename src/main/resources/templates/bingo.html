@@ -24,7 +24,7 @@
     <div>
         <h1 class="h3 text-white mb-2"><span th:text="#{bingo.title}">Music bingo</span><th:block
                 th:if="${plan.pro('BINGO')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
-        <p class="s2p-card-help mb-0" th:text="#{bingo.help}">Each guest gets a card of nine of your artists…</p>
+        <p class="s2p-card-help mb-0" th:with="bingo=${T(com.scan2play.service.BingoService)}" th:text="#{bingo.help(${bingo.MAX_SWAPS}, ${bingo.SWAP_GRACE.toMinutes()})}">Each guest gets a card of nine of your artists…</p>
     </div>
 
     <div th:if="${bingoDone != null}" id="bingoDone" class="s2p-undo-toast s2p-done-toast" role="status"

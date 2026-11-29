@@ -2,7 +2,8 @@
 // when the guest comes back to the page and on "↻ Sprawdź kartę" — no timer: a room of phones asks only when someone looks, and a
 // guest checks the card after a song anyway. The card stays unfolded if the guest opened it, and opens by itself once it won. An answer
 // that is not the card (the session ended, a Wi-Fi login page) leaves the card as it was. "⇄ Wymień" (V90): a tap on a field opens the
-// form with that field picked; the form goes in the background and the card comes back in place (without the script: a page load).
+// form with that field picked (outlined on the card); the form goes in the background, once — its button off until the answer — and
+// the card comes back in place; an expired form reloads the page, a failure says so under the form (without the script: a page load).
 // A file of its own for the CSP.
 (function () {
     const box = document.getElementById('guestBingo');
@@ -38,21 +39,47 @@
         }
     }
 
+    function showFailed(form) {
+        let note = form.querySelector('#bingoSwapFailed');
+        if (!note) {
+            note = document.createElement('p');
+            note.id = 'bingoSwapFailed';
+            note.className = 'small text-warning mb-0';
+            note.setAttribute('role', 'status');
+            form.append(note);
+        }
+        note.textContent = form.dataset.textFailed || '';
+    }
+
+    function pick(position) {
+        box.querySelectorAll('.s2p-bingo-cell-picked').forEach(function (cell) { cell.classList.remove('s2p-bingo-cell-picked'); });
+        const field = box.querySelector('[data-bingo-position="' + position + '"]');
+        if (field) field.classList.add('s2p-bingo-cell-picked');
+    }
+
     async function swap(form) {
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        button.disabled = true;
         try {
             const response = await fetch(form.action, {
                 method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }
             });
-            if (response.ok && !response.redirected && replace(await response.text())) {
+            if (response.redirected) {
+                window.location.reload();   // the form had expired: the page again, a new session and token
+                return;
+            }
+            if (response.ok && replace(await response.text())) {
                 lastRefresh = Date.now();
                 const target = box.querySelector('#bingoNote') || box.querySelector('#bingoFold > summary');
                 if (target) target.focus({ preventScroll: true });
                 return;
             }
         } catch (e) {
-            // offline: the plain form below
+            // offline for a moment: nothing was swapped, the button can be tapped again
         }
-        form.submit();
+        button.disabled = false;
+        showFailed(form);
     }
 
     box.addEventListener('submit', function (e) {
@@ -62,6 +89,16 @@
         swap(form);
     });
 
+    box.addEventListener('change', function (e) {
+        if (e.target.id === 'bingoSwapPosition') pick(e.target.value);
+    });
+
+    box.addEventListener('toggle', function (e) {
+        if (e.target.id !== 'bingoSwap') return;
+        const position = box.querySelector('#bingoSwapPosition');
+        if (e.target.open && position) pick(position.value); else pick(-1);
+    }, true);
+
     box.addEventListener('click', function (e) {
         const field = e.target.closest('[data-bingo-position]');
         if (field) {
@@ -70,6 +107,7 @@
             if (swapBox && position) {
                 swapBox.open = true;
                 position.value = field.dataset.bingoPosition;
+                pick(position.value);
                 const cell = box.querySelector('#bingoSwapCell');
                 if (cell) cell.focus({ preventScroll: true });
                 swapBox.scrollIntoView({ block: 'nearest' });

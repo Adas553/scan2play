@@ -13,7 +13,7 @@
          th:attr="data-url=@{/p/{code}/bingo(code=${partyCode})}">
     <div th:if="${bingoCard != null}" class="card text-white s2p-bingo-card" th:classappend="${bingoCard.won()} ? 's2p-bingo-won'"
          th:with="running=${bingoCard.game().running()},swappable=${bingoCard.game().running() and !bingoCard.won()},
-                  canSwap=${bingoCard.game().running() and !bingoCard.won() and bingoCard.swapsLeft() > 0}">
+                  canSwap=${bingoCard.game().running() and !bingoCard.won() and bingoCard.swapsLeft() > 0 and bingoCard.ticked() < 9}">
         <details class="s2p-fold s2p-bingo-fold" id="bingoFold" th:open="${bingoOpen == true}">
             <summary class="s2p-fold-summary">
                 <h2 class="s2p-fold-name s2p-bingo-name" id="bingoName"><span class="s2p-poll-kicker d-block" th:text="#{guest.bingo.kicker}">🎱 Music bingo</span><span
@@ -28,36 +28,38 @@
                     <p class="small mb-0" th:text="${bingoCard.given()} ? #{guest.bingo.given} : #{guest.bingo.won.help}">The code is on the TV too.</p>
                 </div>
                 <ol class="s2p-bingo-grid list-unstyled m-0" id="bingoGrid">
-                    <!--/* while it runs a tap on a field opens "⇄ Wymień" with that field picked (guest-bingo.js); a field swapped in
-                         says since when it counts */-->
+                    <!--/* while it runs a tap on a field not ticked opens "⇄ Wymień" with that field picked (guest-bingo.js) — a ticked one
+                         is not swapped (BingoService.swap); a field swapped in says from when it counts */-->
                     <li th:each="field, it : ${bingoCard.fields()}" class="s2p-bingo-cell" th:classappend="${field.ticked()} ? 's2p-bingo-ticked'"
-                        th:attr="data-bingo-position=${canSwap} ? ${it.index} : null">
+                        th:attr="data-bingo-position=${canSwap and !field.ticked()} ? ${it.index} : null">
                         <span class="s2p-bingo-cell-mark" aria-hidden="true" th:text="${field.ticked()} ? '✅' : ''"></span>
                         <span class="s2p-bingo-cell-artist" th:text="${field.artist()}">Wilki</span>
                         <span th:if="${field.swappedAt() != null}" class="s2p-bingo-cell-since"
-                              th:text="#{guest.bingo.swapped.since(${T(com.scan2play.util.Times).clock(field.swappedAt())})}">⇄ od 22:10</span>
+                              th:text="#{guest.bingo.swapped.since(${T(com.scan2play.util.Times).clock(field.countsFrom())})}">⇄ liczy od 22:15</span>
                         <span th:if="${field.ticked()}" class="visually-hidden" th:text="#{guest.bingo.cell.ticked}">played</span>
                     </li>
                 </ol>
                 <p class="small text-secondary mt-2 mb-0" id="bingoHelp"
-                   th:text="${running} ? #{guest.bingo.help} : #{guest.bingo.ended.help}">A field is ticked when the DJ plays that artist.</p>
+                   th:text="${running} ? (${canSwap} ? #{guest.bingo.help} + ' ' + #{guest.bingo.help.swap} : #{guest.bingo.help}) : #{guest.bingo.ended.help}">A field is ticked when the DJ plays that artist.</p>
                 <p th:if="${bingoNote != null}" class="small text-warning mt-2 mb-0" id="bingoNote" role="status" tabindex="-1" th:text="#{${bingoNote}}">Not swapped.</p>
                 <div th:if="${swappable}" class="d-flex flex-wrap gap-2 mt-3">
                     <button type="button" class="btn btn-sm btn-outline-light s2p-poll-refresh" data-bingo-refresh
                             th:text="#{guest.bingo.check}">↻ Check the card</button>
                 </div>
-                <!--/* "⇄ Wymień" (V90): a field for another artist of the DJ's list, one the card has not; it counts the songs from now
-                     on; three a card. A plain form (back to the page without the script); guest-bingo.js sends it in the background. */-->
+                <!--/* "⇄ Wymień" (V90): a field not ticked for another artist of the DJ's list, one the card has not; it counts the songs
+                     from BingoService.SWAP_GRACE after the swap; three a card. A plain form (back to the page without the script);
+                     guest-bingo.js sends it in the background. */-->
                 <!--/* at most BingoService.MAX_SWAPS a card: the line says how many are left; none left, the form goes */-->
                 <p th:if="${swappable and !canSwap}" class="small text-secondary mt-3 mb-0" id="bingoSwapsUsed"
                    th:text="#{guest.bingo.swap.none_left(${T(com.scan2play.service.BingoService).MAX_SWAPS})}">All 3 swaps used.</p>
                 <details th:if="${canSwap}" class="s2p-bingo-swap mt-3" id="bingoSwap">
                     <summary class="s2p-bingo-swap-summary"
                              th:text="#{guest.bingo.swap(${bingoCard.swapsLeft()}, ${T(com.scan2play.service.BingoService).MAX_SWAPS})}">⇄ Swap an artist · 3 of 3 left</summary>
-                    <form th:action="@{/p/{code}/bingo/swap(code=${partyCode})}" method="POST" class="m-0 mt-2 d-grid gap-2" id="bingoSwapForm">
+                    <form th:action="@{/p/{code}/bingo/swap(code=${partyCode})}" method="POST" class="m-0 mt-2 d-grid gap-2" id="bingoSwapForm"
+                          th:attr="data-text-failed=#{guest.bingo.swap.failed}">
                         <label for="bingoSwapPosition" class="form-label small text-secondary mb-0" th:text="#{guest.bingo.swap.position}">The field</label>
                         <select id="bingoSwapPosition" name="position" class="form-select bg-black text-light border-secondary">
-                            <option th:each="field, it : ${bingoCard.fields()}" th:value="${it.index}"
+                            <option th:each="field, it : ${bingoCard.fields()}" th:value="${it.index}" th:disabled="${field.ticked()}"
                                     th:text="${field.ticked()} ? ${field.artist() + ' ✅'} : ${field.artist()}">Wilki</option>
                         </select>
                         <label for="bingoSwapCell" class="form-label small text-secondary mb-0" th:text="#{guest.bingo.swap.cell}">For</label>
@@ -66,7 +68,8 @@
                                 <option th:unless="${bingoCard.holds(it.index)}" th:value="${it.index}" th:text="${artist}">Dżem</option>
                             </th:block>
                         </select>
-                        <p class="small text-secondary mb-0" th:text="#{guest.bingo.swap.help}">The new field counts the songs from now on.</p>
+                        <p class="small text-secondary mb-0" th:with="bingo=${T(com.scan2play.service.BingoService)}"
+                           th:text="#{guest.bingo.swap.help(${bingo.SWAP_GRACE.toMinutes()}, ${bingo.MAX_SWAPS})}">The new field counts the songs played 5 minutes after the swap.</p>
                         <button type="submit" class="btn btn-outline-light" th:text="#{guest.bingo.swap.submit}">Swap</button>
                     </form>
                 </details>

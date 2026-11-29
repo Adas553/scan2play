@@ -241,3 +241,29 @@ konkretna godzina („od 22:15”) niż „od teraz”.
 imprezie szybko wyjdzie, że „wymiana na to, co leci” działa, albo gość straci wygraną przez wymianę. P3 jest rzadkie, ale poprawka to
 jedno zapytanie. Żadna z poprawek P1–P4 nie zmienia schematu; jeśli ma wejść CHECK z P10, to w V90 przed merge'em. P5–P9 można zrobić
 w tej samej rundzie (to kilka linii) albo po merge'u. #326 (`dev`) — jak #325.
+
+## Poprawki (2026-11-29, ta sama sesja, na prośbę właściciela)
+
+Na gałęzi `claude/magical-volta-gsbnp7` (gałąź PR-a `claude/nice-pasteur-wdsivb` wmergowana) — do przeniesienia na gałąź PR-a przed
+merge'em.
+
+| punkt | co zrobione |
+|---|---|
+| P1 | `BingoService.SWAP_GRACE` = 5 min: pole wymienione liczy piosenki od 5 min po wymianie (`cardOf`; `Field.countsFrom()`), pole mówi „⇄ liczy od 22:15”, formularz „Nowe pole liczy piosenki zagrane od 5 minut po wymianie — to, co leci teraz albo już leciało, się nie liczy”. `bingo.help` DJ-a: goście mogą wymienić do 3 pól, „Zagrane” i ✔ klikać, gdy piosenka się zaczyna; przewodnik PL / EN to samo. Testy `theSongPlayingAtTheSwap_doesNotTickTheSwappedField_whenTheDjMarksItAfter` (IT; czerwony na kodzie PR-a — w przeglądzie zielony z odwrotnym oczekiwaniem) i `BingoServiceTest` (zagranie w zapasie / po nim). |
+| P2 | `swapLocked` odmawia pola zagranego teraz (`Swapped.TICKED`, notka „To pole już zagrało — nie da się go wymienić. Karta jest teraz aktualna.”) — zagrania czytane świeżo pod blokadą i odłożone do pamięci, więc odpowiedź pokazuje ✅ i kod pełnej karty (bez tego karta z odpowiedzi była z 10-sekundowej pamięci — znalezione przez nowy test). Pełna karta ma wszystkie pola zagrane, więc wymiana jej nie psuje, a odpowiedź zapisuje wygraną. Szablon: pola z ✅ bez `data-bingo-position`, w liście „Pole” `disabled`; formularz znika przy 9 z 9 bez kodu (limit zwycięzców). Testy `aTickedField_isNotSwapped_andACardFullBeforeTheGuestLooked_winsInsteadOfLosingAField` (IT), `GuestBingoWebTest` (TICKED, brak stuknięcia na ✅). |
+| P3 | Jedno `UPDATE` (`cells`, `cells_from` złożone przez `unnest … WITH ORDINALITY`, `swaps`) z komentarzem, dlaczego. Ta postać zapytania sprawdzona wcześniej na PostgreSQL z równoległym `DELETE` gry (czeka, bez zakleszczenia). Odczyt końca gry (P10) i zagrań (P2) to zwykłe `SELECT`-y, bez blokad. |
+| P4 | `win(id, voter, swaps)`: `AND swaps = ?` zamiast `cells IS NULL` / `cells = ?`. Test `theWin_isWrittenOnlyForTheCardAsItWasFoundFull_notAfterAFieldSwappedAwayAndBack` (wiersz w pamięci, pole wymienione tam i z powrotem). |
+| P5 | Zdanie o wymianie osobnym kluczem `guest.bingo.help.swap` („Pole, które jeszcze nie zagrało, możesz wymienić: stuknij je albo rozwiń „⇄ Wymień wykonawcę”.”), tylko gdy wymiana jest możliwa. |
+| P6 | `guest-bingo.js` jak `guest-poll.js`: przycisk wyłączony na czas wysyłki, przekierowanie → `location.reload()`, błąd / brak sieci → notka pod formularzem (`guest.bingo.swap.failed`) i przycisk znowu działa — bez drugiego `POST`. Scenariusze `guest-bingo-swap` (jedno żądanie przy dwóch stuknięciach) i `guest-bingo-swap-failed` — czerwone na starym skrypcie, zielone po poprawce. |
+| P7 | IT „przed wymianą” naprawdę przed nią (gra i karta przesunięte godzinę wstecz, wymiana 10 min, zagrania przed / w zapasie / po). Konstruktory skrótowe `Card` (bez `swapsLeft`) i `Field` (bez `swappedAt`) usunięte; karta „po wymianie” w `GuestBingoWebTest` ma „zostało 2 z 3”. |
+| P8 | Linia „⇄ Wymień wykonawcę” z „▾” / „▴”; wybrane pole obrysowane na karcie (`s2p-bingo-cell-picked`, za stuknięciem i za listą „Pole”); „3 z 3” z twardymi spacjami. Zrzuty `po-320-*`, `po-390-*`. |
+| P9 | Liczby w tekstach z argumentów (`MAX_SWAPS`, `SWAP_GRACE`); polityka PL / EN: „chwila każdej wymiany i ich liczba”; `SESSION_HANDOFF.md`; `05-1k`, `10-2`, `11-12`. |
+| P10 | V90: `array_position(cells, NULL) IS NULL` w CHECK (V90 nigdzie nie wdrożona); `swapLocked` czyta koniec gry z bazy (`Swapped.NOT_RUNNING` także dla gry z pamięci strony sprzed „Zakończ grę”), test `aSwap_afterTheGameEnded_isRefused_evenWithTheGameAsThePagesMemoryHadIt`. Limit adresu bez zmian. |
+
+Mutacje po poprawkach (12, ta sama metoda): bez „liczy od” wymiany, bez zapasu (IT i unit), bez strażnika `swaps` w `win`, bez
+odmowy pola zagranego, bez odczytu końca gry pod blokadą, bez odłożenia świeżych zagrań, `cells_from` 0-based, stuknięcie na ✅, lista
+„Pole” bez `disabled`, pomoc o wymianie przy 0 wymian, limit `>` — **wszystkie zabite**.
+
+Sprawdzenia po poprawkach: `check.py all` — unit 1659 / 0 failed, it **279** / 0 failed (3 nowe testy IT bingo), browser 519
+scenariuszy, czerwony tylko `kiosk-full-fits-820x1180` (jak na czystym `main`); `check.py audit -t guest,bingo` — 21 stron × 3
+szerokości, 0 problemów.

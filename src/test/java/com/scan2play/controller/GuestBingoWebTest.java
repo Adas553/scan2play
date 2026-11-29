@@ -116,10 +116,13 @@ class GuestBingoWebTest {
 
     private BingoService.Card card(int ticked, String code) {
         List<BingoService.Field> fields = java.util.stream.IntStream.range(0, 9)
-                .mapToObj(i -> new BingoService.Field(i, game.artists().get(i), i < ticked)).toList();
+                .mapToObj(i -> new BingoService.Field(i, game.artists().get(i), i < ticked, null)).toList();
         return new BingoService.Card(game, fields, ticked, ticked == 9 ? 8 : ticked >= 3 ? 1 : 0, code, code == null ? null : Instant.now(),
-                false);
+                false, BingoService.MAX_SWAPS);
     }
+
+    /** A no-break space: "3 z 3" kept on one line. */
+    private static final String NBSP = String.valueOf((char) 0xA0);
 
     @BeforeEach
     void setUp() {
@@ -195,9 +198,11 @@ class GuestBingoWebTest {
     @Test
     void aRunningCard_offersASwap_forTheListsOtherArtists_andATapPicksTheField() throws Exception {
         String html = page("/p/" + PARTY);
-        assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę · zostało 3 z 3<", "action=\"/p/ABC12/bingo/swap\"", "name=\"position\"",
-                "<option value=\"0\">Artist 0 ✅</option>", "<option value=\"5\">Artist 5</option>", "<option value=\"24\">Artist 24</option>",
-                "Nowe pole liczy piosenki od teraz", "data-bingo-position=\"0\"", "data-bingo-position=\"8\"");
+        assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę · zostało 3" + NBSP + "z" + NBSP + "3<", "action=\"/p/ABC12/bingo/swap\"",
+                "name=\"position\"", "<option value=\"0\" disabled=\"disabled\">Artist 0 ✅</option>", "<option value=\"5\">Artist 5</option>",
+                "<option value=\"24\">Artist 24</option>", "Nowe pole liczy piosenki zagrane od 5 minut po wymianie", "Wymian na kartę: 3",
+                "Pole, które jeszcze nie zagrało, możesz wymienić", "data-bingo-position=\"5\"", "data-bingo-position=\"8\"")
+                .as("a ticked field is not swapped: no tap on it").doesNotContain("data-bingo-position=\"0\"", "data-bingo-position=\"4\"");
         String cells = html.substring(html.indexOf("id=\"bingoSwapCell\""), html.indexOf("</select>", html.indexOf("id=\"bingoSwapCell\"")));
         assertThat(cells).as("only the artists the card has not").contains("value=\"9\"", "value=\"24\"").doesNotContain("value=\"0\"", "value=\"8\"");
         swapToken(html);
@@ -212,12 +217,12 @@ class GuestBingoWebTest {
         List<BingoService.Field> fields = new java.util.ArrayList<>(card(5, null).fields());
         fields.set(2, new BingoService.Field(12, "Artist 12", false, Instant.parse("2026-11-29T21:10:00Z")));
         when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(new BingoService.Card(game, fields, 2, 0, null,
-                null, false)));
+                null, false, BingoService.MAX_SWAPS - 1)));
         String card = mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").cookie(session).header("X-Requested-With", "fetch")
                         .header("Accept-Language", "pl-PL").param("position", "2").param("cell", "12").param("_csrf", token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(card.strip()).startsWith("<section id=\"guestBingo\"");
-        assertThat(card).containsPattern("id=\"bingoFold\"[^>]*open").contains(">Artist 12<", "⇄ od 22:10").doesNotContain("id=\"bingoNote\"");
+        assertThat(card).containsPattern("id=\"bingoFold\"[^>]*open").contains(">Artist 12<", "⇄ liczy od 22:15", "zostało 2" + NBSP + "z" + NBSP + "3").doesNotContain("id=\"bingoNote\"");
         verify(bingoService).swap(eq(game), org.mockito.ArgumentMatchers.argThat(voter -> voter.matches("[0-9a-f]{32}")), eq(2), eq(12));
         write("guest-bingo-card-swapped.html", card);
 
@@ -226,6 +231,12 @@ class GuestBingoWebTest {
                         .header("Accept-Language", "pl-PL").param("position", "2").param("cell", "3").param("_csrf", token))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(refused).contains("id=\"bingoNote\"", "Tego wykonawcy nie da się wstawić");
+
+        when(bingoService.swap(eq(game), anyString(), eq(1), eq(14))).thenReturn(BingoService.Swapped.TICKED);
+        String ticked = mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").cookie(session).header("X-Requested-With", "fetch")
+                        .header("Accept-Language", "pl-PL").param("position", "1").param("cell", "14").param("_csrf", token))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(ticked).contains("id=\"bingoNote\"", "To pole już zagrało — nie da się go wymienić.");
 
         // without the script: back to the party page
         mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").cookie(session).param("position", "2").param("cell", "12").param("_csrf", token))
@@ -255,8 +266,9 @@ class GuestBingoWebTest {
         BingoService.Card used = card(5, null);
         when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(new BingoService.Card(game, used.fields(), 5, 1, null,
                 null, false, 0)));
-        assertThat(page("/p/" + PARTY)).contains("id=\"bingoSwapsUsed\"", "Wszystkie wymiany wykorzystane (3 z 3).")
-                .doesNotContain("id=\"bingoSwap\"", "data-bingo-position");
+        assertThat(page("/p/" + PARTY)).contains("id=\"bingoSwapsUsed\"", "Wszystkie wymiany wykorzystane (3" + NBSP + "z" + NBSP + "3).")
+                .doesNotContain("id=\"bingoSwap\"", "data-bingo-position")
+                .as("the help says nothing of a swap none can make").doesNotContain("możesz wymienić");
 
         MvcResult page = mockMvc.perform(get("/p/" + PARTY).header("Accept-Language", "pl-PL")).andExpect(status().isOk()).andReturn();
         when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(card(5, null)));
