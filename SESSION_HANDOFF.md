@@ -1,4 +1,4 @@
-# Session Handoff — 2026-11-27
+# Session Handoff — 2026-11-29
 
 The current state only: the branch, what waits for the owner, what comes next. **Kept short: the whole file ≤ 15 KB, "Start here"
 ≤ 4 KB, an item ≤ 4 lines.** After each release move to `docs/history/session-handoff-<date>.md`, word for word: the released
@@ -7,36 +7,30 @@ words behind a decision — keep here only `main` and its deploy, open PRs and b
 The owner's numbered ideas ("item N") are in `docs/ideas.md`; traps seen before in `CLAUDE.md` ("Mind").
 
 **The history** (decisions, the owner's words, what was tried) is in `docs/history/session-handoff-<date>.md`, one file for each
-tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-11-27.md`: the releases #272 … #318 (the password login,
-the polls, the settings' groups, the trends, the event plan, "Zagrane samo" and its watch, the news); before it `-2026-11-17.md`
-(the daily report, the wishes, the QR print, the owner's picks on the pricing).
+tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-11-29.md`: the release of #319 / #320 ("Teraz leci", the night's set,
+V83–V86, the deploy SKIPPED by a red check); before it `-2026-11-27.md` (#272 … #318: the password login, the polls, the settings'
+groups, the trends, the event plan, "Zagrane samo" and its watch, the news).
 Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. Reviews: `docs/history/review-*.md` (the latest
-`review-2026-11-27-now-playing-and-set.md`).
+`review-2026-11-27-now-playing-and-set-2.md`).
 
 ## Start here
 
-- **2026-11-27 — the state.** `main` = `693813f` (#317, the second deck watch review's fixes), `dev` = `8ab6f2e` (#318); every PR up to
-  #318 merged. The deploy of #315: 2026-11-27 14:34 UTC, SUCCESS, Flyway at v82 (#317 needs no migration). The history of #272 … #318:
-  `docs/history/session-handoff-2026-11-27.md`.
-- **2026-11-27 — `claude/optimistic-hopper-20ct09` (from `main` = `693813f`), PRs #319 (`main`) and #320 (`dev`), V83, V84:** "🎶 Teraz: …" on the
-  TV and the kiosk (a switch in the program's card); the night's set kept ("Już leciało o 21:30" before the AI, "Cały set" in the summary, "Co to było?" for the guests;
-  "Zapisuj set wieczoru" on by default, 30 days). Review `docs/history/review-2026-11-27-now-playing-and-set.md`. Waits for the owner:
-  the merge, then Flyway at v83 in the deploy's log; a look on a phone and a TV. The program unchanged (no "Run workflow").
-- **2026-11-28 — `claude/intelligent-faraday-q6k10d` (that branch merged in, V85):** the second review
-  (`docs/history/review-2026-11-27-now-playing-and-set-2.md`) and its fixes: "Już leciało" fast for a busy party (V85, memory), "off"
-  of the set asked first, the starts exact in the hour the clocks go back, 🙋 on the right play, the TV's bar on two lines, the guide,
-  `/pro`, tests of the locks and Pro; the owner's picks: "JUŻ GRAŁO" in amber instead of "NIE", "Wyczyść historię" starts
-  "Już leciało" again (V86). Waits for the owner: which branch goes to #319 / #320; Flyway at v86.
-- **2026-11-29 — `claude/zealous-knuth-onh7p4` (from `main` = `4beb2e1`, V87):** "Zgadnij piosenkę" — a question with a right answer,
-  hidden from the guests and the TV until it ends, then ✅ / "Trafione!" and "Zgadło 62% sali" (`docs/ideas.md` item 22,
-  `05-1j-polls.md`). Then "Bingo muzyczne" (V88, Pro; `05-1k-bingo.md`, the owner's picks of the analysis): the DJ's artists on
-  the guests' cards, ticked by what plays, a full card's code on the TV. Waits for the owner: a look on a phone and a TV, a PR, Flyway at v88.
+- **2026-11-29 — the state.** `main` = `4beb2e1` (#319: "🎶 Teraz: …" on the TV and the kiosk, the night's set kept, V83–V86), `dev` =
+  `815035b` (#320); every PR up to #320 merged. The deploy: 2026-11-28 11:02 UTC, SUCCESS (after a SKIPPED one, below), Flyway at
+  v86, started in 6.0 s, no WARN, 0 × 5xx. The history of #319 / #320 and the reviews: `docs/history/session-handoff-2026-11-29.md`.
+- **Waits for the owner (#319):** a look at a real party — the "Teraz" bar on the TV and the kiosk, "JUŻ GRAŁO" on a guest's phone,
+  "Co to było?", the question when "Zapisuj set wieczoru" goes off, "Cały set" in the next morning's summary.
+- **2026-11-29 — `claude/zealous-knuth-onh7p4` (from `main`, V87, V88), PRs to `main` and `dev`:** "Zgadnij piosenkę" — a question with
+  a right answer, hidden from the guests and the TV until it ends, then ✅ / "Trafione!" and "Zgadło 62% sali" (`05-1j-polls.md`); "Bingo
+  muzyczne" (Pro; `05-1k-bingo.md`, the owner's picks of the analysis): the DJ's artists on the guests' cards, ticked by what plays, a
+  full card's code on the TV (`docs/ideas.md` item 22). Waits for the owner: the merge, Flyway at v88; a look on a phone and a TV.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
   weeks of "Trendy" decide the DJs' card; a look on a phone at "Plan imprezy" (the hosts' page, the panel on the evening).
-- **Waits for the owner (from #269):** after the first commit the deploy window holds back (Fri–Sun 18:00–6:00): does Railway
-  deploy it on the workflow's re-run? UptimeRobot is set up (the owner, 2026-11-17; `docs/monitoring.md`).
+- **Railway waits for GitHub's checks** (`checkSuites`): a red check — even Maven Central's `429` before any test — makes the deploy
+  SKIPPED, and a green re-run does not deploy it; then "Deploy Latest Commit" (Ctrl+K in the service), not `redeploy` (seen
+  2026-11-28). The deploy window (#269, Fri–Sun 18:00–6:00) holds a commit back the same way. UptimeRobot: `docs/monitoring.md`.
 - **Waits for the owner (the wishes, #263):** the three older Polish texts with "DJ" and a masculine verb (`guest.vote.gone`,
   `party.ended.subtitle`, `party.tip.title`, listed in `ImpersonalPolishTextsTest`); item 13 parked (the owner). To try on an
   **iPhone**: "⭐" and "Nowy link" in "Obsługa" come back where they were.
