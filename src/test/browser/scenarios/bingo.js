@@ -57,6 +57,36 @@
     });
 
     S2P.scenario({
+        name: 'guest-bingo-swap',
+        title: '"⇄ Wymień" (V90): a tap on a field opens the form with that field picked; sent in the background, the card comes back in place with the new field',
+        page: 'guest-bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            const swap = document.getElementById('bingoSwap');
+            t.check('folded at first', !swap.open);
+            t.check('its line at least 44 px high', swap.querySelector('summary').getBoundingClientRect().height >= 44);
+            document.querySelector('#bingoGrid [data-bingo-position="3"]').click();
+            t.step('a tap on the fourth field: the form open, that field picked, the artist list focused',
+                [swap.open, document.getElementById('bingoSwapPosition').value, document.activeElement && document.activeElement.id],
+                [true, '3', 'bingoSwapCell']);
+            const cell = document.getElementById('bingoSwapCell');
+            cell.value = '12';
+            document.querySelector('#bingoSwapForm button[type="submit"]').click();
+            await t.waitFor(function () { return document.querySelector('#guestBingo .s2p-bingo-cell-since'); }, 'the swapped field', 5000);
+            const sent = await t.stand.requests('POST /p/ABC12/bingo/swap');
+            t.step('sent once in the background, with the field and the artist', sent.map(function (r) {
+                return [r.q['X-Requested-With'], r.q.position, r.q.cell, !!r.q._csrf];
+            }), [['fetch', '3', '12', true]]);
+            t.step('the card back unfolded in the same live region, the new field saying since when',
+                [document.querySelectorAll('#guestBingo').length, document.getElementById('bingoFold').open,
+                    document.querySelector('#guestBingo .s2p-bingo-cell-since').textContent.trim()], [1, true, '⇄ od 22:10']);
+            t.check('no page load', location.search.indexOf('scenario=guest-bingo-swap') >= 0);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({
         name: 'guest-bingo-won-phone-320',
         title: 'a full card on a small phone (320 × 640): open, its code large and inside the screen',
         page: 'guest-bingo-won',
