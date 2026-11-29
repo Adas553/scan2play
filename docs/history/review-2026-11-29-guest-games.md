@@ -266,3 +266,9 @@ Zrobione na gałęzi `claude/nice-pasteur-wdsivb` (gałąź PR-a wciągnięta me
 | P13 | Przewodnik PL / EN: „Wydaj nagrodę” po spojrzeniu na kartę, ↻, kwadrans po końcu. |
 | P14 | Bez zmian — „Nowości” (e-mail do organizatorów) i strony `/dj-weselny`, `/kluby`, `/puby` to decyzja właściciela. |
 | P15 | `hasCard` odkłada przeczytany wiersz do pamięci (drugie czytanie znika); `give` bez zmian. Historia z javadocu `songsToFullCard` usunięta. |
+
+**Sprawdzenia po poprawkach:** `check.py all` — unit 1653/1653, it 273/273, browser 516/517 (czerwony tylko znany
+`kiosk-full-fits-820x1180`); `audit -t polls,bingo,guest,tv,summary,dashboard` — 71 stron × 3 szerokości, bez przewijania i błędów,
+te same 4 małe cele co na `main`. Mutacje, które przeżyły (M6, M8, M10, M12, M13, M15, M18 jako powrót do „tylko póki trwa”), oraz
+nowe na poprawki — M20 (fragment robi sesję), M21 (zakończona zgadywanka zadana ponownie), M22 (strona DJ-a bez gry zakończonej przed
+chwilą), M23 (pamięć zagrań nie czyszczona przy „Zakończ grę”; zabita dopiero dodatkowym testem) — **wszystkie zabite**.

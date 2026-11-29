@@ -188,6 +188,17 @@ class BingoServiceIT extends PostgresIntegrationTest {
         assertThat(after.ticked()).isZero();
         assertThat(after.won()).isFalse();
 
+        // "Zakończ grę" while the room's fields were in memory: a song after the end is not counted from there either
+        String ending = party();
+        BingoService.Game live = started(ending);
+        assertThat(bingo.card(live, "in-the-room", true)).isPresent();
+        ARTISTS.forEach(artist -> played(ending, artist, "Next", Instant.now().plusSeconds(30)));   // read a minute ahead
+        bingo.forgetCaches();
+        assertThat(bingo.plays(live)).hasSize(ARTISTS.size());   // now in memory
+        assertThat(bingo.end(ending, live.id())).isTrue();
+        BingoService.Card atTheEnd = bingo.card(bingo.game(ending, live.id()).orElseThrow(), "in-the-room", false).orElseThrow();
+        assertThat(atTheEnd.ticked()).as("the songs after the end").isZero();
+
         // a quarter of an hour after the end: no more winners
         String last = party();
         BingoService.Game third = started(last);
