@@ -43,6 +43,19 @@ class BingoServiceTest {
     }
 
     @Test
+    void noCard_ofTheShortestList_hasAnArtistTwice_andEachArtistIsDrawnAsOften() {
+        BingoService.Game game = game(9, BingoService.MIN_ARTISTS);
+        int[] drawn = new int[BingoService.MIN_ARTISTS];
+        for (int i = 0; i < 12_000; i++) {
+            int[] card = BingoService.cellsOf(game, "guest-" + i);
+            assertThat(Arrays.stream(card).distinct().count()).as("card of guest-%d", i).isEqualTo(BingoService.CELLS);
+            Arrays.stream(card).forEach(cell -> drawn[cell]++);
+        }
+        // 12 000 cards × 9 fields over 12 artists: 9 000 each; a draw leaning to some places would be far off
+        assertThat(Arrays.stream(drawn).boxed().toList()).allMatch(count -> count > 8_600 && count < 9_400);
+    }
+
+    @Test
     void aField_isTicked_byAPlaySinceTheStart_andALateCard_countsOnlyFromItsMaking() {
         BingoService.Game game = game(1, 12);
         int[] cells = {0, 1, 2, 3, 4, 5, 6, 7, 8};

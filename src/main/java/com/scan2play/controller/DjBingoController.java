@@ -59,7 +59,9 @@ public class DjBingoController {
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
         List<BingoService.Game> games = bingoService.gamesOf(partyCode);
         model.addAttribute(BINGO_GAMES, games);
-        addRunning(model, games.stream().filter(BingoService.Game::running).findFirst());
+        model.addAttribute(BINGO_WIN_COUNTS, bingoService.winCounts(partyCode));
+        // the game running — or the one ended a moment ago: its winners come up with their codes after the end
+        addRunning(model, games.stream().filter(BingoService::shownNow).findFirst());
         // the list to start from: the last game's (a party is kept from week to week, its DJ plays the same artists)
         model.addAttribute(BINGO_LIST, games.isEmpty() ? "" : String.join("\n", games.getFirst().artists()));
         model.addAttribute(BINGO_LIBRARY, bingoService.libraryArtists(partyCode));
@@ -98,6 +100,8 @@ public class DjBingoController {
         List<String> kept = BingoService.tidyArtists(artists);
         if (kept == null) {
             done(redirectAttributes, "invalid");
+            // as the server counted them: repeats by the queue's keys ("The Beatles" / "Beatles") count once, the page's count does not
+            redirectAttributes.addFlashAttribute(BINGO_DONE_COUNT, BingoService.distinctArtists(artists).size());
             return back(partyCode);
         }
         switch (bingoService.start(partyCode, kept)) {

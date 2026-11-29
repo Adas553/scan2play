@@ -96,6 +96,62 @@
         }
     });
 
+    /** Whether two boxes overlap (more than a pixel each way). */
+    const overlap = function (a, b) {
+        return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    };
+
+    /** Each "✔ Zagrane" / "Cofnij" in its artist's row, none on another — a class shared with the guest's card once put them all in one corner. */
+    const marksInRows = async function (t) {
+        const rows = Array.from(document.querySelectorAll('#bingoArtistsList > li'));
+        const buttons = rows.map(function (row) { return row.querySelector('form button'); }).filter(Boolean);
+        t.check('a "✔ Zagrane" for the artists not played', buttons.length >= 10);
+        t.step('every button inside its row', buttons.filter(function (button) {
+            const b = button.getBoundingClientRect();
+            const r = button.closest('li').getBoundingClientRect();
+            return b.top < r.top - 1 || b.bottom > r.bottom + 1 || b.left < r.left - 1 || b.right > r.right + 1;
+        }).length, 0);
+        let overlapping = 0;
+        buttons.forEach(function (one, i) {
+            buttons.slice(i + 1).forEach(function (other) {
+                if (overlap(one.getBoundingClientRect(), other.getBoundingClientRect())) overlapping++;
+            });
+        });
+        t.step('no button over another', overlapping, 0);
+        const badge = document.querySelector('#bingoRunningCard .badge').getBoundingClientRect();
+        t.check('the badge "trwa" uncovered', buttons.every(function (b) { return !overlap(b.getBoundingClientRect(), badge); }));
+        t.check('nothing sideways', fits());
+    };
+
+    S2P.scenario({ name: 'bingo-marks-in-rows-390', title: 'the DJ\'s running game on a phone (390 × 844): each "✔ Zagrane" in its artist\'s row',
+        page: 'bingo', viewport: '390,844', run: marksInRows });
+    S2P.scenario({ name: 'bingo-marks-in-rows-1280', title: 'the same on a laptop (1280 × 800)', page: 'bingo', viewport: '1280,800',
+        run: marksInRows });
+
+    S2P.scenario({
+        name: 'guest-bingo-field-name-clear',
+        title: 'a field of the guest\'s card: the artist\'s name in the middle, no line under it, clear of the ✅ in the corner',
+        page: 'guest-bingo-won',
+        viewport: '320,640',
+        run: async function (t) {
+            const cells = Array.from(document.querySelectorAll('#bingoGrid .s2p-bingo-cell'));
+            // by its place in the field (the ✅, then the name), not by a class: the check holds whatever the classes are called
+            const names = cells.map(function (c) { return c.children[1]; });
+            t.step('no line under a name (the DJ\'s list rows have one)', names.filter(function (n) {
+                return parseFloat(getComputedStyle(n).borderBottomWidth) > 0;
+            }).length, 0);
+            t.check('the longest name\'s text clear of its ✅', cells.every(function (cell) {
+                const mark = cell.children[0];
+                if (!mark || !mark.textContent.trim()) return true;
+                const range = document.createRange();
+                range.selectNodeContents(cell.children[1]);
+                const m = mark.getBoundingClientRect();
+                return Array.from(range.getClientRects()).every(function (line) { return !overlap(line, m); });
+            }));
+            t.check('nothing sideways', fits());
+        }
+    });
+
     S2P.scenario({
         name: 'bingo-live-refresh',
         title: 'the DJ\'s running game is fetched again and put in place: a new winner shows up, the list\'s field stays',

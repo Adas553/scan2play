@@ -42,7 +42,7 @@ public class GuestBingoController {
         if (open) {
             model.addAttribute(BINGO_OPEN, true);
         }
-        bingoView.addForGuest(model, settings, request);
+        bingoView.addForGuest(model, settings, request, false);   // the page made the session: none for a request without the cookie
         return "fragments/guest-bingo :: guestBingo";
     }
 }

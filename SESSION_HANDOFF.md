@@ -24,6 +24,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   a right answer, hidden from the guests and the TV until it ends, then ✅ / "Trafione!" and "Zgadło 62% sali" (`05-1j-polls.md`); "Bingo
   muzyczne" (Pro; `05-1k-bingo.md`, the owner's picks of the analysis): the DJ's artists on the guests' cards, ticked by what plays, a
   full card's code on the TV (`docs/ideas.md` item 22). Waits for the owner: the merge, Flyway at v88; a look on a phone and a TV.
+- **2026-11-29 — the review and its fixes:** `docs/history/review-2026-11-29-guest-games.md`; the fixes (P1 the DJ's "✔ Zagrane" all in
+  one corner, P2–P5, V89 an index) on `claude/nice-pasteur-wdsivb` (the PR's branch merged in): to bring onto the PR's branch before
+  the merge — then Flyway at v89. Waits for the owner: P6 (the codes on the TV), P14 ("Nowości", the landing pages).
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

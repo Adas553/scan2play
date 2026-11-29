@@ -161,17 +161,44 @@ class GuestBingoWebTest {
         write("guest-bingo.html", html);
     }
 
+    /** The cookie of the session the party page made: guest-bingo.js fetches the card with it. */
+    private Cookie session() throws Exception {
+        MvcResult result = mockMvc.perform(get("/p/" + PARTY).header("Accept-Language", "pl-PL")).andExpect(status().isOk()).andReturn();
+        String value = result.getResponse().getHeaders("Set-Cookie").stream().filter(cookie -> cookie.startsWith("SESSION="))
+                .findFirst().orElseThrow().split(";")[0].substring("SESSION=".length());
+        return new Cookie("SESSION", value);
+    }
+
     @Test
     void theCardAlone_isFetchedAgain_andAFullCard_isOpenWithItsCode() throws Exception {
-        String card = page("/p/" + PARTY + "/bingo?open=true");
+        Cookie session = session();
+        String card = page("/p/" + PARTY + "/bingo?open=true", session);
         assertThat(card.strip()).startsWith("<section id=\"guestBingo\"");
         assertThat(card).containsPattern("id=\"bingoFold\"[^>]*open");
         when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(card(9, "7K2")));
-        String won = page("/p/" + PARTY + "/bingo");
+        String won = page("/p/" + PARTY + "/bingo", session);
         assertThat(won).contains("🎉 BINGO!", "id=\"bingoCode\"", ">7K2<", "Kod jest też na TV", "s2p-bingo-won")
                 .containsPattern("id=\"bingoFold\"[^>]*open").doesNotContain("data-bingo-refresh");
         write("guest-bingo-card-won.html", won);
         write("guest-bingo-won.html", page("/p/" + PARTY));
+    }
+
+    @Test
+    void theCardAlone_withoutTheCookie_makesNeitherASessionNorACard() throws Exception {
+        MvcResult result = mockMvc.perform(get("/p/" + PARTY + "/bingo")).andExpect(status().isOk()).andReturn();
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("id=\"guestBingo\"", "hidden")
+                .doesNotContain("bingoGrid");
+        assertThat(result.getResponse().getHeaders("Set-Cookie")).noneMatch(cookie -> cookie.startsWith("SESSION="));
+        verify(bingoService, never()).card(any(), anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+        verify(guestRequestLimiter, never()).tryAcquireBingoCard(anyString(), anyString());
+    }
+
+    @Test
+    void aGuestWithACard_spendsNoneOfTheAddressesLimit() throws Exception {
+        when(bingoService.hasCard(eq(game), anyString())).thenReturn(true);
+        when(guestRequestLimiter.tryAcquireBingoCard(anyString(), anyString())).thenReturn(Optional.of(30L));
+        assertThat(page("/p/" + PARTY)).contains("id=\"bingoGrid\"");
+        verify(guestRequestLimiter, never()).tryAcquireBingoCard(anyString(), anyString());
     }
 
     @Test
@@ -198,7 +225,7 @@ class GuestBingoWebTest {
         when(bingoService.hasCard(eq(game), anyString())).thenReturn(false);
         when(guestRequestLimiter.tryAcquireBingoCard(anyString(), anyString())).thenReturn(Optional.of(30L));
         when(bingoService.card(eq(game), anyString(), eq(false))).thenReturn(Optional.empty());
-        String html = page("/p/" + PARTY + "/bingo");
+        String html = page("/p/" + PARTY);
         assertThat(html).doesNotContain("bingoGrid");
         verify(bingoService, never()).card(any(), anyString(), eq(true));
     }

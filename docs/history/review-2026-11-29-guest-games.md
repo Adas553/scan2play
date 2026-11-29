@@ -243,3 +243,26 @@ W panelu bez Pro przycisk „🎱 Bingo muzyczne” znika (`dashboard.html:234`)
 **Nie przed P1.** Strona DJ-a jest w trakcie gry nieużywalna. P1 to kilka linii CSS i jeden scenariusz. P2–P5 warto zrobić w tej
 samej rundzie (P4 to jedna migracja, P2 i P5 to szablon i warunek, P3 to warunek i zdanie w tekście). P6 czeka na decyzję
 właściciela. Zgadywanka sama w sobie jest gotowa, ale siedzi w tym samym PR.
+
+## Poprawki (2026-11-29, ta sama sesja, na prośbę właściciela)
+
+Zrobione na gałęzi `claude/nice-pasteur-wdsivb` (gałąź PR-a wciągnięta merge'em, poprawki w osobnym commicie) — do przeniesienia na
+`claude/zealous-knuth-onh7p4` albo do zmergowania zamiast niej.
+
+| punkt | co zrobione |
+|---|---|
+| P1 | Klasy rozdzielone: karta gościa `s2p-bingo-cell-mark` / `s2p-bingo-cell-artist`, lista DJ-a `s2p-bingo-row`, `s2p-bingo-row-name`, `s2p-bingo-mark-btn`; pole karty ma miejsce nad i pod nazwą na ✅. Scenariusze `bingo-marks-in-rows-390` / `-1280` (każdy przycisk w swoim wierszu, żaden na innym, plakietka odkryta) i `guest-bingo-field-name-clear` (bez kreski pod nazwą, tekst poza ✅) — **czerwone na gałęzi PR-a** (13 przycisków poza wierszem, 78 nałożeń; 9 kresek, ✅ na nazwie), zielone po poprawce. Zrzuty `po-bingo-390.png`, `po-bingo-1280.png`, `po-guest-bingo-320-open.png`. |
+| P2 | Strona DJ-a pokazuje grę z `BingoService.shownNow` — trwającą albo zakończoną < 15 min: „Gra zakończona o 18:44”, plakietka „zakończona”, zwycięzcy z „Wydaj nagrodę”, bez „✔ Zagrane” i „Zakończ grę”; formularz nowej gry otwarty. „Wcześniejsze gry” z liczbą zwycięzców (`winCounts`, jedno zapytanie `GROUP BY`). Zrzut `po-bingo-ended-390.png`. |
+| P3 | Karta pełna w chwili końca wygrywa jeszcze przez `SHOWN_AFTER_END` (`card`: `shownNow(game)`); zagrania zakończonej gry liczone do jej końca, a pamięć zagrań czyszczona przy „Zakończ grę” i przy końcu przez nową grę (`forgetPlays`). Teksty: potwierdzenie końca, komunikat, pomoc gościa („Karta nie odświeża się sama — po piosence stuknij „↻ Sprawdź kartę””). Test `aCardFullAtTheEnd_stillWins_aQuarterOfAnHour_butNoSongAfterTheEndCounts`. |
+| P4 | V89 `idx_song_requests_party_played (party_code, played_at) WHERE played_at IS NOT NULL`; `10-2-migrations.md`, `05-1k`. |
+| P5 | Zakończona zgadywanka bez „Zadaj ponownie”; `POST /dj/polls/{id}/ask` starej strony odmawia (`quiz_ended`, „użyj „Popraw jako nowe””). Test `anEndedGuessingGame_isNotAskedAgain`. |
+| P6 | Bez zmiany TV (decyzja właściciela); DJ dostaje pod zwycięzcami „Przed wydaniem spójrz na telefon gościa: kod i dziewięć ✅ na karcie”, gość „pokaż kartę”, przewodnik to samo. |
+| P7 | Przycisk „Wydaj nagrodę” (aria z kodem), stan „✔ wydane 23:45”. „✔ Zagrane” zostaje (jak „Zagrane” w kolejce). |
+| P8 | `GET /p/{code}/bingo` bez ciasteczka: ani sesji, ani karty (`BingoView.addForGuest(…, false)`); strona imprezy bez zmian. Test `theCardAlone_withoutTheCookie_makesNeitherASessionNorACard`. |
+| P9 | Bez zmiany limitu (kompromis z NAT-em sali, opisany w `05-1k`); test `MAX_CARDS`. |
+| P10 | Testy na przeżyte mutacje: `ENDS` w SQL i 15 min pokazywania (`aGameRunningTwelveHours_…`), 15 min kodu na TV, limit adresu powracającego gościa (`aGuestWithACard_spendsNoneOfTheAddressesLimit`), `MAX_CARDS`, `cellsOf` na 12 000 kartach listy 12 wykonawców (bez powtórzeń, równy rozkład). |
+| P11 | Odrzucona lista mówi, ilu różnych wykonawców policzył serwer („Różnych wykonawców: 11 — … Powtórki (np. „The Beatles” i „Beatles”) liczą się raz”; `BingoService.distinctArtists`). |
+| P12 | `/pro` PL / EN: kod na telefonie, TV woła zwycięzcę. |
+| P13 | Przewodnik PL / EN: „Wydaj nagrodę” po spojrzeniu na kartę, ↻, kwadrans po końcu. |
+| P14 | Bez zmian — „Nowości” (e-mail do organizatorów) i strony `/dj-weselny`, `/kluby`, `/puby` to decyzja właściciela. |
+| P15 | `hasCard` odkłada przeczytany wiersz do pamięci (drugie czytanie znika); `give` bez zmian. Historia z javadocu `songsToFullCard` usunięta. |

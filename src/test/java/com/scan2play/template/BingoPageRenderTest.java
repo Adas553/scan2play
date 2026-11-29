@@ -53,7 +53,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The DJ's page of "Bingo muzyczne" (V88, {@code bingo.html}): the real controller with a mocked service and the real message bundles —
- * the game running with each artist's state (🎧 / 🙋 / ✔ and "✔ Zagrane"), the winners with "✔ Wydane", its live fragment; the list for
+ * the game running with each artist's state (🎧 / 🙋 / ✔ and "✔ Zagrane"), the winners with "Wydaj nagrodę" (and those of a game ended a moment ago), its live fragment; the list for
  * a new game (the last one's, the library's artists, the earlier lists); the earlier games; what "Zacznij grę" makes of the list; no
  * game without Pro. Leaves {@code bingo*.html} in {@code target/browser-harness/} for the browser tests.
  */
@@ -98,6 +98,7 @@ class BingoPageRenderTest {
         when(bingo.wins(5L)).thenReturn(List.of(new BingoService.Win("7K2", Instant.parse("2026-11-29T22:41:00Z"), null),
                 new BingoService.Win("4QX", Instant.parse("2026-11-29T22:43:00Z"), Instant.parse("2026-11-29T22:45:00Z"))));
         when(bingo.libraryArtists(PARTY)).thenReturn(List.of("Wilki", "Sanah", "Daft Punk"));
+        when(bingo.winCounts(PARTY)).thenReturn(Map.of(4L, 3));
         when(bingo.start(anyString(), anyList())).thenReturn(BingoService.Started.STARTED);
     }
 
@@ -149,14 +150,16 @@ class BingoPageRenderTest {
         // the artists: what ticked them, "✔ Zagrane" for the rest, "Cofnij" for the DJ's own tick only
         assertThat(html).contains(">Wilki<", ">🎧 21:30<", ">Dżem<", ">✔ 21:40<", ">Cofnij<", ">✔ Zagrane<", "aria-label=\"✔ Zagrane: Artist 2\"");
         assertThat(html).as("\"Cofnij\" only at the DJ's own tick").containsOnlyOnce("name=\"on\" value=\"false\"");
-        // the winners: the code, the time, "✔ Wydane" until handed over
-        assertThat(html).contains("🎉 Zwycięzcy (2)", ">7K2<", ">23:41<", ">✔ Wydane<", "name=\"code\" value=\"7K2\"", ">✔ wydane<")
+        // the winners: the code, the time, "Wydaj nagrodę" until handed over, then when; look at the phone first
+        assertThat(html).contains("🎉 Zwycięzcy (2)", ">7K2<", ">23:41<", ">Wydaj nagrodę<", "aria-label=\"Wydaj nagrodę: 7K2\"",
+                        "name=\"code\" value=\"7K2\"", ">✔ wydane 23:45<", "Przed wydaniem spójrz na telefon gościa")
                 .doesNotContain("name=\"code\" value=\"4QX\"");
         // a new game: folded while one runs, the last list in the field, the library's artists, the earlier lists, asks first
         assertThat(html).contains("id=\"bingoNewForm\"", ">Zacznij nową grę (kończy tę)<", "data-confirm=\"Zacząć nową grę?",
                 "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
                 .doesNotContain("<details class=\"s2p-bingo-new\" open");
-        assertThat(html).contains("id=\"bingoGamesCard\"", "22.11 21:00 · wykonawcy: 2 · karty: 80", "action=\"/dj/bingo/4/delete\"");
+        assertThat(html).contains("id=\"bingoGamesCard\"", "22.11 21:00 · wykonawcy: 2 · karty: 80 · zwycięzcy: 3", "action=\"/dj/bingo/4/delete\"");
+        assertThat(html).as("the running card's badge only").contains("s2p-bingo-running").doesNotContain(">zakończona<");
         DashboardPageRenderTest.assertNothingInline(html);
         write("bingo.html", html);
     }
@@ -164,9 +167,9 @@ class BingoPageRenderTest {
     @Test
     void withoutAGame_theListIsOpen_andTheLiveFragmentIsTheArtistsAndWinners() throws IOException {
         when(bingo.gamesOf(PARTY)).thenReturn(List.of(earlier));
-        String html = render(Plans.off(), Map.of("bingoDone", "invalid"));
+        String html = render(Plans.off(), Map.of("bingoDone", "invalid", "bingoDoneCount", 11));
         assertThat(html).contains("<details class=\"s2p-bingo-new\" open", ">Nowa gra<", "s2p-done-toast-warning",
-                "Wpisz co najmniej 12 różnych wykonawców").doesNotContain("bingoRunningCard", "data-confirm=\"Zacząć");
+                "Różnych wykonawców: 11 — potrzeba co najmniej 12", "„The Beatles” i „Beatles”").doesNotContain("bingoRunningCard", "data-confirm=\"Zacząć");
         write("bingo-new.html", html);
 
         ConcurrentModel model = new ConcurrentModel();
@@ -184,6 +187,25 @@ class BingoPageRenderTest {
     }
 
     @Test
+    void aGameEndedAMomentAgo_keepsItsWinners_toHandOver_butNoMoreTicks() throws IOException {
+        BingoService.Game ended = new BingoService.Game(5, PARTY, artists, Instant.now().minusSeconds(3600), Instant.now().minusSeconds(300), 214);
+        when(bingo.gamesOf(PARTY)).thenReturn(List.of(ended, earlier));
+        when(bingo.plays(ended)).thenReturn(Map.of());
+        String html = render(Plans.off(), Map.of("bingoDone", "ended"));
+        assertThat(html).contains("id=\"bingoRunningCard\"", "Gra zakończona o ", ">zakończona<", "karta pełna w chwili końca wygrywa"
+                        + " jeszcze przez kwadrans", ">Wydaj nagrodę<", "action=\"/dj/bingo/5/give\"", "data-bingo-live=\"/dj/bingo/5/live?party=BING1\"",
+                "Gra zakończona. Karty i zwycięzcy zostają na kwadrans.", "<details class=\"s2p-bingo-new\" open", ">Nowa gra<")
+                .doesNotContain("action=\"/dj/bingo/5/end\"", "action=\"/dj/bingo/5/mark\"", ">✔ Zagrane<", "s2p-bingo-running",
+                        "data-confirm=\"Zacząć");
+        DashboardPageRenderTest.assertNothingInline(html);
+        write("bingo-ended.html", html);
+        // an hour later it is one of the earlier games
+        BingoService.Game longAgo = new BingoService.Game(5, PARTY, artists, Instant.now().minusSeconds(7200), Instant.now().minusSeconds(3600), 214);
+        when(bingo.gamesOf(PARTY)).thenReturn(List.of(longAgo, earlier));
+        assertThat(render(Plans.off(), Map.of())).doesNotContain("id=\"bingoRunningCard\"").contains("action=\"/dj/bingo/5/delete\"");
+    }
+
+    @Test
     void startingAGame_keepsTheTidyList_andAShortOneIsRefused() {
         DjBingoController controller = controller(Plans.off());
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
@@ -194,6 +216,11 @@ class BingoPageRenderTest {
         RedirectAttributesModelMap refused = new RedirectAttributesModelMap();
         controller.start(PARTY, "Wilki\nDżem", user("owner"), new MockHttpSession(), refused);
         assertThat(refused.getFlashAttributes().get("bingoDone")).isEqualTo("invalid");
+        // as the server counts them: "The Beatles" and "Beatles" once
+        RedirectAttributesModelMap repeats = new RedirectAttributesModelMap();
+        controller.start(PARTY, "Wilki\nDżem\nThe Beatles\nBeatles", user("owner"), new MockHttpSession(), repeats);
+        assertThat(repeats.getFlashAttributes().get("bingoDone")).isEqualTo("invalid");
+        assertThat(repeats.getFlashAttributes().get("bingoDoneCount")).isEqualTo(3);
         verify(bingo, org.mockito.Mockito.times(1)).start(anyString(), anyList());
     }
 

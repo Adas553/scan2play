@@ -165,6 +165,11 @@ public class DjPollsController {
     public String ask(@PathVariable long id, @RequestParam String partyCode, OAuth2AuthenticationToken authentication,
                       HttpSession session, RedirectAttributes redirectAttributes) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.POLLS, authentication, session), PlanFeature.POLLS);
+        // a guessing game that ended is not asked again: the room saw its answer and its votes stay (its card has no button for it)
+        if (pollService.poll(partyCode, id).filter(poll -> poll.quiz() && poll.state() == PollService.State.ENDED).isPresent()) {
+            done(redirectAttributes, "quiz_ended");
+            return back(partyCode);
+        }
         found(pollService.ask(partyCode, id));
         done(redirectAttributes, "asked");
         return back(partyCode);

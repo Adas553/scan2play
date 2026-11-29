@@ -30,8 +30,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * "Bingo muzyczne" (V88) on a real PostgreSQL: one game of a party runs at a time, under two starts at once too; a field is ticked by
  * the night's set, a request marked played and the DJ's "✔" — only since the start; a full card wins one code, under two looks at
- * once too, and guests winning at once get different codes; the cards are counted once each; the games go with the party and the
- * purge.
+ * once too, and guests winning at once get different codes — a card full at the end of the game too, for a quarter of an hour; the
+ * cards are counted once each, up to the ceiling; a game ends by itself after 12 hours; the games go with the party and the purge.
  */
 class BingoServiceIT extends PostgresIntegrationTest {
 
@@ -128,6 +128,91 @@ class BingoServiceIT extends PostgresIntegrationTest {
         assertThat(bingo.give("NOPE9", game.id(), code)).as("another party's").isFalse();
         bingo.forgetCaches();
         assertThat(bingo.codesOnTv(game)).doesNotContain(code);
+        assertThat(bingo.winCounts(party)).containsEntry(game.id(), voters.size());
+        // a win stays on the TV a quarter of an hour
+        String older = codes.get(1);
+        jdbc.update("UPDATE party_bingo_card SET won_at = now() - interval '20 minutes' WHERE bingo_id = ? AND code = ?", game.id(), older);
+        assertThat(bingo.codesOnTv(game)).doesNotContain(older).contains(codes.get(2));
+    }
+
+    @Test
+    void aGameRunningTwelveHours_hasEnded_inTheSqlToo_andAnEndedGameIsShownAQuarterOfAnHour() {
+        String party = party();
+        BingoService.Game game = started(party);
+        jdbc.update("UPDATE party_bingo SET started_at = now() - interval '12 hours 5 minutes' WHERE id = ?", game.id());
+        bingo.forgetCaches();
+        assertThat(bingo.running(party)).as("past its 12 hours").isEmpty();
+        assertThat(bingo.shown(party)).as("ended 5 minutes ago, by itself").isPresent().get()
+                .satisfies(shown -> assertThat(shown.running()).isFalse());
+        jdbc.update("UPDATE party_bingo SET started_at = now() - interval '12 hours 20 minutes' WHERE id = ?", game.id());
+        bingo.forgetCaches();
+        assertThat(bingo.shown(party)).as("ended 20 minutes ago").isEmpty();
+        // "Zacznij grę" ends it at its 12 hours, not now
+        started(party);
+        assertThat(bingo.game(party, game.id()).orElseThrow().endedAt()).isBefore(Instant.now().minus(Duration.ofMinutes(15)));
+
+        BingoService.Game other = started(party);
+        bingo.end(party, other.id());
+        jdbc.update("UPDATE party_bingo SET ended_at = now() - interval '5 minutes' WHERE id = ?", other.id());
+        bingo.forgetCaches();
+        assertThat(bingo.shown(party)).map(BingoService.Game::id).contains(other.id());
+        jdbc.update("UPDATE party_bingo SET ended_at = now() - interval '20 minutes' WHERE party_code = ?", party);
+        bingo.forgetCaches();
+        assertThat(bingo.shown(party)).isEmpty();
+    }
+
+    @Test
+    void aCardFullAtTheEnd_stillWins_aQuarterOfAnHour_butNoSongAfterTheEndCounts() {
+        String party = party();
+        BingoService.Game game = started(party);
+        assertThat(bingo.card(game, "slow-guest", true)).isPresent();
+        assertThat(bingo.card(game, "late-song-guest", true)).isPresent();
+        Instant now = Instant.now().plusSeconds(1);
+        ARTISTS.forEach(artist -> played(party, artist, "Hit", now));
+        jdbc.update("UPDATE party_bingo SET ended_at = ? WHERE id = ?", Timestamp.from(now.plusSeconds(1)), game.id());
+        bingo.forgetCaches();
+        BingoService.Game ended = bingo.game(party, game.id()).orElseThrow();
+        assertThat(ended.running()).isFalse();
+        BingoService.Card won = bingo.card(ended, "slow-guest", false).orElseThrow();
+        assertThat(won.won()).as("full at the end, looked after it").isTrue();
+
+        // a game whose songs came after its end: nothing ticked
+        String second = party();
+        BingoService.Game next = started(second);
+        assertThat(bingo.card(next, "late-song-guest", true)).isPresent();
+        Instant end = Instant.now();
+        jdbc.update("UPDATE party_bingo SET ended_at = ? WHERE id = ?", Timestamp.from(end), next.id());
+        ARTISTS.forEach(artist -> played(second, artist, "After", end.plusSeconds(30)));
+        bingo.forgetCaches();
+        BingoService.Card after = bingo.card(bingo.game(second, next.id()).orElseThrow(), "late-song-guest", false).orElseThrow();
+        assertThat(after.ticked()).isZero();
+        assertThat(after.won()).isFalse();
+
+        // a quarter of an hour after the end: no more winners
+        String last = party();
+        BingoService.Game third = started(last);
+        assertThat(bingo.card(third, "too-late", true)).isPresent();
+        Instant during = Instant.now().plusSeconds(1);
+        ARTISTS.forEach(artist -> played(last, artist, "Third", during));
+        jdbc.update("UPDATE party_bingo SET started_at = now() - interval '2 hours', ended_at = now() - interval '20 minutes' WHERE id = ?",
+                third.id());
+        jdbc.update("UPDATE party_bingo_card SET seen_at = now() - interval '2 hours' WHERE bingo_id = ?", third.id());
+        jdbc.update("UPDATE deck_play SET started_at = now() - interval '30 minutes' WHERE party_code = ?", last);
+        bingo.forgetCaches();
+        BingoService.Card tooLate = bingo.card(bingo.game(last, third.id()).orElseThrow(), "too-late", false).orElseThrow();
+        assertThat(tooLate.ticked()).isEqualTo(BingoService.CELLS);
+        assertThat(tooLate.won()).as("full, but looked at past the quarter of an hour").isFalse();
+    }
+
+    @Test
+    void aGame_drawsNoCardPastItsCeiling() {
+        String party = party();
+        BingoService.Game game = started(party);
+        jdbc.update("UPDATE party_bingo SET card_count = ? WHERE id = ?", BingoService.MAX_CARDS, game.id());
+        assertThat(bingo.card(game, "one-too-many", true)).isEmpty();
+        jdbc.update("UPDATE party_bingo SET card_count = ? WHERE id = ?", BingoService.MAX_CARDS - 1, game.id());
+        assertThat(bingo.card(game, "the-last-one", true)).isPresent();
+        assertThat(bingo.card(game, "one-too-many", true)).isEmpty();
     }
 
     @Test

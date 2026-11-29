@@ -407,6 +407,10 @@ public final class ViewAttributes {
     public static final String BINGO_CODES = "bingoCodes";
     /** The DJ's page: the party's games, the one running with its fields and winners, the limits the form says. */
     public static final String BINGO_GAMES = "bingoGames";
+    /** The DJ's page: each game's winners, by its id (the earlier games' line). */
+    public static final String BINGO_WIN_COUNTS = "bingoWinCounts";
+    /** Flash: how many different artists the list had when it was refused ({@code bingo.done.invalid}). */
+    public static final String BINGO_DONE_COUNT = "bingoDoneCount";
     public static final String BINGO_RUNNING = "bingoRunning";
     public static final String BINGO_PLAYS = "bingoPlays";
     public static final String BINGO_WINS = "bingoWins";

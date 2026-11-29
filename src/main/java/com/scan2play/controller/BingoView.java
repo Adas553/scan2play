@@ -34,6 +34,14 @@ class BingoView {
      * the page shows none until a later look.
      */
     void addForGuest(Model model, PartySettingsEntity settings, HttpServletRequest request) {
+        addForGuest(model, settings, request, true);
+    }
+
+    /**
+     * As {@link #addForGuest(Model, PartySettingsEntity, HttpServletRequest)}; {@code makeSession} false: the card alone, fetched again
+     * by guest-bingo.js from a page that made the session already — a request without the cookie makes neither a session nor a card.
+     */
+    void addForGuest(Model model, PartySettingsEntity settings, HttpServletRequest request, boolean makeSession) {
         boolean on = planService.allows(settings, PlanFeature.BINGO);
         model.addAttribute(BINGO_ON, on);
         if (!on) {
@@ -44,7 +52,7 @@ class BingoView {
             return;
         }
         BingoService.Game game = shown.get();
-        HttpSession session = game.running() ? request.getSession() : request.getSession(false);
+        HttpSession session = game.running() && makeSession ? request.getSession() : request.getSession(false);
         if (session == null) {
             return;
         }

@@ -13,7 +13,8 @@ running longer than `RUNS_FOR` = 12 h counts as ended — `endOf`, `ENDS` in the
 deleted by "Usuń", with the party (its code followed, ON UPDATE CASCADE) and 90 days after the start (`BingoService.purge`, 04:56).
 
 **The fields** (`BingoService.plays`): each artist of the list with its last play since the start (until the end) and its source —
-🎧 the night's set (`deck_play`, V83: the program; `idx_deck_play_party_started`), 🙋 a request marked "Zagrane" (`song_requests.played_at`),
+🎧 the night's set (`deck_play`, V83: the program; `idx_deck_play_party_started`), 🙋 a request marked "Zagrane" (`song_requests.played_at`,
+V89 `idx_song_requests_party_played`),
 ✔ the DJ's own tick (`party_bingo_mark`, "✔ Zagrane" / "Cofnij" on the DJ's page: a DJ without the program, or a song it missed). An
 artist matches by any artist in common, as the queue compares them (`LibraryKey`: "Kygo & Selena Gomez" is ticked by Selena Gomez). Three
 bounded reads (`LIMIT 1000`), kept `PLAYS_FRESH` = 10 s in memory per game (a DJ's tick reads them again at once): a room of phones reads
@@ -22,31 +23,41 @@ them once. The warm-up before "Zacznij grę" counts for nothing.
 **A card** (`party_bingo_card`, PK `(bingo_id, voter)`): `voter` is the guest's token (`PollService.voterOf`, the first 128 bits of the
 SHA-256 of the session's id); the card's nine places are not kept — drawn from `SHA-256(game id : voter)` (`cellsOf`, a partial
 Fisher–Yates), the same at every look. Made at the guest's first look while the game runs (`seen_at`), under the game row's lock, at most
-`MAX_CARDS` = 5 000 a game; a new card spends the address's limit (`GuestRequestLimiter.tryAcquireBingoCard`, as the 👍, counted apart).
+`MAX_CARDS` = 5 000 a game; a new card spends the address's limit (`GuestRequestLimiter.tryAcquireBingoCard`, as the 👍, counted apart:
+300 cards / 10 min — a hall behind one address must get its cards, so a script keeping its cookies may hold many cards from the start;
+the DJ looks at the winner's phone before the prize).
 **A card made more than `LATE_AFTER` = 15 min after the start counts only the songs from its making**: a guest who drops the cookie late
-gets a fresh card, not a full one. A full card while the game runs wins at the guest's look (`win`): a free code of `CODE_CHARS` (no 0/O,
+gets a fresh card, not a full one. A full card wins at the guest's look (`win`) — while the game runs, or up to `SHOWN_AFTER_END` after its
+end if it was full at the end (the fields of an ended game count only up to its end; "Zakończ grę" right after the deciding song takes
+the prize from no one who did not look in time): a free code of `CODE_CHARS` (no 0/O,
 1/I), written `WHERE code IS NULL` (two looks at once give one code), the unique index `uk_party_bingo_card_code` (two winners drawing one
 code at once: the second draws again; `BingoServiceIT`). "✔ Wydane" (`given_at`) takes the code off the TV.
 
 **The guest's page** (`BingoView`, `fragments/guest-bingo.html`, `js/guest-bingo.js`; `GuestBingoController` `GET /p/{code}/bingo`): the
 card under the DJ's question, above the request form, folded to one line — "🎱 Bingo muzyczne · Zaznaczone: 5 z 9 · Linie: 1 z 8 ▾" —;
 unfolded the 3 × 3 grid (the ticked fields green ✅) and "↻ Sprawdź kartę". A full card comes open: "🎉 BINGO! Pokaż DJ-owi swój kod:
-7K2". Fetched again when the guest comes back to the page and on "↻" (`?open=true` keeps it unfolded) — no timer. The session is made
-before the page is drawn while a game runs (as a question to answer); an ended game shows the guest's card for 15 minutes
-(`SHOWN_AFTER_END`) and makes no session. On "DJ nie przyjmuje teraz próśb" too. Not on the kiosk (one device, many guests).
+7K2". Fetched again when the guest comes back to the page and on "↻" (`?open=true` keeps it unfolded) — no timer, and the card says so
+("Karta nie odświeża się sama"). The session is made before the page is drawn while a game runs (as a question to answer); the card
+alone (`GET /p/{code}/bingo`) makes none — a request without the cookie gets an empty place, no session, no card; an ended game shows
+the guest's card for 15 minutes (`SHOWN_AFTER_END`) and makes no session. Its fields' names and ✅ have classes of their own
+(`s2p-bingo-cell-*`), apart from the DJ's list (`s2p-bingo-row*`, `s2p-bingo-mark-btn`). On "DJ nie przyjmuje teraz próśb" too. Not on the kiosk (one device, many guests).
 
 **The TV** (`tv.html`, `BingoView.addForScreen`): above the question or the list, "🎉 Bingo! Podejdź do DJ-a: 7K2 4QX" — the codes not
 handed over in the last 15 minutes (at most 6) —, else while the game runs "🎱 Bingo trwa — Twoja karta jest na telefonie".
 
 **The DJ's page** `/dj/bingo` (`DjBingoController`, `bingo.html`, `fragments/bingo-live.html`, `js/bingo.js`; reached from the dashboard's
 QR card "🎱 Bingo muzyczne" and the page of "Pytanie do gości" — not a row of the settings: the folded page must fit one phone screen): the game running — "Karty: 214 · zagrani wykonawcy: 7 z 25", the winners (code, time,
-"✔ Wydane"), each artist with what ticked it and when, "✔ Zagrane" for the others (fetched again every 4 s, `GET /dj/bingo/{id}/live`) —,
-"Zakończ grę" (asks first) and the TV's link; the list for a new game (open without a game, folded behind "Zacznij nową grę (kończy tę)"
+"Wydaj nagrodę" — "look at the guest's phone: the code and nine ✅" —, then "✔ wydane 23:45"), each artist with what ticked it and when,
+"✔ Zagrane" for the others (fetched again every 4 s, `GET /dj/bingo/{id}/live`) —, "Zakończ grę" (asks first) and the TV's link; for
+15 minutes after the end (`BingoService.shownNow`) the same card as "Gra zakończona o 23:10", its winners and "Wydaj nagrodę" still
+there, no "✔ Zagrane"; the list for a new game (open without a game, folded behind "Zacznij nową grę (kończy tę)"
 while one runs, which asks first): the last game's list in the field, its count and the game's length as typed
-(`BingoService.songsToFullCard`: ≈ 0.71 × the artists, the median of the analysis' simulation), "+ artist" from the DJ's library (the 40
+(`BingoService.songsToFullCard`: ≈ 0.71 × the artists, the median of the analysis' simulation; a list refused says how many different
+artists the server counted — `distinctArtists`, repeats by the queue's keys once), "+ artist" from the DJ's library (the 40
 single artists with the most songs, `libraryArtists`, cached 10 min), the party's earlier lists at one tap; the earlier games (date,
-artists, cards, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
+artists, cards, winners — `winCounts` —, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
 Bingo o 21:05: karty 214, zwycięzcy 3" (`EveningSummaryService.bingo`). The privacy policy (PL / EN) says what a card keeps and for how long.
 
 Tests: `BingoServiceTest`, `BingoServiceIT`, `GuestBingoWebTest`, `BingoPageRenderTest`, `StaffPermissionEndpointsTest`,
-`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*`, `bingo-list-tools`, `bingo-live-refresh`, `tv-bingo`.
+`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`,
+`bingo-marks-in-rows-390` / `-1280` (each "✔ Zagrane" in its row), `bingo-live-refresh`, `tv-bingo`.

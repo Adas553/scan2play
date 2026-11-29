@@ -27,8 +27,8 @@
                 </div>
                 <ol class="s2p-bingo-grid list-unstyled m-0" id="bingoGrid">
                     <li th:each="field : ${bingoCard.fields()}" class="s2p-bingo-cell" th:classappend="${field.ticked()} ? 's2p-bingo-ticked'">
-                        <span class="s2p-bingo-mark" aria-hidden="true" th:text="${field.ticked()} ? '✅' : ''"></span>
-                        <span class="s2p-bingo-artist" th:text="${field.artist()}">Wilki</span>
+                        <span class="s2p-bingo-cell-mark" aria-hidden="true" th:text="${field.ticked()} ? '✅' : ''"></span>
+                        <span class="s2p-bingo-cell-artist" th:text="${field.artist()}">Wilki</span>
                         <span th:if="${field.ticked()}" class="visually-hidden" th:text="#{guest.bingo.cell.ticked}">played</span>
                     </li>
                 </ol>

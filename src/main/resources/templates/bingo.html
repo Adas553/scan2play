@@ -12,7 +12,7 @@
     <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
 </head>
 <!--/* "Bingo muzyczne" (V88, DjBingoController): the game running — each artist of the list with what ticked it, "✔ Zagrane" for one
-     the program did not send, the winners' codes with "✔ Wydane" (fetched again every few seconds, bingo.js) —, the list for a new
+     the program did not send, the winners' codes with "Wydaj nagrodę" (fetched again every few seconds, bingo.js) —, the list for a new
      game (the last game's again, the party's earlier lists and the library's artists to add, bingo.js), the earlier games. Plain forms,
      a page load each, the page back where it was; "Usuń" and a new game while one runs ask first (data-confirm, dj-nav.js). */-->
 <body class="page-dj">
@@ -30,24 +30,28 @@
     <div th:if="${bingoDone != null}" id="bingoDone" class="s2p-undo-toast s2p-done-toast" role="status"
          th:with="refused=${bingoDone == 'invalid' or bingoDone == 'too_many' or bingoDone == 'no_code' or bingoDone == 'not_running'}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
-        <span th:text="${#messages.msg('bingo.done.' + bingoDone, bingoMin, bingoGameMax)}">Started</span>
+        <span th:text="${#messages.msg('bingo.done.' + bingoDone, bingoMin, bingoGameMax, bingoDoneCount)}">Started</span>
         <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
     </div>
 
     <th:block th:if="${plan.pro('BINGO')}"><div th:replace="~{fragments/components :: proOffer(#{plan.bingo.offer})}"></div></th:block>
 
-    <!--/* the game running: its fields and winners live */-->
-    <section th:if="${bingoRunning != null}" class="card bg-dark border-secondary p-3 text-white s2p-bingo-running" id="bingoRunningCard"
-             th:attr="data-bingo-id=${bingoRunning.id()}">
+    <!--/* the game running — or ended less than a quarter of an hour ago, while its winners come up with their codes: its fields and
+         winners live */-->
+    <section th:if="${bingoRunning != null}" class="card bg-dark border-secondary p-3 text-white" id="bingoRunningCard"
+             th:classappend="${bingoRunning.running()} ? 's2p-bingo-running'" th:attr="data-bingo-id=${bingoRunning.id()}">
         <div class="d-flex align-items-start justify-content-between gap-2">
-            <h2 class="s2p-card-title mb-1" th:text="#{bingo.running.title(${T(com.scan2play.util.Times).clock(bingoRunning.startedAt())})}">The game since 21:05</h2>
-            <span class="badge text-bg-info flex-shrink-0" th:text="#{bingo.running.badge}">running</span>
+            <h2 class="s2p-card-title mb-1" th:text="${bingoRunning.running()} ? #{bingo.running.title(${T(com.scan2play.util.Times).clock(bingoRunning.startedAt())})}
+                    : #{bingo.ended.title(${T(com.scan2play.util.Times).clock(bingoRunning.endedAt())})}">The game since 21:05</h2>
+            <span th:if="${bingoRunning.running()}" class="badge text-bg-info flex-shrink-0" th:text="#{bingo.running.badge}">running</span>
+            <span th:unless="${bingoRunning.running()}" class="badge text-bg-secondary flex-shrink-0" th:text="#{bingo.ended.badge}">ended</span>
         </div>
+        <p th:unless="${bingoRunning.running()}" class="small text-secondary mb-1" id="bingoEndedHelp" th:text="#{bingo.ended.help}">The winners…</p>
         <div th:attr="data-bingo-live=@{/dj/bingo/{id}/live(id=${bingoRunning.id()},party=${partyCode})}">
             <div th:replace="~{fragments/bingo-live :: bingoLive}"></div>
         </div>
         <div class="s2p-btn-row mt-3">
-            <form th:action="@{/dj/bingo/{id}/end(id=${bingoRunning.id()})}" method="POST" class="m-0" th:data-confirm="#{bingo.end.confirm}">
+            <form th:if="${bingoRunning.running()}" th:action="@{/dj/bingo/{id}/end(id=${bingoRunning.id()})}" method="POST" class="m-0" th:data-confirm="#{bingo.end.confirm}">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap" id="bingoEndBtn" th:text="#{bingo.end}">End the game</button>
             </form>
@@ -58,10 +62,11 @@
 
     <!--/* a new game: the list, one artist a line — open at once without a game, folded behind a line while one runs */-->
     <section th:unless="${plan.pro('BINGO')}" class="card bg-dark border-secondary p-3" id="bingoNewCard">
-        <details class="s2p-bingo-new" th:open="${bingoRunning == null}">
-            <summary class="s2p-card-title mb-0" th:text="${bingoRunning == null} ? #{bingo.new.title} : #{bingo.new.title.again}">New game</summary>
+        <details class="s2p-bingo-new" th:open="${bingoRunning == null or !bingoRunning.running()}"
+                 th:with="another=${bingoRunning != null and bingoRunning.running()}">
+            <summary class="s2p-card-title mb-0" th:text="${another} ? #{bingo.new.title.again} : #{bingo.new.title}">New game</summary>
             <form th:action="@{/dj/bingo/start}" method="POST" class="m-0 mt-3" id="bingoNewForm"
-                  th:attr="data-confirm=${bingoRunning != null} ? #{bingo.new.confirm} : null">
+                  th:attr="data-confirm=${another} ? #{bingo.new.confirm} : null">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <label for="bingoArtists" class="form-label small text-secondary mb-1" th:text="#{bingo.new.artists(${bingoMin}, ${bingoMax})}">Artists, one a line (12–60)</label>
                 <textarea id="bingoArtists" name="artists" rows="10" class="form-control bg-black text-light border-secondary"
@@ -95,12 +100,12 @@
     </section>
 
     <!--/* the earlier games: when, how many cards and winners; "Usuń" */-->
-    <section th:if="${#lists.size(bingoGames) > (bingoRunning != null ? 1 : 0)}" class="card bg-dark border-secondary p-3 text-white" id="bingoGamesCard">
+    <section th:if="${#lists.size(bingoGames) > (bingoRunning != null and bingoRunning.running() ? 1 : 0)}" class="card bg-dark border-secondary p-3 text-white" id="bingoGamesCard">
         <h2 class="s2p-card-title" th:text="#{bingo.games.title}">Earlier games</h2>
         <ul class="list-unstyled m-0 d-flex flex-column gap-2">
             <li th:each="game : ${bingoGames}" th:unless="${game.running()}" class="d-flex flex-wrap align-items-center gap-2 s2p-bingo-game"
                 th:attr="data-bingo-id=${game.id()}">
-                <span class="small" th:text="#{bingo.games.line(${T(com.scan2play.util.Times).day(game.startedAt())}, ${T(com.scan2play.util.Times).clock(game.startedAt())}, ${#lists.size(game.artists())}, ${game.cardCount()})}">28.11 21:05 · 25 artists · 214 cards</span>
+                <span class="small" th:text="#{bingo.games.line(${T(com.scan2play.util.Times).day(game.startedAt())}, ${T(com.scan2play.util.Times).clock(game.startedAt())}, ${#lists.size(game.artists())}, ${game.cardCount()}, ${bingoWinCounts.getOrDefault(game.id(), 0)})}">28.11 21:05 · 25 artists · 214 cards · 3 winners</span>
                 <form th:action="@{/dj/bingo/{id}/delete(id=${game.id()})}" method="POST" class="m-0 ms-auto" th:data-confirm="#{bingo.delete.confirm}">
                     <input type="hidden" name="partyCode" th:value="${partyCode}">
                     <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" th:text="#{polls.delete}">Delete</button>

@@ -34,7 +34,7 @@
 
     <!--/* what the last form did: at the bottom of the screen, over the page; a success goes by itself, a refusal stays until read */-->
     <div th:if="${pollDone != null}" id="pollDone" class="s2p-undo-toast s2p-done-toast" role="status"
-         th:with="refused=${pollDone == 'invalid' or pollDone == 'invalid_correct' or pollDone == 'too_many' or pollDone == 'not_editable'}"
+         th:with="refused=${pollDone == 'invalid' or pollDone == 'invalid_correct' or pollDone == 'too_many' or pollDone == 'not_editable' or pollDone == 'quiz_ended'}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
         <span th:text="${#messages.msg('polls.done.' + pollDone, pollMax)}">Saved</span>
         <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
@@ -93,7 +93,9 @@
                 <button type="submit" class="btn btn-sm text-nowrap s2p-poll-end" th:classappend="${poll.quiz()} ? 'btn-action' : 'btn-outline-warning'"
                         th:text="${poll.quiz()} ? #{polls.quiz.end} : #{polls.end}">End the question</button>
             </form>
-            <form th:if="${state != 'ASKED' and !plan.pro('POLLS')}" th:action="@{/dj/polls/{id}/ask(id=${poll.id()})}" method="POST" class="m-0">
+            <!--/* not for a guessing game that ended: the room saw its answer, and its votes stay — asked again, anyone would pick the
+                 right one ("Popraw jako nowe" makes a fresh one) */-->
+            <form th:if="${state != 'ASKED' and !plan.pro('POLLS') and !(poll.quiz() and state == 'ENDED')}" th:action="@{/dj/polls/{id}/ask(id=${poll.id()})}" method="POST" class="m-0">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <button type="submit" class="btn btn-sm btn-outline-light text-nowrap s2p-poll-ask"
                         th:text="${state == 'SAVED'} ? #{polls.ask} : #{polls.ask_again}">Ask now</button>

@@ -203,7 +203,13 @@ public class BingoService {
     }
 
     private void endRunning(String partyCode) {
-        jdbc.update("UPDATE party_bingo SET ended_at = least(now(), " + ENDS + ") WHERE party_code = ? AND ended_at IS NULL", partyCode);
+        jdbc.queryForList("UPDATE party_bingo SET ended_at = least(now(), " + ENDS + ") WHERE party_code = ? AND ended_at IS NULL"
+                + " RETURNING id", Long.class, partyCode).forEach(this::forgetPlays);
+    }
+
+    /** The fields kept in memory were read while the game ran, up to a minute ahead: an ended game's count only up to its end. */
+    private void forgetPlays(long id) {
+        AfterCommit.run(() -> playsByGame.invalidate(id));
     }
 
     /** "Zakończ grę": no more fields ticked, no more winners; the cards stay a quarter of an hour. False for no such game. */
@@ -211,6 +217,7 @@ public class BingoService {
         boolean ended = jdbc.update("UPDATE party_bingo SET ended_at = least(now(), " + ENDS + ") WHERE party_code = ? AND id = ?"
                 + " AND ended_at IS NULL", partyCode, id) == 1;
         forgetShown(partyCode);
+        forgetPlays(id);
         return ended || game(partyCode, id).isPresent();
     }
 
@@ -250,6 +257,17 @@ public class BingoService {
             forgetShown(partyCode);
         }
         return given;
+    }
+
+    /** Each game of the party with a winner, by its id: how many won (the DJ's earlier games). One bounded read. */
+    public Map<Long, Integer> winCounts(String partyCode) {
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        jdbc.query("SELECT c.bingo_id, count(*) FROM party_bingo_card c JOIN party_bingo b ON b.id = c.bingo_id"
+                + " WHERE b.party_code = ? AND c.code IS NOT NULL GROUP BY c.bingo_id LIMIT " + MAX_GAMES,
+                row -> {
+                    counts.put(row.getLong(1), row.getInt(2));
+                }, partyCode);
+        return counts;
     }
 
     /** A game's winners, the first first. */
@@ -355,8 +373,8 @@ public class BingoService {
 
     /**
      * The guest's card of the game: drawn the first time they look while it runs ({@code make}; at most {@value #MAX_CARDS} a game,
-     * counted under the game's row lock), else only the one they have. A card full while the game runs wins its code here — the guest
-     * sees it at their next look.
+     * counted under the game's row lock), else only the one they have. A full card wins its code here — while the game runs, or up to
+     * {@link #SHOWN_AFTER_END} after it ended, if it was full at the end.
      *
      * @param voter the guest's token ({@link PollService#voterOf})
      */
@@ -377,7 +395,10 @@ public class BingoService {
             cards.put(key, row);
         }
         Card card = cardOf(game, cellsOf(game, voter), row, plays(game));
-        if (!card.won() && card.ticked() == CELLS && game.running()) {
+        // a card full at the end still wins while the game is shown: the guest sees the card only when they look, and a DJ who
+        // ends the game right after the deciding song must not take the prize from whoever did not look in time. The fields of an
+        // ended game count only up to its end (readPlays).
+        if (!card.won() && card.ticked() == CELLS && shownNow(game)) {
             Optional<CardRow> won = win(game.id(), voter);
             if (won.isPresent()) {
                 cards.put(key, won.get());
@@ -394,9 +415,26 @@ public class BingoService {
                         instant(row.getTimestamp(4))), id, voter).stream().findFirst();
     }
 
-    /** Whether the guest has a card of the game already (the address's limit is spent only on a new one). */
+    /** Whether the guest has a card of the game already (the address's limit is spent only on a new one); a card read is kept. */
     public boolean hasCard(Game game, String voter) {
-        return voter != null && (cards.getIfPresent(game.id() + ":" + voter) != null || readCard(game.id(), voter).isPresent());
+        if (voter == null) {
+            return false;
+        }
+        String key = game.id() + ":" + voter;
+        if (cards.getIfPresent(key) != null) {
+            return true;
+        }
+        Optional<CardRow> row = readCard(game.id(), voter);
+        row.ifPresent(one -> cards.put(key, one));
+        return row.isPresent();
+    }
+
+    /**
+     * Whether the guests' page and the TV show the game now ({@link #shown}): it runs, or it ended less than {@link #SHOWN_AFTER_END}
+     * ago. The DJ's page shows its winners as long.
+     */
+    public static boolean shownNow(Game game) {
+        return game.running() || game.endedAt().isAfter(Instant.now().minus(SHOWN_AFTER_END));
     }
 
     private Optional<CardRow> makeCard(long id, String voter) {
@@ -540,8 +578,14 @@ public class BingoService {
      * left or an artist has no letters to match by.
      */
     public static List<String> tidyArtists(String typed) {
+        List<String> artists = distinctArtists(typed);
+        return artists.size() < MIN_ARTISTS ? null : artists;
+    }
+
+    /** The list as {@link #tidyArtists} keeps it, however few: what the DJ's refused list counted. */
+    public static List<String> distinctArtists(String typed) {
         if (typed == null) {
-            return null;
+            return List.of();
         }
         List<String> artists = new ArrayList<>();
         Set<Set<String>> seen = new HashSet<>();
@@ -558,12 +602,12 @@ public class BingoService {
                 artists.add(artist);
             }
         }
-        return artists.size() < MIN_ARTISTS ? null : List.copyOf(artists);
+        return List.copyOf(artists);
     }
 
     /**
-     * About how many songs of the list play until the room's first full card — the median of a simulation of a hundred cards (the
-     * analysis of 2026-11-29: 20 artists ≈ 15, 30 ≈ 21, 40 ≈ 27): the DJ's page says it beside the list.
+     * About how many songs of the list play until the room's first full card — the median of a simulation of a hundred cards (20
+     * artists ≈ 15, 30 ≈ 21, 40 ≈ 27): the DJ's page says it beside the list.
      */
     public static int songsToFullCard(int artists) {
         return Math.max(CELLS, Math.round(artists * 0.71f));

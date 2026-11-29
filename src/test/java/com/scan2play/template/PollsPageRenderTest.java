@@ -367,4 +367,27 @@ class PollsPageRenderTest {
         DashboardPageRenderTest.assertNothingInline(page);
         write("polls-quiz.html", page);
     }
+
+    /**
+     * A guessing game that ended is not asked again — the room saw its answer and its votes stay —: its card has no "Zadaj ponownie",
+     * and a form of an older page is refused; "Popraw jako nowe" makes a fresh one. An ordinary question that ended may be.
+     */
+    @Test
+    void anEndedGuessingGame_isNotAskedAgain() throws IOException {
+        PollService.Poll endedQuiz = TestPolls.quiz(TestPolls.ended(4, PARTY, "Co to było?", List.of("Bajm", "Perfect"), 9), 0);
+        when(polls.pollsOf(PARTY)).thenReturn(List.of(endedQuiz, ended));
+        when(polls.results(endedQuiz)).thenReturn(new PollService.Results(endedQuiz, List.of(new PollService.Row(0, "Bajm", 6, 67, true),
+                new PollService.Row(1, "Perfect", 3, 33, false)), 9));
+        String page = render(Plans.off(), Map.of());
+        assertThat(card(page, 4)).doesNotContain("action=\"/dj/polls/4/ask\"", ">Zadaj ponownie<").contains(">Popraw jako nowe<");
+        assertThat(card(page, 1)).contains("action=\"/dj/polls/1/ask\"", ">Zadaj ponownie<");
+
+        when(polls.poll(PARTY, 4L)).thenReturn(Optional.of(endedQuiz));
+        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+        controller(Plans.off()).ask(4L, PARTY, user("owner"), new MockHttpSession(), flash);
+        assertThat(flash.getFlashAttributes().get("pollDone")).isEqualTo("quiz_ended");
+        verify(polls, never()).ask(anyString(), org.mockito.ArgumentMatchers.anyLong());
+        assertThat(render(Plans.off(), Map.of("pollDone", "quiz_ended"))).contains("s2p-done-toast-warning",
+                "Ta zgadywanka już się zakończyła i goście znają odpowiedź");
+    }
 }

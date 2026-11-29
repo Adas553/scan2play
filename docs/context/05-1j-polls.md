@@ -86,5 +86,6 @@ and a late guest would copy the room); the guest's answer, "Odpowiedź pokaże D
 "🎵 Zgadnij! / Guess!". **Once it ended** ("Zakończ i pokaż odpowiedź", or by itself): the right one ✅ in green, "✅ Trafione!" or
 "❌ Nie tym razem" on the guest's line (no gender, no points, no name — nothing kept but the vote), "Odpowiedź: …" for one who did not
 answer, "Zgadło 62% sali" (the right answer's share); on the TV "🎵 Odpowiedź / The answer", the right row green instead of the
-leading one (`tv-poll-quiz`). The DJ's page shows the right answer always, with "🎵 zgadywanka" on the card. "Zadaj ponownie" hides it
-again while it is asked; "Edytuj" (saved for later) may change or remove it.
+leading one (`tv-poll-quiz`). The DJ's page shows the right answer always, with "🎵 zgadywanka" on the card. One that ended is not asked again
+(no "Zadaj ponownie" on its card; a form of an older page is refused, "quiz_ended" — the room saw its answer and its votes stay):
+"Popraw jako nowe" makes a fresh one. "Edytuj" (saved for later) may change or remove it.
