@@ -1992,7 +1992,11 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-bingo-ticked { border-color: var(--s2p-green); background: var(--s2p-green-soft); color: var(--s2p-white); font-weight: 700; }
 /* the guest's field: the name kept clear of its ✅ in the corner — room above and below, not at the sides: three fields share a
    small phone's width */
-.s2p-bingo-cell { padding-top: 1.15rem; padding-bottom: 1.15rem; }
+.s2p-bingo-cell { padding-top: 1.15rem; padding-bottom: 1.15rem; flex-direction: column; }
+/* "⇄ Wymień" (V90): a field of a running card is tapped to swap it (guest-bingo.js); one swapped in says since when it counts */
+.s2p-bingo-cell[data-bingo-position] { cursor: pointer; }
+.s2p-bingo-cell-since { font-size: 0.7rem; font-weight: 400; color: var(--s2p-text-dim); margin-top: 0.15rem; }
+.s2p-bingo-swap > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--s2p-light); }
 .s2p-bingo-cell-mark { position: absolute; top: 0.15rem; right: 0.25rem; font-size: 0.75rem; }
 .s2p-bingo-win-box { padding: 0.75rem; border: 2px solid var(--s2p-green); border-radius: 0.75rem; text-align: center; }
 .s2p-bingo-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 2.2rem; font-weight: 700; letter-spacing: 0.2em; color: var(--s2p-white); }

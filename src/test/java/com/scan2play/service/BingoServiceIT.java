@@ -216,6 +216,97 @@ class BingoServiceIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aSwappedField_isKept_andCountsFromTheSwap_andASwapIsRefused_whenItCannotBe() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "swapper", true).orElseThrow();
+        int out = drawn.fields().get(4).cell();
+        int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
+        Instant before = Instant.now().plusSeconds(1);
+        played(party, ARTISTS.get(in), "Before", before);   // played before the swap: not the swapped field's
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().holds(in)).isFalse();
+
+        jdbc.update("UPDATE deck_play SET started_at = now() - interval '1 minute' WHERE party_code = ?", party);
+        assertThat(bingo.swap(game, "swapper", 4, in)).isEqualTo(BingoService.Swapped.SWAPPED);
+        bingo.forgetCaches();
+        BingoService.Card swapped = bingo.card(game, "swapper", false).orElseThrow();
+        assertThat(swapped.fields().get(4).cell()).isEqualTo(in);
+        assertThat(swapped.fields().get(4).swappedAt()).isNotNull();
+        assertThat(swapped.fields().get(4).ticked()).as("its artist played before the swap").isFalse();
+        assertThat(swapped.holds(out)).isFalse();
+        assertThat(swapped.fields()).extracting(BingoService.Field::cell).as("the other eight stay where they were")
+                .containsExactlyElementsOf(IntStream.range(0, BingoService.CELLS)
+                        .mapToObj(i -> i == 4 ? in : drawn.fields().get(i).cell()).toList());
+        played(party, ARTISTS.get(in), "After", Instant.now().plusSeconds(1));
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().fields().get(4).ticked()).as("played after it").isTrue();
+
+        assertThat(bingo.swap(game, "swapper", 0, in)).as("on the card already").isEqualTo(BingoService.Swapped.INVALID);
+        assertThat(bingo.swap(game, "swapper", 9, out)).as("no such field").isEqualTo(BingoService.Swapped.INVALID);
+        assertThat(bingo.swap(game, "swapper", 0, ARTISTS.size())).as("no such artist").isEqualTo(BingoService.Swapped.INVALID);
+        assertThat(bingo.swap(game, "nobody", 0, out)).isEqualTo(BingoService.Swapped.NO_CARD);
+        assertThatThrownBy(() -> jdbc.update("UPDATE party_bingo_card SET cells = '{1,2}' WHERE bingo_id = ? AND voter = 'swapper'",
+                game.id())).as("nine places or none").isInstanceOf(DataIntegrityViolationException.class);
+
+        // the whole list played after the swap: the card wins, and is swapped no more
+        ARTISTS.forEach(artist -> played(party, artist, "All", Instant.now().plusSeconds(2)));
+        bingo.forgetCaches();
+        assertThat(bingo.card(game, "swapper", false).orElseThrow().won()).isTrue();
+        assertThat(bingo.swap(game, "swapper", 0, out)).isEqualTo(BingoService.Swapped.WON);
+
+        bingo.end(party, game.id());
+        bingo.forgetCaches();
+        assertThat(bingo.swap(bingo.game(party, game.id()).orElseThrow(), "swapper", 0, out)).isEqualTo(BingoService.Swapped.NOT_RUNNING);
+    }
+
+    @Test
+    void aCard_hasThreeSwaps_oneFieldSwappedTwiceSpendsTwo() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "chooser", true).orElseThrow();
+        assertThat(drawn.swapsLeft()).isEqualTo(BingoService.MAX_SWAPS);
+        List<Integer> others = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).boxed().toList();
+        assertThat(bingo.swap(game, "chooser", 0, others.get(0))).isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.swap(game, "chooser", 0, others.get(1))).as("the same field again").isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.card(game, "chooser", false).orElseThrow().swapsLeft()).isEqualTo(1);
+        assertThat(bingo.swap(game, "chooser", 5, others.get(2))).isEqualTo(BingoService.Swapped.SWAPPED);
+        assertThat(bingo.swap(game, "chooser", 6, others.get(3))).as("a fourth").isEqualTo(BingoService.Swapped.NONE_LEFT);
+        BingoService.Card card = bingo.card(game, "chooser", false).orElseThrow();
+        assertThat(card.swapsLeft()).isZero();
+        assertThat(card.holds(others.get(3))).isFalse();
+        assertThat(jdbc.queryForObject("SELECT swaps FROM party_bingo_card WHERE bingo_id = ? AND voter = 'chooser'", Integer.class,
+                game.id())).isEqualTo(BingoService.MAX_SWAPS);
+        // two at once never pass the limit
+        BingoService.Card other = bingo.card(game, "racer", true).orElseThrow();
+        List<Integer> free = IntStream.range(0, ARTISTS.size()).filter(cell -> !other.holds(cell)).boxed().toList();
+        bingo.swap(game, "racer", 0, free.get(0));
+        bingo.swap(game, "racer", 1, free.get(1));
+        try {
+            List<BingoService.Swapped> both = atOnce(2, n -> bingo.swap(game, "racer", 2 + n, free.get(2 + n)));
+            assertThat(both).containsExactlyInAnyOrder(BingoService.Swapped.SWAPPED, BingoService.Swapped.NONE_LEFT);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    void aCardFullOfItsOldFields_winsNothing_onceAFieldWasSwapped() {
+        String party = party();
+        BingoService.Game game = started(party);
+        BingoService.Card drawn = bingo.card(game, "late-swap", true).orElseThrow();
+        drawn.fields().forEach(field -> played(party, ARTISTS.get(field.cell()), "Hit", Instant.now().plusSeconds(1)));
+        int in = IntStream.range(0, ARTISTS.size()).filter(cell -> !drawn.holds(cell)).findFirst().orElseThrow();
+        assertThat(bingo.swap(game, "late-swap", 0, in)).isEqualTo(BingoService.Swapped.SWAPPED);
+        bingo.forgetCaches();
+        BingoService.Card card = bingo.card(game, "late-swap", false).orElseThrow();
+        assertThat(card.ticked()).isEqualTo(BingoService.CELLS - 1);
+        assertThat(card.won()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM party_bingo_card WHERE bingo_id = ? AND code IS NOT NULL", Integer.class,
+                game.id())).isZero();
+    }
+
+    @Test
     void aGame_drawsNoCardPastItsCeiling() {
         String party = party();
         BingoService.Game game = started(party);

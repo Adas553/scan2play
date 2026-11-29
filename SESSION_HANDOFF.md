@@ -20,13 +20,12 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   v86, started in 6.0 s, no WARN, 0 × 5xx. The history of #319 / #320 and the reviews: `docs/history/session-handoff-2026-11-29.md`.
 - **Waits for the owner (#319):** a look at a real party — the "Teraz" bar on the TV and the kiosk, "JUŻ GRAŁO" on a guest's phone,
   "Co to było?", the question when "Zapisuj set wieczoru" goes off, "Cały set" in the next morning's summary.
-- **2026-11-29 — `claude/zealous-knuth-onh7p4` (from `main`, V87, V88), PRs to `main` and `dev`:** "Zgadnij piosenkę" — a question with
-  a right answer, hidden from the guests and the TV until it ends, then ✅ / "Trafione!" and "Zgadło 62% sali" (`05-1j-polls.md`); "Bingo
-  muzyczne" (Pro; `05-1k-bingo.md`, the owner's picks of the analysis): the DJ's artists on the guests' cards, ticked by what plays, a
-  full card's code on the TV (`docs/ideas.md` item 22). Waits for the owner: the merge, Flyway at v88; a look on a phone and a TV.
-- **2026-11-29 — the review and its fixes:** `docs/history/review-2026-11-29-guest-games.md`; the fixes (P1 the DJ's "✔ Zagrane" all in
-  one corner, P2–P5, V89 an index) on `claude/nice-pasteur-wdsivb` (the PR's branch merged in): to bring onto the PR's branch before
-  the merge — then Flyway at v89. Waits for the owner: P6 (the codes on the TV), P14 ("Nowości", the landing pages).
+- **2026-11-29 — merged (#323 / #324, `main` = `5c706e0`, not deployed yet — the weekend's window):** "Zgadnij piosenkę" (V87) and
+  "Bingo muzyczne" (V88, Pro) with the fixes of the review (`docs/history/review-2026-11-29-guest-games.md`; V89 an index). Waits: the
+  deploy (Flyway at v89), a look on a phone and a TV; the owner's P6 (the codes on the TV) and P14 ("Nowości", the landing pages).
+- **2026-11-29 — `claude/nice-pasteur-wdsivb` (from `main`, V90), no PR yet:** "⇄ Wymień" — a guest swaps a field of the bingo card
+  for another artist of the DJ's list, counting from the swap (the owner's pick (a) of "the guest picks the artists"; the card stays
+  3 × 3, the full card wins). Waits for the owner: a look, the PR.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
