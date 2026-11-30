@@ -50,7 +50,8 @@ card under the DJ's question, above the request form, folded to one line — "�
 unfolded the 3 × 3 grid (the ticked fields green ✅, a swapped one "⇄ liczy od 22:15"), "↻ Sprawdź kartę" and, folded, "⇄ Wymień wykonawcę ·
 zostało 2 z 3 ▾" ("Wszystkie wymiany wykorzystane (3 z 3)." once none are left, and no tap on a field; a full card without a
 code — the game's `MAX_WINS` given — has no form and no such line) (two lists — "Pole", the ticked
-fields disabled, "Na wykonawcę z listy DJ-a" —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
+fields disabled, "Na wykonawcę z listy DJ-a" — the artists played already last, "Wilki — już zagrane": one will hardly play again
+and a swap for them is lost —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
 card; sent in the background, its button off until the answer, the card back in place, a note when it was not swapped,
 `guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form; the card fetched again — back on the
 page, "↻" — keeps the form open with its picks, or folded when the field has played or the artist is no longer offered; no card is

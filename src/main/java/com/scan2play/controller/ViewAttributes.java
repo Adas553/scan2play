@@ -403,6 +403,8 @@ public final class ViewAttributes {
     public static final String BINGO_CARD = "bingoCard";
     /** The guest's card comes back unfolded (they opened it, or it just won). */
     public static final String BINGO_OPEN = "bingoOpen";
+    /** The places in the game's list of the artists played already, while the card may swap: "⇄ Wymień" offers them last, so said. */
+    public static final String BINGO_PLAYED = "bingoPlayed";
     /** The guest's card after "⇄ Wymień" that did not swap: what to say ({@code guest.bingo.note.*}), or null. */
     public static final String BINGO_NOTE = "bingoNote";
     /** The TV: the winners' codes not yet handed their prize. */

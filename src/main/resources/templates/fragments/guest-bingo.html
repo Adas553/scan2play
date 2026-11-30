@@ -65,8 +65,14 @@
                         </select>
                         <label for="bingoSwapCell" class="form-label small text-secondary mb-0" th:text="#{guest.bingo.swap.cell}">For</label>
                         <select id="bingoSwapCell" name="cell" class="form-select bg-black text-light border-secondary">
+                            <!--/* the artists played already last, so said: one will hardly play again, a swap for them is lost */-->
                             <th:block th:each="artist, it : ${bingoCard.game().artists()}">
-                                <option th:unless="${bingoCard.holds(it.index)}" th:value="${it.index}" th:text="${artist}">Dżem</option>
+                                <option th:unless="${bingoCard.holds(it.index) or (bingoPlayed != null and bingoPlayed.contains(it.index))}"
+                                        th:value="${it.index}" th:text="${artist}">Dżem</option>
+                            </th:block>
+                            <th:block th:if="${bingoPlayed != null}" th:each="artist, it : ${bingoCard.game().artists()}">
+                                <option th:if="${!bingoCard.holds(it.index) and bingoPlayed.contains(it.index)}" th:value="${it.index}"
+                                        th:text="#{guest.bingo.swap.played(${artist})}">Wilki — już zagrane</option>
                             </th:block>
                         </select>
                         <p class="small text-secondary mb-0" th:with="bingo=${T(com.scan2play.service.BingoService)}"
