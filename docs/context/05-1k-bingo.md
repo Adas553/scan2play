@@ -80,10 +80,12 @@ artists the server counted — `distinctArtists`, repeats by the queue's keys on
 single artists with the most songs, `libraryArtists`, cached 10 min; not the rows read the other way round — `swapped`, an untagged
 "Elektryczne Gitary - Kiler" would offer "Kiler" —, nor a file named the other way round, "Przyjaciel wie - Elektryczne Gitary": a row
 whose twin, the same two names swapped — by their keys (`title_key` / `artists`), so other capitals or a version's words do not
-hide it —, has an artist with more songs), the party's earlier lists at one tap; the earlier games (date,
+hide it —, has an artist with more songs), **"🎲 Wylosuj 25 z biblioteki"** (`BingoService.DRAW_ARTISTS`, fewer when the library offers fewer; only
+with at least 12 of them): those artists shuffled in `bingo.js`, the first 25 replace the field's list, their "+" off, again for another
+draw — nothing sent until "Zacznij grę", so the DJ takes out whom they will not play; the party's earlier lists at one tap; the earlier games (date,
 artists, cards, winners — `winCounts` —, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
 Bingo o 21:05: karty 214, zwycięzcy 3" (`EveningSummaryService.bingo`). The privacy policy (PL / EN) says what a card keeps and for how long.
 
 Tests: `BingoServiceTest`, `BingoServiceIT`, `GuestBingoWebTest`, `BingoPageRenderTest`, `StaffPermissionEndpointsTest`,
-`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`,
+`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`, `bingo-list-draw`,
 `bingo-marks-in-rows-390` / `-1280` (each "✔ Zagrane" in its row), `bingo-list-columns-1280` / `-390`, `bingo-live-refresh`, `tv-bingo`.

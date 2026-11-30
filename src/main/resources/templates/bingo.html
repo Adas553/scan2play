@@ -77,6 +77,14 @@
                 <p class="small text-secondary mt-1 mb-0" id="bingoArtistsHelp" th:text="#{bingo.new.help}">Only artists you will surely play…</p>
                 <!--/* the library's artists with the most songs: a tap adds one to the list (bingo.js) */-->
                 <div th:unless="${#lists.isEmpty(bingoLibrary)}" class="mt-3" id="bingoLibrary">
+                    <!--/* a whole list at one tap: that many of these artists drawn at random, the field's list replaced (bingo.js) —
+                         only when there are enough for a game */-->
+                    <div th:if="${#lists.size(bingoLibrary) >= bingoMin}" class="mb-3"
+                         th:with="drawn=${T(java.lang.Math).min(T(com.scan2play.service.BingoService).DRAW_ARTISTS, #lists.size(bingoLibrary))}">
+                        <button type="button" class="btn btn-sm btn-outline-info s2p-bingo-use" id="bingoDraw"
+                                th:attr="data-bingo-draw=${drawn}" th:text="#{bingo.new.draw(${drawn})}">🎲 Draw 25 from your library</button>
+                        <p class="small text-secondary mt-1 mb-0" th:text="#{bingo.new.draw.help}">Again for another list…</p>
+                    </div>
                     <p class="small text-secondary mb-1" th:text="#{bingo.new.library}">From your library (tap to add):</p>
                     <div class="d-flex flex-wrap gap-2">
                         <button th:each="artist : ${bingoLibrary}" type="button" class="btn btn-sm btn-outline-secondary s2p-bingo-add"

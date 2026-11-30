@@ -97,7 +97,9 @@ class BingoPageRenderTest {
                 1, new BingoService.Play(Instant.parse("2026-11-29T20:40:00Z"), BingoService.Source.DJ)));
         when(bingo.wins(5L)).thenReturn(List.of(new BingoService.Win("7K2", Instant.parse("2026-11-29T22:41:00Z"), null),
                 new BingoService.Win("4QX", Instant.parse("2026-11-29T22:43:00Z"), Instant.parse("2026-11-29T22:45:00Z"))));
-        when(bingo.libraryArtists(PARTY)).thenReturn(List.of("Wilki", "Sanah", "Daft Punk"));
+        // 30 artists: "🎲 Wylosuj 25" has enough to draw from (bingo-list-draw)
+        when(bingo.libraryArtists(PARTY)).thenReturn(java.util.stream.Stream.concat(java.util.stream.Stream.of("Wilki", "Sanah", "Daft Punk"),
+                java.util.stream.IntStream.range(4, 31).mapToObj(i -> "Lib " + i)).toList());
         when(bingo.winCounts(PARTY)).thenReturn(Map.of(4L, 3));
         when(bingo.start(anyString(), anyList())).thenReturn(BingoService.Started.STARTED);
     }
@@ -156,12 +158,23 @@ class BingoPageRenderTest {
                 .doesNotContain("name=\"code\" value=\"4QX\"");
         // a new game: folded while one runs, the last list in the field, the library's artists, the earlier lists, asks first
         assertThat(html).contains("id=\"bingoNewForm\"", ">Zacznij nową grę (kończy tę)<", "data-confirm=\"Zacząć nową grę?",
-                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
+                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-draw=\"25\"", ">🎲 Wylosuj 25 z biblioteki<", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
                 .doesNotContain("<details class=\"s2p-bingo-new\" open");
         assertThat(html).contains("id=\"bingoGamesCard\"", "22.11 21:00 · wykonawcy: 2 · karty: 80 · zwycięzcy: 3", "action=\"/dj/bingo/4/delete\"");
         assertThat(html).as("the running card's badge only").contains("s2p-bingo-running").doesNotContain(">zakończona<");
         DashboardPageRenderTest.assertNothingInline(html);
         write("bingo.html", html);
+    }
+
+    @Test
+    void theDraw_takesAtMostTheLibrarysArtists_andNeedsEnoughForAGame() {
+        List<String> fourteen = java.util.stream.IntStream.range(0, 14).mapToObj(i -> "Lib " + i).toList();
+        when(bingo.libraryArtists(PARTY)).thenReturn(fourteen);
+        assertThat(render(Plans.off(), Map.of())).contains("data-bingo-draw=\"14\"", ">🎲 Wylosuj 14 z biblioteki<");
+
+        when(bingo.libraryArtists(PARTY)).thenReturn(fourteen.subList(0, BingoService.MIN_ARTISTS - 1));
+        assertThat(render(Plans.off(), Map.of())).as("too few for a game: the \"+\" buttons only")
+                .contains("data-bingo-add=\"Lib 0\"").doesNotContain("data-bingo-draw");
     }
 
     @Test

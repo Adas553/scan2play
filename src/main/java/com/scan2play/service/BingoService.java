@@ -97,6 +97,11 @@ public class BingoService {
     static final int MAX_WINS = 500;
     /** The artists of the DJ's library suggested for the list. */
     public static final int LIBRARY_SUGGESTED = 40;
+    /**
+     * "🎲 Wylosuj" puts this many of the library's suggested artists in the list, drawn at random (bingo.js): about two hours of a
+     * game ({@link #songsToFullCard}), and from the artists with the most songs — the ones the DJ plays — so the game ends tonight.
+     */
+    public static final int DRAW_ARTISTS = 25;
     /** The 3 × 3 card's lines: rows, columns, diagonals. */
     static final int[][] LINES = {{0, 1, 2}, {3, 4, 5}, {6, 7, 8}, {0, 3, 6}, {1, 4, 7}, {2, 5, 8}, {0, 4, 8}, {2, 4, 6}};
     /** The moment a game ends by itself, in SQL: as {@link #endOf} in Java. */

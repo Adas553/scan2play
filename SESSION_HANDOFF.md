@@ -27,6 +27,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   then Flyway at v90): a guest swaps a field not ticked, counting from 5 min after the swap, 3 a card (`05-1k-bingo.md`). Waits for the
   owner: a look on a phone. **`claude/peaceful-archimedes-xl6vzh`** (no PR yet): `ca86eb9` (no reversed file names among the library's
   artists, the DJ's list in columns) and the fixes of `docs/history/review-2026-11-30-bingo-swaps-fixes.md` (N1–N3, a shorter DJ's list).
+- **2026-11-30 — `claude/great-bell-cnv4bs`** (no PR yet): "🎲 Wylosuj 25 z biblioteki" on `/dj/bingo` — a game's list drawn from the
+  library's 40 artists with the most songs, in the field before "Zacznij grę" (`05-1k-bingo.md`). Waits: a look; then a PR to `dev`.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
