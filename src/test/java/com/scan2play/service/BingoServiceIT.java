@@ -451,10 +451,16 @@ class BingoServiceIT extends PostgresIntegrationTest {
         // band with more songs
         track(party, "elektryczne gitary", "przyjaciel wie", "Przyjaciel wie", "Elektryczne Gitary", false);
         track(party, "przyjaciel wie", "elektryczne gitary", "Elektryczne Gitary", "Przyjaciel wie", true);
-        // one song of an artist named both ways round, no more of either: nothing tells which is the artist — both stay
+        // two files of one song, the names written in other capitals: "Dżem - Whisky" and "whisky - dżem" — the twins by their keys
+        track(party, "whisky", "dzem", "Dżem", "Whisky", false);
+        track(party, "ostatnie widzenie", "dzem", "Dżem", "Ostatnie widzenie", false);
+        track(party, "dzem", "whisky", "whisky", "dżem", false);
+        // one song of an artist named both ways round, no more of either: nothing tells which is the artist — both stay; the swapped
+        // rows (a title's "artist") are no songs of theirs
         track(party, "baska", "wilki", "Wilki", "Baśka", false);
         track(party, "wilki", "baska", "Baśka", "Wilki", false);
-        assertThat(bingo.libraryArtists(party)).containsExactly("Elektryczne Gitary", "Baśka", "Wilki");
+        track(party, "wilki 2", "baska", "Baśka", "Wilki 2", true);
+        assertThat(bingo.libraryArtists(party)).containsExactly("Elektryczne Gitary", "Dżem", "Baśka", "Wilki");
     }
 
     private void track(String party, String titleKey, String artists, String artistName, String titleName, boolean swapped) {

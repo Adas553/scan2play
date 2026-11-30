@@ -280,3 +280,20 @@ rozdane”), jeśli limit zwycięzców ma być wyjaśniony. Test: `GuestBingoWeb
 3. N3 (bliźniaki po kluczach) — razem z `ca86eb9` albo zaraz po.
 4. P1 — decyzja (a) / (b); dopisek „(już grał)” w liście wymiany.
 5. Drobne: `restoreSwap`, scenariusze J2 / J4 / J6, EN „Swaps per card”, przewodnik z argumentów, `SESSION_HANDOFF.md`, sprawdzenie rozmiaru okna w `run.py`.
+
+## Poprawki (2026-11-30, ta sama sesja, na prośbę właściciela)
+
+Na gałęzi `claude/peaceful-archimedes-xl6vzh` (wmergowana `claude/magical-volta-gsbnp7`, czyli z `ca86eb9`).
+
+| punkt | co zrobione |
+|---|---|
+| N1 | `guest-bingo.html`: „Wszystkie wymiany wykorzystane” tylko przy `swapsLeft() == 0`; pełna karta bez kodu nie ma ani formularza, ani tego zdania. Test `aFullCardWithoutACode_offersNoSwap_andDoesNotSayTheSwapsAreUsed` (czerwony przed poprawką; zabija też M11) |
+| N2 | `guest-bingo.js`: w trakcie wysyłki wymiany karta nie jest pobierana (`sending`), a karta pobrana przed wymianą nie zakrywa jej odpowiedzi (licznik `swaps`). Serwer: `card` i `hasCard` czytają wiersz przez funkcję ładującą pamięci (`cards.get(key, …)`) zamiast `getIfPresent` + `put` — `invalidate` wymiany czeka na odczyt i usuwa to, co przeczytał. Scenariusz `guest-bingo-swap-not-covered-by-a-refresh` (czerwony przed poprawką) |
+| `restoreSwap` | pole już zagrane albo wykonawca niedostępny → formularz zostaje złożony, zamiast otworzyć się z innym wyborem. Scenariusz `guest-bingo-swap-kept-only-as-picked` (czerwony przed); `guest-bingo-swap-opened-by-its-line` (rozwinięcie linią, obrys — luka J4) |
+| N3 | `libraryArtists`: bliźniaki po kluczach (`twin.title_key = r.artists AND twin.artists = r.title_key`), wiersz wykluczany po `(title_key, artists)`. Test IT rozszerzony: „Dżem - Whisky” i „whisky - dżem” (inne wielkie litery), wiersz `swapped` przy remisie (luka M8b) |
+| lista DJ-a krótsza | z myszą na laptopie (`min-width: 768px` i `pointer: fine` albo `none`) wiersze jednej linii (2,25rem), mniejsze „✔ Zagrane”, kolumny od 12,5rem; telefon i tablet (palec) bez zmian — 44 px. 50 wykonawców: ok. 900 px zamiast ok. 3 600 px (`po-dj-list-compact-1540.png`, `-390.png`). Scenariusze `bingo-list-columns-1280` (wiersze ≤ 40 px) i `-390` (≥ 44 px) |
+| P1 | decyzja (a): znane ograniczenie dopisane w `05-1k`; zapas zależny od źródła i „(już grał)” w liście — czekają na decyzję właściciela |
+| teksty / dokumenty | EN „Swaps per card”; `05-1k` (N1–N3, lista, P1); `SESSION_HANDOFF.md` (#325–#328 zmergowane, ta gałąź) |
+
+Nie zrobione: scenariusz wygasłego formularza (J6 — stoisko testów nie umie dziś odpowiedzieć przekierowaniem na `POST` wymiany),
+liczby w przewodniku z argumentów, sprawdzenie rozmiaru okna w `run.py`.

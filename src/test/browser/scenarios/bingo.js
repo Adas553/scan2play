@@ -128,6 +128,57 @@
     });
 
     S2P.scenario({
+        name: 'guest-bingo-swap-kept-only-as-picked',
+        title: '"⇄ Wymień" open when the card is fetched again, its artist no longer offered (on the card now): the form stays folded, not open with another artist the guest did not pick',
+        page: 'guest-bingo',
+        viewport: '390,844',
+        setup: { guestBingo: 'guest-bingo-card-swapped' },
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            document.querySelector('#bingoGrid [data-bingo-position="6"]').click();
+            document.getElementById('bingoSwapCell').value = '12';
+            document.dispatchEvent(new Event('visibilitychange'));
+            await t.waitFor(function () { return document.querySelector('#guestBingo .s2p-bingo-cell-since'); }, 'the card fetched again', 5000);
+            t.step('folded, no field outlined', [document.getElementById('bingoSwap').open,
+                document.querySelectorAll('#bingoGrid .s2p-bingo-cell-picked').length], [false, 0]);
+        }
+    });
+
+    S2P.scenario({
+        name: 'guest-bingo-swap-opened-by-its-line',
+        title: '"⇄ Wymień" unfolded by its line, not by a tap on a field: the field picked in the list is outlined; folded again, none',
+        page: 'guest-bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            document.querySelector('#bingoSwap > summary').click();
+            await t.waitFor(function () { return document.querySelector('#bingoGrid .s2p-bingo-cell-picked'); }, 'the outline', 2000);
+            t.step('the first field not ticked outlined', document.querySelector('#bingoGrid .s2p-bingo-cell-picked').dataset.bingoPosition, '5');
+            document.querySelector('#bingoSwap > summary').click();
+            await t.waitFor(function () { return !document.querySelector('#bingoGrid .s2p-bingo-cell-picked'); }, 'no outline', 2000);
+        }
+    });
+
+    S2P.scenario({
+        name: 'guest-bingo-swap-not-covered-by-a-refresh',
+        title: '"⇄ Wymień" on its way when the guest comes back to the page: no card fetched meanwhile, and the swap\'s answer is the card shown',
+        page: 'guest-bingo',
+        viewport: '390,844',
+        setup: { delays: { '/p/ABC12/bingo/swap': 0.3, '/p/ABC12/bingo': 1.0 } },
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            document.querySelector('#bingoGrid [data-bingo-position="6"]').click();
+            document.getElementById('bingoSwapCell').value = '12';
+            document.querySelector('#bingoSwapForm button[type="submit"]').click();
+            document.dispatchEvent(new Event('visibilitychange'));
+            await t.waitFor(function () { return document.querySelector('#guestBingo .s2p-bingo-cell-since'); }, 'the swapped field', 5000);
+            await new Promise(function (resolve) { setTimeout(resolve, 1500); });
+            t.step('the swapped field still shown, the card not fetched while the swap went',
+                [!!document.querySelector('#guestBingo .s2p-bingo-cell-since'), await t.stand.count('GET /p/ABC12/bingo')], [true, 0]);
+        }
+    });
+
+    S2P.scenario({
         name: 'guest-bingo-swap-failed',
         title: '"⇄ Wymień" that did not go through: no second POST, the form stays, its button works again, a line says so',
         page: 'guest-bingo',
@@ -230,13 +281,17 @@
 
     S2P.scenario({
         name: 'bingo-list-columns-1280',
-        title: 'the DJ\'s list of the game on a laptop (1280 × 800): the artists in columns, the list a third of one column\'s height or less',
+        title: 'the DJ\'s list of the game on a laptop (1280 × 800): the artists in columns of short rows, the list a third of one column\'s height or less',
         page: 'bingo',
         viewport: '1280,800',
         run: async function (t) {
             const list = listColumns();
             t.check('three columns or more (' + list.columns + ')', list.columns >= 3);
             t.check('at most a third of the height of one column (' + list.share.toFixed(2) + ')', list.share <= 0.4);
+            const rows = Array.from(document.querySelectorAll('#bingoArtistsList > li'));
+            t.step('a mouse: rows of one line, 40 px high at most', rows.filter(function (row) {
+                return row.querySelector('.s2p-bingo-row-name').textContent.length < 15 && row.getBoundingClientRect().height > 40;
+            }).length, 0);
             t.check('nothing sideways', fits());
         }
     });
@@ -248,6 +303,9 @@
         viewport: '390,844',
         run: async function (t) {
             t.step('one column', listColumns().columns, 1);
+            t.step('a finger: every row at least 44 px high', Array.from(document.querySelectorAll('#bingoArtistsList > li')).filter(function (row) {
+                return row.getBoundingClientRect().height < 44;
+            }).length, 0);
             t.check('nothing sideways', fits());
         }
     });

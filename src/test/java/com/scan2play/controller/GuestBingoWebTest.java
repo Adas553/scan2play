@@ -196,6 +196,14 @@ class GuestBingoWebTest {
     }
 
     @Test
+    void aFullCardWithoutACode_offersNoSwap_andDoesNotSayTheSwapsAreUsed() throws Exception {
+        when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(card(9, null)));
+        String html = page("/p/" + PARTY);
+        assertThat(html).contains("Zaznaczone: 9 z 9").as("the game's winners all given: no form, its swaps not used")
+                .doesNotContain("id=\"bingoSwap\"", "data-bingo-position", "Wszystkie wymiany wykorzystane", "Pole, które jeszcze nie zagrało");
+    }
+
+    @Test
     void aRunningCard_offersASwap_forTheListsOtherArtists_andATapPicksTheField() throws Exception {
         String html = page("/p/" + PARTY);
         assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę · zostało 3" + NBSP + "z" + NBSP + "3<", "action=\"/p/ABC12/bingo/swap\"",

@@ -3,7 +3,8 @@
 // guest checks the card after a song anyway. The card stays unfolded if the guest opened it, and opens by itself once it won. An answer
 // that is not the card (the session ended, a Wi-Fi login page) leaves the card as it was. "⇄ Wymień" (V90): a tap on a field opens the
 // form with that field picked (outlined on the card); the form goes in the background, once — its button off until the answer — and
-// the card comes back in place; an expired form reloads the page, a failure says so under the form (without the script: a page load).
+// the card comes back in place — the card is not fetched again meanwhile, and one fetched before it never covers its answer; an expired
+// form reloads the page, a failure says so under the form (without the script: a page load).
 // A file of its own for the CSP.
 (function () {
     const box = document.getElementById('guestBingo');
@@ -11,6 +12,9 @@
     const url = box.dataset.url;
     let lastRefresh = 0;
     let busy = false;
+    // "⇄ Wymień" on its way: the card is not fetched meanwhile, and a card fetched before it is not put back over its answer
+    let sending = false;
+    let swaps = 0;
 
     function replace(html) {
         const template = document.createElement('template');
@@ -24,15 +28,18 @@
 
     async function refresh(force) {
         const now = Date.now();
-        if (busy || (!force && now - lastRefresh < 5000)) return;
+        if (busy || sending || (!force && now - lastRefresh < 5000)) return;
         busy = true;
         lastRefresh = now;
+        const swapsBefore = swaps;
         const fold = box.querySelector('#bingoFold');
         const open = !!(fold && fold.open);
         const swapping = swapState();
         try {
             const response = await fetch(url + (open ? '?open=true' : ''), { headers: { 'Accept': 'text/html' }, cache: 'no-store' });
-            if (response.ok && !response.redirected && replace(await response.text())) restoreSwap(swapping);
+            if (!response.ok || response.redirected) return;
+            const html = await response.text();
+            if (swaps === swapsBefore && replace(html)) restoreSwap(swapping);
         } catch (e) {
             // offline for a moment: the card stays as it was
         } finally {
@@ -41,7 +48,8 @@
     }
 
     // "⇄ Wymień" open while the card is fetched again (back on the page, "↻"): it stays open, with the field and the artist picked —
-    // the server's card comes back with the form folded. A field ticked meanwhile, or an artist no longer offered, is not kept.
+    // the server's card comes back with the form folded. A field ticked meanwhile, or an artist no longer offered: the form stays
+    // folded, rather than open with another field or artist the guest did not pick.
     function swapState() {
         const swapBox = box.querySelector('#bingoSwap');
         if (!swapBox || !swapBox.open) return null;
@@ -54,15 +62,15 @@
     function restoreSwap(state) {
         const swapBox = box.querySelector('#bingoSwap');
         if (!state || !swapBox) return;
-        swapBox.open = true;
-        const keep = function (id, value) {
+        const offered = function (id, value) {
             const select = box.querySelector('#' + id);
-            const option = select && Array.from(select.options).find(function (o) { return o.value === value && !o.disabled; });
-            if (option) select.value = value;
+            return !!select && Array.from(select.options).some(function (o) { return o.value === value && !o.disabled; });
         };
-        keep('bingoSwapPosition', state.position);
-        keep('bingoSwapCell', state.cell);
-        pick(box.querySelector('#bingoSwapPosition').value);
+        if (!offered('bingoSwapPosition', state.position) || !offered('bingoSwapCell', state.cell)) return;
+        box.querySelector('#bingoSwapPosition').value = state.position;
+        box.querySelector('#bingoSwapCell').value = state.cell;
+        swapBox.open = true;
+        pick(state.position);
         const focused = state.focused && box.querySelector('#' + state.focused);
         if (focused) focused.focus({ preventScroll: true });
     }
@@ -89,6 +97,8 @@
         const button = form.querySelector('button[type="submit"]');
         if (button.disabled) return;
         button.disabled = true;
+        sending = true;
+        swaps++;
         try {
             const response = await fetch(form.action, {
                 method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }
@@ -105,6 +115,8 @@
             }
         } catch (e) {
             // offline for a moment: nothing was swapped, the button can be tapped again
+        } finally {
+            sending = false;
         }
         button.disabled = false;
         showFailed(form);
