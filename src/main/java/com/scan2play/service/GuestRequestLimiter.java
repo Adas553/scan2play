@@ -255,6 +255,12 @@ public class GuestRequestLimiter {
                 "one address's bingo cards @ " + partyCode);
     }
 
+    /** A swap of a bingo card's field (V90) from an address: counted as the 👍 are, apart from the cards — each one writes a row. */
+    public Optional<Long> tryAcquireBingoSwap(String clientIp, String partyCode) {
+        return acquire(voteWindows, clientIp + "|" + partyCode + "|bingo-swap", perClientVoteLimit, clientWindow,
+                "one address's bingo swaps @ " + partyCode);
+    }
+
     /**
      * The organiser's "Odblokuj prośby gości": the party's 24-hour window starts again. One guest with a script can spend the
      * party's whole day (60 per 10 min from one address reach 300 in under an hour), and every other guest would be refused until

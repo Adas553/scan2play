@@ -30,6 +30,8 @@ the REAL static js and css of the repo, and answers the few endpoints the dashbo
                                      polls-results-next.html, PollsPageRenderTest)
   GET  /p/ABC12/bingo                the REAL bingo card alone (V88, guest-bingo.js: state 'guestBingo' — guest-bingo-card-won.html,
                                      GuestBingoWebTest)
+  POST /p/ABC12/bingo/swap           "⇄ Wymień" of a bingo field (V90, guest-bingo.js): the REAL card with the field swapped (state
+                                     'bingoSwap': guest-bingo-card-swapped.html); the X-Requested-With header is logged with the fields
   GET  /dj/bingo/5/live              the REAL live part of the game running (V88, bingo.js: state 'bingoLive' — bingo-live.html,
                                      bingo-live-next.html, BingoPageRenderTest)
   GET  /__log                        {"requests": [{"m", "p", "q"}...], "state": {...}}
@@ -162,6 +164,8 @@ def default_state():
         'pollResults': 'polls-results',
         # "Bingo muzyczne" (V88): what GET /p/ABC12/bingo (the card fetched again) and GET /dj/bingo/<id>/live answer
         'guestBingo': 'guest-bingo-card-won',
+        # … and what POST /p/ABC12/bingo/swap answers ("⇄ Wymień", V90): the card with the swapped field (GuestBingoWebTest)
+        'bingoSwap': 'guest-bingo-card-swapped',
         'bingoLive': 'bingo-live',
         'voteAnswer': 'guest-vote-answer',   # what POST /p/ABC12/vote answers ('guest-vote-gone': the song was played meanwhile)
         'requests': [],
@@ -471,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/dj/library', '/dj/library/delete', '/dj/logo', '/dj/logo/delete', '/dj/qr-print/settings',
                     '/dj/dashboard/welcome-dismiss', '/dj/dashboard/news-dismiss'):   # a fetch() with the CSRF token in its header
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
-        if path.startswith('/p/') and (path.endswith('/vote') or '/poll/' in path):   # a 👍, an answer to the DJ's question (V74)
+        if path.startswith('/p/') and (path.endswith('/vote') or '/poll/' in path or path.endswith('/bingo/swap')):   # a 👍, an answer (V74), a bingo swap (V90)
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
         if path.startswith('/k/') and path.endswith('/vote'):   # a 👍 at the kiosk (V56), sent by fetch
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
@@ -492,6 +496,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(refused)
         if path.startswith('/p/') and '/poll/' in path:   # an answer to the DJ's question (V74): the card with the results
             with open(os.path.join(stand.rendered, state['pollAnswer'] + '.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/p/') and path.endswith('/bingo/swap'):   # "⇄ Wymień" of a bingo field (V90): the card back, unfolded
+            with open(os.path.join(stand.rendered, state['bingoSwap'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/p/') and path.endswith('/vote'):   # a guest's 👍: the list as the real server renders it after the vote
             with open(os.path.join(stand.rendered, state['voteAnswer'] + '.html'), encoding='utf-8') as f:

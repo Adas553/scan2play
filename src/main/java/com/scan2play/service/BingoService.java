@@ -42,8 +42,10 @@ import java.util.SplittableRandom;
  * program sends ({@code deck_play}, V83), a guest's request marked "Zagrane", or the DJ's own "✔" on the list ({@code party_bingo_mark}).
  * A full card wins a code of three characters the guest shows the DJ (and the TV shows); the DJ hands the prize over ("Wydane").
  * <p>
- * Nothing of the guest is kept but the token their session makes ({@link PollService#voterOf}) and, once they won, the code. The card
- * is not kept: it is drawn from the token and the game ({@link #cellsOf}), the same at every look. A card made later than
+ * Nothing of the guest is kept but the token their session makes ({@link PollService#voterOf}), once they won the code, and the fields
+ * they swapped. The card as drawn is not kept: it comes from the token and the game ({@link #cellsOf}), the same at every look; a
+ * guest may swap a field for another artist of the list ({@link #swap}, V90) — then the nine places are kept, and the swapped field
+ * counts only the songs from {@link #SWAP_GRACE} after the swap on. A card made later than
  * {@link #LATE_AFTER} after the start counts only the songs played from then on — a guest who drops the cookie late in the game gets a
  * fresh card, not a full one.
  * <p>
@@ -75,6 +77,16 @@ public class BingoService {
     public static final Duration WIN_ON_TV = Duration.ofMinutes(15);
     /** The codes the TV shows at most. */
     public static final int TV_CODES = 6;
+    /**
+     * Swaps a card has ("⇄ Wymień", V90): a few, so the guest makes the card theirs — but cannot keep it following the queue of
+     * requests (the next songs are on the guests' page) and win ahead of a guest who only looks.
+     */
+    public static final int MAX_SWAPS = 3;
+    /**
+     * A field swapped in counts the songs played this long after the swap: a song the room hears at the swap must not tick it. A
+     * request's "Zagrane" and the DJ's "✔" carry the moment of the click, which comes during the song or after it, not its start.
+     */
+    public static final Duration SWAP_GRACE = Duration.ofMinutes(5);
     /** The plays read for one game: more than a night's set and its requests. */
     static final int PLAYS_MAX = 1_000;
     static final Duration PLAYS_FRESH = Duration.ofSeconds(10);
@@ -105,16 +117,32 @@ public class BingoService {
     /** What ticked a field: the program's set, a request marked played, the DJ's "✔". */
     public enum Source { SET, REQUEST, DJ }
 
-    /** A guest's card as they see it: its nine fields, how many are ticked, the lines done, and the code once it is full. */
-    public record Card(Game game, List<Field> fields, int ticked, int lines, String code, Instant wonAt, boolean given) {
+    /**
+     * A guest's card as they see it: its nine fields, how many are ticked, the lines done, the code once it is full, and the swaps it
+     * has left ({@link #MAX_SWAPS} at first).
+     */
+    public record Card(Game game, List<Field> fields, int ticked, int lines, String code, Instant wonAt, boolean given, int swapsLeft) {
 
         public boolean won() {
             return code != null;
         }
+
+        /** Whether the card has that artist of the list (by its place): "⇄ Wymień" offers only the others. */
+        public boolean holds(int cell) {
+            return fields.stream().anyMatch(field -> field.cell() == cell);
+        }
     }
 
-    /** One field of a card: the artist and whether it is ticked. */
-    public record Field(int cell, String artist, boolean ticked) {
+    /**
+     * One field of a card: its place in the game's list, the artist, whether it is ticked, and — for one the guest swapped in — when
+     * it was swapped (null: as drawn).
+     */
+    public record Field(int cell, String artist, boolean ticked, Instant swappedAt) {
+
+        /** A field swapped in counts the songs from then ({@link #SWAP_GRACE} after the swap); null for one as drawn. */
+        public Instant countsFrom() {
+            return swappedAt == null ? null : swappedAt.plus(SWAP_GRACE);
+        }
     }
 
     /** One winning card, for the DJ and the TV: its code, when, whether the prize was handed over. */
@@ -146,8 +174,26 @@ public class BingoService {
     /** The artists of a party's library (the DJ's page): a GROUP BY over the library, not at every page load. */
     private final Cache<String, List<String>> libraryArtists;
 
-    private record CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt) {
+    /**
+     * A card's row: when it was made, its code once won, and — once the guest swapped a field — its nine places ({@code cells}) and
+     * since when each counts ({@code from}, null elements for the fields as drawn); both null for a card as drawn; how many swaps it had.
+     */
+    private record CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt, int[] cells, Instant[] from, int swaps) {
+
+        CardRow(Instant seenAt, String code, Instant wonAt, Instant givenAt) {
+            this(seenAt, code, wonAt, givenAt, null, null, 0);
+        }
     }
+
+    private static final String CARD_COLUMNS = "seen_at, code, won_at, given_at, cells, cells_from, swaps";
+
+    private static final RowMapper<CardRow> CARD_ROW = (row, n) -> {
+        Array cells = row.getArray("cells");
+        Array from = row.getArray("cells_from");
+        return new CardRow(row.getTimestamp("seen_at").toInstant(), row.getString("code"), instant(row.getTimestamp("won_at")),
+                instant(row.getTimestamp("given_at")), cells == null ? null : places(cells), from == null ? null : moments(from),
+                row.getInt("swaps"));
+    };
 
     public BingoService(JdbcTemplate jdbc, TransactionTemplate transaction) {
         this.jdbc = jdbc;
@@ -394,25 +440,90 @@ public class BingoService {
             }
             cards.put(key, row);
         }
-        Card card = cardOf(game, cellsOf(game, voter), row, plays(game));
+        Card card = cardOf(game, cellsOf(game, voter, row), row, plays(game));
         // a card full at the end still wins while the game is shown: the guest sees the card only when they look, and a DJ who
         // ends the game right after the deciding song must not take the prize from whoever did not look in time. The fields of an
         // ended game count only up to its end (readPlays).
         if (!card.won() && card.ticked() == CELLS && shownNow(game)) {
-            Optional<CardRow> won = win(game.id(), voter);
+            Optional<CardRow> won = win(game.id(), voter, row.swaps());
             if (won.isPresent()) {
                 cards.put(key, won.get());
                 forgetShown(game.partyCode());
-                card = cardOf(game, cellsOf(game, voter), won.get(), plays(game));
+                card = cardOf(game, cellsOf(game, voter, won.get()), won.get(), plays(game));
             }
         }
         return Optional.of(card);
     }
 
     private Optional<CardRow> readCard(long id, String voter) {
-        return jdbc.query("SELECT seen_at, code, won_at, given_at FROM party_bingo_card WHERE bingo_id = ? AND voter = ?",
-                (row, n) -> new CardRow(row.getTimestamp(1).toInstant(), row.getString(2), instant(row.getTimestamp(3)),
-                        instant(row.getTimestamp(4))), id, voter).stream().findFirst();
+        return jdbc.query("SELECT " + CARD_COLUMNS + " FROM party_bingo_card WHERE bingo_id = ? AND voter = ?", CARD_ROW, id, voter)
+                .stream().findFirst();
+    }
+
+    /** The card's nine places: as the guest swapped them, else as drawn from their token. */
+    private static int[] cellsOf(Game game, String voter, CardRow row) {
+        return row.cells() != null ? row.cells() : cellsOf(game, voter);
+    }
+
+    /** What became of "⇄ Wymień". */
+    public enum Swapped { SWAPPED, NO_CARD, NOT_RUNNING, WON, NONE_LEFT, TICKED, INVALID }
+
+    /**
+     * "⇄ Wymień": the field at {@code position} (0 … {@value #CELLS} − 1, the card's order) gets the artist at {@code cell} of the
+     * game's list — one the card has not —, and counts only the songs played {@link #SWAP_GRACE} after the swap (the song playing
+     * now gives nothing). While the game runs and the card has not won, {@value #MAX_SWAPS} times a card (one field twice counts
+     * twice); a field ticked now is not swapped — the guest's screen may be older than the card, and a swap would take a tick or
+     * the full card's win. Under the card row's lock, so two swaps at once keep both and never pass the limit.
+     */
+    public Swapped swap(Game game, String voter, int position, int cell) {
+        if (!game.running()) {
+            return Swapped.NOT_RUNNING;
+        }
+        if (voter == null || voter.isEmpty() || position < 0 || position >= CELLS || cell < 0 || cell >= game.artists().size()) {
+            return Swapped.INVALID;
+        }
+        Swapped swapped = transaction.execute(status -> swapLocked(game, voter, position, cell));
+        cards.invalidate(game.id() + ":" + voter);
+        return swapped;
+    }
+
+    private Swapped swapLocked(Game game, String voter, int position, int cell) {
+        Optional<CardRow> locked = jdbc.query("SELECT " + CARD_COLUMNS + " FROM party_bingo_card WHERE bingo_id = ? AND voter = ?"
+                + " FOR UPDATE", CARD_ROW, game.id(), voter).stream().findFirst();
+        if (locked.isEmpty()) {
+            return Swapped.NO_CARD;
+        }
+        CardRow row = locked.get();
+        if (row.code() != null) {
+            return Swapped.WON;
+        }
+        // the game as it is now, not as the page's memory had it a moment ago ("Zakończ grę" a second before); a plain read, no lock
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT ended_at IS NULL AND started_at > now() - interval '"
+                + RUNS_FOR.toSeconds() + " seconds' FROM party_bingo WHERE id = ?", Boolean.class, game.id()))) {
+            return Swapped.NOT_RUNNING;
+        }
+        if (row.swaps() >= MAX_SWAPS) {
+            return Swapped.NONE_LEFT;
+        }
+        int[] cells = cellsOf(game, voter, row).clone();
+        if (Arrays.stream(cells).anyMatch(one -> one == cell)) {
+            return Swapped.INVALID;
+        }
+        // read now, not the plays kept PLAYS_FRESH: a song of the last seconds may have ticked it (a swap is rare, three a card); kept
+        // for the card the answer shows — the field refused shows its ✅, a card full meanwhile wins its code
+        Map<Integer, Play> plays = readPlays(game);
+        playsByGame.put(game.id(), plays);
+        if (cardOf(game, cells, row, plays).fields().get(position).ticked()) {
+            return Swapped.TICKED;
+        }
+        cells[position] = cell;
+        // one statement: a second UPDATE of a row this transaction changed would check the foreign key again and take a share lock
+        // of the game's row — and the DJ's "Usuń grę", which holds that row and waits for this card, would deadlock with it
+        jdbc.update("UPDATE party_bingo_card SET cells = ?::smallint[], cells_from = (SELECT array_agg(CASE WHEN i = ? THEN now() ELSE f END"
+                + " ORDER BY i) FROM unnest(coalesce(cells_from, array_fill(NULL::timestamptz, ARRAY[" + CELLS + "])))"
+                + " WITH ORDINALITY AS u(f, i)), swaps = swaps + 1 WHERE bingo_id = ? AND voter = ?",
+                Arrays.stream(cells).boxed().toArray(Integer[]::new), position + 1, game.id(), voter);
+        return Swapped.SWAPPED;
     }
 
     /** Whether the guest has a card of the game already (the address's limit is spent only on a new one); a card read is kept. */
@@ -457,7 +568,7 @@ public class BingoService {
      * The full card's code: one of the game's free ones, written only while the card has none — two looks at once give one code. Two
      * cards drawing the same code at once: the unique index refuses the second, which draws again.
      */
-    private Optional<CardRow> win(long id, String voter) {
+    private Optional<CardRow> win(long id, String voter, int swaps) {
         for (int attempt = 0; attempt < 5; attempt++) {
             Set<String> taken = new HashSet<>(jdbc.queryForList("SELECT code FROM party_bingo_card WHERE bingo_id = ? AND code IS NOT NULL",
                     String.class, id));
@@ -466,8 +577,10 @@ public class BingoService {
             }
             String code = freeCode(taken);
             try {
-                jdbc.update("UPDATE party_bingo_card SET code = ?, won_at = now() WHERE bingo_id = ? AND voter = ? AND code IS NULL",
-                        code, id, voter);
+                // only for the card as it was found full: a swap since (the count only grows) changed its fields or their moments —
+                // the fields alone would not tell a field swapped away and back
+                jdbc.update("UPDATE party_bingo_card SET code = ?, won_at = now() WHERE bingo_id = ? AND voter = ? AND code IS NULL"
+                        + " AND swaps = ?", code, id, voter, swaps);
                 return readCard(id, voter);
             } catch (DuplicateKeyException e) {
                 // another card took this code a moment ago: draw again
@@ -491,18 +604,20 @@ public class BingoService {
 
     /**
      * The card's fields and what is ticked: an artist played since the card counts — the start, or its making when that came more than
-     * {@link #LATE_AFTER} after the start.
+     * {@link #LATE_AFTER} after the start —, and a field the guest swapped in from {@link #SWAP_GRACE} after the swap.
      */
     static Card cardOf(Game game, int[] cells, CardRow row, Map<Integer, Play> plays) {
-        Instant from = row.seenAt().isAfter(game.startedAt().plus(LATE_AFTER)) ? row.seenAt() : game.startedAt();
+        Instant card = row.seenAt().isAfter(game.startedAt().plus(LATE_AFTER)) ? row.seenAt() : game.startedAt();
         List<Field> fields = new ArrayList<>(cells.length);
         boolean[] ticked = new boolean[cells.length];
         int count = 0;
         for (int i = 0; i < cells.length; i++) {
+            Instant swapped = row.from() == null ? null : row.from()[i];
+            Instant from = swapped != null && swapped.plus(SWAP_GRACE).isAfter(card) ? swapped.plus(SWAP_GRACE) : card;
             Play play = plays.get(cells[i]);
             ticked[i] = play != null && !play.at().isBefore(from);
             count += ticked[i] ? 1 : 0;
-            fields.add(new Field(cells[i], game.artists().get(cells[i]), ticked[i]));
+            fields.add(new Field(cells[i], game.artists().get(cells[i]), ticked[i], swapped));
         }
         int lines = 0;
         for (int[] line : LINES) {
@@ -510,12 +625,17 @@ public class BingoService {
                 lines++;
             }
         }
-        return new Card(game, fields, count, lines, row.code(), row.wonAt(), row.givenAt() != null);
+        return new Card(game, fields, count, lines, row.code(), row.wonAt(), row.givenAt() != null, Math.max(0, MAX_SWAPS - row.swaps()));
     }
 
     /** For tests: a card of a row made at {@code seenAt}, not yet won. */
     static Card cardOf(Game game, int[] cells, Instant seenAt, Map<Integer, Play> plays) {
         return cardOf(game, cells, new CardRow(seenAt, null, null, null), plays);
+    }
+
+    /** For tests: a card whose fields were swapped in at {@code swappedAt} (null elements: as the card counts). */
+    static Card cardOf(Game game, int[] cells, Instant seenAt, Instant[] swappedAt, Map<Integer, Play> plays) {
+        return cardOf(game, cells, new CardRow(seenAt, null, null, null, cells, swappedAt, 1), plays);
     }
 
     /**
@@ -639,5 +759,15 @@ public class BingoService {
 
     private static Instant instant(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
+    }
+
+    private static int[] places(Array array) throws SQLException {
+        Object[] values = (Object[]) array.getArray();
+        return Arrays.stream(values).mapToInt(value -> ((Number) value).intValue()).toArray();
+    }
+
+    private static Instant[] moments(Array array) throws SQLException {
+        Object[] values = (Object[]) array.getArray();
+        return Arrays.stream(values).map(value -> value == null ? null : ((Timestamp) value).toInstant()).toArray(Instant[]::new);
     }
 }
