@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -75,6 +77,36 @@ public record LibraryKey(String title, String artists) {
         String core = BRACKETS.matcher(SongNames.tidy(title)).replaceAll(" ");
         core = VERSION_AFTER_DASH.matcher(FEATURING.matcher(" " + core).replaceAll(" ").strip()).replaceAll("");
         return new LibraryKey(cut(spelledOne(SongNames.comparable(core))), cut(artists));
+    }
+
+    /**
+     * A guest named in a title, in brackets or not: "(feat. Daft Punk)", "[ft. X &amp; Y]", "featuring Z - Remix" up to the dash,
+     * "feat. Sia (Extended)" up to the version's bracket. The word alone: "Left Behind" names no one.
+     */
+    private static final Pattern GUESTS = Pattern.compile(
+            "(?i)(?:^|[\\s(\\[])(?:feat\\.?|ft\\.?|featuring)\\s+([^()\\[\\]]+?)\\s*(?:[)\\]]|(?=[(\\[])|\\s-\\s|$)");
+
+    /**
+     * The artists a song's title names as its guests — "I Feel It Coming (feat. Daft Punk)": "daftpunk" —, as the keys of {@link #artists()}.
+     * The key of a song leaves them out ({@link #of(String, String)} cuts "feat. X" from the title, so a library's title matches a
+     * request's); a guest is still one of the song's artists for "Bingo muzyczne".
+     */
+    public static Set<String> guestsIn(String title) {
+        Set<String> guests = new TreeSet<>();
+        Matcher found = GUESTS.matcher(SongNames.tidy(title));
+        while (found.find()) {
+            Arrays.stream(ARTISTS.split(found.group(1)))
+                    .map(one -> SongNames.comparable(THE.matcher(one.strip()).replaceFirst("")))
+                    .filter(one -> !one.isEmpty()).forEach(guests::add);
+        }
+        return guests;
+    }
+
+    /** {@link #guestsIn(String)} of the AI's one line, "Artist - Title": a guest in its title part. */
+    public static Set<String> guestsOf(String name) {
+        String line = SongNames.tidy(name);
+        int dash = line.indexOf(" - ");
+        return dash < 0 ? guestsIn(line) : guestsIn(line.substring(dash + 3));
     }
 
     /** No title left to match: a line of punctuation, a version alone. */

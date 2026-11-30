@@ -1,5 +1,6 @@
 // The DJ's page of "Bingo muzyczne" (bingo.html, DjBingoController): the list's count and how long the game will run, as the DJ
-// types; "+ Wilki" from the library adds an artist the list has not; an earlier list put in the field at one tap; and the running
+// types; "+ Wilki" from the library adds an artist the list has not; "🎲 Wylosuj" puts a list drawn from those artists in the field
+// (all of them, when the library has no more); an earlier list put in the field at one tap; and the running
 // game's fields and winners fetched again every few seconds (a song the program sent, a guest's full card) — put in place only when
 // they changed, a failed fetch keeps them; the login ended (a redirect): no more asking. A file of its own for the CSP.
 (function () {
@@ -48,6 +49,24 @@
                 }
                 add.disabled = true;
                 showCount();
+                return;
+            }
+            const draw = e.target.closest('[data-bingo-draw]');
+            if (draw) {
+                // the library's suggested artists shuffled (Fisher–Yates), the first ones the list; each one drawn has its "+" off
+                const pool = Array.from(document.querySelectorAll('[data-bingo-add]'));
+                for (let i = pool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const kept = pool[i];
+                    pool[i] = pool[j];
+                    pool[j] = kept;
+                }
+                const drawn = pool.slice(0, Number(draw.dataset.bingoDraw));
+                field.value = drawn.map(function (b) { return b.dataset.bingoAdd; }).join('\n');
+                pool.forEach(function (b) { b.disabled = drawn.indexOf(b) >= 0; });
+                showCount();
+                // the button lies below the field: on a phone the list drawn would be off the screen; no focus — no keyboard
+                field.scrollIntoView({ block: 'nearest' });
                 return;
             }
             const use = e.target.closest('[data-bingo-use]');

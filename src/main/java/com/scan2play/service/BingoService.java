@@ -97,6 +97,11 @@ public class BingoService {
     static final int MAX_WINS = 500;
     /** The artists of the DJ's library suggested for the list. */
     public static final int LIBRARY_SUGGESTED = 40;
+    /**
+     * "🎲 Wylosuj" puts this many of the library's suggested artists in the list, drawn at random (bingo.js): about two hours of a
+     * game ({@link #songsToFullCard}), and from the artists with the most songs — the ones the DJ plays — so the game ends tonight.
+     */
+    public static final int DRAW_ARTISTS = 25;
     /** The 3 × 3 card's lines: rows, columns, diagonals. */
     static final int[][] LINES = {{0, 1, 2}, {3, 4, 5}, {6, 7, 8}, {0, 3, 6}, {1, 4, 7}, {2, 5, 8}, {0, 4, 8}, {2, 4, 6}};
     /** The moment a game ends by itself, in SQL: as {@link #endOf} in Java. */
@@ -110,8 +115,17 @@ public class BingoService {
         }
     }
 
-    /** Where one artist of the list stands: when it last played since the start (null: not yet) and what said so. */
-    public record Play(Instant at, Source source) {
+    /**
+     * Where one artist of the list stands: when it last played since the start (null: not yet), what said so, the song as the program
+     * or the request wrote it (null for the DJ's "✔"), and whether the artist was only a guest in its title ("(feat. Daft Punk)") —
+     * the DJ's list says so, or a DJ who played no Daft Punk of their own would not know why the field is ticked.
+     */
+    public record Play(Instant at, Source source, String song, boolean guest) {
+
+        /** The DJ's own "✔": no song. */
+        public Play(Instant at, Source source) {
+            this(at, source, null, false);
+        }
     }
 
     /** What ticked a field: the program's set, a request marked played, the DJ's "✔". */
@@ -376,13 +390,19 @@ public class BingoService {
         Map<Integer, Play> plays = new LinkedHashMap<>();
         Timestamp from = Timestamp.from(game.startedAt());
         Timestamp to = Timestamp.from(game.endedAt() == null ? Instant.now().plusSeconds(60) : game.endedAt());
-        jdbc.query("SELECT artists_key, started_at FROM deck_play WHERE party_code = ? AND started_at >= ? AND started_at <= ?"
-                + " ORDER BY started_at DESC LIMIT " + PLAYS_MAX, row -> {
-            note(plays, wanted, artistsOfKey(row.getString(1)), row.getTimestamp(2).toInstant(), Source.SET);
+        // a song's artists and its title's guests: "The Weeknd - I Feel It Coming (feat. Daft Punk)" ticks Daft Punk too, as
+        // "The Weeknd feat. Daft Punk - I Feel It Coming" does — the same song, written the other way by another program or file
+        jdbc.query("SELECT artist, title, artists_key, started_at FROM deck_play WHERE party_code = ? AND started_at >= ?"
+                + " AND started_at <= ? ORDER BY started_at DESC LIMIT " + PLAYS_MAX, row -> {
+            String title = row.getString(2);
+            note(plays, wanted, artistsOfKey(row.getString(3)), LibraryKey.guestsIn(title), new Play(row.getTimestamp(4).toInstant(),
+                    Source.SET, new DeckSetService.SetSong(null, row.getString(1), title, null).name(), false));
         }, game.partyCode(), from, to);
         jdbc.query("SELECT song_name, played_at FROM song_requests WHERE party_code = ? AND played_at >= ? AND played_at <= ?"
                 + " ORDER BY played_at DESC LIMIT " + PLAYS_MAX, row -> {
-            note(plays, wanted, artistsOfKey(LibraryKey.of(row.getString(1)).artists()), row.getTimestamp(2).toInstant(), Source.REQUEST);
+            String song = row.getString(1);
+            note(plays, wanted, artistsOfKey(LibraryKey.of(song).artists()), LibraryKey.guestsOf(song),
+                    new Play(row.getTimestamp(2).toInstant(), Source.REQUEST, song, false));
         }, game.partyCode(), from, to);
         jdbc.query("SELECT cell, marked_at FROM party_bingo_mark WHERE bingo_id = ?", row -> {
             int cell = row.getInt(1);
@@ -393,13 +413,17 @@ public class BingoService {
         return Map.copyOf(plays);
     }
 
-    private static void note(Map<Integer, Play> plays, List<Set<String>> wanted, Set<String> artists, Instant at, Source source) {
-        if (artists.isEmpty()) {
+    /** The song ticks each field with one of its artists, or one of its title's guests — that play then marked {@code guest}. */
+    private static void note(Map<Integer, Play> plays, List<Set<String>> wanted, Set<String> artists, Set<String> guests, Play play) {
+        if (artists.isEmpty() && guests.isEmpty()) {
             return;
         }
         for (int cell = 0; cell < wanted.size(); cell++) {
-            if (!wanted.get(cell).isEmpty() && wanted.get(cell).stream().anyMatch(artists::contains)) {
-                later(plays, cell, new Play(at, source));
+            Set<String> field = wanted.get(cell);
+            if (field.stream().anyMatch(artists::contains)) {
+                later(plays, cell, play);
+            } else if (field.stream().anyMatch(guests::contains)) {
+                later(plays, cell, new Play(play.at(), play.source(), play.song(), true));
             }
         }
     }

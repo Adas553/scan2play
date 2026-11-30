@@ -235,6 +235,58 @@
         }
     });
 
+    S2P.scenario({
+        name: 'bingo-list-draw',
+        title: '"🎲 Wylosuj 25 z biblioteki": 25 different artists of the library in the field, their "+" off; again, another list',
+        page: 'bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            document.querySelector('.s2p-bingo-new summary').click();
+            const field = document.getElementById('bingoArtists');
+            const count = document.getElementById('bingoArtistsCount');
+            const library = Array.from(document.querySelectorAll('[data-bingo-add]')).map(function (b) { return b.dataset.bingoAdd; });
+            t.check('the library of the page: 30 artists', library.length === 30);
+            document.getElementById('bingoDraw').click();
+            const first = field.value.split('\n');
+            t.step('25 lines, all different, all of the library', [first.length, new Set(first).size,
+                first.every(function (a) { return library.indexOf(a) >= 0; })], [25, 25, true]);
+            t.step('the last game\'s list replaced', first.indexOf('Artist 2'), -1);
+            t.step('the "+" of each one drawn off, the others on', Array.from(document.querySelectorAll('[data-bingo-add]'))
+                .filter(function (b) { return b.disabled !== (first.indexOf(b.dataset.bingoAdd) >= 0); }).length, 0);
+            t.check('counted', count.textContent.indexOf('Wykonawcy: 25') === 0 && count.classList.contains('text-secondary'));
+            let other = first.join('\n');
+            for (let i = 0; i < 5 && other === first.join('\n'); i++) {
+                document.getElementById('bingoDraw').click();
+                other = field.value;
+            }
+            t.check('another draw, another list', other !== first.join('\n') && other.split('\n').length === 25);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({
+        name: 'bingo-list-draw-shows-the-list',
+        title: 'a phone: "🎲" lies below the field, so after the draw the page comes back to the list drawn',
+        page: 'bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            document.querySelector('.s2p-bingo-new summary').click();
+            const field = document.getElementById('bingoArtists');
+            const draw = document.getElementById('bingoDraw');
+            // the DJ looking at the library below it; not smooth (Bootstrap's): the box is read at once
+            draw.scrollIntoView({ block: 'start', behavior: 'instant' });
+            t.check('before: the field above the screen', field.getBoundingClientRect().bottom < 0);
+            draw.click();
+            const seen = function () {
+                const box = field.getBoundingClientRect();
+                return box.top >= 0 && box.top < document.documentElement.clientHeight;
+            };
+            await t.waitFor(seen, 'the field on the screen', 2000);
+            t.check('after: the field on the screen', seen());
+            t.check('no keyboard: the field not focused', document.activeElement !== field);
+        }
+    });
+
     /** Whether two boxes overlap (more than a pixel each way). */
     const overlap = function (a, b) {
         return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
