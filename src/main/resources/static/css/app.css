@@ -2010,7 +2010,9 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-fold-state.s2p-bingo-code-state { color: var(--s2p-green); font-weight: 700; letter-spacing: 0.1em; }
 /* the DJ's list of the game (fragments/bingo-live.html): names of their own, apart from the guest's card's — the card's ✅ is placed
    absolutely in its field, and the same name here put every "✔ Zagrane" in one corner of the page */
-.s2p-bingo-artists { display: flex; flex-direction: column; gap: 0.35rem; }
+/* in columns as wide as a name and its "✔ Zagrane" need: 20–60 artists one under another were a page of scrolling on a laptop;
+   a phone keeps one column (min(): never wider than the card) */
+.s2p-bingo-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); column-gap: 1.5rem; row-gap: 0.35rem; }
 .s2p-bingo-row { min-height: 44px; padding: 0.25rem 0; border-bottom: 1px solid var(--s2p-border); }
 .s2p-bingo-row .btn, .s2p-bingo-win .btn { min-height: 44px; }
 .s2p-bingo-played .s2p-bingo-row-name { color: var(--s2p-green); font-weight: 600; }

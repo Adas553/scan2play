@@ -123,7 +123,8 @@ def scenario_viewports():
     for path in sorted((HERE / 'scenarios').glob('*.js')):
         for block in re.split(r'S2P\.scenario\(\{', path.read_text(encoding='utf-8'))[1:]:
             name = re.match(r"\s*name:\s*'([^']+)'", block)
-            size = re.search(r"^\s*viewport:\s*'(\d+,\d+)'", block, re.M)
+            # anywhere in the block: "page: 'x', viewport: '390,844', run: phone })" on one line ran at the default size unseen
+            size = re.search(r"\bviewport:\s*'(\d+,\d+)'", block)
             if name and size:
                 sizes[name.group(1)] = size.group(1)
     return sizes

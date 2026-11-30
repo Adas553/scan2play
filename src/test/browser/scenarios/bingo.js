@@ -212,9 +212,45 @@
     };
 
     S2P.scenario({ name: 'bingo-marks-in-rows-390', title: 'the DJ\'s running game on a phone (390 × 844): each "✔ Zagrane" in its artist\'s row',
-        page: 'bingo', viewport: '390,844', run: marksInRows });
-    S2P.scenario({ name: 'bingo-marks-in-rows-1280', title: 'the same on a laptop (1280 × 800)', page: 'bingo', viewport: '1280,800',
+        page: 'bingo',
+        viewport: '390,844',
         run: marksInRows });
+    S2P.scenario({ name: 'bingo-marks-in-rows-1280', title: 'the same on a laptop (1280 × 800)', page: 'bingo',
+        viewport: '1280,800',
+        run: marksInRows });
+
+    /** The DJ's list of the game in columns: how many, and the list's height against one column of its rows. */
+    const listColumns = function () {
+        const rows = Array.from(document.querySelectorAll('#bingoArtistsList > li'));
+        const lefts = new Set(rows.map(function (row) { return Math.round(row.getBoundingClientRect().left); }));
+        const list = document.getElementById('bingoArtistsList').getBoundingClientRect();
+        const oneColumn = rows.reduce(function (sum, row) { return sum + row.getBoundingClientRect().height; }, 0);
+        return { columns: lefts.size, share: list.height / oneColumn };
+    };
+
+    S2P.scenario({
+        name: 'bingo-list-columns-1280',
+        title: 'the DJ\'s list of the game on a laptop (1280 × 800): the artists in columns, the list a third of one column\'s height or less',
+        page: 'bingo',
+        viewport: '1280,800',
+        run: async function (t) {
+            const list = listColumns();
+            t.check('three columns or more (' + list.columns + ')', list.columns >= 3);
+            t.check('at most a third of the height of one column (' + list.share.toFixed(2) + ')', list.share <= 0.4);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({
+        name: 'bingo-list-columns-390',
+        title: 'the same on a phone (390 × 844): one column — a name and its "✔ Zagrane" need the width',
+        page: 'bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            t.step('one column', listColumns().columns, 1);
+            t.check('nothing sideways', fits());
+        }
+    });
 
     S2P.scenario({
         name: 'guest-bingo-field-name-clear',

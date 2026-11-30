@@ -334,13 +334,26 @@ public class BingoService {
 
     /**
      * The DJ's library's artists with the most songs, for the list ({@value #LIBRARY_SUGGESTED} at most; none without a library). The
-     * names as the file writes the first artist; kept ten minutes in memory.
+     * names as the file writes the first artist; kept ten minutes in memory. One read of the party's tracks (the primary key's
+     * range), its rows joined by their names.
+     * <p>
+     * A name without tags ("Elektryczne Gitary - Kiler") is kept the other way round too, as a swapped row ({@link
+     * DjLibraryParser.Library#swappedSongs}): its "artist" is the title, so the swapped rows are not read. And a file named the other
+     * way round ("Przyjaciel wie - Elektryczne Gitary") is a row whose artist is the title: it is told by its twin, the same two names
+     * swapped, whose artist has more songs in the library than it — that row is not counted.
      */
     public List<String> libraryArtists(String partyCode) {
         return libraryArtists.get(partyCode, code -> {
-            // not the swapped rows: an untagged "Elektryczne Gitary - Kiler" is kept the other way round too, its "artist" "Kiler"
-            List<String> names = jdbc.queryForList("SELECT min(artist_name) FROM dj_library_track WHERE party_code = ? AND NOT swapped"
-                    + " AND artists <> '' AND artist_name IS NOT NULL AND position('+' in artists) = 0"
+            List<String> names = jdbc.queryForList("WITH t AS (SELECT artists, artist_name, title_name, swapped FROM dj_library_track"
+                    + " WHERE party_code = ? AND artist_name IS NOT NULL),"
+                    + " songs AS (SELECT artists, count(*) AS n FROM t WHERE NOT swapped GROUP BY artists),"
+                    + " reversed AS (SELECT DISTINCT r.artists, r.artist_name, r.title_name FROM t r"
+                    + " JOIN t twin ON twin.artist_name = r.title_name AND twin.title_name = r.artist_name"
+                    + " JOIN songs mine ON mine.artists = r.artists JOIN songs theirs ON theirs.artists = twin.artists"
+                    + " WHERE NOT r.swapped AND theirs.n > mine.n)"
+                    + " SELECT min(artist_name) FROM t WHERE NOT swapped AND artists <> '' AND position('+' in artists) = 0"
+                    + " AND NOT EXISTS (SELECT 1 FROM reversed x WHERE x.artists = t.artists AND x.artist_name = t.artist_name"
+                    + " AND x.title_name = t.title_name)"
                     + " GROUP BY artists ORDER BY count(*) DESC, artists LIMIT ?", String.class, code, LIBRARY_SUGGESTED);
             return names.stream().map(name -> Texts.oneLine(name, ARTIST_MAX)).filter(name -> !name.isEmpty()).distinct().toList();
         });
