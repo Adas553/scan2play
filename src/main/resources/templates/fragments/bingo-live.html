@@ -28,8 +28,10 @@
         <li th:each="artist, it : ${bingoRunning.artists()}" th:with="play=${bingoPlays.get(it.index)}"
             class="d-flex align-items-center gap-2 s2p-bingo-row" th:classappend="${play != null} ? 's2p-bingo-played'">
             <span class="s2p-bingo-row-name text-break" th:text="${artist}">Wilki</span>
-            <span th:if="${play != null}" class="small text-secondary text-nowrap"
-                  th:text="#{${'bingo.source.' + play.source().name()}(${T(com.scan2play.util.Times).clock(play.at())})}">🎧 21:30</span>
+            <!--/* the song in the title; "· feat." when the artist was only its guest — the DJ played none of their own */-->
+            <span th:if="${play != null}" class="small text-secondary text-nowrap" th:title="${play.song()}"
+                  th:with="when=#{${'bingo.source.' + play.source().name()}(${T(com.scan2play.util.Times).clock(play.at())})}"
+                  th:text="${play.guest()} ? #{bingo.source.feat(${when})} : ${when}">🎧 21:30</span>
             <form th:if="${running and (play == null or play.source().name() == 'DJ')}" th:action="@{/dj/bingo/{id}/mark(id=${bingoRunning.id()})}" method="POST" class="m-0 ms-auto">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <input type="hidden" name="cell" th:value="${it.index}">

@@ -38,6 +38,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,7 +69,7 @@ class BingoPageRenderTest {
 
     private final BingoService bingo = mock(BingoService.class);
     private PartySettingsEntity party;
-    private final List<String> artists = java.util.stream.IntStream.range(0, 14).mapToObj(i -> i == 0 ? "Wilki" : i == 1 ? "Dżem" : "Artist " + i).toList();
+    private final List<String> artists = IntStream.range(0, 14).mapToObj(i -> i == 0 ? "Wilki" : i == 1 ? "Dżem" : "Artist " + i).toList();
     private final BingoService.Game running = new BingoService.Game(5, PARTY, artists, Instant.parse("2026-11-29T20:05:00Z"), null, 214);
     private final BingoService.Game earlier = new BingoService.Game(4, PARTY, List.of("Queen", "ABBA"), Instant.parse("2026-11-22T20:00:00Z"),
             Instant.parse("2026-11-22T23:00:00Z"), 80);
@@ -93,11 +95,16 @@ class BingoPageRenderTest {
         party = PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).build();
         when(bingo.gamesOf(PARTY)).thenReturn(List.of(running, earlier));
         when(bingo.game(PARTY, 5L)).thenReturn(Optional.of(running));
-        when(bingo.plays(running)).thenReturn(Map.of(0, new BingoService.Play(Instant.parse("2026-11-29T20:30:00Z"), BingoService.Source.SET),
-                1, new BingoService.Play(Instant.parse("2026-11-29T20:40:00Z"), BingoService.Source.DJ)));
+        when(bingo.plays(running)).thenReturn(Map.of(
+                0, new BingoService.Play(Instant.parse("2026-11-29T20:30:00Z"), BingoService.Source.SET, "Wilki - Baśka", false),
+                1, new BingoService.Play(Instant.parse("2026-11-29T20:40:00Z"), BingoService.Source.DJ),
+                3, new BingoService.Play(Instant.parse("2026-11-29T20:50:00Z"), BingoService.Source.REQUEST,
+                        "The Weeknd - I Feel It Coming (feat. Artist 3)", true)));
         when(bingo.wins(5L)).thenReturn(List.of(new BingoService.Win("7K2", Instant.parse("2026-11-29T22:41:00Z"), null),
                 new BingoService.Win("4QX", Instant.parse("2026-11-29T22:43:00Z"), Instant.parse("2026-11-29T22:45:00Z"))));
-        when(bingo.libraryArtists(PARTY)).thenReturn(List.of("Wilki", "Sanah", "Daft Punk"));
+        // 30 artists: "🎲 Wylosuj 25" has enough to draw from (bingo-list-draw)
+        when(bingo.libraryArtists(PARTY)).thenReturn(Stream.concat(Stream.of("Wilki", "Sanah", "Daft Punk"),
+                IntStream.range(4, 31).mapToObj(i -> "Lib " + i)).toList());
         when(bingo.winCounts(PARTY)).thenReturn(Map.of(4L, 3));
         when(bingo.start(anyString(), anyList())).thenReturn(BingoService.Started.STARTED);
     }
@@ -146,9 +153,11 @@ class BingoPageRenderTest {
         String html = render(Plans.off(), Map.of());
         assertThat(html).doesNotContain("??");
         assertThat(html).contains(">Bingo muzyczne<", "id=\"bingoRunningCard\"", "Gra od 21:05", "data-bingo-live=\"/dj/bingo/5/live?party=BING1\"",
-                "Karty: 214 · zagrani wykonawcy: 2 z 14", ">Zakończ grę<", "href=\"/p/BING1/tv?lang=pl\"");
+                "Karty: 214 · zagrani wykonawcy: 3 z 14", ">Zakończ grę<", "href=\"/p/BING1/tv?lang=pl\"");
         // the artists: what ticked them, "✔ Zagrane" for the rest, "Cofnij" for the DJ's own tick only
         assertThat(html).contains(">Wilki<", ">🎧 21:30<", ">Dżem<", ">✔ 21:40<", ">Cofnij<", ">✔ Zagrane<", "aria-label=\"✔ Zagrane: Artist 2\"");
+        // the song in the marker's title; a field ticked by a title's guest says so — the DJ played none of that artist's own
+        assertThat(html).contains("title=\"Wilki - Baśka\"", "title=\"The Weeknd - I Feel It Coming (feat. Artist 3)\"", ">🙋 21:50 · feat.<");
         assertThat(html).as("\"Cofnij\" only at the DJ's own tick").containsOnlyOnce("name=\"on\" value=\"false\"");
         // the winners: the code, the time, "Wydaj nagrodę" until handed over, then when; look at the phone first
         assertThat(html).contains("🎉 Zwycięzcy (2)", ">7K2<", ">23:41<", ">Wydaj nagrodę<", "aria-label=\"Wydaj nagrodę: 7K2\"",
@@ -156,12 +165,24 @@ class BingoPageRenderTest {
                 .doesNotContain("name=\"code\" value=\"4QX\"");
         // a new game: folded while one runs, the last list in the field, the library's artists, the earlier lists, asks first
         assertThat(html).contains("id=\"bingoNewForm\"", ">Zacznij nową grę (kończy tę)<", "data-confirm=\"Zacząć nową grę?",
-                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
+                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-draw=\"25\"", ">🎲 Wylosuj 25 z biblioteki<", "Gra ruszy dopiero po „Zacznij grę”", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
                 .doesNotContain("<details class=\"s2p-bingo-new\" open");
         assertThat(html).contains("id=\"bingoGamesCard\"", "22.11 21:00 · wykonawcy: 2 · karty: 80 · zwycięzcy: 3", "action=\"/dj/bingo/4/delete\"");
         assertThat(html).as("the running card's badge only").contains("s2p-bingo-running").doesNotContain(">zakończona<");
         DashboardPageRenderTest.assertNothingInline(html);
         write("bingo.html", html);
+    }
+
+    @Test
+    void theDraw_ofASmallLibrary_putsAllOfIt_andNeedsEnoughForAGame() {
+        List<String> fourteen = IntStream.range(0, 14).mapToObj(i -> "Lib " + i).toList();
+        when(bingo.libraryArtists(PARTY)).thenReturn(fourteen);
+        assertThat(render(Plans.off(), Map.of())).as("no more than the library has: all of them, no draw")
+                .contains("data-bingo-draw=\"14\"", ">Wstaw wszystkich z biblioteki (14)<").doesNotContain("Wylosuj");
+
+        when(bingo.libraryArtists(PARTY)).thenReturn(fourteen.subList(0, BingoService.MIN_ARTISTS - 1));
+        assertThat(render(Plans.off(), Map.of())).as("too few for a game: the \"+\" buttons only")
+                .contains("data-bingo-add=\"Lib 0\"").doesNotContain("data-bingo-draw");
     }
 
     @Test
@@ -209,7 +230,7 @@ class BingoPageRenderTest {
     void startingAGame_keepsTheTidyList_andAShortOneIsRefused() {
         DjBingoController controller = controller(Plans.off());
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
-        String twelve = String.join("\n", java.util.stream.IntStream.range(0, 12).mapToObj(i -> "Artist " + (char) ('A' + i)).toList());
+        String twelve = String.join("\n", IntStream.range(0, 12).mapToObj(i -> "Artist " + (char) ('A' + i)).toList());
         assertThat(controller.start(PARTY, twelve + "\n\nartist a", user("owner"), new MockHttpSession(), flash)).isEqualTo("redirect:/dj/bingo?party=BING1");
         verify(bingo).start(eq(PARTY), eq(BingoService.tidyArtists(twelve)));
         assertThat(flash.getFlashAttributes().get("bingoDone")).isEqualTo("started");
