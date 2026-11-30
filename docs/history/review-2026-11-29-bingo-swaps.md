@@ -267,3 +267,10 @@ odmowy pola zagranego, bez odczytu końca gry pod blokadą, bez odłożenia świ
 Sprawdzenia po poprawkach: `check.py all` — unit 1659 / 0 failed, it **279** / 0 failed (3 nowe testy IT bingo), browser 519
 scenariuszy, czerwony tylko `kiosk-full-fits-820x1180` (jak na czystym `main`); `check.py audit -t guest,bingo` — 21 stron × 3
 szerokości, 0 problemów.
+
+### Po pierwszym spojrzeniu właściciela (2026-11-30)
+
+| co | przyczyna i poprawka |
+|---|---|
+| Na liście wymiany (i w podpowiedziach „Z Twojej biblioteki”) „Kiler”, „Przyjaciel wie” — tytuły, nie wykonawcy | Biblioteka zapisuje nazwę bez tagów („Elektryczne Gitary - Kiler”) także odwrotnie (`dj_library_track.swapped`, V43 — żeby prośba „Kiler - Elektryczne Gitary” też ją znalazła), a `BingoService.libraryArtists` (V88) brał te wiersze za wykonawców. Teraz `AND NOT swapped`; test `theLibrarysArtists_areNotTheTitlesOfUntaggedNamesReadTheOtherWayRound` (czerwony bez poprawki). Lista gry, którą DJ już zaczął, zostaje jaka była — „Kiler” i „Przyjaciel wie” trzeba usunąć z niej ręcznie przy następnej grze. |
+| „⇄ Wymień wykonawcę” zwija się po powrocie do karty przeglądarki | Powrót odświeża kartę (`visibilitychange`), a serwer zwraca formularz złożony. `guest-bingo.js` zapamiętuje otwarty formularz, wybrane pole i wykonawcę oraz fokus i przywraca je po odświeżeniu (pole zagrane w międzyczasie albo wykonawca już niedostępny — nie). Scenariusz `guest-bingo-swap-kept-on-refresh` (czerwony na poprzednim skrypcie). |

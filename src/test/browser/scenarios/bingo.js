@@ -105,6 +105,29 @@
     });
 
     S2P.scenario({
+        name: 'guest-bingo-swap-kept-on-refresh',
+        title: '"⇄ Wymień" open when the guest comes back to the page (another tab, another window): the card fetched again keeps the form open, its field and artist picked, the focus where it was',
+        page: 'guest-bingo',
+        viewport: '1280,900',
+        setup: { guestBingo: 'guest-bingo-card-swapped' },
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            document.querySelector('#bingoGrid [data-bingo-position="6"]').click();
+            document.getElementById('bingoSwapCell').value = '20';
+            document.getElementById('bingoSwapCell').focus();
+            document.dispatchEvent(new Event('visibilitychange'));
+            await t.waitFor(function () { return document.querySelector('#guestBingo .s2p-bingo-cell-since'); }, 'the card fetched again', 5000);
+            const swap = document.getElementById('bingoSwap');
+            t.step('the form still open, the field and the artist as picked, the field outlined, the focus kept',
+                [swap.open, document.getElementById('bingoSwapPosition').value, document.getElementById('bingoSwapCell').value,
+                    !!document.querySelector('#bingoGrid [data-bingo-position="6"].s2p-bingo-cell-picked'),
+                    document.activeElement && document.activeElement.id],
+                [true, '6', '20', true, 'bingoSwapCell']);
+            t.check('the card is the new one (2 of 3 left)', swap.querySelector('summary').textContent.indexOf('2') >= 0);
+        }
+    });
+
+    S2P.scenario({
         name: 'guest-bingo-swap-failed',
         title: '"⇄ Wymień" that did not go through: no second POST, the form stays, its button works again, a line says so',
         page: 'guest-bingo',
