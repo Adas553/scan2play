@@ -54,6 +54,19 @@ class LibraryKeyTest {
     }
 
     @Test
+    @DisplayName("a title's guests: in brackets or not, several, up to the dash; no word that only has \"ft\" in it")
+    void theGuestsOfATitle() {
+        assertThat(LibraryKey.guestsOf("The Weeknd - I Feel It Coming (feat. Daft Punk)")).containsExactly("daftpunk");
+        assertThat(LibraryKey.guestsIn("Starboy [ft. Daft Punk & The Weeknd]")).containsExactly("daftpunk", "weeknd");
+        assertThat(LibraryKey.guestsIn("Wake Me Up featuring Aloe Blacc - Radio Edit")).containsExactly("aloeblacc");
+        assertThat(LibraryKey.guestsIn("Feat. Rihanna")).containsExactly("rihanna");
+        assertThat(LibraryKey.guestsIn("Gift of Love (Radio Edit)")).isEmpty();
+        assertThat(LibraryKey.guestsOf("Daft Punk - Veridis Quo")).isEmpty();
+        assertThat(LibraryKey.guestsOf("Kygo feat. Selena Gomez - It Ain't Me")).as("the artist's part is the key's own").isEmpty();
+        assertThat(LibraryKey.guestsIn(null)).isEmpty();
+    }
+
+    @Test
     @DisplayName("the artist and the title of a rekordbox track are the AI's one line")
     void theArtistAndTitle_asOneLine() {
         assertThat(LibraryKey.of("Selena Gomez, Kygo", "It Ain't Me (Original Mix)")).isEqualTo(LibraryKey.of("Kygo & Selena Gomez - It Ain't Me"));

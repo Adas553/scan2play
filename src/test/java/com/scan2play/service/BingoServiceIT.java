@@ -94,6 +94,15 @@ class BingoServiceIT extends PostgresIntegrationTest {
                 ARTISTS.indexOf("The Beatles"), ARTISTS.indexOf("Dżem"), ARTISTS.indexOf("Queen"));
         assertThat(plays.get(ARTISTS.indexOf("Dżem")).source()).isEqualTo(BingoService.Source.REQUEST);
         assertThat(plays.get(ARTISTS.indexOf("Queen")).source()).isEqualTo(BingoService.Source.DJ);
+
+        // a guest in a title is one of the song's artists: a request's "(feat. Daft Punk)", the set's "ft. Sanah"
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, requested_at, played_at)"
+                + " VALUES (?, 'The Weeknd - I Feel It Coming (feat. Daft Punk)', 'PLAY', ?, ?)", party, Timestamp.from(now), Timestamp.from(now));
+        played(party, "Kortez", "Dobrze, że jesteś ft. Sanah", now);
+        bingo.forgetCaches();
+        plays = bingo.plays(game);
+        assertThat(plays.get(ARTISTS.indexOf("Daft Punk")).source()).isEqualTo(BingoService.Source.REQUEST);
+        assertThat(plays.get(ARTISTS.indexOf("Sanah")).source()).isEqualTo(BingoService.Source.SET);
         assertThat(bingo.mark(party, game.id(), ARTISTS.indexOf("Queen"), false)).isTrue();
         bingo.forgetCaches();
         assertThat(bingo.plays(game)).doesNotContainKey(ARTISTS.indexOf("Queen"));

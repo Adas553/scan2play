@@ -16,7 +16,9 @@ deleted by "Usuń", with the party (its code followed, ON UPDATE CASCADE) and 90
 🎧 the night's set (`deck_play`, V83: the program; `idx_deck_play_party_started`), 🙋 a request marked "Zagrane" (`song_requests.played_at`,
 V89 `idx_song_requests_party_played`),
 ✔ the DJ's own tick (`party_bingo_mark`, "✔ Zagrane" / "Cofnij" on the DJ's page: a DJ without the program, or a song it missed). An
-artist matches by any artist in common, as the queue compares them (`LibraryKey`: "Kygo & Selena Gomez" is ticked by Selena Gomez). Three
+artist matches by any artist in common, as the queue compares them (`LibraryKey`: "Kygo & Selena Gomez" is ticked by Selena Gomez); a guest in the title is one of the song's artists too
+(`LibraryKey.guestsIn` / `guestsOf`: "The Weeknd - I Feel It Coming (feat. Daft Punk)" ticks Daft Punk, as "The Weeknd feat. Daft Punk - …"
+does — the queue's keys cut it from the title, so a library's title still matches). Three
 bounded reads (`LIMIT 1000`), kept `PLAYS_FRESH` = 10 s in memory per game (a DJ's tick reads them again at once): a room of phones reads
 them once. The warm-up before "Zacznij grę" counts for nothing.
 

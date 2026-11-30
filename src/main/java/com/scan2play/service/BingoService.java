@@ -381,13 +381,17 @@ public class BingoService {
         Map<Integer, Play> plays = new LinkedHashMap<>();
         Timestamp from = Timestamp.from(game.startedAt());
         Timestamp to = Timestamp.from(game.endedAt() == null ? Instant.now().plusSeconds(60) : game.endedAt());
-        jdbc.query("SELECT artists_key, started_at FROM deck_play WHERE party_code = ? AND started_at >= ? AND started_at <= ?"
+        // a song's artists and its title's guests: "The Weeknd - I Feel It Coming (feat. Daft Punk)" ticks Daft Punk too, as
+        // "The Weeknd feat. Daft Punk - I Feel It Coming" does — the same song, written the other way by another program or file
+        jdbc.query("SELECT artists_key, title, started_at FROM deck_play WHERE party_code = ? AND started_at >= ? AND started_at <= ?"
                 + " ORDER BY started_at DESC LIMIT " + PLAYS_MAX, row -> {
-            note(plays, wanted, artistsOfKey(row.getString(1)), row.getTimestamp(2).toInstant(), Source.SET);
+            note(plays, wanted, with(artistsOfKey(row.getString(1)), LibraryKey.guestsIn(row.getString(2))),
+                    row.getTimestamp(3).toInstant(), Source.SET);
         }, game.partyCode(), from, to);
         jdbc.query("SELECT song_name, played_at FROM song_requests WHERE party_code = ? AND played_at >= ? AND played_at <= ?"
                 + " ORDER BY played_at DESC LIMIT " + PLAYS_MAX, row -> {
-            note(plays, wanted, artistsOfKey(LibraryKey.of(row.getString(1)).artists()), row.getTimestamp(2).toInstant(), Source.REQUEST);
+            note(plays, wanted, with(artistsOfKey(LibraryKey.of(row.getString(1)).artists()), LibraryKey.guestsOf(row.getString(1))),
+                    row.getTimestamp(2).toInstant(), Source.REQUEST);
         }, game.partyCode(), from, to);
         jdbc.query("SELECT cell, marked_at FROM party_bingo_mark WHERE bingo_id = ?", row -> {
             int cell = row.getInt(1);
@@ -416,6 +420,15 @@ public class BingoService {
     /** The artists the DJ typed for one field, as the queue's keys make them ("Kygo &amp; Selena Gomez": both). */
     static Set<String> artistKeys(String typed) {
         return artistsOfKey(LibraryKey.of(typed, "x").artists());
+    }
+
+    private static Set<String> with(Set<String> artists, Set<String> guests) {
+        if (guests.isEmpty()) {
+            return artists;
+        }
+        Set<String> all = new HashSet<>(artists);
+        all.addAll(guests);
+        return all;
     }
 
     private static Set<String> artistsOfKey(String key) {
