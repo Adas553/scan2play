@@ -334,13 +334,26 @@ public class BingoService {
 
     /**
      * The DJ's library's artists with the most songs, for the list ({@value #LIBRARY_SUGGESTED} at most; none without a library). The
-     * names as the file writes the first artist; kept ten minutes in memory.
+     * names as the file writes the first artist; kept ten minutes in memory. One read of the party's tracks (the primary key's
+     * range), its rows joined by their keys.
+     * <p>
+     * A name without tags ("Elektryczne Gitary - Kiler") is kept the other way round too, as a swapped row ({@link
+     * DjLibraryParser.Library#swappedSongs}): its "artist" is the title, so the swapped rows are not read. And a file named the other
+     * way round ("Przyjaciel wie - Elektryczne Gitary") is a row whose artist is the title: it is told by its twin, the same two names
+     * swapped, whose artist has more songs in the library than it — that row is not counted. Twins by their keys, not the names as
+     * written: two files of one song may differ in capitals or in a version's words, and the keys are what the parser merged them by.
      */
     public List<String> libraryArtists(String partyCode) {
         return libraryArtists.get(partyCode, code -> {
-            // not the swapped rows: an untagged "Elektryczne Gitary - Kiler" is kept the other way round too, its "artist" "Kiler"
-            List<String> names = jdbc.queryForList("SELECT min(artist_name) FROM dj_library_track WHERE party_code = ? AND NOT swapped"
-                    + " AND artists <> '' AND artist_name IS NOT NULL AND position('+' in artists) = 0"
+            List<String> names = jdbc.queryForList("WITH t AS (SELECT title_key, artists, artist_name, swapped FROM dj_library_track"
+                    + " WHERE party_code = ? AND artist_name IS NOT NULL),"
+                    + " songs AS (SELECT artists, count(*) AS n FROM t WHERE NOT swapped GROUP BY artists),"
+                    + " reversed AS (SELECT r.title_key, r.artists FROM t r"
+                    + " JOIN t twin ON twin.title_key = r.artists AND twin.artists = r.title_key"
+                    + " JOIN songs mine ON mine.artists = r.artists JOIN songs theirs ON theirs.artists = twin.artists"
+                    + " WHERE NOT r.swapped AND theirs.n > mine.n)"
+                    + " SELECT min(artist_name) FROM t WHERE NOT swapped AND artists <> '' AND position('+' in artists) = 0"
+                    + " AND NOT EXISTS (SELECT 1 FROM reversed x WHERE x.title_key = t.title_key AND x.artists = t.artists)"
                     + " GROUP BY artists ORDER BY count(*) DESC, artists LIMIT ?", String.class, code, LIBRARY_SUGGESTED);
             return names.stream().map(name -> Texts.oneLine(name, ARTIST_MAX)).filter(name -> !name.isEmpty()).distinct().toList();
         });
@@ -430,16 +443,12 @@ public class BingoService {
             return Optional.empty();
         }
         String key = game.id() + ":" + voter;
-        CardRow row = cards.getIfPresent(key);
+        // read through the memory's loader, not read-then-put: a swap's forgetting (swap) while the row is read waits for the read and
+        // removes what it read — a row from before the swap is not kept ten minutes
+        CardRow row = cards.get(key, ignored -> readCard(game.id(), voter)
+                .or(() -> make && game.running() ? makeCard(game.id(), voter) : Optional.empty()).orElse(null));
         if (row == null) {
-            row = readCard(game.id(), voter).orElse(null);
-            if (row == null && make && game.running()) {
-                row = makeCard(game.id(), voter).orElse(null);
-            }
-            if (row == null) {
-                return Optional.empty();
-            }
-            cards.put(key, row);
+            return Optional.empty();
         }
         Card card = cardOf(game, cellsOf(game, voter, row), row, plays(game));
         // a card full at the end still wins while the game is shown: the guest sees the card only when they look, and a DJ who
@@ -532,13 +541,7 @@ public class BingoService {
         if (voter == null) {
             return false;
         }
-        String key = game.id() + ":" + voter;
-        if (cards.getIfPresent(key) != null) {
-            return true;
-        }
-        Optional<CardRow> row = readCard(game.id(), voter);
-        row.ifPresent(one -> cards.put(key, one));
-        return row.isPresent();
+        return cards.get(game.id() + ":" + voter, ignored -> readCard(game.id(), voter).orElse(null)) != null;
     }
 
     /**

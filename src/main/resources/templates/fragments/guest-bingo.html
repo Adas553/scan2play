@@ -49,8 +49,9 @@
                 <!--/* "⇄ Wymień" (V90): a field not ticked for another artist of the DJ's list, one the card has not; it counts the songs
                      from BingoService.SWAP_GRACE after the swap; three a card. A plain form (back to the page without the script);
                      guest-bingo.js sends it in the background. */-->
-                <!--/* at most BingoService.MAX_SWAPS a card: the line says how many are left; none left, the form goes */-->
-                <p th:if="${swappable and !canSwap}" class="small text-secondary mt-3 mb-0" id="bingoSwapsUsed"
+                <!--/* at most BingoService.MAX_SWAPS a card: the line says how many are left; none left, the form goes (a full card
+                     without a code — the game's winners all given — has no form either, but its swaps are not used) */-->
+                <p th:if="${swappable and bingoCard.swapsLeft() == 0}" class="small text-secondary mt-3 mb-0" id="bingoSwapsUsed"
                    th:text="#{guest.bingo.swap.none_left(${T(com.scan2play.service.BingoService).MAX_SWAPS})}">All 3 swaps used.</p>
                 <details th:if="${canSwap}" class="s2p-bingo-swap mt-3" id="bingoSwap">
                     <summary class="s2p-bingo-swap-summary"
@@ -64,8 +65,14 @@
                         </select>
                         <label for="bingoSwapCell" class="form-label small text-secondary mb-0" th:text="#{guest.bingo.swap.cell}">For</label>
                         <select id="bingoSwapCell" name="cell" class="form-select bg-black text-light border-secondary">
+                            <!--/* the artists played already last, so said: one will hardly play again, a swap for them is lost */-->
                             <th:block th:each="artist, it : ${bingoCard.game().artists()}">
-                                <option th:unless="${bingoCard.holds(it.index)}" th:value="${it.index}" th:text="${artist}">Dżem</option>
+                                <option th:unless="${bingoCard.holds(it.index) or (bingoPlayed != null and bingoPlayed.contains(it.index))}"
+                                        th:value="${it.index}" th:text="${artist}">Dżem</option>
+                            </th:block>
+                            <th:block th:if="${bingoPlayed != null}" th:each="artist, it : ${bingoCard.game().artists()}">
+                                <option th:if="${!bingoCard.holds(it.index) and bingoPlayed.contains(it.index)}" th:value="${it.index}"
+                                        th:text="#{guest.bingo.swap.played(${artist})}">Wilki — już zagrane</option>
                             </th:block>
                         </select>
                         <p class="small text-secondary mb-0" th:with="bingo=${T(com.scan2play.service.BingoService)}"

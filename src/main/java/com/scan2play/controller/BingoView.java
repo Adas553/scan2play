@@ -65,6 +65,10 @@ class BingoView {
             if (card.won()) {
                 model.addAttribute(BINGO_OPEN, true);
             }
+            if (card.swapsLeft() > 0 && game.running() && !card.won()) {
+                // an artist played already will hardly play again: a swap for them is a swap lost (the plays are kept in memory anyway)
+                model.addAttribute(BINGO_PLAYED, bingoService.plays(game).keySet());
+            }
         });
     }
 
