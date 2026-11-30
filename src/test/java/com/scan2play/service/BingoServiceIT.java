@@ -440,16 +440,32 @@ class BingoServiceIT extends PostgresIntegrationTest {
     void theLibrarysArtists_areNotTheTitlesOfUntaggedNamesReadTheOtherWayRound() {
         String party = party();
         jdbc.update("INSERT INTO dj_library (party_code, track_count, format, uploaded_at) VALUES (?, 3, 'M3U', now())", party);
-        // "Elektryczne Gitary - Kiler", "… - Przyjaciel wie", "… - Co ty tutaj robisz": each kept as it is and the other way round
-        for (String[] track : new String[][]{{"kiler", "Kiler"}, {"przyjaciel wie", "Przyjaciel wie"}, {"co ty tutaj robisz", "Co ty tutaj robisz"}}) {
-            jdbc.update("INSERT INTO dj_library_track (party_code, title_key, artists, artist_name, swapped) VALUES (?, ?, 'elektryczne gitary',"
-                    + " 'Elektryczne Gitary', false)", party, track[0]);
+        // "Elektryczne Gitary - Kiler", "… - Co ty tutaj robisz", "… - Dzieci wybiegły": each kept as it is and the other way round
+        for (String[] track : new String[][]{{"kiler", "Kiler"}, {"co ty tutaj robisz", "Co ty tutaj robisz"}, {"dzieci wybiegly", "Dzieci wybiegły"}}) {
+            track(party, track[0], "elektryczne gitary", "Elektryczne Gitary", track[1], false);
             for (int copy = 0; copy < 3; copy++) {   // as many as the real artist's — and more: the order alone would not leave them out
-                jdbc.update("INSERT INTO dj_library_track (party_code, title_key, artists, artist_name, swapped) VALUES (?, ?, ?, ?, true)",
-                        party, "elektryczne gitary " + copy, track[0], track[1]);
+                track(party, "elektryczne gitary " + copy, track[0], track[1], "Elektryczne Gitary", true);
             }
         }
-        assertThat(bingo.libraryArtists(party)).containsExactly("Elektryczne Gitary");
+        // a file named the other way round, "Przyjaciel wie - Elektryczne Gitary": as it is its "artist" is the title, its twin the
+        // band with more songs
+        track(party, "elektryczne gitary", "przyjaciel wie", "Przyjaciel wie", "Elektryczne Gitary", false);
+        track(party, "przyjaciel wie", "elektryczne gitary", "Elektryczne Gitary", "Przyjaciel wie", true);
+        // two files of one song, the names written in other capitals: "Dżem - Whisky" and "whisky - dżem" — the twins by their keys
+        track(party, "whisky", "dzem", "Dżem", "Whisky", false);
+        track(party, "ostatnie widzenie", "dzem", "Dżem", "Ostatnie widzenie", false);
+        track(party, "dzem", "whisky", "whisky", "dżem", false);
+        // one song of an artist named both ways round, no more of either: nothing tells which is the artist — both stay; the swapped
+        // rows (a title's "artist") are no songs of theirs
+        track(party, "baska", "wilki", "Wilki", "Baśka", false);
+        track(party, "wilki", "baska", "Baśka", "Wilki", false);
+        track(party, "wilki 2", "baska", "Baśka", "Wilki 2", true);
+        assertThat(bingo.libraryArtists(party)).containsExactly("Elektryczne Gitary", "Dżem", "Baśka", "Wilki");
+    }
+
+    private void track(String party, String titleKey, String artists, String artistName, String titleName, boolean swapped) {
+        jdbc.update("INSERT INTO dj_library_track (party_code, title_key, artists, artist_name, title_name, swapped) VALUES (?, ?, ?, ?, ?, ?)",
+                party, titleKey, artists, artistName, titleName, swapped);
     }
 
     private interface Numbered<T> {

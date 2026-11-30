@@ -196,6 +196,26 @@ class GuestBingoWebTest {
     }
 
     @Test
+    void theSwapsList_offersTheArtistsPlayedAlreadyLast_soSaid() throws Exception {
+        when(bingoService.plays(game)).thenReturn(java.util.Map.of(0, new BingoService.Play(Instant.now(), BingoService.Source.SET),
+                20, new BingoService.Play(Instant.now(), BingoService.Source.DJ)));
+        String html = page("/p/" + PARTY);
+        String cells = html.substring(html.indexOf("id=\"bingoSwapCell\""), html.indexOf("</select>", html.indexOf("id=\"bingoSwapCell\"")));
+        assertThat(cells).contains("<option value=\"20\">Artist 20 — już zagrane</option>")
+                .as("the card's own artist played is no choice at all").doesNotContain("value=\"0\"");
+        assertThat(cells.indexOf("value=\"20\"")).as("last").isGreaterThan(cells.indexOf("value=\"24\""));
+        assertThat(cells).containsOnlyOnce("value=\"20\"");
+    }
+
+    @Test
+    void aFullCardWithoutACode_offersNoSwap_andDoesNotSayTheSwapsAreUsed() throws Exception {
+        when(bingoService.card(eq(game), anyString(), eq(true))).thenReturn(Optional.of(card(9, null)));
+        String html = page("/p/" + PARTY);
+        assertThat(html).contains("Zaznaczone: 9 z 9").as("the game's winners all given: no form, its swaps not used")
+                .doesNotContain("id=\"bingoSwap\"", "data-bingo-position", "Wszystkie wymiany wykorzystane", "Pole, które jeszcze nie zagrało");
+    }
+
+    @Test
     void aRunningCard_offersASwap_forTheListsOtherArtists_andATapPicksTheField() throws Exception {
         String html = page("/p/" + PARTY);
         assertThat(html).contains("id=\"bingoSwap\"", ">⇄ Wymień wykonawcę · zostało 3" + NBSP + "z" + NBSP + "3<", "action=\"/p/ABC12/bingo/swap\"",

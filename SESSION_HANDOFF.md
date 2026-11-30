@@ -23,10 +23,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-11-29 — merged (#323 / #324, `main` = `5c706e0`, not deployed yet — the weekend's window):** "Zgadnij piosenkę" (V87) and
   "Bingo muzyczne" (V88, Pro) with the fixes of the review (`docs/history/review-2026-11-29-guest-games.md`; V89 an index). Waits: the
   deploy (Flyway at v89), a look on a phone and a TV; the owner's P6 (the codes on the TV) and P14 ("Nowości", the landing pages).
-- **2026-11-29 — `claude/nice-pasteur-wdsivb` (from `main`, V90), PRs #325 (`main`) / #326 (`dev`):** "⇄ Wymień" — a guest swaps a
-  field not ticked for another artist of the DJ's list, counting from 5 min after the swap, 3 a card (`05-1k-bingo.md`). Review
-  `docs/history/review-2026-11-29-bingo-swaps.md`; its fixes (P1–P10, V90's CHECK) on `claude/magical-volta-gsbnp7` (the PR's branch
-  merged in): to bring onto the PR's branch before the merge — then Flyway at v90. Waits for the owner: a look on a phone.
+- **2026-11-30 — "⇄ Wymień" (V90) merged:** #325 / #326 and the review's fixes #327 / #328 (`main` = `a6c6889`, not deployed yet —
+  then Flyway at v90): a guest swaps a field not ticked, counting from 5 min after the swap, 3 a card (`05-1k-bingo.md`). Waits for the
+  owner: a look on a phone. **`claude/peaceful-archimedes-xl6vzh`** (no PR yet): `ca86eb9` (no reversed file names among the library's
+  artists, the DJ's list in columns) and the fixes of `docs/history/review-2026-11-30-bingo-swaps-fixes.md` (N1–N3, a shorter DJ's list).
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
