@@ -22,7 +22,18 @@ them once. The warm-up before "Zacznij grę" counts for nothing.
 
 **A card** (`party_bingo_card`, PK `(bingo_id, voter)`): `voter` is the guest's token (`PollService.voterOf`, the first 128 bits of the
 SHA-256 of the session's id); the card's nine places are not kept — drawn from `SHA-256(game id : voter)` (`cellsOf`, a partial
-Fisher–Yates), the same at every look. Made at the guest's first look while the game runs (`seen_at`), under the game row's lock, at most
+Fisher–Yates), the same at every look — until the guest swaps a field. **"⇄ Wymień"** (V90, `BingoService.swap`, `POST /p/{code}/bingo/swap`):
+while the game runs and the card has not won, a field not ticked gets another artist of the list, one the card has not; from then on the
+nine places are kept (`cells` smallint[9], no NULL place) with, for each field, the moment of its swap (`cells_from`, NULL elements for the
+fields as drawn). A swapped field counts only the songs played **`SWAP_GRACE` = 5 min after the swap** (the field says "⇄ liczy od
+22:15"): a request's "Zagrane" and the DJ's "✔" carry the moment of the click, during the song or after it — without the margin a guest
+would swap in the artist the room hears and get the ✅ when the DJ clicks. A field ticked now is refused (`TICKED`, the plays read fresh
+under the lock): the guest's screen may be older than the card, and the swap would take a tick or a full card's win. At most
+`MAX_SWAPS` = 3 a card (`swaps`; one field twice counts twice): a few make the card the guest's own, more would let it follow the
+queue of requests on the guests' page and win ahead of a guest who only looks. Under the card row's lock, the game's end read again under
+it, one `UPDATE` (a second one of the row in the transaction would take a share lock of the game's row for the foreign key and deadlock
+with the DJ's "Usuń grę"). A code is written only for the card as it was found full (`win` … `AND swaps = …` — the count only grows),
+so a swap a moment before gives no win of the old fields. An address's limit apart (`tryAcquireBingoSwap`, 300 / 10 min). Made at the guest's first look while the game runs (`seen_at`), under the game row's lock, at most
 `MAX_CARDS` = 5 000 a game; a new card spends the address's limit (`GuestRequestLimiter.tryAcquireBingoCard`, as the 👍, counted apart:
 300 cards / 10 min — a hall behind one address must get its cards, so a script keeping its cookies may hold many cards from the start;
 the DJ looks at the winner's phone before the prize).
@@ -35,7 +46,12 @@ code at once: the second draws again; `BingoServiceIT`). "✔ Wydane" (`given_at
 
 **The guest's page** (`BingoView`, `fragments/guest-bingo.html`, `js/guest-bingo.js`; `GuestBingoController` `GET /p/{code}/bingo`): the
 card under the DJ's question, above the request form, folded to one line — "🎱 Bingo muzyczne · Zaznaczone: 5 z 9 · Linie: 1 z 8 ▾" —;
-unfolded the 3 × 3 grid (the ticked fields green ✅) and "↻ Sprawdź kartę". A full card comes open: "🎉 BINGO! Pokaż DJ-owi swój kod:
+unfolded the 3 × 3 grid (the ticked fields green ✅, a swapped one "⇄ liczy od 22:15"), "↻ Sprawdź kartę" and, folded, "⇄ Wymień wykonawcę ·
+zostało 2 z 3 ▾" ("Wszystkie wymiany wykorzystane (3 z 3)." once none are left, and no tap on a field) (two lists — "Pole", the ticked
+fields disabled, "Na wykonawcę z listy DJ-a" —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
+card; sent in the background, its button off until the answer, the card back in place, a note when it was not swapped,
+`guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form). The help says a field may be swapped only
+while one can be. The DJ's page says the guests may swap and that "Zagrane" and ✔ are clicked when the song starts (`bingo.help`). A full card comes open: "🎉 BINGO! Pokaż DJ-owi swój kod:
 7K2". Fetched again when the guest comes back to the page and on "↻" (`?open=true` keeps it unfolded) — no timer, and the card says so
 ("Karta nie odświeża się sama"). The session is made before the page is drawn while a game runs (as a question to answer); the card
 alone (`GET /p/{code}/bingo`) makes none — a request without the cookie gets an empty place, no session, no card; an ended game shows

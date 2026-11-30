@@ -57,6 +57,71 @@
     });
 
     S2P.scenario({
+        name: 'guest-bingo-swap',
+        title: '"⇄ Wymień" (V90): a tap on a field not ticked opens the form with that field picked and outlined; a ticked one has no tap; sent once in the background, the card comes back in place with the new field',
+        page: 'guest-bingo',
+        viewport: '390,844',
+        setup: { delays: { '/p/ABC12/bingo/swap': 0.4 } },
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            const swap = document.getElementById('bingoSwap');
+            t.check('folded at first', !swap.open);
+            t.check('its line at least 44 px high', swap.querySelector('summary').getBoundingClientRect().height >= 44);
+            t.check('its line says it unfolds (▾)', getComputedStyle(swap.querySelector('summary'), '::after').content.indexOf('▾') >= 0);
+            t.step('the ticked fields (the first five) have no tap, the others have',
+                Array.from(document.querySelectorAll('#bingoGrid li')).map(function (li) { return li.hasAttribute('data-bingo-position'); }),
+                [false, false, false, false, false, true, true, true, true]);
+            t.step('in the list "Pole" the ticked fields are off',
+                Array.from(document.querySelectorAll('#bingoSwapPosition option')).map(function (o) { return o.disabled; }),
+                [true, true, true, true, true, false, false, false, false]);
+            document.querySelector('#bingoGrid li').click();
+            t.check('a tap on a ticked field opens nothing', !swap.open);
+            document.querySelector('#bingoGrid [data-bingo-position="6"]').click();
+            t.step('a tap on the seventh field: the form open, that field picked and outlined, the artist list focused',
+                [swap.open, document.getElementById('bingoSwapPosition').value, document.activeElement && document.activeElement.id,
+                    Array.from(document.querySelectorAll('#bingoGrid li')).map(function (li) { return li.classList.contains('s2p-bingo-cell-picked'); }).indexOf(true)],
+                [true, '6', 'bingoSwapCell', 6]);
+            const position = document.getElementById('bingoSwapPosition');
+            position.value = '7';
+            position.dispatchEvent(new Event('change', { bubbles: true }));
+            t.step('another field picked in the list: the outline follows', document.querySelectorAll('#bingoGrid .s2p-bingo-cell-picked').length === 1
+                && document.querySelector('#bingoGrid [data-bingo-position="7"]').classList.contains('s2p-bingo-cell-picked'), true);
+            document.getElementById('bingoSwapCell').value = '12';
+            const button = document.querySelector('#bingoSwapForm button[type="submit"]');
+            button.click();
+            t.check('the button off while it goes', button.disabled);
+            button.click();
+            await t.waitFor(function () { return document.querySelector('#guestBingo .s2p-bingo-cell-since'); }, 'the swapped field', 5000);
+            const sent = await t.stand.requests('POST /p/ABC12/bingo/swap');
+            t.step('sent once (a second tap while it goes sends nothing), in the background, with the field and the artist', sent.map(function (r) {
+                return [r.q['X-Requested-With'], r.q.position, r.q.cell, !!r.q._csrf];
+            }), [['fetch', '7', '12', true]]);
+            t.step('the card back unfolded in the same live region, the new field saying from when it counts',
+                [document.querySelectorAll('#guestBingo').length, document.getElementById('bingoFold').open,
+                    document.querySelector('#guestBingo .s2p-bingo-cell-since').textContent.trim()], [1, true, '⇄ liczy od 22:15']);
+            t.check('no page load', location.search.indexOf('scenario=guest-bingo-swap') >= 0);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({
+        name: 'guest-bingo-swap-failed',
+        title: '"⇄ Wymień" that did not go through: no second POST, the form stays, its button works again, a line says so',
+        page: 'guest-bingo',
+        setup: { postStatus: { '/p/ABC12/bingo/swap': 500 } },
+        run: async function (t) {
+            document.querySelector('#bingoFold > summary').click();
+            document.querySelector('#bingoGrid [data-bingo-position="5"]').click();
+            document.querySelector('#bingoSwapForm button[type="submit"]').click();
+            await t.waitFor(function () { return document.getElementById('bingoSwapFailed'); }, 'the note', 5000);
+            t.check('the note says it did not go through', document.getElementById('bingoSwapFailed').textContent.indexOf('Nie udało się') === 0);
+            t.check('the button works again', !document.querySelector('#bingoSwapForm button[type="submit"]').disabled);
+            t.step('one POST, no page load', [await t.stand.count('POST /p/ABC12/bingo/swap'),
+                location.search.indexOf('scenario=guest-bingo-swap-failed') >= 0], [1, true]);
+        }
+    });
+
+    S2P.scenario({
         name: 'guest-bingo-won-phone-320',
         title: 'a full card on a small phone (320 × 640): open, its code large and inside the screen',
         page: 'guest-bingo-won',

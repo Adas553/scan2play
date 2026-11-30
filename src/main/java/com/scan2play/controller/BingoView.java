@@ -68,6 +68,31 @@ class BingoView {
         });
     }
 
+    /**
+     * "⇄ Wymień" of a guest's card (V90): the field at {@code position} gets the artist at {@code cell} of the list. Null when it was
+     * swapped, else the note the card says ({@code guest.bingo.note.*}). Needs the guest's own session: a request without one swaps
+     * nothing (its form's token would not have passed anyway).
+     */
+    String swap(PartySettingsEntity settings, HttpServletRequest request, int position, int cell) {
+        Optional<BingoService.Game> shown = planService.allows(settings, PlanFeature.BINGO)
+                ? bingoService.shown(settings.getPartyCode()) : Optional.empty();
+        HttpSession session = request.getSession(false);
+        if (shown.isEmpty() || !shown.get().running() || session == null) {
+            return "guest.bingo.note.ended";
+        }
+        if (guestRequestLimiter.tryAcquireBingoSwap(guestRequestLimiter.clientIp(request), settings.getPartyCode()).isPresent()) {
+            return "guest.bingo.note.too_many";
+        }
+        return switch (bingoService.swap(shown.get(), PollService.voterOf(session), position, cell)) {
+            case SWAPPED -> null;
+            case NOT_RUNNING, NO_CARD -> "guest.bingo.note.ended";
+            case WON -> "guest.bingo.note.won";
+            case NONE_LEFT -> "guest.bingo.note.none_left";
+            case TICKED -> "guest.bingo.note.ticked";
+            case INVALID -> "guest.bingo.note.invalid";
+        };
+    }
+
     /** For the TV: while a game runs or a moment after, the winners' codes not yet handed their prize. */
     void addForScreen(Model model, PartySettingsEntity settings) {
         if (!planService.allows(settings, PlanFeature.BINGO)) {

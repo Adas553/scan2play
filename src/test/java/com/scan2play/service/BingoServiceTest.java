@@ -76,6 +76,31 @@ class BingoServiceTest {
     }
 
     @Test
+    void aSwappedField_countsOnlyTheSongsFromItsSwap_theOthersAsTheCardDoes() {
+        BingoService.Game game = game(1, 12);
+        int[] cells = {9, 1, 2, 3, 4, 5, 6, 7, 8};   // the first field swapped for the list's 10th artist
+        Instant[] swapped = new Instant[9];
+        swapped[0] = START.plus(Duration.ofMinutes(20));
+        Map<Integer, BingoService.Play> before = Map.of(
+                9, new BingoService.Play(START.plus(Duration.ofMinutes(5)), BingoService.Source.SET),
+                1, new BingoService.Play(START.plus(Duration.ofMinutes(5)), BingoService.Source.SET));
+        BingoService.Card card = BingoService.cardOf(game, cells, START, swapped, before);
+        assertThat(card.fields()).extracting(BingoService.Field::ticked).startsWith(false, true);
+        assertThat(card.fields().getFirst().swappedAt()).isEqualTo(swapped[0]);
+        assertThat(card.fields().get(1).swappedAt()).isNull();
+        assertThat(card.holds(9)).isTrue();
+        assertThat(card.holds(0)).as("swapped out").isFalse();
+        // the song the room hears at the swap, marked "Zagrane" by the DJ a few minutes later: within the margin, nothing
+        Map<Integer, BingoService.Play> marked = Map.of(9, new BingoService.Play(START.plus(Duration.ofMinutes(24)), BingoService.Source.REQUEST));
+        assertThat(BingoService.cardOf(game, cells, START, swapped, marked).fields().getFirst().ticked()).as("within SWAP_GRACE").isFalse();
+        Map<Integer, BingoService.Play> after = Map.of(9, new BingoService.Play(START.plus(Duration.ofMinutes(25)), BingoService.Source.SET));
+        BingoService.Card ticked = BingoService.cardOf(game, cells, START, swapped, after);
+        assertThat(ticked.fields().getFirst().ticked()).as("from SWAP_GRACE after the swap").isTrue();
+        assertThat(ticked.fields().getFirst().countsFrom()).isEqualTo(swapped[0].plus(BingoService.SWAP_GRACE));
+        assertThat(ticked.fields().get(1).countsFrom()).isNull();
+    }
+
+    @Test
     void aFullCard_hasEveryLine() {
         BingoService.Game game = game(1, 12);
         int[] cells = {0, 1, 2, 3, 4, 5, 6, 7, 8};
