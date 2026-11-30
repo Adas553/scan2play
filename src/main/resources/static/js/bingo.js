@@ -1,6 +1,6 @@
 // The DJ's page of "Bingo muzyczne" (bingo.html, DjBingoController): the list's count and how long the game will run, as the DJ
-// types; "+ Wilki" from the library adds an artist the list has not; "🎲 Wylosuj" puts a list drawn from those artists in the field;
-// an earlier list put in the field at one tap; and the running
+// types; "+ Wilki" from the library adds an artist the list has not; "🎲 Wylosuj" puts a list drawn from those artists in the field
+// (all of them, when the library has no more); an earlier list put in the field at one tap; and the running
 // game's fields and winners fetched again every few seconds (a song the program sent, a guest's full card) — put in place only when
 // they changed, a failed fetch keeps them; the login ended (a redirect): no more asking. A file of its own for the CSP.
 (function () {
@@ -65,6 +65,8 @@
                 field.value = drawn.map(function (b) { return b.dataset.bingoAdd; }).join('\n');
                 pool.forEach(function (b) { b.disabled = drawn.indexOf(b) >= 0; });
                 showCount();
+                // the button lies below the field: on a phone the list drawn would be off the screen; no focus — no keyboard
+                field.scrollIntoView({ block: 'nearest' });
                 return;
             }
             const use = e.target.closest('[data-bingo-use]');

@@ -18,7 +18,8 @@ V89 `idx_song_requests_party_played`),
 ✔ the DJ's own tick (`party_bingo_mark`, "✔ Zagrane" / "Cofnij" on the DJ's page: a DJ without the program, or a song it missed). An
 artist matches by any artist in common, as the queue compares them (`LibraryKey`: "Kygo & Selena Gomez" is ticked by Selena Gomez); a guest in the title is one of the song's artists too
 (`LibraryKey.guestsIn` / `guestsOf`: "The Weeknd - I Feel It Coming (feat. Daft Punk)" ticks Daft Punk, as "The Weeknd feat. Daft Punk - …"
-does — the queue's keys cut it from the title, so a library's title still matches). Three
+does — the queue's keys cut it from the title, so a library's title still matches); the DJ's list says "🙋 22:14 · feat." then, the song in
+the marker's `title` (`Play.song` / `guest`; the guests never see it). Three
 bounded reads (`LIMIT 1000`), kept `PLAYS_FRESH` = 10 s in memory per game (a DJ's tick reads them again at once): a room of phones reads
 them once. The warm-up before "Zacznij grę" counts for nothing.
 
@@ -82,12 +83,13 @@ artists the server counted — `distinctArtists`, repeats by the queue's keys on
 single artists with the most songs, `libraryArtists`, cached 10 min; not the rows read the other way round — `swapped`, an untagged
 "Elektryczne Gitary - Kiler" would offer "Kiler" —, nor a file named the other way round, "Przyjaciel wie - Elektryczne Gitary": a row
 whose twin, the same two names swapped — by their keys (`title_key` / `artists`), so other capitals or a version's words do not
-hide it —, has an artist with more songs), **"🎲 Wylosuj 25 z biblioteki"** (`BingoService.DRAW_ARTISTS`, fewer when the library offers fewer; only
-with at least 12 of them): those artists shuffled in `bingo.js`, the first 25 replace the field's list, their "+" off, again for another
-draw — nothing sent until "Zacznij grę", so the DJ takes out whom they will not play; the party's earlier lists at one tap; the earlier games (date,
+hide it —, has an artist with more songs), **"🎲 Wylosuj 25 z biblioteki"** (`BingoService.DRAW_ARTISTS`; only with at least 12 of them;
+a library of no more than 25: "Wstaw wszystkich z biblioteki (14)"): those artists shuffled in `bingo.js`, the first 25 replace the field's
+list, their "+" off, the page back to the field (on a phone it is above the button), again for another draw — nothing sent until "Zacznij
+grę" (the help says so), so the DJ takes out whom they will not play; the party's earlier lists at one tap; the earlier games (date,
 artists, cards, winners — `winCounts` —, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
 Bingo o 21:05: karty 214, zwycięzcy 3" (`EveningSummaryService.bingo`). The privacy policy (PL / EN) says what a card keeps and for how long.
 
 Tests: `BingoServiceTest`, `BingoServiceIT`, `GuestBingoWebTest`, `BingoPageRenderTest`, `StaffPermissionEndpointsTest`,
-`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`, `bingo-list-draw`,
+`PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`, `bingo-list-draw`, `bingo-list-draw-shows-the-list`,
 `bingo-marks-in-rows-390` / `-1280` (each "✔ Zagrane" in its row), `bingo-list-columns-1280` / `-390`, `bingo-live-refresh`, `tv-bingo`.

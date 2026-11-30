@@ -264,6 +264,29 @@
         }
     });
 
+    S2P.scenario({
+        name: 'bingo-list-draw-shows-the-list',
+        title: 'a phone: "🎲" lies below the field, so after the draw the page comes back to the list drawn',
+        page: 'bingo',
+        viewport: '390,844',
+        run: async function (t) {
+            document.querySelector('.s2p-bingo-new summary').click();
+            const field = document.getElementById('bingoArtists');
+            const draw = document.getElementById('bingoDraw');
+            // the DJ looking at the library below it; not smooth (Bootstrap's): the box is read at once
+            draw.scrollIntoView({ block: 'start', behavior: 'instant' });
+            t.check('before: the field above the screen', field.getBoundingClientRect().bottom < 0);
+            draw.click();
+            const seen = function () {
+                const box = field.getBoundingClientRect();
+                return box.top >= 0 && box.top < document.documentElement.clientHeight;
+            };
+            await t.waitFor(seen, 'the field on the screen', 2000);
+            t.check('after: the field on the screen', seen());
+            t.check('no keyboard: the field not focused', document.activeElement !== field);
+        }
+    });
+
     /** Whether two boxes overlap (more than a pixel each way). */
     const overlap = function (a, b) {
         return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;

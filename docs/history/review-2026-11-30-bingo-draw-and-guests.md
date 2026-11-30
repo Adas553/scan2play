@@ -154,3 +154,20 @@ rzadkich wykonawcach. Zostawić.
 
 Do decyzji właściciela: D1 (tekst pomocy), D2 (przewinięcie albo miejsce „🎲”), D3 (mała biblioteka), D4 (tytuł przy znaczniku), N1
 (kolor przycisku).
+
+## Poprawki wg zaleceń (2026-11-30, ta sama sesja, na prośbę właściciela)
+
+| punkt | co zrobione |
+|---|---|
+| D1 | pomoc „🎲” (PL / EN): „Zastępuje listę w polu wykonawcami, których piosenek masz najwięcej. Gra ruszy dopiero po „Zacznij grę” — usuń tych, których dziś nie zagrasz.” — asercja w `BingoPageRenderTest` |
+| D2 | `bingo.js`: po losowaniu `field.scrollIntoView({ block: 'nearest' })`, bez fokusu (bez klawiatury telefonu). Scenariusz `bingo-list-draw-shows-the-list` (390 × 844: „🎲” u góry ekranu, pole nad nim → po dotknięciu pole na ekranie, bez fokusu) — czerwony przed (timeout), zielony po |
+| D3 | biblioteka z nie więcej niż 25 wykonawcami: „Wstaw wszystkich z biblioteki (14)” / „Add all 14 from your library” (`bingo.new.draw.all`) zamiast „🎲 Wylosuj 14”; nowa pomoc nie obiecuje „innej” listy. `BingoPageRenderTest.theDraw_ofASmallLibrary_putsAllOfIt_andNeedsEnoughForAGame` (czerwony przed) |
+| D4 | `BingoService.Play` ma `song` („Artist - Title” z `deck_play.artist` / `title` przez `SetSong.name()` albo `song_name`; `null` dla „✔” DJ-a) i `guest` (pole zaznaczone tylko przez gościa z tytułu). `note` dostaje artystów i gości osobno (`with` usunięte); te same dwa zapytania, jedna kolumna więcej. Na liście DJ-a znacznik „🙋 21:50 · feat.” (`bingo.source.feat`), piosenka w `title`. Do gości (`BingoView` bierze tylko `keySet`) i do JSON-a nic nie trafia. `BingoServiceIT` (`song` / `guest` dla 🙋 Daft Punk, 🎧 Sanah, Dżem, Wilki) i `BingoPageRenderTest` (czerwone przed) |
+| N1 | „🎲” `btn-outline-light`, jak inne akcje drugiego rzędu |
+| `05-1k-bingo.md` | D2–D4 i nowy scenariusz dopisane |
+
+Sprawdzenia po poprawkach: `check.py unit` 1663 / 0; `it -t BingoServiceIT` 16 / 0; 20 scenariuszy bingo / 0; `audit -t bingo` (320 /
+390 / 1280) bez uwag. Zrzuty `po-bingo-list-390.png` („Artist 3 🙋 21:50 · feat.” w jednej linii, jak pozostałe znaczniki) i `po-bingo-new-390.png`
+(nowa pomoc, jasny obrys „🎲”).
+
+Zostaje bez zmian: N2 („(with X)” — gdy ktoś zgłosi), N3 (nieszkodliwe), N4 („Start here” — przy porządku po wydaniu).
