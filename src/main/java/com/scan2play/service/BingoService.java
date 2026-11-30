@@ -338,7 +338,8 @@ public class BingoService {
      */
     public List<String> libraryArtists(String partyCode) {
         return libraryArtists.get(partyCode, code -> {
-            List<String> names = jdbc.queryForList("SELECT min(artist_name) FROM dj_library_track WHERE party_code = ?"
+            // not the swapped rows: an untagged "Elektryczne Gitary - Kiler" is kept the other way round too, its "artist" "Kiler"
+            List<String> names = jdbc.queryForList("SELECT min(artist_name) FROM dj_library_track WHERE party_code = ? AND NOT swapped"
                     + " AND artists <> '' AND artist_name IS NOT NULL AND position('+' in artists) = 0"
                     + " GROUP BY artists ORDER BY count(*) DESC, artists LIMIT ?", String.class, code, LIBRARY_SUGGESTED);
             return names.stream().map(name -> Texts.oneLine(name, ARTIST_MAX)).filter(name -> !name.isEmpty()).distinct().toList();

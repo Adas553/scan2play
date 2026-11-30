@@ -50,7 +50,8 @@ unfolded the 3 × 3 grid (the ticked fields green ✅, a swapped one "⇄ liczy 
 zostało 2 z 3 ▾" ("Wszystkie wymiany wykorzystane (3 z 3)." once none are left, and no tap on a field) (two lists — "Pole", the ticked
 fields disabled, "Na wykonawcę z listy DJ-a" —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
 card; sent in the background, its button off until the answer, the card back in place, a note when it was not swapped,
-`guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form). The help says a field may be swapped only
+`guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form; the card fetched again — back on the
+page, "↻" — keeps the form open with its picks). The help says a field may be swapped only
 while one can be. The DJ's page says the guests may swap and that "Zagrane" and ✔ are clicked when the song starts (`bingo.help`). A full card comes open: "🎉 BINGO! Pokaż DJ-owi swój kod:
 7K2". Fetched again when the guest comes back to the page and on "↻" (`?open=true` keeps it unfolded) — no timer, and the card says so
 ("Karta nie odświeża się sama"). The session is made before the page is drawn while a game runs (as a question to answer); the card
@@ -70,7 +71,8 @@ there, no "✔ Zagrane"; the list for a new game (open without a game, folded be
 while one runs, which asks first): the last game's list in the field, its count and the game's length as typed
 (`BingoService.songsToFullCard`: ≈ 0.71 × the artists, the median of the analysis' simulation; a list refused says how many different
 artists the server counted — `distinctArtists`, repeats by the queue's keys once), "+ artist" from the DJ's library (the 40
-single artists with the most songs, `libraryArtists`, cached 10 min), the party's earlier lists at one tap; the earlier games (date,
+single artists with the most songs, `libraryArtists`, cached 10 min; not the rows read the other way round — `swapped`, an untagged
+"Elektryczne Gitary - Kiler" would offer "Kiler"), the party's earlier lists at one tap; the earlier games (date,
 artists, cards, winners — `winCounts` —, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
 Bingo o 21:05: karty 214, zwycięzcy 3" (`EveningSummaryService.bingo`). The privacy policy (PL / EN) says what a card keeps and for how long.
 

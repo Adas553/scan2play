@@ -29,14 +29,42 @@
         lastRefresh = now;
         const fold = box.querySelector('#bingoFold');
         const open = !!(fold && fold.open);
+        const swapping = swapState();
         try {
             const response = await fetch(url + (open ? '?open=true' : ''), { headers: { 'Accept': 'text/html' }, cache: 'no-store' });
-            if (response.ok && !response.redirected) replace(await response.text());
+            if (response.ok && !response.redirected && replace(await response.text())) restoreSwap(swapping);
         } catch (e) {
             // offline for a moment: the card stays as it was
         } finally {
             busy = false;
         }
+    }
+
+    // "⇄ Wymień" open while the card is fetched again (back on the page, "↻"): it stays open, with the field and the artist picked —
+    // the server's card comes back with the form folded. A field ticked meanwhile, or an artist no longer offered, is not kept.
+    function swapState() {
+        const swapBox = box.querySelector('#bingoSwap');
+        if (!swapBox || !swapBox.open) return null;
+        const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
+        return {
+            position: box.querySelector('#bingoSwapPosition').value, cell: box.querySelector('#bingoSwapCell').value, focused: focused
+        };
+    }
+
+    function restoreSwap(state) {
+        const swapBox = box.querySelector('#bingoSwap');
+        if (!state || !swapBox) return;
+        swapBox.open = true;
+        const keep = function (id, value) {
+            const select = box.querySelector('#' + id);
+            const option = select && Array.from(select.options).find(function (o) { return o.value === value && !o.disabled; });
+            if (option) select.value = value;
+        };
+        keep('bingoSwapPosition', state.position);
+        keep('bingoSwapCell', state.cell);
+        pick(box.querySelector('#bingoSwapPosition').value);
+        const focused = state.focused && box.querySelector('#' + state.focused);
+        if (focused) focused.focus({ preventScroll: true });
     }
 
     function showFailed(form) {
