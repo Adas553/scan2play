@@ -436,6 +436,22 @@ class BingoServiceIT extends PostgresIntegrationTest {
         assertThat(bingo.libraryArtists(party())).isEmpty();
     }
 
+    @Test
+    void theLibrarysArtists_areNotTheTitlesOfUntaggedNamesReadTheOtherWayRound() {
+        String party = party();
+        jdbc.update("INSERT INTO dj_library (party_code, track_count, format, uploaded_at) VALUES (?, 3, 'M3U', now())", party);
+        // "Elektryczne Gitary - Kiler", "… - Przyjaciel wie", "… - Co ty tutaj robisz": each kept as it is and the other way round
+        for (String[] track : new String[][]{{"kiler", "Kiler"}, {"przyjaciel wie", "Przyjaciel wie"}, {"co ty tutaj robisz", "Co ty tutaj robisz"}}) {
+            jdbc.update("INSERT INTO dj_library_track (party_code, title_key, artists, artist_name, swapped) VALUES (?, ?, 'elektryczne gitary',"
+                    + " 'Elektryczne Gitary', false)", party, track[0]);
+            for (int copy = 0; copy < 3; copy++) {   // as many as the real artist's — and more: the order alone would not leave them out
+                jdbc.update("INSERT INTO dj_library_track (party_code, title_key, artists, artist_name, swapped) VALUES (?, ?, ?, ?, true)",
+                        party, "elektryczne gitary " + copy, track[0], track[1]);
+            }
+        }
+        assertThat(bingo.libraryArtists(party)).containsExactly("Elektryczne Gitary");
+    }
+
     private interface Numbered<T> {
         T call(int n) throws Exception;
     }
