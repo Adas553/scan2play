@@ -65,17 +65,18 @@ handed over in the last 15 minutes (at most 6) —, else while the game runs "�
 **The DJ's page** `/dj/bingo` (`DjBingoController`, `bingo.html`, `fragments/bingo-live.html`, `js/bingo.js`; reached from the dashboard's
 QR card "🎱 Bingo muzyczne" and the page of "Pytanie do gości" — not a row of the settings: the folded page must fit one phone screen): the game running — "Karty: 214 · zagrani wykonawcy: 7 z 25", the winners (code, time,
 "Wydaj nagrodę" — "look at the guest's phone: the code and nine ✅" —, then "✔ wydane 23:45"), each artist with what ticked it and when,
-"✔ Zagrane" for the others (fetched again every 4 s, `GET /dj/bingo/{id}/live`) —, "Zakończ grę" (asks first) and the TV's link; for
+"✔ Zagrane" for the others (in columns of at least 14.5rem — three on a laptop, one on a phone) (fetched again every 4 s, `GET /dj/bingo/{id}/live`) —, "Zakończ grę" (asks first) and the TV's link; for
 15 minutes after the end (`BingoService.shownNow`) the same card as "Gra zakończona o 23:10", its winners and "Wydaj nagrodę" still
 there, no "✔ Zagrane"; the list for a new game (open without a game, folded behind "Zacznij nową grę (kończy tę)"
 while one runs, which asks first): the last game's list in the field, its count and the game's length as typed
 (`BingoService.songsToFullCard`: ≈ 0.71 × the artists, the median of the analysis' simulation; a list refused says how many different
 artists the server counted — `distinctArtists`, repeats by the queue's keys once), "+ artist" from the DJ's library (the 40
 single artists with the most songs, `libraryArtists`, cached 10 min; not the rows read the other way round — `swapped`, an untagged
-"Elektryczne Gitary - Kiler" would offer "Kiler"), the party's earlier lists at one tap; the earlier games (date,
+"Elektryczne Gitary - Kiler" would offer "Kiler" —, nor a file named the other way round, "Przyjaciel wie - Elektryczne Gitary": a row
+whose twin, the same two names swapped, has an artist with more songs), the party's earlier lists at one tap; the earlier games (date,
 artists, cards, winners — `winCounts` —, "Usuń"). Without Pro the offer; a game started before may be ended, handed over and deleted. **The evening summary**: "🎱
 Bingo o 21:05: karty 214, zwycięzcy 3" (`EveningSummaryService.bingo`). The privacy policy (PL / EN) says what a card keeps and for how long.
 
 Tests: `BingoServiceTest`, `BingoServiceIT`, `GuestBingoWebTest`, `BingoPageRenderTest`, `StaffPermissionEndpointsTest`,
 `PlanFeatureEndpointsTest`; browser scenarios `guest-bingo-*` (with `guest-bingo-field-name-clear`), `bingo-list-tools`,
-`bingo-marks-in-rows-390` / `-1280` (each "✔ Zagrane" in its row), `bingo-live-refresh`, `tv-bingo`.
+`bingo-marks-in-rows-390` / `-1280` (each "✔ Zagrane" in its row), `bingo-list-columns-1280` / `-390`, `bingo-live-refresh`, `tv-bingo`.
