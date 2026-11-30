@@ -38,6 +38,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -67,7 +69,7 @@ class BingoPageRenderTest {
 
     private final BingoService bingo = mock(BingoService.class);
     private PartySettingsEntity party;
-    private final List<String> artists = java.util.stream.IntStream.range(0, 14).mapToObj(i -> i == 0 ? "Wilki" : i == 1 ? "Dżem" : "Artist " + i).toList();
+    private final List<String> artists = IntStream.range(0, 14).mapToObj(i -> i == 0 ? "Wilki" : i == 1 ? "Dżem" : "Artist " + i).toList();
     private final BingoService.Game running = new BingoService.Game(5, PARTY, artists, Instant.parse("2026-11-29T20:05:00Z"), null, 214);
     private final BingoService.Game earlier = new BingoService.Game(4, PARTY, List.of("Queen", "ABBA"), Instant.parse("2026-11-22T20:00:00Z"),
             Instant.parse("2026-11-22T23:00:00Z"), 80);
@@ -98,8 +100,8 @@ class BingoPageRenderTest {
         when(bingo.wins(5L)).thenReturn(List.of(new BingoService.Win("7K2", Instant.parse("2026-11-29T22:41:00Z"), null),
                 new BingoService.Win("4QX", Instant.parse("2026-11-29T22:43:00Z"), Instant.parse("2026-11-29T22:45:00Z"))));
         // 30 artists: "🎲 Wylosuj 25" has enough to draw from (bingo-list-draw)
-        when(bingo.libraryArtists(PARTY)).thenReturn(java.util.stream.Stream.concat(java.util.stream.Stream.of("Wilki", "Sanah", "Daft Punk"),
-                java.util.stream.IntStream.range(4, 31).mapToObj(i -> "Lib " + i)).toList());
+        when(bingo.libraryArtists(PARTY)).thenReturn(Stream.concat(Stream.of("Wilki", "Sanah", "Daft Punk"),
+                IntStream.range(4, 31).mapToObj(i -> "Lib " + i)).toList());
         when(bingo.winCounts(PARTY)).thenReturn(Map.of(4L, 3));
         when(bingo.start(anyString(), anyList())).thenReturn(BingoService.Started.STARTED);
     }
@@ -168,7 +170,7 @@ class BingoPageRenderTest {
 
     @Test
     void theDraw_takesAtMostTheLibrarysArtists_andNeedsEnoughForAGame() {
-        List<String> fourteen = java.util.stream.IntStream.range(0, 14).mapToObj(i -> "Lib " + i).toList();
+        List<String> fourteen = IntStream.range(0, 14).mapToObj(i -> "Lib " + i).toList();
         when(bingo.libraryArtists(PARTY)).thenReturn(fourteen);
         assertThat(render(Plans.off(), Map.of())).contains("data-bingo-draw=\"14\"", ">🎲 Wylosuj 14 z biblioteki<");
 
@@ -222,7 +224,7 @@ class BingoPageRenderTest {
     void startingAGame_keepsTheTidyList_andAShortOneIsRefused() {
         DjBingoController controller = controller(Plans.off());
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
-        String twelve = String.join("\n", java.util.stream.IntStream.range(0, 12).mapToObj(i -> "Artist " + (char) ('A' + i)).toList());
+        String twelve = String.join("\n", IntStream.range(0, 12).mapToObj(i -> "Artist " + (char) ('A' + i)).toList());
         assertThat(controller.start(PARTY, twelve + "\n\nartist a", user("owner"), new MockHttpSession(), flash)).isEqualTo("redirect:/dj/bingo?party=BING1");
         verify(bingo).start(eq(PARTY), eq(BingoService.tidyArtists(twelve)));
         assertThat(flash.getFlashAttributes().get("bingoDone")).isEqualTo("started");

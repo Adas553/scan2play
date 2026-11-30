@@ -79,8 +79,12 @@ public record LibraryKey(String title, String artists) {
         return new LibraryKey(cut(spelledOne(SongNames.comparable(core))), cut(artists));
     }
 
-    /** A guest named in a title, in brackets or not: "(feat. Daft Punk)", "[ft. X &amp; Y]", "featuring Z - Remix" up to the dash. */
-    private static final Pattern GUESTS = Pattern.compile("(?i)(?:^|[\\s(\\[])(?:feat\\.?|ft\\.?|featuring)\\s+([^()\\[\\]]+?)\\s*(?:[)\\]]|\\s-\\s|$)");
+    /**
+     * A guest named in a title, in brackets or not: "(feat. Daft Punk)", "[ft. X &amp; Y]", "featuring Z - Remix" up to the dash,
+     * "feat. Sia (Extended)" up to the version's bracket. The word alone: "Left Behind" names no one.
+     */
+    private static final Pattern GUESTS = Pattern.compile(
+            "(?i)(?:^|[\\s(\\[])(?:feat\\.?|ft\\.?|featuring)\\s+([^()\\[\\]]+?)\\s*(?:[)\\]]|(?=[(\\[])|\\s-\\s|$)");
 
     /**
      * The artists a song's title names as its guests — "I Feel It Coming (feat. Daft Punk)": "daftpunk" —, as the keys of {@link #artists()}.

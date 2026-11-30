@@ -60,6 +60,11 @@ class LibraryKeyTest {
         assertThat(LibraryKey.guestsIn("Starboy [ft. Daft Punk & The Weeknd]")).containsExactly("daftpunk", "weeknd");
         assertThat(LibraryKey.guestsIn("Wake Me Up featuring Aloe Blacc - Radio Edit")).containsExactly("aloeblacc");
         assertThat(LibraryKey.guestsIn("Feat. Rihanna")).containsExactly("rihanna");
+        assertThat(LibraryKey.guestsIn("I Feel It Coming feat. Daft Punk (Radio Edit)")).as("a version in brackets after the guest")
+                .containsExactly("daftpunk");
+        assertThat(LibraryKey.guestsIn("Titanium ft. Sia [Extended Mix]")).containsExactly("sia");
+        assertThat(LibraryKey.guestsIn("Song (feat. Daft Punk")).as("a bracket not closed").containsExactly("daftpunk");
+        assertThat(LibraryKey.guestsIn("Left Behind")).as("\"ft\" inside a word").isEmpty();
         assertThat(LibraryKey.guestsIn("Gift of Love (Radio Edit)")).isEmpty();
         assertThat(LibraryKey.guestsOf("Daft Punk - Veridis Quo")).isEmpty();
         assertThat(LibraryKey.guestsOf("Kygo feat. Selena Gomez - It Ain't Me")).as("the artist's part is the key's own").isEmpty();
