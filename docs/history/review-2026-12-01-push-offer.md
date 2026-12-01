@@ -17,7 +17,9 @@ szablon renderuje go tylko z kluczem VAPID, nigdy obok „Pierwszy raz?” / „
 gałęzi**, każdy ze scenariuszem widzianym najpierw na czerwono. Reszta to drobne rzeczy i decyzje dla właściciela (głównie teksty).
 
 Testy po poprawkach: unit 1664 / 0; scenariusze `push-*`, `welcome-*`, `news-*`, `install-*`, `dashboard-heading-*` 34 / 34; cały
-zestaw przeglądarkowy — wynik w „Poprawki” niżej; audyt `dashboard*` 16 stron × 3 szerokości: bez przewijania w bok i błędów
+zestaw przeglądarkowy 537 / 538 (nie przechodzi tylko `kiosk-full-fits-820x1180`, jak na `main`); bez Inter w fontconfig
+(czcionki runnera GitHuba) `push-offer-narrow-phone`, `push-offer-turn-on`, `welcome-card-one-line-*`, `dashboard-heading-one-row`
+zielone — nagłówek paska w jednej linii na 320 px; audyt `dashboard*` 16 stron × 3 szerokości: bez przewijania w bok i błędów
 konsoli, małe cele dotyku tylko stare („Szczegóły” 36 px, linki harmonogramu) — żaden z paska.
 
 ## Uwagi
