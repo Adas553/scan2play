@@ -140,7 +140,7 @@ class DashboardPageRenderTest {
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
-                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, pushWithKey(), staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
+                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, push, staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         controller.init();
 
@@ -357,8 +357,12 @@ class DashboardPageRenderTest {
         String html = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL);
 
         assertThat(html).contains("id=\"pushOffer\" hidden", "data-public-key=\"B", ">Powiadomienia o prośbach<",
-                "id=\"pushOfferOn\"", ">Włącz<", "id=\"pushOfferLater\"", ">Nie teraz<", "aria-label=\"Zamknij\"",
+                "id=\"pushOfferOn\"", ">Włącz<", "id=\"pushOfferLater\"", ">Nie, dziękuję<", "aria-label=\"Zamknij propozycję powiadomień\"",
                 "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"error\"");
+        assertThat(html).as("each answer: where the switch is, a link to the card").contains(
+                "Wyłączysz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">„Ustawieniach imprezy”, w karcie „To urządzenie”</a>.",
+                "potem włącz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">",
+                "spróbuj w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">");
         assertThat(html.indexOf("id=\"pushOffer\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         String card = html.substring(html.indexOf("id=\"pushOffer\""), html.indexOf("id=\"queueList\""));
         assertThat(card).as("an outline: the view's one action stays \"Drukuj\"").doesNotContain("btn-action");
@@ -374,6 +378,12 @@ class DashboardPageRenderTest {
                 .doesNotContain("id=\"pushOffer\"");
         assertThat(renderStaffPanel(StaffRole.QUEUE, List.of(new PartyStaffService.Panel(PARTY, "Klub Ola", false))))
                 .as("the staff get the notifications too").contains("id=\"pushOffer\"");
+        push = mock(PushNotificationService.class);   // no keys on the server: nothing to switch on
+        try {
+            assertThat(renderDashboard(party(), List.of(), PL)).as("without the keys").doesNotContain("id=\"pushOffer\"");
+        } finally {
+            push = pushWithKey();
+        }
     }
 
     /**
@@ -643,6 +653,8 @@ class DashboardPageRenderTest {
     private static Map<Long, com.scan2play.service.DjLibraryService.Match> libraryMarks = Map.of();
     /** The party's library (V41): none, unless a test gives one. */
     private static java.util.Optional<com.scan2play.service.DjLibraryService.Info> library = java.util.Optional.empty();
+    /** The notifications on the server (with their keys, as production); a test that needs a server without them sets and restores it. */
+    private static PushNotificationService push = pushWithKey();
 
     private static com.scan2play.entity.SongRequestDedicationEntity dedication(long songId, String text) {
         return com.scan2play.entity.SongRequestDedicationEntity.builder().songRequestId(songId).text(text).checked(true)

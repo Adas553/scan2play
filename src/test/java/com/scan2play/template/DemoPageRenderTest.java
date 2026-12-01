@@ -104,7 +104,7 @@ class DemoPageRenderTest {
         when(qr.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
         DjDashboardController panel = new DjDashboardController(djService, mock(PartySettingsCommandService.class), qr,
                 mock(DjSessionHelper.class), mock(PlayHistoryService.class), new GuestRequestLimiter(30, 10, 300, ""),
-                mock(PushNotificationService.class), staff, mock(StaffInvitationService.class), com.scan2play.service.Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
+                pushWithKey(), staff, mock(StaffInvitationService.class), com.scan2play.service.Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
         ReflectionTestUtils.setField(panel, "rawBaseUrl", "http://localhost:8080/");
         panel.init();
 
@@ -130,9 +130,17 @@ class DemoPageRenderTest {
         return engine.process(view, context);
     }
 
+    /** The server with the notifications' keys, as production: the demo still offers none of them (the visitor's device is not a DJ's). */
+    private static PushNotificationService pushWithKey() {
+        PushNotificationService push = mock(PushNotificationService.class);
+        when(push.publicKey()).thenReturn("BDemoKeyOfTheServer");
+        return push;
+    }
+
     @Test
     void theDemo_isThePanelToLookAt_withTheExamplesAndTheVisitorsOwn() throws IOException {
         String html = render(PL);
+        assertThat(html).as("no offer of notifications: nothing of the demo is the visitor's").doesNotContain("id=\"pushOffer\"");
         // not for Google: an app screen with made-up data, its ?lang addresses would read as duplicates
         assertThat(html).contains("<meta name=\"robots\" content=\"noindex, follow\">");
 

@@ -14,7 +14,7 @@ Zmiana robi to, co mówi opis: pasek pokazuje się tylko przy `pushSupported()`,
 szablon renderuje go tylko z kluczem VAPID, nigdy obok „Pierwszy raz?” / „Nowości” ani w demo, obsłudze też. Przełącznik w
 „Ustawieniach imprezy” zachowuje się jak przedtem (pytanie o zgodę wciąż pierwsze w kliknięciu — `requestPermission` przed pierwszym
 `await`). Dwa realne problemy (P1 — przycisk mógł zostać wyłączony na zawsze, P2 — focus ginął po odpowiedzi) — **naprawione na tej
-gałęzi**, każdy ze scenariuszem widzianym najpierw na czerwono. Reszta to drobne rzeczy i decyzje dla właściciela (głównie teksty).
+gałęzi**, każdy ze scenariuszem widzianym najpierw na czerwono. Po decyzji właściciela naprawione też P3–P8 i P10 (sekcja na końcu).
 
 Testy po poprawkach: unit 1664 / 0; scenariusze `push-*`, `welcome-*`, `news-*`, `install-*`, `dashboard-heading-*` 34 / 34; cały
 zestaw przeglądarkowy 537 / 538 (nie przechodzi tylko `kiosk-full-fits-820x1180`, jak na `main`); bez Inter w fontconfig
@@ -69,8 +69,21 @@ prośbą i powiadomienia nie daje — zgodnie z tekstem.
 | P1 | `push.js`: `subscribeThisDevice` łapie wyjątek `requestPermission` → `'error'` (nigdy nie odrzuca); `push-offer.js`: klucz dekodowany przy starcie, zły — paska nie ma. Stand-in `scenarios/push.js`: `answer: 'throw'`. Scenariusze `push-offer-question-fails` (pasek: notka błędu, nic nie wysłane) i `push-permission-fails` (Ustawienia: przełącznik wraca na „wyłączony” z notką błędu) — czerwone przed poprawką („TIMEOUT … unhandled rejection”, przełącznik został włączony), zielone po. |
 | P2 | `push-offer.js`: widoczna notka dostaje focus (`tabIndex = -1`). Krok „the focus on the note” w `push-offer-turn-on` — czerwony przed, zielony po. |
 
-Nie zrobione (do decyzji właściciela): P3–P8 (teksty, miejsce paska w trakcie imprezy), P9 (próba na iPhonie), P10 (dwie
-asercje testu — drobne).
+Nie zrobione wtedy (do decyzji właściciela): P3–P8, P9 (próba na iPhonie), P10.
+
+## Po decyzji właściciela (2026-12-01: „napraw P3 i P4 jak proponujesz i drobne też”)
+
+| # | Zmiana |
+|---|--------|
+| P3 | Pasek ma własny tekst „zablokowane” (`dashboard.push.offer.denied`): „…odblokuj je w ustawieniach przeglądarki (kłódka przy adresie), potem włącz je w „Ustawieniach imprezy”, w karcie „To urządzenie”.” Kroki w `push-offer-blocked` (czerwone przed). |
+| P4 | `app.css`: pasek czeka na pustą kolejkę, jak „Panel jako aplikacja” — nigdy nad prośbami; odpowiedź po „Włącz” (`data-answered`) zostaje, choćby przyszła prośba. Scenariusz `push-offer-not-over-requests` (czerwony przed) i krok w `push-offer-turn-on`. |
+| P5 | „Nie teraz” → „Nie, dziękuję” / „No, thanks” (pasek nie wraca). |
+| P6 | `aria-label` ✕: „Zamknij propozycję powiadomień” / „Close the offer of notifications”. |
+| P7 | Każda z trzech notek kończy się linkiem do karty (`/dj/settings?party=…#deviceCard`, tekst `dashboard.push.offer.where`), jak `email.stopped.again` + `email.stopped.settings`. Kroki w `push-offer-turn-on` / `-blocked`, asercje w `DashboardPageRenderTest`. |
+| P8 | EN `isn\u2019t`. |
+| P10 | `DashboardPageRenderTest`: bez kluczy VAPID — brak paska; `DemoPageRenderTest`: demo z kluczami na serwerze — brak paska. |
+
+Zostaje: P9 — próba „Włącz” w aplikacji na iPhonie i na Androidzie.
 
 ## Ocena
 

@@ -1,5 +1,5 @@
 // "POWIADOMIENIA O PROŚBACH" above the queue (js/dashboard/push-offer.js): the offer to switch the notifications on for this device,
-// shown while the browser has not been asked (the permission "default") and until "Nie teraz" on this device (localStorage). "Włącz"
+// shown while the browser has not been asked (the permission "default") and until "Nie, dziękuję" on this device (localStorage). "Włącz"
 // does what the switch on "Ustawienia imprezy" does (push.js's subscribeThisDevice). The browser's side — the permission, the service
 // worker, its PushManager — is the stand-in of scenarios/push.js (every scenario named "push-…"); the page, the scripts and their
 // requests to the server are real. The other scenarios
@@ -7,7 +7,7 @@
 (function () {
     const scenarioName = new URLSearchParams(location.search).get('scenario') || '';
     if (scenarioName.indexOf('push-offer-') !== 0) {
-        // Every other scenario: the offer away, as after "Nie teraz" — the run's headless Chrome has not been asked either, and the
+        // Every other scenario: the offer away, as after "Nie, dziękuję" — the run's headless Chrome has not been asked either, and the
         // offer would move the layouts the other scenarios measure
         try { localStorage.setItem('scan2play.pushOfferDismissed', '1'); } catch (e) { /* the offer shows then */ }
         return;
@@ -38,7 +38,8 @@
             .filter(function (el) { return el.getBoundingClientRect().height < 44 - 0.5; })
             .map(function (el) { return (el.id || el.textContent.trim().slice(0, 20)) + ' ' + Math.round(el.getBoundingClientRect().height) + 'px'; });
     };
-    const ready = function (t) { return t.waitFor(function () { return shows(card()); }, 'the offer', 4000); };
+    // the offer waits for an empty queue: the page comes with the rendered rows, the first poll empties it
+    const ready = function (t) { return t.waitFor(function () { return shows(card()); }, 'the offer', 8000); };
 
     S2P.scenario({
         name: 'push-offer-turn-on',
@@ -65,9 +66,14 @@
             t.step('the server is given the subscription', sent.length === 1 && sent[0].q.endpoint, 'https://fcm.googleapis.com/fcm/send/scenario-device');
             t.step('the note: on, and where to turn them off', notes(), ['on']);
             t.check('… naming "To urządzenie"', card().querySelector('[data-push-offer-state="on"]').textContent.includes('„To urządzenie”'));
-            t.step('"Włącz" and "Nie teraz" gone', [shows(on()), shows(document.getElementById('pushOfferLater'))], [false, false]);
+            t.step('"Włącz" and "Nie, dziękuję" gone', [shows(on()), shows(document.getElementById('pushOfferLater'))], [false, false]);
             t.step('the focus on the note, not lost with "Włącz"', document.activeElement === card().querySelector('[data-push-offer-state="on"]'), true);
             t.step('not offered again on this device', remembered(), '1');
+            const go = card().querySelector('[data-push-offer-state="on"] a');
+            t.step('… a link to that card', go && new URL(go.href).hash, '#deviceCard');
+            await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
+            await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
+            t.step('the answer stays over a request that came', shows(card()), true);
             card().querySelector('.btn-close').click();
             t.step('"✕" closes the note', shows(card()), false);
         }
@@ -75,7 +81,7 @@
 
     S2P.scenario({
         name: 'push-offer-not-now',
-        title: '"Nie teraz": the offer gone at once, the focus on the queue, remembered on this device; nothing asked, nothing sent',
+        title: '"Nie, dziękuję": the offer gone at once, the focus on the queue, remembered on this device; nothing asked, nothing sent',
         run: async function (t) {
             await ready(t);
             document.getElementById('pushOfferLater').click();
@@ -95,6 +101,9 @@
             on().click();
             await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
             t.step('the note says they are blocked', notes(), ['denied']);
+            const note = card().querySelector('[data-push-offer-state="denied"]');
+            t.check('… and, unblocked, where to turn them on', note.textContent.includes('potem włącz je') && note.textContent.includes('„To urządzenie”'));
+            t.step('… a link to that card', note.querySelector('a') && new URL(note.querySelector('a').href).hash, '#deviceCard');
             t.step('nothing subscribed or sent', [S2P_PUSH.subscribedWith, await t.stand.count(SUBSCRIBE)], [null, 0]);
             t.step('not offered again on this device', remembered(), '1');
         }
@@ -156,6 +165,19 @@
         }
     });
 
+    S2P.scenario({
+        name: 'push-offer-not-over-requests',
+        title: 'requests in the queue: no offer over them (it waits for an empty queue, as "Panel jako aplikacja"); it comes when the queue is empty again',
+        setup: { queue: [{ id: 3, name: 'Wilki - Baśka', url: '' }] },
+        run: async function (t) {
+            await t.waitFor(function () { return !card().hidden; }, 'the script', 4000);
+            await t.sleep(600);
+            t.step('not over the requests', shows(card()), false);
+            await t.stand.config({ queue: [] });
+            await t.waitFor(function () { return shows(card()); }, 'the offer over an empty queue', 8000);
+        }
+    });
+
     const notShown = function (why) {
         return async function (t) {
             await t.waitFor(function () { return shows(document.getElementById('queueList')); }, 'the queue', 4000);
@@ -164,6 +186,6 @@
         };
     };
     S2P.scenario({ name: 'push-offer-asked-before', title: 'a browser that answered the question before: no offer', run: notShown('asked before') });
-    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie teraz" on this device before: no offer', run: notShown('"Nie teraz" before') });
+    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie, dziękuję" on this device before: no offer', run: notShown('"Nie, dziękuję" before') });
     S2P.scenario({ name: 'push-offer-iphone-tab', title: 'an iPhone\'s Safari in a tab (no push there): no offer — "Panel jako aplikacja" says how', run: notShown('no push here') });
 })();
