@@ -88,6 +88,14 @@ bez zmian (stare małe cele, nic z paska); bez Inter `push-offer-narrow-phone` /
 
 Zostaje: P9 — próba „Włącz” w aplikacji na iPhonie i na Androidzie.
 
+## Po pierwszym spojrzeniu właściciela (2026-12-01)
+
+Na dev: po ✕ na „Pierwszy raz?” pasek pojawiał się dopiero po odświeżeniu — szablon go nie renderował obok powitania (`welcome != true`
+w `th:if`), a DJ rzadko przeładowuje panel (kolejka odświeża się sama). Teraz jak „Panel jako aplikacja”: renderowany także pod
+powitaniem i „Nowościami”, `app.css` chowa go, póki one są (`:has(:is(#welcomeCard, #newsCard):not([hidden]))`), i pokazuje w chwili
+ich zamknięcia — jedna karta naraz zostaje. Scenariusze `push-offer-after-the-welcome` i `push-offer-after-the-news` (czerwone przed),
+`DashboardPageRenderTest` — pasek pod kartą, nie zamiast niej.
+
 ## Ocena
 
 - **Kod:** dobry, mały i czytelny; jedyny realny błąd (P1, przycisk wyłączony na zawsze przy wyjątku przeglądarki) i luka dostępności

@@ -1250,7 +1250,9 @@ th[data-sort].sort-desc::after {
     .s2p-welcome-ways > .btn-outline-light { width: 100%; }
 }
 .page-dj:has(#welcomeCard:not([hidden])) :is(#queueEmptyGuide, #installHint) { display: none !important; }
-/* one ask at a time: while the offer of the notifications shows (push-offer.js), "Panel jako aplikacja" waits */
+/* one card at a time: the offer of the notifications (push-offer.js) waits under the welcome and "Nowości", and comes the moment
+   they are closed; while it shows, "Panel jako aplikacja" waits */
+.page-dj:has(:is(#welcomeCard, #newsCard):not([hidden])) #pushOffer { display: none !important; }
 .page-dj:has(#pushOffer:not([hidden])) #installHint { display: none !important; }
 /* …and it waits for an empty queue itself: never over a party's requests (a staff's phone in the middle of the night); an answer
    (data-answered, push-offer.js) stays, whatever comes */

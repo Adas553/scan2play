@@ -178,6 +178,34 @@
         }
     });
 
+    // One card at a time, without a reload: the offer waits under the welcome / the news and comes the moment it is closed
+    // (as "Panel jako aplikacja" does) — a DJ seldom reloads the panel, the queue refreshes itself
+    const afterTheCard = function (cardId, closeSelector) {
+        return async function (t) {
+            const first = document.getElementById(cardId);
+            await t.waitFor(function () { return shows(first) && shows(document.getElementById('queueEmpty')); }, 'the first card', 8000);
+            t.step('rendered, waiting under the first card', [!!card(), shows(card())], [true, false]);
+            first.querySelector(closeSelector).click();
+            t.step('the first card gone', shows(first), false);
+            t.step('the offer at once, no reload', shows(card()), true);
+            t.check('above the queue', card().getBoundingClientRect().bottom <= document.getElementById('queueList').getBoundingClientRect().top);
+        };
+    };
+    S2P.scenario({
+        name: 'push-offer-after-the-welcome',
+        title: 'a new organiser: the offer waits while "Pierwszy raz?" shows, and comes the moment it is closed, without a reload',
+        page: 'dashboard-welcome',
+        setup: { queue: [] },
+        run: afterTheCard('welcomeCard', 'button[data-welcome-close].btn-close')
+    });
+    S2P.scenario({
+        name: 'push-offer-after-the-news',
+        title: '"Nowości" first: the offer waits under it, and comes the moment it is closed, without a reload',
+        page: 'dashboard-news',
+        setup: { queue: [] },
+        run: afterTheCard('newsCard', '[data-news-close]')
+    });
+
     const notShown = function (why) {
         return async function (t) {
             await t.waitFor(function () { return shows(document.getElementById('queueList')); }, 'the queue', 4000);

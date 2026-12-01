@@ -6,8 +6,8 @@
  * Kept in this browser, not on the server: the notifications belong to a device — a DJ who switched them on on the laptop is asked
  * again on the phone. Shown only while the browser has not been asked yet (the permission "default"): once allowed or blocked, the
  * switch in the settings says the rest. Never where the browser cannot take them (an iPhone's Safari outside the Home Screen app:
- * "Panel jako aplikacja" says how, install-hint.js). The template renders it only with the server's keys, never beside the welcome or
- * "Nowości", never in the demo; app.css keeps it off a queue with requests (never over a party's requests), not off an answer.
+ * "Panel jako aplikacja" says how, install-hint.js). The template renders it only with the server's keys, never in the demo; app.css
+ * keeps it under the welcome and "Nowości" until they are closed; app.css keeps it off a queue with requests (never over a party's requests), not off an answer.
  *
  * Dependencies (DOM): <section id="pushOffer" hidden data-public-key> with #pushOfferOn, [data-push-offer-close] buttons,
  * [data-push-offer-ways] and its [data-push-offer-state] notes; #queueList.
