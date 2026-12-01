@@ -31,7 +31,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   `docs/history/review-2026-11-30-bingo-draw-and-guests.md` (G1, D1–D4, N1 fixed), then a PR to `dev`.
 - **`claude/ecstatic-cannon-6bj95a`** (#333 / #334 merged; a new PR to `dev`): "Powiadomienia o prośbach" above an empty queue
   (`push-offer.js`), now also right after "Pierwszy raz?" / "Nowości" is closed, no reload. Reviewed:
-  `docs/history/review-2026-12-01-push-offer.md`. Waits: a try of "Włącz" on Android and the iPhone app (P9).
+  `docs/history/review-2026-12-01-push-offer.md`, then `-push-offer-2.md` (T1, T2, R1 fixed; W1, D1–D7 wait for the owner). Waits: a
+  try of "Włącz" on Android and the iPhone app (P9).
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

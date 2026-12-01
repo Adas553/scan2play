@@ -67,6 +67,7 @@
         Object.defineProperty(Notification, 'requestPermission', { configurable: true,
             value: function () {
                 fake.permissionAsked++;
+                fake.registeredWhenAsked = !!fake.registered;   // the panel's offer: the worker registered while the DJ reads the question
                 // 'throw': the browser's question fails (a browser that refuses it outside a gesture, a broken one)
                 if (fake.answer === 'throw') return Promise.reject(new TypeError('requestPermission failed'));
                 fake.permission = fake.answer;

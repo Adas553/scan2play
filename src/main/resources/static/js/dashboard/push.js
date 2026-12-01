@@ -66,6 +66,11 @@ function post(url, body) {
  * 'on', 'denied', 'default' (the question closed without an answer) or 'error' (nothing is left subscribed then); never rejects.
  */
 export async function subscribeThisDevice(key) {
+    // The worker registered while the DJ reads the question, not after the answer: on the panel it is not registered yet, and its
+    // first registration would stand between the DJ's tap and the subscription (an iPhone's app wants them close). Registering needs
+    // no gesture and the question is still asked in this same click; a failed registration is said only once the permission is there.
+    const registering = registerWorker();
+    registering.catch(function () {});
     let permission;
     try {
         permission = await Notification.requestPermission();
@@ -75,7 +80,7 @@ export async function subscribeThisDevice(key) {
     if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'default';
     let subscription = null;
     try {
-        const registration = await registerWorker();
+        const registration = await registering;
         subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         await post('/dj/push/subscribe', subscription.toJSON());
         return 'on';

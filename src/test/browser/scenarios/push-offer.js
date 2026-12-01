@@ -60,6 +60,7 @@
             on().click();
             await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
             t.step('the permission asked once', S2P_PUSH.permissionAsked, 1);
+            t.step('the service worker registered while the browser asks, not after the answer', S2P_PUSH.registeredWhenAsked, true);
             t.check('subscribed with the server\'s key (65 bytes, uncompressed point)',
                 !!S2P_PUSH.subscribedWith && S2P_PUSH.subscribedWith.length === 65 && S2P_PUSH.subscribedWith[0] === 4);
             const sent = await t.stand.requests(SUBSCRIBE);
@@ -206,14 +207,33 @@
         run: afterTheCard('newsCard', '[data-news-close]')
     });
 
+    S2P.scenario({
+        name: 'push-offer-before-the-install-hint',
+        title: 'a phone whose browser offers the app: "Panel jako aplikacja" waits while the offer shows, and comes once it is closed',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            const hint = document.getElementById('installHint');
+            window.dispatchEvent(new Event('beforeinstallprompt'));   // the browser offers the app: install-hint.js shows the hint
+            await ready(t);
+            t.step('the hint waits under the offer', [hint.hidden, shows(hint)], [false, false]);
+            document.getElementById('pushOfferLater').click();
+            t.step('the offer closed: the hint comes', shows(hint), true);
+        }
+    });
+
+    // Over an empty queue: with requests the offer waits anyway (app.css), and these steps would pass whatever the script did
     const notShown = function (why) {
         return async function (t) {
-            await t.waitFor(function () { return shows(document.getElementById('queueList')); }, 'the queue', 4000);
+            await t.waitFor(function () { return shows(document.getElementById('queueEmpty')); }, 'the empty queue', 8000);
             await t.sleep(300);
             t.step('rendered, but not shown: ' + why, [!!card(), shows(card())], [true, false]);
         };
     };
-    S2P.scenario({ name: 'push-offer-asked-before', title: 'a browser that answered the question before: no offer', run: notShown('asked before') });
-    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie, dziękuję" on this device before: no offer', run: notShown('"Nie, dziękuję" before') });
-    S2P.scenario({ name: 'push-offer-iphone-tab', title: 'an iPhone\'s Safari in a tab (no push there): no offer — "Panel jako aplikacja" says how', run: notShown('no push here') });
+    S2P.scenario({ name: 'push-offer-asked-before', title: 'a browser that answered the question before: no offer', setup: { queue: [] },
+        run: notShown('asked before') });
+    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie, dziękuję" on this device before: no offer', setup: { queue: [] },
+        run: notShown('"Nie, dziękuję" before') });
+    S2P.scenario({ name: 'push-offer-iphone-tab', title: 'an iPhone\'s Safari in a tab (no push there): no offer — "Panel jako aplikacja" says how',
+        setup: { queue: [] }, run: notShown('no push here') });
 })();
