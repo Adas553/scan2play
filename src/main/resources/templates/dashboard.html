@@ -284,6 +284,33 @@
         <p class="small mb-0" id="newsEmailsDone" role="status" hidden th:text="#{dashboard.news.emails.done}">✓ Saved.</p>
     </section>
 
+    <!--/* "Powiadomienia o prośbach": the offer to switch the notifications on for this device (push-offer.js shows it only while the
+         browser has not been asked, until "Nie, dziękuję" on this device). Only with the server's keys; never beside the welcome or the
+         news — one card at a time —, never in the demo, never over a party's requests (app.css: it waits for an empty queue, as
+         "Panel jako aplikacja"; an answer stays). The owner's and the staff's: both get the notifications. Its button an outline, as
+         the welcome's: the view's one action stays "Drukuj". */-->
+    <section th:if="${pushPublicKey != null and welcome != true and news != true and demo != true}" id="pushOffer" hidden
+             class="s2p-welcome mb-3" aria-labelledby="pushOfferTitle" th:attr="data-public-key=${pushPublicKey}">
+        <h2 id="pushOfferTitle" class="s2p-welcome-title" th:text="#{dashboard.push.offer.title}">Request notifications</h2>
+        <button type="button" class="btn-close btn-close-white" data-push-offer-close th:attr="aria-label=#{dashboard.push.offer.close}"></button>
+        <p class="text-secondary mb-2" th:text="#{dashboard.push.offer.text}">This device will tell you about every new request.</p>
+        <div class="d-flex flex-wrap align-items-center gap-2 s2p-welcome-ways" data-push-offer-ways>
+            <button type="button" id="pushOfferOn" class="btn btn-outline-light" th:text="#{dashboard.push.offer.on}">Turn on</button>
+            <button type="button" id="pushOfferLater" class="btn btn-link" data-push-offer-close th:text="#{dashboard.push.offer.later}">Not now</button>
+        </div>
+        <!--/* each answer says where the switch is (the card "To urządzenie", unfolded by its #): after "blocked" too — unblocked in the
+             browser, the permission is there but no subscription, and the offer does not come back */-->
+        <p class="small mb-0" role="status" data-push-offer-state="on" hidden><th:block th:text="#{dashboard.push.offer.done}">✓ On for
+            this device. You can turn them off in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
+            href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
+        <p class="small mb-0 text-warning" role="status" data-push-offer-state="denied" hidden><th:block
+            th:text="#{dashboard.push.offer.denied}">Blocked: unblock them, then turn them on in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
+            href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
+        <p class="small mb-0 text-warning" role="status" data-push-offer-state="error" hidden><th:block
+            th:text="#{dashboard.push.offer.error}">Failed — try in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
+            href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
+    </section>
+
     <!--/* "Plan imprezy" on the night (V77, variant B, Pro, whoever may see the events — WISHES): tonight's event's plan above the
          queue — the next moment counted down to its time (data-at: the moment in Polish time, by the server, so a device in another
          zone counts right), the whole plan folded under it, each moment ticked off with ✓ (by its name and time, data-key: a plan

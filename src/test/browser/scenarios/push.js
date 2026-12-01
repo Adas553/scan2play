@@ -65,8 +65,16 @@
         Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: function () { return Promise.resolve(registration); } });
         Object.defineProperty(Notification, 'permission', { configurable: true, get: function () { return fake.permission; } });
         Object.defineProperty(Notification, 'requestPermission', { configurable: true,
-            value: function () { fake.permissionAsked++; fake.permission = fake.answer; return Promise.resolve(fake.answer); } });
+            value: function () {
+                fake.permissionAsked++;
+                // 'throw': the browser's question fails (a browser that refuses it outside a gesture, a broken one)
+                if (fake.answer === 'throw') return Promise.reject(new TypeError('requestPermission failed'));
+                fake.permission = fake.answer;
+                return Promise.resolve(fake.answer);
+            } });
     }
+    // The panel's offer (scenarios/push-offer.js): a browser that answered the question before
+    if (scenarioName === 'push-offer-asked-before') fake.permission = 'granted';
     // (on the page "Ustawienia imprezy": the harness opens the panel first and loads that page from it — nothing to do there yet)
     if (scenarioName === 'push-already-on-here' && document.getElementById('pushSettings')) {
         // This browser switched them on before: the permission is there, and the subscription with the server's key
@@ -152,6 +160,21 @@
             t.check('the switch is off again', !toggle().checked);
             t.step('the browser drops the subscription the server did not take', fake.unsubscribed, 1);
             t.step('the error note shows', visibleNote(), ['error']);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-permission-fails',
+        page: 'settings',
+        title: 'notifications: the browser\'s question itself fails — the switch goes back off with the error note, nothing is sent',
+        run: async function (t) {
+            fake.answer = 'throw';
+            await ready(t);
+            toggle().click();
+            await t.waitFor(function () { return !toggle().disabled; }, 'the answer', 3000);
+            t.check('the switch is off again', !toggle().checked);
+            t.step('the error note shows', visibleNote(), ['error']);
+            t.step('nothing is subscribed or sent', [fake.subscribedWith, await t.stand.count(SUBSCRIBE)], [null, 0]);
         }
     });
 

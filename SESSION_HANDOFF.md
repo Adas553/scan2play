@@ -29,6 +29,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   artists, the DJ's list in columns) and the fixes of `docs/history/review-2026-11-30-bingo-swaps-fixes.md` (N1–N3, a shorter DJ's list).
 - **`claude/great-bell-cnv4bs`** (no PR yet): "🎲 Wylosuj 25 z biblioteki" on `/dj/bingo`; a title's "(feat. X)" ticks X. Reviewed:
   `docs/history/review-2026-11-30-bingo-draw-and-guests.md` (G1, D1–D4, N1 fixed), then a PR to `dev`.
+- **`claude/ecstatic-cannon-6bj95a`** (#333 to `main`, #334 to `dev`): "Powiadomienia o prośbach" above the queue (`push-offer.js`),
+  per device, only while the browser was not asked. Over an empty queue only. Reviewed: `docs/history/review-2026-12-01-push-offer.md` (all fixed
+  but P9). Waits for the owner: a try of "Włącz" on an Android phone and in the iPhone app (P9), then the merge.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
