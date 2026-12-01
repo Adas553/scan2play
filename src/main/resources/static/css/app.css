@@ -1254,9 +1254,12 @@ th[data-sort].sort-desc::after {
    they are closed; while it shows, "Panel jako aplikacja" waits */
 .page-dj:has(:is(#welcomeCard, #newsCard):not([hidden])) #pushOffer { display: none !important; }
 .page-dj:has(#pushOffer:not([hidden])) #installHint { display: none !important; }
-/* …and it waits for an empty queue itself: never over a party's requests (a staff's phone in the middle of the night); an answer
-   (data-answered, push-offer.js) stays, whatever comes */
-.page-dj:has(#song-list > tr[data-song-id]) #pushOffer:not([data-answered]) { display: none !important; }
+/* …and it waits for an empty queue itself: never over a party's requests (a staff's phone in the middle of the night); but not
+   taken away while the browser asks (data-asking), and an answer (data-answered) stays — push-offer.js takes "✓ on" away itself */
+.page-dj:has(#song-list > tr[data-song-id]) #pushOffer:not([data-answered], [data-asking]) { display: none !important; }
+/* its notes' link to the switch in the card's own link colour, as "Nie, dziękuję" (.btn-link), not the browser's blue */
+#pushOffer [data-push-offer-state] a { color: var(--s2p-action); }
+#pushOffer [data-push-offer-state] a:hover { color: var(--s2p-action-hover); }
 /* "Nowości" (V80): the welcome's card, its three lines a list; the offer of the e-mails under them, its button the card's width on a phone */
 .s2p-news-list { margin: 0.25rem 0 0.5rem; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 0.375rem; }
 .s2p-news-list a { margin-left: 0.25rem; }

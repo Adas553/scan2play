@@ -307,6 +307,10 @@
         <p class="small mb-0 text-warning" role="status" data-push-offer-state="denied" hidden><th:block
             th:text="#{dashboard.push.offer.denied}">Blocked: unblock them, then turn them on in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
             href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
+        <!--/* the app opened from a phone's Home Screen has no address bar and no padlock: unblocked in the phone's settings */-->
+        <p class="small mb-0 text-warning" role="status" data-push-offer-state="denied-app" hidden><th:block
+            th:text="#{dashboard.push.offer.denied.app}">Blocked for this app: unblock them in the phone's settings, then turn them on in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
+            href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
         <p class="small mb-0 text-warning" role="status" data-push-offer-state="error" hidden><th:block
             th:text="#{dashboard.push.offer.error}">Failed — try in</th:block> <a th:href="@{/dj/settings(party=${partyCode})} + '#deviceCard'"
             href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>

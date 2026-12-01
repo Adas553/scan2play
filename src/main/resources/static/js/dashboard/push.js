@@ -31,6 +31,14 @@ export function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
+/**
+ * The note for blocked notifications: 'denied-app' in the app opened from a phone's Home Screen — it has no address bar and no
+ * padlock, they are unblocked in the phone's settings —, else 'denied' (the browser's padlock).
+ */
+export function deniedNote() {
+    return isInstalledApp() && (isIos() || /Android/.test(navigator.userAgent)) ? 'denied-app' : 'denied';
+}
+
 /** The service worker's registration for the dashboard's pages (registering it again gives the same one). */
 function registerWorker() {
     return navigator.serviceWorker.register('/sw.js', { scope: '/dj/' })
@@ -93,7 +101,7 @@ export async function subscribeThisDevice(key) {
 async function switchOn(key) {
     const result = await subscribeThisDevice(key);
     toggle.checked = result === 'on';
-    showState(result === 'on' || result === 'default' ? null : result);
+    showState(result === 'on' || result === 'default' ? null : result === 'denied' ? deniedNote() : result);
 }
 
 async function switchOff(registration) {
@@ -126,7 +134,7 @@ async function init() {
     }
     toggle.checked = Boolean(subscription) && Notification.permission === 'granted';
     toggle.disabled = false;
-    showState(Notification.permission === 'denied' ? 'denied' : null);
+    showState(Notification.permission === 'denied' ? deniedNote() : null);
 
     toggle.addEventListener('change', function () {
         toggle.disabled = true;

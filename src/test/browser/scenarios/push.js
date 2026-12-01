@@ -54,6 +54,12 @@
         }
     };
 
+    if (/-in-the-app$/.test(scenarioName)) {
+        // the dashboard opened from an iPhone's Home Screen: push there, but no address bar (and no padlock) to unblock it in
+        Object.defineProperty(navigator, 'userAgent', { configurable: true,
+            get: function () { return 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'; } });
+        Object.defineProperty(navigator, 'standalone', { configurable: true, get: function () { return true; } });
+    }
     if (scenarioName === 'push-iphone-outside-the-home-screen') {
         // Safari on an iPhone, in a tab: no PushManager (it is given only to a site opened from the Home Screen)
         Object.defineProperty(navigator, 'userAgent', { configurable: true,
@@ -70,6 +76,12 @@
                 fake.registeredWhenAsked = !!fake.registered;   // the panel's offer: the worker registered while the DJ reads the question
                 // 'throw': the browser's question fails (a browser that refuses it outside a gesture, a broken one)
                 if (fake.answer === 'throw') return Promise.reject(new TypeError('requestPermission failed'));
+                // 'wait': the question stays open until the scenario answers it (fake.answerNow(…))
+                if (fake.answer === 'wait') {
+                    return new Promise(function (resolve) {
+                        fake.answerNow = function (answer) { fake.permission = answer; resolve(answer); };
+                    });
+                }
                 fake.permission = fake.answer;
                 return Promise.resolve(fake.answer);
             } });
@@ -130,6 +142,20 @@
             t.step('off: the server forgets this device', forgotten.length === 1 && forgotten[0].q.endpoint, ENDPOINT);
             t.step('… and the browser drops its subscription', fake.unsubscribed, 1);
             t.check('the switch is off', !toggle().checked);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-permission-denied-in-the-app',
+        page: 'settings',
+        title: 'notifications blocked in the iPhone\'s app: the note sends to the phone\'s settings — the app has no address bar, no padlock',
+        run: async function (t) {
+            fake.answer = 'denied';
+            await ready(t);
+            toggle().click();
+            await t.waitFor(function () { return !toggle().disabled; }, 'the answer', 3000);
+            t.step('the note for the app, not the browser\'s padlock', visibleNote(), ['denied-app']);
+            t.check('… the phone\'s settings', document.querySelector('[data-push-state="denied-app"]').textContent.includes('ustawieniach telefonu'));
         }
     });
 

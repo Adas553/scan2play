@@ -7,10 +7,12 @@
  *
  * Dependencies (DOM): [data-device-state] with data-on / data-off.
  */
+import { pushSupported } from './push.js';
+
 const state = document.querySelector('[data-device-state]');
 
 async function showDeviceState() {
-    if (!state || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+    if (!state || !pushSupported()) return;
     let on = false;
     try {
         const registration = await navigator.serviceWorker.getRegistration('/dj/');

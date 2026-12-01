@@ -358,7 +358,9 @@ class DashboardPageRenderTest {
 
         assertThat(html).contains("id=\"pushOffer\" hidden", "data-public-key=\"B", ">Powiadomienia o prośbach<",
                 "id=\"pushOfferOn\"", ">Włącz<", "id=\"pushOfferLater\"", ">Nie, dziękuję<", "aria-label=\"Zamknij propozycję powiadomień\"",
-                "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"error\"");
+                "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"denied-app\"", "data-push-offer-state=\"error\"");
+        assertThat(html).as("blocked in the phone's app: its settings, not a padlock it has not").contains(
+                "odblokuj je w ustawieniach telefonu (powiadomienia aplikacji Scan2Play), potem włącz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">");
         assertThat(html).as("each answer: where the switch is, a link to the card").contains(
                 "Wyłączysz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">„Ustawieniach imprezy”, w karcie „To urządzenie”</a>.",
                 "potem włącz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">",

@@ -72,11 +72,16 @@
             t.step('not offered again on this device', remembered(), '1');
             const go = card().querySelector('[data-push-offer-state="on"] a');
             t.step('… a link to that card', go && new URL(go.href).hash, '#deviceCard');
+            t.step('… in the card\'s link colour, as "Nie, dziękuję", not the browser\'s blue', getComputedStyle(go).color,
+                getComputedStyle(document.getElementById('pushOfferLater')).color);
             await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
             await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
-            t.step('the answer stays over a request that came', shows(card()), true);
-            card().querySelector('.btn-close').click();
-            t.step('"✕" closes the note', shows(card()), false);
+            // the first request is what the DJ was told about: the note has said its piece, and does not stand over the party's requests
+            t.step('the first request: the note gone for good', [shows(card()), card().hidden], [false, true]);
+            t.check('the focus not lost with it', document.activeElement !== document.body);
+            await t.stand.config({ queue: [] });
+            await t.waitFor(function () { return shows(document.getElementById('queueEmpty')); }, 'the empty queue again', 8000);
+            t.step('… not back over an empty queue', shows(card()), false);
         }
     });
 
@@ -107,6 +112,48 @@
             t.step('… a link to that card', note.querySelector('a') && new URL(note.querySelector('a').href).hash, '#deviceCard');
             t.step('nothing subscribed or sent', [S2P_PUSH.subscribedWith, await t.stand.count(SUBSCRIBE)], [null, 0]);
             t.step('not offered again on this device', remembered(), '1');
+            await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
+            await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
+            t.step('the answer stays over a request that came: there is still something to do', shows(card()), true);
+            card().querySelector('.btn-close').click();
+            t.step('"✕" closes the note', shows(card()), false);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-offer-blocked-in-the-app',
+        title: '"Włącz" in the iPhone\'s app, and the DJ blocks them: the note sends to the phone\'s settings, not to an address bar the app has not',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            S2P_PUSH.answer = 'denied';
+            await ready(t);
+            on().click();
+            await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
+            t.step('the note for the app', notes(), ['denied-app']);
+            const note = card().querySelector('[data-push-offer-state="denied-app"]');
+            t.check('… the phone\'s settings, then the switch', note.textContent.includes('ustawieniach telefonu') && note.textContent.includes('potem włącz je'));
+            t.step('… a link to that card', note.querySelector('a') && new URL(note.querySelector('a').href).hash, '#deviceCard');
+            t.step('the focus on the note', document.activeElement === note, true);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-offer-request-while-asking',
+        title: 'a request comes while the browser asks: the offer stays under the question (no jump under the DJ\'s finger); closed unanswered, it waits for an empty queue again',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            S2P_PUSH.answer = 'wait';
+            await ready(t);
+            on().click();
+            await t.waitFor(function () { return typeof S2P_PUSH.answerNow === 'function'; }, 'the question', 3000);
+            await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
+            await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
+            t.step('the offer stays while the browser asks', shows(card()), true);
+            S2P_PUSH.answerNow('default');
+            await t.waitFor(function () { return !on().disabled; }, 'the question closed', 3000);
+            t.step('closed unanswered: it waits for an empty queue', shows(card()), false);
         }
     });
 
