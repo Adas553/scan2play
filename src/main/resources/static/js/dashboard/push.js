@@ -63,10 +63,15 @@ function post(url, body) {
 /**
  * Switches the notifications on for this device: the permission, the subscription with the server's key ({@code key}, bytes), the
  * server told. To be called first thing in a click — Safari asks for the permission only inside the user's gesture. Resolves to
- * 'on', 'denied', 'default' (the question closed without an answer) or 'error' (nothing is left subscribed then).
+ * 'on', 'denied', 'default' (the question closed without an answer) or 'error' (nothing is left subscribed then); never rejects.
  */
 export async function subscribeThisDevice(key) {
-    const permission = await Notification.requestPermission();
+    let permission;
+    try {
+        permission = await Notification.requestPermission();
+    } catch (e) {
+        return 'error';   // the question itself failed: a rejection here would leave the caller's button disabled for good
+    }
     if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'default';
     let subscription = null;
     try {

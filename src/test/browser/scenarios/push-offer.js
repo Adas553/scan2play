@@ -66,6 +66,7 @@
             t.step('the note: on, and where to turn them off', notes(), ['on']);
             t.check('… naming "To urządzenie"', card().querySelector('[data-push-offer-state="on"]').textContent.includes('„To urządzenie”'));
             t.step('"Włącz" and "Nie teraz" gone', [shows(on()), shows(document.getElementById('pushOfferLater'))], [false, false]);
+            t.step('the focus on the note, not lost with "Włącz"', document.activeElement === card().querySelector('[data-push-offer-state="on"]'), true);
             t.step('not offered again on this device', remembered(), '1');
             card().querySelector('.btn-close').click();
             t.step('"✕" closes the note', shows(card()), false);
@@ -109,6 +110,19 @@
             await t.waitFor(function () { return S2P_PUSH.permissionAsked === 1 && !on().disabled; }, 'the answer', 3000);
             t.step('the offer stays, no note', [shows(card()), shows(on()), notes()], [true, true, []]);
             t.step('nothing remembered', remembered(), null);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-offer-question-fails',
+        title: '"Włącz", and the browser\'s question itself fails: the error note, "Włącz" not left disabled for good',
+        run: async function (t) {
+            S2P_PUSH.answer = 'throw';
+            await ready(t);
+            on().click();
+            await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
+            t.step('the error note', notes(), ['error']);
+            t.step('nothing subscribed or sent', [S2P_PUSH.subscribedWith, await t.stand.count(SUBSCRIBE)], [null, 0]);
         }
     });
 

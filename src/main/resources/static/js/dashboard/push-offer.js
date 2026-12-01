@@ -23,13 +23,24 @@ const KEY = 'scan2play.pushOfferDismissed';
         if (localStorage.getItem(KEY) === '1') return;
     } catch (e) { /* storage blocked: the offer shows, "Nie teraz" hides it for this page */ }
 
+    let key;
+    try {
+        key = keyBytes(card.dataset.publicKey);
+    } catch (e) {
+        return;   // a key that is not base64url: "Włącz" could only fail
+    }
     const on = document.getElementById('pushOfferOn');
     const ways = card.querySelector('[data-push-offer-ways]');
     card.hidden = false;
 
+    /** Shows the note of {@code state} and gives it the focus: the button that had it is gone, the note is what to read now. */
     function showState(state) {
         card.querySelectorAll('[data-push-offer-state]').forEach(function (note) {
             note.hidden = note.dataset.pushOfferState !== state;
+            if (!note.hidden) {
+                note.tabIndex = -1;
+                note.focus({ preventScroll: true });
+            }
         });
     }
 
@@ -58,7 +69,7 @@ const KEY = 'scan2play.pushOfferDismissed';
 
     on.addEventListener('click', function () {
         on.disabled = true;
-        subscribeThisDevice(keyBytes(card.dataset.publicKey)).then(function (result) {
+        subscribeThisDevice(key).then(function (result) {
             if (result === 'default') {   // the browser's question closed without an answer: the offer stays
                 on.disabled = false;
                 return;
