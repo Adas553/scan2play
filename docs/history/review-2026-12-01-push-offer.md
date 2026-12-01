@@ -83,6 +83,9 @@ Nie zrobione wtedy (do decyzji właściciela): P3–P8, P9 (próba na iPhonie), 
 | P8 | EN `isn\u2019t`. |
 | P10 | `DashboardPageRenderTest`: bez kluczy VAPID — brak paska; `DemoPageRenderTest`: demo z kluczami na serwerze — brak paska. |
 
+Testy po tych zmianach: unit 1664 / 0; przeglądarka 538 / 539 (tylko `kiosk-full-fits-820x1180`, jak na `main`); audyt `dashboard*`
+bez zmian (stare małe cele, nic z paska); bez Inter `push-offer-narrow-phone` / `-turn-on` / `-blocked` zielone.
+
 Zostaje: P9 — próba „Włącz” w aplikacji na iPhonie i na Androidzie.
 
 ## Ocena
