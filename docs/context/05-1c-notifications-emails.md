@@ -9,7 +9,7 @@ song on the list (accepted, or unchecked with the AI down; not a vote on a waiti
 service worker folds the notifications of one party into one ("🎵 Nowe prośby: 3"), a tap opens the dashboard. On an iPhone only
 the dashboard added to the Home Screen (the web app manifest `/manifest.webmanifest`, iOS 16.4+) can take them — the switch says
 so in Safari. Delivery is best effort: the dashboard stays the truth.
-**"🔔 Powiadomienia o prośbach" above the queue** (`js/dashboard/push-offer.js`): the same switching on offered where the DJ looks —
+**"Powiadomienia o prośbach" above the queue** (`js/dashboard/push-offer.js`): the same switching on offered where the DJ looks —
 "Włącz" (an outline; the browser's question comes from this click, `subscribeThisDevice` of `push.js`) and "Nie teraz" / "✕". Kept
 per device (`localStorage`), not on the server: the notifications belong to a browser. Shown only while this browser has not been
 asked (the permission "default") and the browser can take push — never in an iPhone's Safari tab ("Panel jako aplikacja" says how);

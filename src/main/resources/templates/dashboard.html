@@ -284,13 +284,13 @@
         <p class="small mb-0" id="newsEmailsDone" role="status" hidden th:text="#{dashboard.news.emails.done}">✓ Saved.</p>
     </section>
 
-    <!--/* "🔔 Powiadomienia o prośbach": the offer to switch the notifications on for this device (push-offer.js shows it only while the
+    <!--/* "Powiadomienia o prośbach": the offer to switch the notifications on for this device (push-offer.js shows it only while the
          browser has not been asked, until "Nie teraz" on this device). Only with the server's keys; never beside the welcome or the
          news — one card at a time —, never in the demo. The owner's and the staff's: both get the notifications. Its button an
          outline, as the welcome's: the view's one action stays "Drukuj". */-->
     <section th:if="${pushPublicKey != null and welcome != true and news != true and demo != true}" id="pushOffer" hidden
              class="s2p-welcome mb-3" aria-labelledby="pushOfferTitle" th:attr="data-public-key=${pushPublicKey}">
-        <h2 id="pushOfferTitle" class="s2p-welcome-title" th:text="#{dashboard.push.offer.title}">🔔 Request notifications</h2>
+        <h2 id="pushOfferTitle" class="s2p-welcome-title" th:text="#{dashboard.push.offer.title}">Request notifications</h2>
         <button type="button" class="btn-close btn-close-white" data-push-offer-close th:attr="aria-label=#{dashboard.push.offer.close}"></button>
         <p class="text-secondary mb-2" th:text="#{dashboard.push.offer.text}">This device will tell you about every new request.</p>
         <div class="d-flex flex-wrap align-items-center gap-2 s2p-welcome-ways" data-push-offer-ways>

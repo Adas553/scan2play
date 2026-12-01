@@ -1,11 +1,17 @@
-// "🔔 POWIADOMIENIA O PROŚBACH" above the queue (js/dashboard/push-offer.js): the offer to switch the notifications on for this device,
+// "POWIADOMIENIA O PROŚBACH" above the queue (js/dashboard/push-offer.js): the offer to switch the notifications on for this device,
 // shown while the browser has not been asked (the permission "default") and until "Nie teraz" on this device (localStorage). "Włącz"
 // does what the switch on "Ustawienia imprezy" does (push.js's subscribeThisDevice). The browser's side — the permission, the service
 // worker, its PushManager — is the stand-in of scenarios/push.js (every scenario named "push-…"); the page, the scripts and their
-// requests to the server are real. A headless Chrome's own permission is "denied": the other scenarios never see the offer.
+// requests to the server are real. The other scenarios
+// never see the offer (dismissed below before the page's modules run).
 (function () {
     const scenarioName = new URLSearchParams(location.search).get('scenario') || '';
-    if (scenarioName.indexOf('push-offer-') !== 0) return;
+    if (scenarioName.indexOf('push-offer-') !== 0) {
+        // Every other scenario: the offer away, as after "Nie teraz" — the run's headless Chrome has not been asked either, and the
+        // offer would move the layouts the other scenarios measure
+        try { localStorage.setItem('scan2play.pushOfferDismissed', '1'); } catch (e) { /* the offer shows then */ }
+        return;
+    }
 
     // Before the page's modules run (classic scripts at the end of <body> come first)
     if (scenarioName === 'push-offer-dismissed-before') {
@@ -36,11 +42,13 @@
 
     S2P.scenario({
         name: 'push-offer-turn-on',
-        title: 'a phone not asked yet: "🔔 Powiadomienia o prośbach" above the queue, an outline button — "Drukuj" the one action —; "Włącz" asks once, subscribes with the server\'s key, tells the server, says where to turn them off, and does not come back',
+        title: 'a phone not asked yet: "Powiadomienia o prośbach" above the queue, an outline button — "Drukuj" the one action —; "Włącz" asks once, subscribes with the server\'s key, tells the server, says where to turn them off, and does not come back',
         viewport: '390,844',
+        setup: { queue: [] },
         run: async function (t) {
             await ready(t);
-            t.step('its heading', card().querySelector('h2').textContent.trim(), '🔔 Powiadomienia o prośbach');
+            await t.waitFor(function () { return shows(document.getElementById('queueEmpty')); }, 'the empty queue', 8000);
+            t.step('its heading', card().querySelector('h2').textContent.trim(), 'Powiadomienia o prośbach');
             t.check('above the queue', card().getBoundingClientRect().bottom <= document.getElementById('queueList').getBoundingClientRect().top);
             const actions = Array.from(document.querySelectorAll('.btn-action')).filter(shows).map(function (el) { return el.textContent.trim(); });
             t.step('one action in view, "Drukuj …"', actions.length === 1 && actions[0].startsWith('Drukuj'), true);

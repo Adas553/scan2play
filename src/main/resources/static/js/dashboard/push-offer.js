@@ -1,5 +1,5 @@
 /**
- * "🔔 Powiadomienia o prośbach" above the queue: the offer to switch the notifications on for this device, at the place the DJ looks,
+ * "Powiadomienia o prośbach" above the queue: the offer to switch the notifications on for this device, at the place the DJ looks,
  * not only as the switch on "Ustawienia imprezy" (push.js). "Włącz" switches them on as that switch does (subscribeThisDevice: the
  * browser's own question comes from this click, as Safari wants); "Nie teraz" or "✕" hides it on this device for good.
  *
