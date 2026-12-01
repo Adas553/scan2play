@@ -67,6 +67,8 @@
         Object.defineProperty(Notification, 'requestPermission', { configurable: true,
             value: function () { fake.permissionAsked++; fake.permission = fake.answer; return Promise.resolve(fake.answer); } });
     }
+    // The panel's offer (scenarios/push-offer.js): a browser that answered the question before
+    if (scenarioName === 'push-offer-asked-before') fake.permission = 'granted';
     // (on the page "Ustawienia imprezy": the harness opens the panel first and loads that page from it — nothing to do there yet)
     if (scenarioName === 'push-already-on-here' && document.getElementById('pushSettings')) {
         // This browser switched them on before: the permission is there, and the subscription with the server's key

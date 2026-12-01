@@ -348,6 +348,35 @@ class DashboardPageRenderTest {
     }
 
     /**
+     * "🔔 Powiadomienia o prośbach" above the queue: rendered hidden with the server's key (push-offer.js shows it only while this
+     * browser has not been asked), to the owner and the staff; never beside the welcome or the news, never without the keys
+     * ({@code scenarios/push-offer.js}).
+     */
+    @Test
+    void theOfferOfNotifications_isAboveTheQueue_oneCardAtATime() throws IOException {
+        String html = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL);
+
+        assertThat(html).contains("id=\"pushOffer\" hidden", "data-public-key=\"B", ">🔔 Powiadomienia o prośbach<",
+                "id=\"pushOfferOn\"", ">Włącz<", "id=\"pushOfferLater\"", ">Nie teraz<", "aria-label=\"Zamknij\"",
+                "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"error\"");
+        assertThat(html.indexOf("id=\"pushOffer\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
+        String card = html.substring(html.indexOf("id=\"pushOffer\""), html.indexOf("id=\"queueList\""));
+        assertThat(card).as("an outline: the view's one action stays \"Drukuj\"").doesNotContain("btn-action");
+        assertThat(renderDashboard(party(), List.of(), Locale.ENGLISH)).contains(">🔔 Request notifications<", ">Turn on<");
+
+        PartySettingsEntity welcomed = party();
+        welcomed.setWelcomeDismissedAt(null);
+        assertThat(renderDashboard(welcomed, List.of(), PL)).as("the welcome first").contains("id=\"welcomeCard\"")
+                .doesNotContain("id=\"pushOffer\"");
+        PartySettingsEntity news = party();
+        news.setNewsSeen(0);
+        assertThat(renderDashboard(news, List.of(), PL)).as("the news first").contains("id=\"newsCard\"")
+                .doesNotContain("id=\"pushOffer\"");
+        assertThat(renderStaffPanel(StaffRole.QUEUE, List.of(new PartyStaffService.Panel(PARTY, "Klub Ola", false))))
+                .as("the staff get the notifications too").contains("id=\"pushOffer\"");
+    }
+
+    /**
      * A new organiser's first panel (V48): the welcome card above the queue — "Pierwszy raz? Napisz do nas", leading to "Pomoc i kontakt"
      * and the guide, closed on the server. {@code dashboard-welcome.html} (an empty queue) and {@code dashboard-welcome-en.html} (two
      * requests) for the browser tests ({@code scenarios/welcome.js}).

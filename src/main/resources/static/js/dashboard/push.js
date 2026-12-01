@@ -10,6 +10,8 @@
  * notifications, the switch stays off with the reason: an iPhone outside the Home Screen app (Safari gives push only to a site added
  * to the Home Screen), a blocked permission, a browser without push.
  *
+ * The panel's offer above the queue (push-offer.js) switches them on the same way: subscribeThisDevice.
+ *
  * Dependencies (DOM): <div id="pushSettings" data-public-key>, <input id="pushToggle">, its [data-push-state] notes.
  */
 import { csrfHeaders, isInstalledApp, isIos } from './common.js';
@@ -24,8 +26,19 @@ function showState(state) {
     });
 }
 
+/** Whether this browser can take notifications at all (an iPhone's Safari outside the Home Screen app cannot). */
+export function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+/** The service worker's registration for the dashboard's pages (registering it again gives the same one). */
+function registerWorker() {
+    return navigator.serviceWorker.register('/sw.js', { scope: '/dj/' })
+        .then(function () { return navigator.serviceWorker.ready; });
+}
+
 /** The VAPID public key (base64url) as the bytes PushManager.subscribe wants. */
-function keyBytes(base64Url) {
+export function keyBytes(base64Url) {
     const base64 = (base64Url + '='.repeat((4 - base64Url.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
     return Uint8Array.from(atob(base64), function (c) { return c.charCodeAt(0); });
 }
@@ -47,24 +60,30 @@ function post(url, body) {
     });
 }
 
-async function switchOn(registration, key) {
-    // First thing in the click: Safari asks for the permission only inside the user's gesture
+/**
+ * Switches the notifications on for this device: the permission, the subscription with the server's key ({@code key}, bytes), the
+ * server told. To be called first thing in a click — Safari asks for the permission only inside the user's gesture. Resolves to
+ * 'on', 'denied', 'default' (the question closed without an answer) or 'error' (nothing is left subscribed then).
+ */
+export async function subscribeThisDevice(key) {
     const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-        toggle.checked = false;
-        showState(permission === 'denied' ? 'denied' : null);
-        return;
-    }
+    if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'default';
     let subscription = null;
     try {
+        const registration = await registerWorker();
         subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         await post('/dj/push/subscribe', subscription.toJSON());
-        showState(null);
+        return 'on';
     } catch (e) {
         if (subscription) subscription.unsubscribe().catch(function () {});
-        toggle.checked = false;
-        showState('error');
+        return 'error';
     }
+}
+
+async function switchOn(key) {
+    const result = await subscribeThisDevice(key);
+    toggle.checked = result === 'on';
+    showState(result === 'on' || result === 'default' ? null : result);
 }
 
 async function switchOff(registration) {
@@ -78,13 +97,12 @@ async function switchOff(registration) {
 
 async function init() {
     section.hidden = false;
-    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    if (!pushSupported()) {
         showState(isIos() && !isInstalledApp() ? 'ios' : 'unsupported');
         return;
     }
     const key = keyBytes(section.dataset.publicKey);
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/dj/' })
-        .then(function () { return navigator.serviceWorker.ready; });
+    const registration = await registerWorker();
 
     let subscription = await registration.pushManager.getSubscription();
     if (subscription && !sameKey(subscription, key)) {
@@ -102,7 +120,7 @@ async function init() {
 
     toggle.addEventListener('change', function () {
         toggle.disabled = true;
-        (toggle.checked ? switchOn(registration, key) : switchOff(registration))
+        (toggle.checked ? switchOn(key) : switchOff(registration))
             .finally(function () { toggle.disabled = false; });
     });
 }
