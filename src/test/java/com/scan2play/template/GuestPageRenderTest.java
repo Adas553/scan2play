@@ -929,6 +929,12 @@ class GuestPageRenderTest {
             context.setVariable("pricingLink", true);   // HomeController
             String html = engine.process("landing", context);
             writeForTheBrowserTests("landing-" + lang + ".html", html);
+            // the pages' audit sees the guest's form with its note too (HomeController: back with a code that led to no party)
+            context.setVariable("typedPartyCode", "7KO2Z");
+            context.setVariable("typedPartyCodeNote", "lookalike");
+            writeForTheBrowserTests("landing-" + lang + "-code.html", engine.process("landing", context));
+            context.removeVariable("typedPartyCode");
+            context.removeVariable("typedPartyCodeNote");
 
             assertThat(html).as(lang).doesNotContain("??");
             // the language at the top too (the owner, 2026-10-18), above the logo — and in the footer

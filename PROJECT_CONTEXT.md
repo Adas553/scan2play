@@ -51,7 +51,7 @@ controller/   HTTP: Thymeleaf views, HTML fragments for AJAX, a few JSON endpoin
 service/      business logic
 repository/   Spring Data JPA
 entity/       JPA entities        model/   enums, records        config/  Spring beans
-util/         AfterCommit, CodeGenerator, EmailAddresses, SocialLinks, SongList, SongNames, Texts, Times, TipLinks, YouTubeSearchLinks
+util/         AfterCommit, CodeGenerator, EmailAddresses, PartyCodes, SocialLinks, SongList, SongNames, Texts, Times, TipLinks, YouTubeSearchLinks
 ```
 
 Server-rendered pages with AJAX: the DJ dashboard polls the guest queue every 3 s (ETag / 304) and sends its forms by `fetch` (the

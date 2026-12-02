@@ -170,6 +170,25 @@ class DashboardPageRenderTest {
     }
 
     /**
+     * "Nie masz drukarki?" under the empty queue's "Drukuj": the link to the guests' chat, the TV, and the code to write by hand
+     * with the site's address, where a guest types it (the landing page's "Wpisz kod imprezy"). Folded: a <details>, no script.
+     */
+    @Test
+    void anEmptyQueue_tellsTheWaysWithoutAPrinter() {
+        String html = renderDashboard(party(), List.of(), PL);
+        String hint = noPrinter(html);
+        assertThat(hint).startsWith("<details").doesNotContain(" open").contains(">🖨 Nie masz drukarki?<",
+                "Wyślij gościom link", "„Kopiuj link” wyżej", "href=\"/p/" + PARTY + "/tv?lang=pl\"", "id=\"noPrinterTv\" class=\"link-info\"",
+                "Napisz mazakiem na kartce adres i kod");
+        // the sheet as it should look: the site's address, then the code — both, so the address is not left off
+        String sheet = hint.substring(hint.indexOf("id=\"noPrinterSheet\""));
+        assertThat(sheet).containsPattern("localhost:8080</span>\\s*<span><span>kod:</span>\\s*<strong[^>]*id=\"noPrinterCode\">" + PARTY + "<");
+        assertThat(html.indexOf("id=\"noPrinter\"")).as("inside the empty queue's block").isGreaterThan(html.indexOf("id=\"queueEmpty\""));
+        assertThat(noPrinter(renderDashboard(party(), List.of(), Locale.ENGLISH))).contains(">🖨 No printer?<",
+                "Write the address and the code", "<span>code:</span>", "localhost:8080").doesNotContain("??");
+    }
+
+    /**
      * Above the queue a warning from 80 % of a server limit: the party's day, under it ("wyczerpany" takes over at the limit), and one
      * network's ten minutes (the review of 2026-10-28: it was said only by the row "Limity gości" of "Więcej", which is gone).
      */
@@ -196,6 +215,13 @@ class DashboardPageRenderTest {
         String warning = party.substring(party.indexOf("id=\"guestLimitWarnings\""));
         assertThat(element(warning, "data-limit-near=\"party\"")).doesNotContain("hidden").endsWith(">Impreza: 250 z 300 próśb na dobę")
                 .contains("data-below=\"true\"", "data-template=\"Impreza: {used} z {limit} próśb na dobę\"");
+    }
+
+    /** "Nie masz drukarki?": its whole <details>. */
+    private static String noPrinter(String html) {
+        int at = html.indexOf("id=\"noPrinter\"");
+        assertThat(at).as("noPrinter").isPositive();
+        return html.substring(html.lastIndexOf("<details", at), html.indexOf("</details>", at));
     }
 
     /** One element, from its opening tag to the end of its text, found by a piece of its opening tag. */

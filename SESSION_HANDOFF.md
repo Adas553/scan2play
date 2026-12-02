@@ -33,9 +33,13 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   (`push-offer.js`), now also right after "Pierwszy raz?" / "Nowości" is closed, no reload. Reviewed:
   `docs/history/review-2026-12-01-push-offer.md`, then `-push-offer-2.md` (all fixed, W1 and D1–D7 on the owner's word). Waits: a
   try of "Włącz" on Android and the iPhone app (P9).
-- **`claude/fervent-einstein-ftum9y`** (#339 → `dev`, #340 → `main`, open): the app does not start with `GUEST_CLIENT_IP_HEADER` and
-  no `ORIGIN_SECRET`; `MigrationIT` checks every `party_code` follows a new code; a new code keeps the guests' limits (`moveParty`);
-  the backup restore check. Reviewed (high), all fixed.
+- **2026-12-02 — released #339 / #340** (`main` = `44aaebb`; the deploy 15:12 UTC SUCCESS, "Origin guard on", Flyway at v90, 0 × 5xx):
+  no start without `ORIGIN_SECRET` while `GUEST_CLIENT_IP_HEADER` is set; every `party_code` follows a new code (`MigrationIT`), the
+  guests' limits too (`moveParty`); the backup restore check (waits for the owner, below).
+- **`claude/party-code-by-hand`** (#341 to `dev`, #342 to `main`): a party without a printer — "Jesteś gościem? Wpisz kod imprezy" on `/` and the 404 of a
+  code (`GET /p?code=`), `/p/{code}` in lower case redirected, new codes without O, I, 0, 1, "🖨 Nie masz drukarki?" under the empty
+  queue. Reviewed: `docs/history/review-2026-12-02-party-code-by-hand.md` (B1, P1–P7, D1–D4 fixed; P5: on a laptop one line in the header —
+  the owner's pick). Waits: a look on a phone, then the merge.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
@@ -52,9 +56,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together (403 for a minute between
   the two); never delete it on the live site — with `GUEST_CLIENT_IP_HEADER` set the app then does not start (Sections 8, 10).
 - **The database's copies:** nightly to Cloudflare R2 (`db-backup`): "Backup done" every night 11-26 … 12-02 (278–292 KB; 12-02 98 KB
-  after one account deleted 12-01 14:58 UTC). **Waits for the owner:** the bucket and a restore, never checked — "Check that a copy
-  restores" in `docs/database-backup.md` (~15 min). By hand only before a migration that changes existing rows (the TCP proxy only
-  for the copy, removed after it).
+  after one account deleted 12-01 14:58 UTC); the bucket: a file every night since 11-16. **Restore checked 2026-12-02** (the owner's
+  machine, PostgreSQL 18.3, `scan2play-2026-12-02.dump`): exit 0, no error, Flyway 90, 13 parties, 36 requests — next in a month.
+  Waits: a look at the bucket's Settings (not public, the 30-day rule). By hand only before a migration that changes existing rows.
 - **The repository is public** (`LICENSE`: viewing only) — GitHub Actions have no minute limit. Nothing secret in the repo, the docs
   or a commit — ever.
 - **Cloud sessions:** the environment `scan2play` (personal) allows `www.scan2play.com.pl` — the curl of a release check; the

@@ -65,7 +65,10 @@ the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zag
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
 1280 px screen). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
 jest pusta", the QR code, "Drukuj plakat i karty", "Kopiuj link" and, for the owner, "Ustaw klimat" (`data-open-settings`:
-`settings-toggle.js` opens the settings at the "Impreza" card), and "Pierwszy raz? Zobacz, jak to działa" (the guide, 2026-10-12). Each request has its place before the title on a wide screen — a CSS counter in `app.css`, so it follows the
+`settings-toggle.js` opens the settings at the "Impreza" card), and "Pierwszy raz? Zobacz, jak to działa" (the guide, 2026-10-12); folded under them "🖨 Nie masz drukarki?" (`#noPrinter`, a
+`details`): the link to the guests' chat (the "Kopiuj link" above named), "📺 Ekran na TV", and the sheet to write by hand drawn as
+it should look (`#noPrinterSheet`): the site's address (`siteAddress`, the guests' URL without its scheme), whose landing page
+takes the code, over the party's code, large. Each request has its place before the title on a wide screen — a CSS counter in `app.css`, so it follows the
 polled list, the sort and the search by itself — and its ID in the first column ("#27", V28 — see "Numbers and tips"). "Wyczyść kolejkę" beside the heading (shown only while a request waits — `:has`) asks first (`data-confirm`) and
 sends `POST /dj/dashboard/clear-queue`: the waiting requests go to the history's rejected ones, with `cleared_at` and the AI's
 comment (V25) — the history says "WYCZYSZCZONE" in place of the verdict ("🧹 Wyczyszczona przez DJ-a …" in its title), amber as a skip. Ending the party does not clear the

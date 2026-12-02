@@ -175,6 +175,29 @@ class HtmlLangDeclarationTest {
     }
 
     @Test
+    @DisplayName("a guest's page of a code that is no party: the code's form, holding it, in place of a retry that cannot help")
+    void aCodeThatIsNoParty_offersTheCodeOnceMore() {
+        WebContext error = webContext(PL);
+        error.setVariable("status", 404);
+        error.setVariable("path", "/p/X7Q2Z");
+        String html = engine.process("error", error);
+        writeForTheBrowserTests("error-404-code.html", html);   // the pages' audit: the form on the error page's card
+        assertThat(html).containsPattern("<form [^>]*action=\"/p\"[^>]*id=\"guestCodeAgain\"")
+                .contains("value=\"X7Q2Z\"", "Jesteś gościem? Wpisz kod imprezy").doesNotContain("id=\"retryBtn\"", "??");
+        error.setVariable("path", "/p/<b>x");
+        assertThat(engine.process("error", error)).contains("id=\"guestCodeAgain\"").doesNotContain("value=\"<", "&lt;b&gt;");
+
+        // a 404 under a party's own page (its code is right): the way back to that party, not the code's form
+        error.setVariable("path", "/p/X7Q2Z/request/5");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"", "href=\"/p/X7Q2Z\"").doesNotContain("guestCodeAgain");
+        error.setVariable("path", "/dj/nothing");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"").doesNotContain("guestCodeAgain");
+        error.setVariable("status", 500);
+        error.setVariable("path", "/p/ABC12/request");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"").doesNotContain("guestCodeAgain");
+    }
+
+    @Test
     @DisplayName("\"Spróbuj ponownie\" never leads to another site: //host and /\\host are the home page (review 2026-10-14)")
     void theErrorPagesRetry_staysOnTheSite() {
         WebContext error = webContext(PL);
@@ -188,6 +211,17 @@ class HtmlLangDeclarationTest {
     }
 
     /** A web request's context: the pages link their styles and scripts with "@{/css/...}", which needs one. */
+    /** A page for the pages' audit (tools/page_audit.py): target/browser-harness/NAME. */
+    private static void writeForTheBrowserTests(String name, String html) {
+        try {
+            java.nio.file.Path out = java.nio.file.Path.of("target", "browser-harness", name);
+            java.nio.file.Files.createDirectories(out.getParent());
+            java.nio.file.Files.writeString(out, html, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     private static WebContext webContext(Locale locale) {
         MockServletContext servletContext = new MockServletContext();
         return new WebContext(JakartaServletWebApplication.buildApplication(servletContext)

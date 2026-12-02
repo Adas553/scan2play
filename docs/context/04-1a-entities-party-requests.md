@@ -10,7 +10,8 @@ server in UTC; the pages show them in Polish time (`util/Times`: the lists show 
 a fixed-width UTC `sortKey` for the lists' `data-val`).
 
 **`PartySettingsEntity` → `party_settings`** — one party, owned by one DJ (`owner_id` UNIQUE: one party per DJ).
-`partyCode` (5 characters of `[A-Z0-9]`, unique — in the QR code; never one another party has or had, `PartyCodeService.freshCode`; the
+`partyCode` (5 characters of `[A-Z0-9]`; a new one of `CodeGenerator.NEW_CODE_CHARACTERS` — no O, I, 0 or 1: a code written by
+hand is copied by eye; the older ones keep theirs —, unique — in the QR code; never one another party has or had, `PartyCodeService.freshCode`; the
 organiser may change it, "Zmień kod imprezy", V49), `ownerId` (the OAuth2 subject), `active` (accepting requests),
 `globalVibe` (`VibeType`; `ANY` = no genre: the AI judges by the DJ's note alone), `vibeNote` (V16, ≤ 150: the DJ's own words about
 the vibe — the AI gets them as a block of the prompt, `prompt-vibe-note_{pl,en}`, the guests see them above the form;
