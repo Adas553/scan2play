@@ -11,7 +11,8 @@ import { csrfHeaders, hideRefused, partyCode, showPartyActive, showRefused } fro
 // reload would take the DJ away from their place in the list (and, on a
 // phone, fold the settings away).
 //
-// Excluded: logout, delete-account, "Zmień hasło" (a page load, so the browser's password manager offers to save it), the hosts' link, the party's new code (V49), the party's hours (V55), the kiosk's link (V56),
+// Excluded: logout, delete-account, "Zmień hasło" (a page load, so the browser's password manager offers to save it), the hosts'
+// link, the party's new code (V49), the party's hours (V55), the kiosk's link (V56),
 // the guests' theme (V59), the morning summary (V64) and the guests' suggestions (V58) —
 // cards-in-place.js sends them and puts the server's card in place; without that script, page loads back to the card —, the panel
 // switcher, a pasted invitation, leaving a

@@ -853,8 +853,9 @@ th[data-sort].sort-desc::after {
 .s2p-song-text       { min-width: 0; }
 /* the account buttons (components.html, dj-nav): above the sticky tab bar (z-index 1020), so the open "Konto" menu is not under it */
 .s2p-account-bar     { position: relative; z-index: 1030; }
-/* the account menu's first line, "Zalogowano jako" and the address: never wider than a phone, a long address cut with "…" */
-.s2p-account-who     { max-width: min(18rem, calc(100vw - 2rem)); white-space: normal; }
+/* the account menu's first line, "Zalogowano jako" and the address: never wider than a phone; a long address breaks anywhere rather
+   than being cut — its end (the domain: gmail or the firm's) is what tells two accounts of one person apart */
+.s2p-account-who     { max-width: min(18rem, calc(100vw - 2rem)); white-space: normal; overflow-wrap: anywhere; }
 .s2p-z-toast         { z-index: 1090 !important; }
 .s2p-dashboard-qr    { max-width: 200px !important; height: auto !important; }
 .s2p-list-search     { max-width: 16rem !important; }
@@ -1636,6 +1637,8 @@ th[data-sort].sort-desc::after {
 /* "Twoje konto": the address is one long word — it is cut with "…" rather than pushing the line wider than a phone (the card's body
    shows it whole); a long address breaks anywhere there */
 .s2p-fold-state.s2p-account-state { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* its name beside it breaks only between words ("Logowanie i / hasło", not "Logowan / ie"): the address gives way, being cut anyway */
+.s2p-fold-name.s2p-account-name { min-width: min-content; overflow-wrap: normal; word-break: normal; }
 .s2p-account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1rem; font-size: 0.9375rem; }
 .s2p-account-facts dt { font-weight: 400; color: var(--s2p-text-muted); }
 .s2p-account-facts dd { margin: 0; overflow-wrap: anywhere; }

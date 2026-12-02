@@ -388,8 +388,9 @@ public class PasswordAccountService {
      * A logged-in DJ's new password, the current one asked first: a session left open on someone else's device must not be enough
      * to take the account. The current password is checked as at the login — the same limits, a wrong one counted as one — so the
      * form cannot be used to guess it. A new password (checked by the caller, {@link #passwordProblem}) makes a waiting
-     * "Nie pamiętam hasła" link dead, forgets the address's wrong passwords, and is told to the address by e-mail: if it was not
-     * the owner, the e-mail leads to a new password of their own. The caller ends the account's other sessions.
+     * "Nie pamiętam hasła" link dead, forgets the address's wrong passwords, and is told to the address by e-mail — past the limits a
+     * stranger can fill ({@link LoginLimiter#mayNotify}): if it was not the owner, the e-mail leads to a new password of their own.
+     * The caller ends the account's other sessions.
      */
     @Transactional
     public ChangeOutcome changePassword(String userId, String currentPassword, String newPassword, String client, Locale locale) {
@@ -420,7 +421,7 @@ public class PasswordAccountService {
         accounts.save(account);
         limiter.passwordChanged(email);
         log.info("Password account {}: the password changed in the panel", account.userId());
-        if (limiter.mayEmail(email, client)) {
+        if (limiter.mayNotify(email)) {
             send(email, Mail.CHANGED, null, locale);
         }
         return ChangeOutcome.OK;

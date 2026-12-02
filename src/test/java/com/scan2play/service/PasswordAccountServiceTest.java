@@ -25,6 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -508,7 +509,7 @@ class PasswordAccountServiceTest {
                 .isEqualTo(ChangeOutcome.NO_ACCOUNT);
         assertThat(service.changePassword("local:99", "x", "nowe-haslo-22", CLIENT, PL)).as("deleted").isEqualTo(ChangeOutcome.NO_ACCOUNT);
         assertThat(service.changePassword("local:abc", "x", "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.NO_ACCOUNT);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.changePassword("local:1", "dobre-haslo-1", "krotkie", CLIENT, PL))
+        assertThatThrownBy(() -> service.changePassword("local:1", "dobre-haslo-1", "krotkie", CLIENT, PL))
                 .as("the caller checks the new password first").isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -521,5 +522,26 @@ class PasswordAccountServiceTest {
 
         assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — your password was changed");
         assertThat(sent.getLast().html()).endsWith("/password/forgot?lang=en");
+    }
+
+    /**
+     * "Nie pamiętam hasła" asked for the address from many clients fills its e-mails for the day — the links stop, but the notice of
+     * a changed password must still come: whoever changed it had the password, and the owner must hear of it.
+     */
+    @Test
+    void theChangedEMail_comesEvenWhenAStrangerUsedUpTheAddresssEMails() {
+        registered("ola@example.com", "dobre-haslo-1");
+        for (int i = 0; i < LoginLimiter.EMAILS_PER_ADDRESS_DAY; i++) {
+            now = now.plus(Duration.ofMinutes(2));
+            service.requestPasswordReset("ola@example.com", "198.51.100." + i, PL);
+        }
+        now = now.plus(Duration.ofMinutes(2));
+        int before = sent.size();
+        service.requestPasswordReset("ola@example.com", "192.0.2.1", PL);
+        assertThat(sent).as("the address's day is used up").hasSize(before);
+
+        assertThat(service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", "192.0.2.2", PL)).isEqualTo(ChangeOutcome.OK);
+        assertThat(sent).hasSize(before + 1);
+        assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — hasło zostało zmienione");
     }
 }

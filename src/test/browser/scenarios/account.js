@@ -67,6 +67,37 @@
     });
 
     S2P.scenario({
+        name: 'account-phone-320',
+        title: 'on the narrowest phone: the folded card\'s name breaks between words, not inside one; the menu shows the whole address',
+        page: 'settings-account',
+        viewport: '320,640',
+        run: async function (t) {
+            const name = document.querySelector('#accountCard .s2p-fold-name');
+            const lines = function (el, word) {
+                const text = el.firstChild;
+                const range = document.createRange();
+                const at = text.textContent.indexOf(word);
+                range.setStart(text, at);
+                range.setEnd(text, at + word.length);
+                return new Set(Array.from(range.getClientRects()).map(function (r) { return Math.round(r.top); })).size;
+            };
+            t.step('"Logowanie" on one line', lines(name, 'Logowanie'), 1);
+            const state = document.getElementById('accountState');
+            t.step('the address beside it, cut', [shows(state), state.scrollWidth > state.clientWidth], [true, true]);
+
+            document.getElementById('accountMenuBtn').click();
+            await t.sleep(200);
+            const who = document.getElementById('accountWhoName');
+            t.step('the whole address, its domain too (broken onto a second line, not cut)',
+                [who.scrollWidth <= who.clientWidth, who.textContent.trim()], [true, 'ola.kowalska-dj-na-wesela@example.com']);
+            const menu = who.closest('.dropdown-menu');
+            t.step('the menu within the screen', menu.getBoundingClientRect().right <= document.documentElement.clientWidth
+                && menu.getBoundingClientRect().left >= 0, true);
+            t.step('nothing wider than the screen', document.documentElement.scrollWidth <= document.documentElement.clientWidth, true);
+        }
+    });
+
+    S2P.scenario({
         name: 'account-google',
         title: 'a Google account: its address, no password form, the way to Google\'s security page in a new tab',
         page: 'settings-account-google',
@@ -78,6 +109,8 @@
             const google = document.getElementById('googleSecurityLink');
             t.step('Google\'s page, in a new tab', [shows(google), google.getAttribute('href'), google.getAttribute('target')],
                 [true, 'https://myaccount.google.com/security', '_blank']);
+            t.step('the menu\'s way to the card names no password', document.getElementById('accountMenuLink').textContent.trim(),
+                'Twoje konto');
         }
     });
 })();

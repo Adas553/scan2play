@@ -1003,10 +1003,11 @@ class SettingsPageRenderTest {
 
     /** The answer of "Zmień hasło": the card unfolded with it — never a password put back into a field. */
     @Test
-    void theAnswerOfAChange_unfoldsTheCard() {
+    void theAnswerOfAChange_unfoldsTheCard() throws IOException {
         String done = renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.ACCOUNT_CHANGED, true), PL);
         assertThat(done).contains("id=\"accountCard\" open=\"open\"", "id=\"accountChanged\"",
                 ">Hasło zmienione. Pozostałe urządzenia zostały wylogowane.<");
+        write("settings-account-changed.html", done);   // the card unfolded, for the pages' audit (a folded card hides its fields)
 
         Map<String, String> errors = Map.of("account.change.wrong", "Obecne hasło jest nieprawidłowe.",
                 "account.password.short", "Hasło musi mieć co najmniej 8 znaków.",
@@ -1027,7 +1028,14 @@ class SettingsPageRenderTest {
                 "href=\"https://myaccount.google.com/security\" target=\"_blank\" rel=\"noopener noreferrer\"",
                 "id=\"accountLogoutOthersForm\"")
                 .doesNotContain("id=\"passwordChangeForm\"", "name=\"currentPassword\"");
+        assertThat(html).as("the menu's way to the card: no password to speak of").contains("id=\"accountMenuLink\"", ">Twoje konto</a>")
+                .doesNotContain(">Twoje konto i hasło<");
         write("settings-account-google.html", html);
+
+        String noAddress = renderAccount(owner(), Map.of(com.scan2play.controller.AccountAdvice.ACCOUNT,
+                new com.scan2play.controller.AccountAdvice.Account(null, null, false)), PL);
+        assertThat(noAddress).as("Google gave no address nor name: the menu still says which kind of account")
+                .contains("id=\"accountWhoName\">Konto Google<", ">Google nie podał adresu</dd>");
     }
 
     @Test

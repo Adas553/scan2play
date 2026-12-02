@@ -754,7 +754,7 @@
                 <details class="card bg-dark border-secondary s2p-fold" id="accountCard"
                          th:attr="open=${accountChanged != null or accountError != null} ? 'open' : null">
                     <summary class="s2p-fold-summary">
-                        <h3 class="s2p-card-title s2p-fold-name" th:text="#{account.card.title}">Login and password</h3>
+                        <h3 class="s2p-card-title s2p-fold-name s2p-account-name" th:text="#{account.card.title}">Login and password</h3>
                         <span class="s2p-fold-state s2p-account-state" id="accountState"
                               th:text="${account.email() != null} ? ${account.email()} : #{account.card.method.google}">ola@example.com</span>
                     </summary>
@@ -787,14 +787,14 @@
                                 <label for="currentPasswordInput" class="form-label text-light small mb-1"
                                        th:text="#{account.field.current_password}">Current password</label>
                                 <input type="password" id="currentPasswordInput" name="currentPassword" required maxlength="200"
-                                       autocomplete="current-password" class="form-control bg-black text-light border-secondary">
+                                       autocomplete="current-password" class="form-control form-control-sm bg-black text-light border-secondary">
                             </div>
                             <div>
                                 <label for="newPasswordInput" class="form-label text-light small mb-1"
                                        th:text="#{account.field.new_password}">New password</label>
                                 <input type="password" id="newPasswordInput" name="newPassword" required minlength="8" maxlength="64"
                                        autocomplete="new-password" aria-describedby="newPasswordHint"
-                                       class="form-control bg-black text-light border-secondary">
+                                       class="form-control form-control-sm bg-black text-light border-secondary">
                                 <div class="small text-secondary mt-1" id="newPasswordHint"
                                      th:text="#{account.password.hint(${T(com.scan2play.service.PasswordAccountService).PASSWORD_MIN})}">At least 8 characters.</div>
                             </div>
@@ -802,11 +802,11 @@
                                 <label for="repeatPasswordInput" class="form-label text-light small mb-1"
                                        th:text="#{account.field.repeat_password}">Repeat the new password</label>
                                 <input type="password" id="repeatPasswordInput" name="repeatPassword" required minlength="8" maxlength="64"
-                                       autocomplete="new-password" class="form-control bg-black text-light border-secondary">
+                                       autocomplete="new-password" class="form-control form-control-sm bg-black text-light border-secondary">
                             </div>
                         </div>
                         <p class="small text-secondary mt-2 mb-0" th:text="#{account.change.note}">After the change your other devices are logged out.</p>
-                        <button type="submit" id="passwordChangeBtn" class="btn btn-outline-light mt-3"
+                        <button type="submit" id="passwordChangeBtn" class="btn btn-sm btn-outline-light mt-3"
                                 th:text="#{account.change.submit}">Change password</button>
                         <p class="small text-secondary mt-3 mb-0"><span th:text="#{account.change.forgot}">Forgot your current password?</span>
                             <a href="/password/forgot" th:href="@{/password/forgot}" class="text-secondary-bright" id="passwordForgotLink"

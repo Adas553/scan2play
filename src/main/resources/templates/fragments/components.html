@@ -73,11 +73,13 @@
                 <th:block th:if="${account != null}">
                     <li><div class="dropdown-header s2p-account-who" id="accountWho">
                         <span class="d-block small" th:text="#{dashboard.menu.logged_in_as}">Logged in as</span>
-                        <span class="d-block text-light text-truncate" th:text="${account.email() != null} ? ${account.email()} : ${account.name()}">ola@example.com</span>
+                        <span class="d-block text-light" id="accountWhoName"
+                              th:text="${account.email()} ?: (${account.name()} ?: #{account.card.method.google})">ola@example.com</span>
                     </div></li>
                     <li><a class="dropdown-item" id="accountMenuLink"
                            th:href="${partyCode != null} ? (@{/dj/settings(party=${partyCode})} + '#accountCard') : '/dj/settings#accountCard'"
-                           href="/dj/settings#accountCard" th:text="#{dashboard.menu.account}">Your account and password</a></li>
+                           href="/dj/settings#accountCard"
+                           th:text="${account.password()} ? #{dashboard.menu.account} : #{settings.group.account}">Your account and password</a></li>
                     <li><hr class="dropdown-divider"></li>
                 </th:block>
                 <li>
