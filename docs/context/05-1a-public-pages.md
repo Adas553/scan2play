@@ -4,7 +4,9 @@
 
 ### 5.1 DJ Flow
 
-Landing page `/` (2026-10-17, an idea from Rekwest — its features, never its look or texts): the title, "Zbieraj prośby gości" and "Jak
+Landing page `/` (2026-10-17, an idea from Rekwest — its features, never its look or texts): at the top, before the title, a guest's
+"Jesteś gościem? Wpisz kod imprezy" (`components :: partyCodeForm`, `GET /p?code=`, Section 12 — a code written on a sheet or read
+off a TV; back with one that is no party, the field holds it with a note); the title, "Zbieraj prośby gości" and "Jak
 działa Scan2Play", beside them the DJ's panel in a laptop and the guest's page in a phone — real pictures of the app, of a made-up
 party, in the page's language — the English ones with songs known everywhere and DJ Alex (2026-10-18), the Polish ones with DJ Kuba — (`static/images/landing/{dashboard,guest}-{pl,en}.webp`, written by `src/test/browser/screenshots.py`
 from the pages `GuestPageRenderTest` / `DashboardPageRenderTest` render, `theLandingPagesPicture_…`; run it again after a change of

@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -77,6 +78,33 @@ class GuestNoSessionWebTest {
     /** "Ten kod imprezy nie istnieje" (the error page's 404), not the landing page for DJs (the review of 2026-10-21, C3). */
     @Test
     void aCodeThatIsNoParty_isA404_withoutASession() throws Exception {
+        noSession(mockMvc.perform(get("/p/X7Q2Z")).andExpect(status().isNotFound()).andReturn());
+    }
+
+    /**
+     * "Jesteś gościem? Wpisz kod imprezy" (the landing page): the code a guest typed — any case, the whole link pasted — leads to its
+     * party's page; one that is no party, or no code, back to the landing page with it. A GET for anyone, and never a session.
+     */
+    @Test
+    void aTypedCode_leadsToItsParty_withoutASession() throws Exception {
+        noSession(mockMvc.perform(get("/p").param("code", " ended ")).andExpect(redirectedUrl("/p/ENDED")).andReturn());
+        noSession(mockMvc.perform(get("/p").param("code", "https://www.scan2play.com.pl/p/ended"))
+                .andExpect(redirectedUrl("/p/ENDED")).andReturn());
+    }
+
+    @Test
+    void aTypedCodeThatIsNoParty_goesBackToTheLandingPage_withIt() throws Exception {
+        noSession(mockMvc.perform(get("/p").param("code", "x7q2z")).andExpect(redirectedUrl("/?partyCode=X7Q2Z#guestCode")).andReturn());
+        // what cannot be a code is not carried back: nothing of a link's text is written into the page
+        noSession(mockMvc.perform(get("/p").param("code", "<b>hi</b>")).andExpect(redirectedUrl("/?partyCode=#guestCode")).andReturn());
+        noSession(mockMvc.perform(get("/p")).andExpect(redirectedUrl("/")).andReturn());   // an address cut short
+    }
+
+    /** A code typed into the address on a phone comes in lower case: the codes are capitals — one redirect, no session. */
+    @Test
+    void aCodeInLowerCase_isRedirectedToItsCapitals() throws Exception {
+        noSession(mockMvc.perform(get("/p/ended")).andExpect(redirectedUrl("/p/ENDED")).andReturn());
+        noSession(mockMvc.perform(get("/p/x7q2z")).andExpect(redirectedUrl("/p/X7Q2Z")).andReturn());
         noSession(mockMvc.perform(get("/p/X7Q2Z")).andExpect(status().isNotFound()).andReturn());
     }
 

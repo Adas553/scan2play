@@ -175,6 +175,25 @@ class HtmlLangDeclarationTest {
     }
 
     @Test
+    @DisplayName("a guest's page of a code that is no party: the code's form, holding it, in place of a retry that cannot help")
+    void aCodeThatIsNoParty_offersTheCodeOnceMore() {
+        WebContext error = webContext(PL);
+        error.setVariable("status", 404);
+        error.setVariable("path", "/p/X7Q2Z");
+        String html = engine.process("error", error);
+        assertThat(html).containsPattern("<form [^>]*action=\"/p\"[^>]*id=\"guestCodeAgain\"")
+                .contains("value=\"X7Q2Z\"", "Jesteś gościem? Wpisz kod imprezy").doesNotContain("id=\"retryBtn\"", "??");
+        error.setVariable("path", "/p/<b>x</b>");
+        assertThat(engine.process("error", error)).contains("id=\"guestCodeAgain\"").doesNotContain("value=\"<", "&lt;b&gt;");
+
+        error.setVariable("path", "/dj/nothing");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"").doesNotContain("guestCodeAgain");
+        error.setVariable("status", 500);
+        error.setVariable("path", "/p/ABC12/request");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"").doesNotContain("guestCodeAgain");
+    }
+
+    @Test
     @DisplayName("\"Spróbuj ponownie\" never leads to another site: //host and /\\host are the home page (review 2026-10-14)")
     void theErrorPagesRetry_staysOnTheSite() {
         WebContext error = webContext(PL);

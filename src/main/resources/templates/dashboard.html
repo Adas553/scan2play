@@ -750,6 +750,20 @@
                 <button th:if="${access.may('VIBE')}" type="button" class="btn btn-outline-light" data-open-settings
                         th:text="#{dashboard.empty.vibe}">Set the vibe</button>
             </div>
+            <!--/* A birthday at home has no printer, and its host may think the party needs one: the three ways without paper — the
+                 link to the guests' chat, the code on a TV, the code written by hand, which a guest types on the landing page
+                 (GuestController.byTypedCode). A <details>: it opens without a script (CSP). */-->
+            <details class="s2p-no-printer s2p-mw-500 mx-auto mt-3 text-start" id="noPrinter">
+                <summary class="text-center small text-secondary" th:text="#{dashboard.noprinter.summary}">🖨 No printer?</summary>
+                <ul class="small mt-2 mb-0 ps-3">
+                    <li th:text="#{dashboard.noprinter.link}">Send the guests the link — to a group chat or by text.</li>
+                    <li><span th:text="#{dashboard.noprinter.tv}">Show the code on a TV or a laptop:</span>
+                        <a th:href="@{/p/{code}/tv(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}" target="_blank"
+                           rel="noopener" id="noPrinterTv" th:text="#{dashboard.qr.tv}">📺 Screen for a TV</a></li>
+                    <li><span th:text="#{dashboard.noprinter.hand(${siteAddress})}">Write the code on a sheet with a marker — the guests open www.scan2play.com.pl and type it:</span>
+                        <strong class="s2p-no-printer-code" id="noPrinterCode" th:text="${partyCode}">7K2XB</strong></li>
+                </ul>
+            </details>
             <!--/* where a new DJ lands first: the guide (public, LegalController.guide; the owner, 2026-10-12) */-->
             <a th:href="#{help.guide.href}" href="/how-it-works" id="queueEmptyGuide" class="btn btn-link mt-2"
                th:text="#{dashboard.empty.guide}">First time? See how it works</a>

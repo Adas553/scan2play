@@ -224,6 +224,7 @@ public class DjDashboardController {
         String qrCodeBase64Str = qrCodeService.generateQrCodeBase64(guestUrl, 250, 250);
         model.addAttribute(QR_CODE_BASE64, qrCodeBase64Str);
         model.addAttribute(PERMANENT_LINK, guestUrl);
+        model.addAttribute(SITE_ADDRESS, siteAddress());   // "Nie masz drukarki?": where a guest types the code
 
         // --- Active Queue (Accepted songs only) ---
         List<SongRequestEntity> queue = djService.getDashboardQueue(partyCode);
@@ -381,6 +382,7 @@ public class DjDashboardController {
         String guestUrl = guestUrl(partyCode);
         model.addAttribute(QR_CODE_BASE64, qrCodeService.generateQrCodeBase64(guestUrl, 250, 250));
         model.addAttribute(PERMANENT_LINK, guestUrl);
+        model.addAttribute(SITE_ADDRESS, siteAddress());   // "Nie masz drukarki?": where a guest types the code
         demoQueue(model, settings, queue);
     }
 
@@ -562,6 +564,11 @@ public class DjDashboardController {
     /** The address the guests open: what the QR code holds. */
     private String guestUrl(String partyCode) {
         return cleanBaseUrl + "/p/" + partyCode;
+    }
+
+    /** The site's address to write by hand ("www.scan2play.com.pl"): its landing page takes a party's code. */
+    private String siteAddress() {
+        return cleanBaseUrl.replaceFirst("^https?://", "");
     }
 
     /**

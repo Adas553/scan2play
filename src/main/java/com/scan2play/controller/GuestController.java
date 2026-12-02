@@ -16,6 +16,7 @@ import com.scan2play.service.PartySettingsQueryService;
 import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.PlanService;
 import com.scan2play.util.BookingContact;
+import com.scan2play.util.PartyCodes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -61,6 +62,29 @@ public class GuestController {
     private final BingoView bingoView;
 
     /**
+     * "Jesteś gościem? Wpisz kod imprezy" (the landing page, the page of a code that is no party): the code a guest typed — copied
+     * from a sheet written by hand, a TV, or the whole link pasted ({@link PartyCodes#typed}) — leads to its party's page. One that is
+     * no party, or no code at all, goes back to the landing page with what was typed and a word on it ({@code ?partyCode=…}); a
+     * GET, so no CSRF token and no session. {@code /p} alone (an address cut short) is the landing page.
+     */
+    @GetMapping
+    public String byTypedCode(@RequestParam(required = false) String code) {
+        if (code == null) {
+            return "redirect:/";
+        }
+        String typed = PartyCodes.typed(code);
+        if (!typed.isEmpty()) {
+            try {
+                partySettingsQueryService.getSettings(typed);
+                return "redirect:/p/" + typed;
+            } catch (IllegalArgumentException noSuchParty) {
+                log.debug("A typed party code that is no party: {}", typed);
+            }
+        }
+        return "redirect:/?partyCode=" + typed + "#guestCode";
+    }
+
+    /**
      * The party page. It takes no {@code HttpSession} of its own (review 2026-10-14 W3): a parameter of that type made a session — a
      * row in PostgreSQL for 30 minutes — for every {@code GET /p/{anything}}, a code that is no party too. The guest's session is read
      * only when they have one; an open party's page makes one anyway (its form carries the CSRF token), a code that is no party and
@@ -68,6 +92,11 @@ public class GuestController {
      */
     @GetMapping("/{partyCode}")
     public String partyIndex(@PathVariable String partyCode, Model model, HttpServletRequest request) {
+        // a code typed by hand into the address on a phone comes in lower case ("/p/7k2xb"): the codes are upper case
+        String upper = PartyCodes.typed(partyCode);
+        if (!upper.isEmpty() && !upper.equals(partyCode)) {
+            return "redirect:/p/" + upper;
+        }
         try {
             // as the organiser's plan lets it work (V35): without Pro no profiles and no tip button
             PartySettingsEntity settings = planService.asPlanned(partySettingsQueryService.getSettings(partyCode));
