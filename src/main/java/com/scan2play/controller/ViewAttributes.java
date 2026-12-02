@@ -78,6 +78,8 @@ public final class ViewAttributes {
     public static final String HISTORY_FILTER = "historyFilter";
     public static final String QR_CODE_BASE64 = "qrCodeBase64";
     public static final String PERMANENT_LINK = "permanentLink";
+    /** The site's address without the scheme, to write by hand: its landing page takes a party's code. */
+    public static final String SITE_ADDRESS = "siteAddress";
     /** The page to print the QR code on: "poster" (one A4 poster), "cards" (eight on a sheet, to cut out) or "tent" (V50, a table tent). */
     public static final String QR_LAYOUT = "qrLayout";
     /** The evening summary: the party's evenings with requests, the one shown, its summary (null when there is none). */

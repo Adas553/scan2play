@@ -46,7 +46,10 @@ the Home Screen) the guest page, the result page and the "party ended" page have
 a DJ testing their QR code landed on the guest page in it with no address bar and no "back". Only a DJ can have the app (the
 manifest is on the dashboard alone); the link leads to whoever is logged in. `scope: "/dj/"` was not chosen: the Google login
 passes through addresses outside it, and an iPhone's Home Screen app opens those apart, with its own cookies (an iPhone tried by the owner 2026-10-09: it works). An ended party shows
-"DJ nie przyjmuje teraz próśb" with "↻ Sprawdź ponownie" (the party's link) — the landing page is for DJs. The party page, the result
+"DJ nie przyjmuje teraz próśb" with "↻ Sprawdź ponownie" (the party's link) — the landing page is mostly for DJs (only its top
+holds a guest's "Wpisz kod imprezy", for a party without a QR code: Section 12, `GET /p?code=`). A code typed in lower case into the
+address (`/p/7k2xb`) redirects to its capitals; a code that is no party is the error page's 404 with the same form, the code in it.
+The party page, the result
 and the "party ended" page wear the theme the DJ picked ("Motyw dla gości", V59, 5.1): the same page in the theme's colours, an
 ornament above the card, the DJ's name in the theme's face; nothing else changes.
 

@@ -5,10 +5,13 @@ import com.scan2play.repository.PartySettingsRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -100,5 +103,23 @@ class PartySettingsQueryServiceTest {
         assertThatThrownBy(() -> service.getSettings("NOPE1")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.getSettings("NOPE1")).isInstanceOf(IllegalArgumentException.class);
         verify(repository, times(2)).findByPartyCode("NOPE1");
+    }
+
+    /**
+     * A typed code that is no party's, read with O / 0, I / 1 the other way round: one query of its other readings; the party only
+     * when exactly one of them is one, none for a code without such characters (no query at all).
+     */
+    @Test
+    void aLookalikeReading_leadsToTheOnePartyItNames() {
+        when(repository.findExistingCodes(anyCollection())).thenReturn(List.of("AB1O2"));
+        assertThat(service.lookalikeParty("ABIO2")).contains("AB1O2");
+        verify(repository).findExistingCodes(argThat(codes -> codes.size() == 3 && codes.contains("AB1O2")
+                && !codes.contains("ABIO2")));
+
+        when(repository.findExistingCodes(anyCollection())).thenReturn(List.of("AB1O2", "ABI02"));
+        assertThat(service.lookalikeParty("ABIO2")).as("two parties: which one is not ours to guess").isEmpty();
+
+        assertThat(service.lookalikeParty("7K2XB")).isEmpty();
+        verify(repository, times(2)).findExistingCodes(anyCollection());
     }
 }

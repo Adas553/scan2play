@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 @Slf4j
 public class PartyCodeService {
 
-    /** How many random codes are tried before giving up (of 36^5, a few taken: the first one is free but for once in millions). */
+    /** How many random codes are tried before giving up (of 32^5, a few taken: the first one is free but for once in millions). */
     static final int ATTEMPTS = 10;
 
     private final JdbcTemplate jdbc;

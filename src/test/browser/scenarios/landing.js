@@ -55,6 +55,62 @@
         }
     });
 
+    // "Jesteś gościem? Wpisz kod imprezy": a guest comes with a code on a phone — the form first, under the top links, the whole
+    // width; a DJ looks at the page on a laptop — there one line in the header, beside "Cennik", the logo and the title at the top.
+    // Back with a code that led to no party, the full box with its note on any screen.
+    const middle = function (el) { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+    S2P.scenario({
+        name: 'landing-guest-code-phone',
+        title: 'the guest\'s code on a phone: under "Cennik" and the language, the column\'s width, before the title, 44 px to tap',
+        page: 'landing-pl',
+        viewport: '390,844',
+        run: async function (t) {
+            const form = document.getElementById('guestCode'), box = form.closest('.s2p-guest-code');
+            const nav = document.getElementById('langSwitchTop'), title = document.querySelector('.s2p-landing-title');
+            t.check('under the top links', box.getBoundingClientRect().top >= nav.getBoundingClientRect().bottom - 0.5);
+            t.check('before the title', box.getBoundingClientRect().bottom <= title.getBoundingClientRect().top);
+            t.check('the column\'s width', box.getBoundingClientRect().width >= document.querySelector('.s2p-landing-hero').clientWidth - 40);
+            t.check('the label above the field', form.querySelector('label').getBoundingClientRect().bottom
+                <= form.querySelector('input').getBoundingClientRect().top + 0.5);
+            t.step('the field and "Wejdź" 44 px', [form.querySelector('input'), form.querySelector('button')].map(function (el) {
+                return el.getBoundingClientRect().height >= 44 - 0.5; }), [true, true]);
+        }
+    });
+
+    S2P.scenario({
+        name: 'landing-guest-code-wide',
+        title: 'the guest\'s code on a wide screen: one line in the header, left of "Cennik", the logo and the title right under it',
+        page: 'landing-pl',
+        viewport: '1280,800',
+        run: async function (t) {
+            const form = document.getElementById('guestCode'), pricing = document.getElementById('headerPricing');
+            const field = form.querySelector('input'), button = form.querySelector('button'), label = form.querySelector('label');
+            t.step('label, field and "Wejdź" on the line of "Cennik"', [label, field, button].map(function (el) {
+                return Math.abs(middle(el) - middle(pricing)) < 6; }), [true, true, true]);
+            t.check('left of "Cennik"', button.getBoundingClientRect().right < pricing.getBoundingClientRect().left);
+            t.check('no box around it', getComputedStyle(form.closest('.s2p-guest-code')).borderTopWidth === '0px');
+            t.check('the logo right under the header (no box pushing it down)',
+                document.querySelector('.s2p-landing-hero .row').getBoundingClientRect().top - pricing.getBoundingClientRect().bottom < 40);
+            t.check('no scrolling sideways', document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+        }
+    });
+
+    S2P.scenario({
+        name: 'landing-guest-code-noted-wide',
+        title: 'back with a code that led to no party, on a wide screen: the full box with the note, under the top links',
+        page: 'landing-pl-code',
+        viewport: '1280,800',
+        run: async function (t) {
+            const form = document.getElementById('guestCode'), box = form.closest('.s2p-guest-code');
+            const note = document.getElementById('guestCodeNote');
+            t.check('the note is shown', shows(note) && note.textContent.indexOf('7KO2Z') >= 0);
+            t.check('in its box', getComputedStyle(box).borderTopWidth !== '0px');
+            t.check('under the top links', box.getBoundingClientRect().top >= document.getElementById('langSwitchTop').getBoundingClientRect().bottom - 0.5);
+            t.check('the label above the field', form.querySelector('label').getBoundingClientRect().bottom
+                <= form.querySelector('input').getBoundingClientRect().top + 0.5);
+        }
+    });
+
     S2P.scenario({
         name: 'landing-wide',
         title: 'the landing page on a wide screen: the laptop and the phone beside the title, the pictures in the page\'s language, the cards in rows',
