@@ -96,4 +96,4 @@ konsoli**, małe cele dotyku tylko stare („Szczegóły” 36 px, linki harmono
 
 Testy po poprawkach: unit **1683 / 0**; it **282 / 0** (+ `PartyCodeLookalikeIT` 1 / 0; w kontenerze hasło `postgres` ustawione na
 `1111` z profilu `local`); audyt `error-404`, `landing-*`, `dashboard*` — 21 stron × 3 szerokości, bez przewijania w bok i błędów,
-małe cele tylko stare; browser — w toku przy zapisie (wynik dopisany niżej po zakończeniu).
+małe cele tylko stare; browser **546 / 547** (jak przed poprawkami: czerwony tylko `kiosk-full-fits-820x1180`, ten sam co na `main`).
