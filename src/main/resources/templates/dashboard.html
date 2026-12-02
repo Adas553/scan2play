@@ -759,9 +759,14 @@
                     <li th:text="#{dashboard.noprinter.link}">Send the guests the link — to a group chat or by text.</li>
                     <li><span th:text="#{dashboard.noprinter.tv}">Show the code on a TV or a laptop:</span>
                         <a th:href="@{/p/{code}/tv(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}" target="_blank"
-                           rel="noopener" id="noPrinterTv" th:text="#{dashboard.qr.tv}">📺 Screen for a TV</a></li>
-                    <li><span th:text="#{dashboard.noprinter.hand(${siteAddress})}">Write the code on a sheet with a marker — the guests open www.scan2play.com.pl and type it:</span>
-                        <strong class="s2p-no-printer-code" id="noPrinterCode" th:text="${partyCode}">7K2XB</strong></li>
+                           rel="noopener" id="noPrinterTv" class="link-info" th:text="#{dashboard.qr.tv}">📺 Screen for a TV</a></li>
+                    <li><span th:text="#{dashboard.noprinter.hand}">Write the address and the code on a sheet with a marker — the guests open the site and type the code:</span>
+                        <!--/* the sheet as it should look: both lines, so the address is not left off */-->
+                        <span class="s2p-no-printer-sheet" id="noPrinterSheet">
+                            <span th:text="${siteAddress}">www.scan2play.com.pl</span>
+                            <span><span th:text="#{dashboard.noprinter.sheet.code}">code:</span>
+                                <strong class="s2p-no-printer-code" id="noPrinterCode" th:text="${partyCode}">7K2XB</strong></span>
+                        </span></li>
                 </ul>
             </details>
             <!--/* where a new DJ lands first: the guide (public, LegalController.guide; the owner, 2026-10-12) */-->

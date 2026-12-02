@@ -72,3 +72,28 @@ konsoli**, małe cele dotyku tylko stare („Szczegóły” 36 px, linki harmono
 - `error-404-code-pl-390.png`, `error-404-code-pl-1280.png` — 404 kodu `/p/ZZZZZ`: niewidoczna etykieta (B1);
 - `dashboard-noprinter-pl-320.png`, `-390.png`, `dashboard-noprinter-en-1280.png` — pusta kolejka z rozwiniętym „Nie masz
   drukarki?” (kod w harnessie to `HARN1`, adres `localhost:8080`; emoji drukarki w kontenerze bez czcionki emoji jest jednobarwne).
+- po poprawkach (`po-*.png`): `po-error-404-code-pl-390.png`, `-1280.png` (etykieta widoczna, „Wejdź” obrysowany, odstęp przed
+  „Błąd 404”), `po-landing-pl-code-390.png`, `po-landing-pl-1280.png` (nowa notka O/0, I/1; „Wejdź” obrysowany),
+  `po-dashboard-noprinter-pl-320.png`, `po-dashboard-noprinter-en-1280.png` (kartka: adres nad kodem; link TV w kolorze aplikacji).
+
+## Poprawki (2026-12-02, na prośbę właściciela: „popraw wszystko, co możesz”)
+
+| # | Co zrobione |
+|---|-------------|
+| B1 | `app.css`: `.s2p-party-code-form .form-label { color: var(--s2p-text) }` dla obu miejsc formularza (było tylko na stronie głównej, przez `.s2p-guest-code`), odstęp `margin-block` przed „Błąd 404”. Kontrast etykiety na 404: 1,08 → ok. 13 : 1 (`rgb(224,224,224)` na `#1e1e1e`). Strony `error-404-code.html` (`HtmlLangDeclarationTest`) i `landing-{pl,en}-code.html` (`GuestPageRenderTest`) trafiają do `browser-harness`, więc `check.py audit` je ogląda. |
+| P1 | `HomeController`: licznik tylko przy `partyCode == null`; test `LandingPageSessionWebTest.aGuestSentBackWithACode_isNotCountedAgain`. |
+| P2 | Zrobione oba: serwer sam próbuje odczytów z zamienionymi O/0, I/1 — `PartyCodes.lookalikeReadings` (≤ 31 kodów, tylko dla kodu ≤ 5 znaków), jedno zapytanie JPQL `PartySettingsRepository.findExistingCodes` (`IN`, po unikalnym indeksie), `PartySettingsQueryService.lookalikeParty`: przy dokładnie jednym trafieniu `GET /p?code=` przekierowuje od razu, przy dwóch lub zera — powrót z notką. Notka mówi teraz, że zamiany sprawdzono: „Nie ma imprezy z kodem {0} — także po zamianie O na 0 i I na 1 (i odwrotnie). Sprawdź go na plakacie, kartce albo ekranie na imprezie.” (EN analogicznie). `PartyCodes.hasLookalikes` usunięte (nieużywane). Testy: `PartyCodesTest`, `PartySettingsQueryServiceTest`, `GuestNoSessionWebTest`, `LandingPageSessionWebTest`, nowy `PartyCodeLookalikeIT` (prawdziwy PostgreSQL). |
+| P3 | „Wyślij gościom link — na grupę albo SMS-em (przycisk „Kopiuj link” wyżej).”; kartka narysowana tak, jak ma wyglądać (`#noPrinterSheet`, ramka przerywana): adres strony, pod nim „kod: **7K2XB**”; tekst „Napisz mazakiem na kartce adres i kod — goście otworzą stronę i wpiszą kod:”. Nowy klucz `dashboard.noprinter.sheet.code`. |
+| P4 | `#noPrinterTv` z `class="link-info"` — `#0dcaf0`, jak reszta linków panelu. |
+| P5 | Tylko „Wejdź” jako `btn-outline-light` (jeden wypełniony przycisk na ekranie: „Zbieraj prośby gości”). Miejsce ramki gościa na stronie głównej bez zmian — **decyzja właściciela**. |
+| P6 | Bez zmian (jak proponowano). Na 404 przycisk „Wejdź” i tak przechodzi przez `byTypedCode`, więc zamiany O/0, I/1 działają też stamtąd. |
+| P7 | 05-2 (strona główna „mostly for DJs”, małe litery, 404 z formularzem), 05-1d (kartka), 11-12 (warianty, zapytanie przy przekierowaniu, licznik), komentarz w `error.html`. |
+| D1 | `noPrinter` pod metodą `element`, javadoc wrócił na miejsce. |
+| D2 | `partyCodeForm` nad banerem stopki. |
+| D3 | `SEPARATORS = [\s\p{Z}\-.]+` — twarda spacja i kropka; testy `"7K2 XB"`, `"7K2XB."`. |
+| D4 | Przekierowanie małych liter zachowuje zapytanie, gdy składa się tylko ze zwykłych znaków (`PLAIN_QUERY`: litery, cyfry, `_=&%.+-`, ≤ 200) — `{` (zmienna szablonu dla `RedirectView`) ani `/` nie przechodzą; testy `?lang=en`, `?x={lang}`, `?next=//evil.example`. |
+| D5 | Bez zmian (uwaga). |
+
+Testy po poprawkach: unit **1683 / 0**; it **282 / 0** (+ `PartyCodeLookalikeIT` 1 / 0; w kontenerze hasło `postgres` ustawione na
+`1111` z profilu `local`); audyt `error-404`, `landing-*`, `dashboard*` — 21 stron × 3 szerokości, bez przewijania w bok i błędów,
+małe cele tylko stare; browser — w toku przy zapisie (wynik dopisany niżej po zakończeniu).

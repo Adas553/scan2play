@@ -18,6 +18,8 @@ class PartyCodesTest {
     void aCodeCopiedInParts_isOneCode() {
         assertThat(PartyCodes.typed("7K2 XB")).isEqualTo("7K2XB");
         assertThat(PartyCodes.typed("7k2-xb")).isEqualTo("7K2XB");
+        assertThat(PartyCodes.typed("7K2\u00A0XB")).as("a messenger's no-break space").isEqualTo("7K2XB");
+        assertThat(PartyCodes.typed("7K2XB.")).as("a sentence's full stop").isEqualTo("7K2XB");
     }
 
     @Test
@@ -36,12 +38,15 @@ class PartyCodesTest {
         }
     }
 
+    /** O / 0 and I / 1 read the other way round: every other reading of the code, never the code itself, never a longer word. */
     @Test
-    void theCharactersALookMixesUp_areFound() {
-        assertThat(PartyCodes.hasLookalikes("7K2XB")).isFalse();
-        for (String code : new String[] {"7KOXB", "7K0XB", "7KIXB", "7K1XB"}) {
-            assertThat(PartyCodes.hasLookalikes(code)).as(code).isTrue();
-        }
-        assertThat(PartyCodes.hasLookalikes(null)).isFalse();
+    void theReadingsALookMixesUp_areEveryOtherOne() {
+        assertThat(PartyCodes.lookalikeReadings("7K2XB")).isEmpty();
+        assertThat(PartyCodes.lookalikeReadings("7KOXB")).containsExactly("7K0XB");
+        assertThat(PartyCodes.lookalikeReadings("1O")).containsExactlyInAnyOrder("10", "IO", "I0");
+        assertThat(PartyCodes.lookalikeReadings("O0I1O")).hasSize(31).doesNotContain("O0I1O").doesNotHaveDuplicates()
+                .allMatch(code -> code.matches("[O0I1]{5}"));
+        assertThat(PartyCodes.lookalikeReadings("O0I1OO")).as("longer than a party's code").isEmpty();
+        assertThat(PartyCodes.lookalikeReadings(null)).isEmpty();
     }
 }

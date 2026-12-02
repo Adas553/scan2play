@@ -46,7 +46,7 @@
             </p>
             <!--/* A guest's page (/p/CODE/…) goes back to the party's own link (a 404 there: the code's form above instead — the same
                  code in it, one Enter away); any other page of this site is opened again. The
-                 landing page is for DJs (a Google login) — only a small link to it. A path that is not one of ours ("//evil.example/x",
+                 landing page is mostly for DJs (a Google login; a guest's code form at its top) — only a small link to it. A path that is not one of ours ("//evil.example/x",
                  "/\evil.example" — a browser reads both as another site) is the home page: no open redirect (review 2026-10-14). */-->
             <div class="mt-4" th:unless="${guestPage}">
                 <a th:href="${path != null and #strings.startsWith(path, '/p/') and #arrays.length(#strings.arraySplit(path, '/')) > 1}

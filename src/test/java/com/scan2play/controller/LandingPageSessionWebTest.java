@@ -20,6 +20,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,7 +63,7 @@ class LandingPageSessionWebTest {
 
     /**
      * "Wpisz kod imprezy" at the top of the page, before the DJs' own lines; back with a code that led to no party, the field holds
-     * it and a note says why — with O / 0, I / 1 in it, which a guest may have read for the other. What is no code never reaches the
+     * it and a note says why — with O / 0, I / 1 in it, that its other readings were tried too. What is no code never reaches the
      * page: a link's {@code ?partyCode=} cannot write its own words there.
      */
     @Test
@@ -72,10 +75,21 @@ class LandingPageSessionWebTest {
                 .doesNotContain("id=\"guestCodeNote\"");
 
         assertThat(page("/?partyCode=x7q2z")).contains("value=\"X7Q2Z\"", "id=\"guestCodeNote\"",
-                "Nie ma imprezy z kodem X7Q2Z. Sprawdź go").doesNotContain("łatwo pomylić");
-        assertThat(page("/?partyCode=7KO2Z")).contains("Nie ma imprezy z kodem 7KO2Z. O i 0 oraz I i 1 łatwo pomylić");
+                "Nie ma imprezy z kodem X7Q2Z. Sprawdź go").doesNotContain("po zamianie");
+        assertThat(page("/?partyCode=7KO2Z")).contains("Nie ma imprezy z kodem 7KO2Z — także po zamianie O na 0 i I na 1");
+        assertThat(page("/?partyCode=7KO2ZQ")).as("longer than a party's code: no other reading tried")
+                .contains("Nie ma imprezy z kodem 7KO2ZQ. Sprawdź go").doesNotContain("po zamianie");
         assertThat(page("/?partyCode=Zadzwo%C5%84+pod+123")).contains("Kod imprezy to litery i cyfry")
                 .doesNotContain("Zadzwoń", "pod 123");
+    }
+
+    /** A guest sent back by "Wpisz kod imprezy" is no new visitor of the landing page: only the first visit is counted. */
+    @Test
+    void aGuestSentBackWithACode_isNotCountedAgain() throws Exception {
+        page("/?partyCode=X7Q2Z");
+        verify(siteCounter, never()).countVisit(any(), any());
+        page("/");
+        verify(siteCounter).countVisit(any(), any());
     }
 
     private String page(String url) throws Exception {

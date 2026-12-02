@@ -178,11 +178,14 @@ class DashboardPageRenderTest {
         String html = renderDashboard(party(), List.of(), PL);
         String hint = noPrinter(html);
         assertThat(hint).startsWith("<details").doesNotContain(" open").contains(">🖨 Nie masz drukarki?<",
-                "Wyślij gościom link", "href=\"/p/" + PARTY + "/tv?lang=pl\"", "id=\"noPrinterTv\"",
-                "goście otworzą localhost:8080 i go wpiszą:", "id=\"noPrinterCode\">" + PARTY + "<");
+                "Wyślij gościom link", "„Kopiuj link” wyżej", "href=\"/p/" + PARTY + "/tv?lang=pl\"", "id=\"noPrinterTv\" class=\"link-info\"",
+                "Napisz mazakiem na kartce adres i kod");
+        // the sheet as it should look: the site's address, then the code — both, so the address is not left off
+        String sheet = hint.substring(hint.indexOf("id=\"noPrinterSheet\""));
+        assertThat(sheet).containsPattern("localhost:8080</span>\\s*<span><span>kod:</span>\\s*<strong[^>]*id=\"noPrinterCode\">" + PARTY + "<");
         assertThat(html.indexOf("id=\"noPrinter\"")).as("inside the empty queue's block").isGreaterThan(html.indexOf("id=\"queueEmpty\""));
         assertThat(noPrinter(renderDashboard(party(), List.of(), Locale.ENGLISH))).contains(">🖨 No printer?<",
-                "the guests open localhost:8080 and type it:").doesNotContain("??");
+                "Write the address and the code", "<span>code:</span>", "localhost:8080").doesNotContain("??");
     }
 
     /**
@@ -214,7 +217,6 @@ class DashboardPageRenderTest {
                 .contains("data-below=\"true\"", "data-template=\"Impreza: {used} z {limit} próśb na dobę\"");
     }
 
-    /** One element, from its opening tag to the end of its text, found by a piece of its opening tag. */
     /** "Nie masz drukarki?": its whole <details>. */
     private static String noPrinter(String html) {
         int at = html.indexOf("id=\"noPrinter\"");
@@ -222,6 +224,7 @@ class DashboardPageRenderTest {
         return html.substring(html.lastIndexOf("<details", at), html.indexOf("</details>", at));
     }
 
+    /** One element, from its opening tag to the end of its text, found by a piece of its opening tag. */
     private static String element(String html, String piece) {
         int at = html.indexOf(piece);
         assertThat(at).as(piece).isPositive();

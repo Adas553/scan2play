@@ -2,13 +2,16 @@ package com.scan2play.service;
 
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.repository.PartySettingsRepository;
+import com.scan2play.util.PartyCodes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -53,5 +56,19 @@ public class PartySettingsQueryService {
             throw e;
         }
         return Objects.requireNonNull(cached).toBuilder().build();
+    }
+
+    /**
+     * The one party a typed code that is no party's may have meant — O read for 0, I for 1 or the other way round (the codes given
+     * before {@code CodeGenerator.NEW_CODE_CHARACTERS} may hold them): one query of at most 31 codes, and only when exactly one of
+     * them is a party's; two or more, or none, and the guest is asked to check the code.
+     */
+    public Optional<String> lookalikeParty(String typedCode) {
+        List<String> readings = PartyCodes.lookalikeReadings(typedCode);
+        if (readings.isEmpty()) {
+            return Optional.empty();
+        }
+        List<String> parties = partySettingsRepository.findExistingCodes(readings);
+        return parties.size() == 1 ? Optional.of(parties.get(0)) : Optional.empty();
     }
 }

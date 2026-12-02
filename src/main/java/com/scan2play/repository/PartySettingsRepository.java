@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,13 @@ public interface PartySettingsRepository extends JpaRepository<PartySettingsEnti
 
     /** Whether the party is there (its unique index): a guest's request is saved only while it is ({@code SongRequestCommandService}). */
     boolean existsByPartyCode(String partyCode);
+
+    /**
+     * Which of these codes are parties' (the unique index): a guest's typed code read with O / 0, I / 1 the other way round — at
+     * most 31 codes in, as many out ({@code PartyCodes.lookalikeReadings}).
+     */
+    @Query("SELECT p.partyCode FROM PartySettingsEntity p WHERE p.partyCode IN :codes")
+    List<String> findExistingCodes(@Param("codes") Collection<String> codes);
 
     /**
      * Finds party settings by the owner's unique ID (OAuth2 ID).

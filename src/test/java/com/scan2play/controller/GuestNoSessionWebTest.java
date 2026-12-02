@@ -17,6 +17,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
@@ -100,12 +102,30 @@ class GuestNoSessionWebTest {
         noSession(mockMvc.perform(get("/p")).andExpect(redirectedUrl("/")).andReturn());   // an address cut short
     }
 
+    /**
+     * An older code with O / 0 or I / 1 in it, copied by eye the other way round: the one party it reads as is where the guest
+     * meant to go; none (or two) — back to the landing page.
+     */
+    @Test
+    void aTypedCodeWithALookalikeMixedUp_leadsToTheOnePartyItReadsAs() throws Exception {
+        doReturn(Optional.of("AB1O2")).when(partySettingsQueryService).lookalikeParty("ABIO2");
+        noSession(mockMvc.perform(get("/p").param("code", "abio2")).andExpect(redirectedUrl("/p/AB1O2")).andReturn());
+        noSession(mockMvc.perform(get("/p").param("code", "abi02")).andExpect(redirectedUrl("/?partyCode=ABI02#guestCode")).andReturn());
+    }
+
     /** A code typed into the address on a phone comes in lower case: the codes are capitals — one redirect, no session. */
     @Test
     void aCodeInLowerCase_isRedirectedToItsCapitals() throws Exception {
         noSession(mockMvc.perform(get("/p/ended")).andExpect(redirectedUrl("/p/ENDED")).andReturn());
         noSession(mockMvc.perform(get("/p/x7q2z")).andExpect(redirectedUrl("/p/X7Q2Z")).andReturn());
         noSession(mockMvc.perform(get("/p/X7Q2Z")).andExpect(status().isNotFound()).andReturn());
+        // the address's query goes along (the language); one a redirect would read otherwise ("{x}", another site) does not
+        noSession(mockMvc.perform(get("/p/ended?lang=en")).andExpect(redirectedUrl("/p/ENDED?lang=en")).andReturn());
+        noSession(mockMvc.perform(get("/p/ended").with(request -> {
+            request.setQueryString("x={lang}");
+            return request;
+        })).andExpect(redirectedUrl("/p/ENDED")).andReturn());
+        noSession(mockMvc.perform(get("/p/ended?next=//evil.example")).andExpect(redirectedUrl("/p/ENDED")).andReturn());
     }
 
     @Test

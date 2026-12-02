@@ -807,15 +807,21 @@ th[data-sort].sort-desc::after {
 .s2p-staff-login[open] > summary,
 .s2p-no-printer > summary:hover,
 .s2p-no-printer[open] > summary { text-decoration: underline; }
-/* the party's code to write by hand: large, spaced, each character told apart */
+/* the party's code to write by hand: large, spaced, each character told apart — on a sheet drawn as the DJ should write it, the
+   site's address over the code, so the address is not left off */
 .s2p-no-printer-code { font-size: 1.4em; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.s2p-no-printer-sheet { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin: 0.5rem 0 0.25rem;
+                        padding: 0.6rem 0.75rem; border: 1px dashed var(--s2p-border); border-radius: 8px; color: var(--s2p-text);
+                        overflow-wrap: anywhere; }
 /* "Jesteś gościem? Wpisz kod imprezy" (the landing page, the page of a code that is no party): a code is capitals — shown so as it
    is typed, whatever the keyboard; the placeholder in the page's own case */
 .s2p-party-code-input       { text-transform: uppercase; letter-spacing: 0.08em; }
 .s2p-party-code-input::placeholder { text-transform: none; letter-spacing: normal; }
 .s2p-guest-code             { border: 1px solid var(--s2p-border); border-radius: 8px; background: var(--s2p-bg-elevated); padding: 0.75rem 1rem; }
-.s2p-guest-code .form-label { font-weight: 600; margin-bottom: 0.4rem; }
-.page-error .s2p-party-code-form { margin-top: 1.25rem; text-align: start; }
+/* the label in the page's own text colour wherever the form stands: on the error page's card Bootstrap's own dark text cannot
+   be read */
+.s2p-party-code-form .form-label { color: var(--s2p-text); font-weight: 600; margin-bottom: 0.4rem; }
+.page-error .s2p-party-code-form { margin-block: 1.25rem 1rem; text-align: start; }
 /* The panel bar (V32): whose panel this is and the person's role in one line ("Klub Ola · Obsługa kolejki ▾"); unfolded, what they may
    do and the other panels. A bordered row, the marker at the end — it reads as something to open, not as a heading. */
 .s2p-panel-bar       { border: 1px solid var(--s2p-border); border-radius: 8px; background: var(--s2p-bg-elevated); }

@@ -181,6 +181,7 @@ class HtmlLangDeclarationTest {
         error.setVariable("status", 404);
         error.setVariable("path", "/p/X7Q2Z");
         String html = engine.process("error", error);
+        writeForTheBrowserTests("error-404-code.html", html);   // the pages' audit: the form on the error page's card
         assertThat(html).containsPattern("<form [^>]*action=\"/p\"[^>]*id=\"guestCodeAgain\"")
                 .contains("value=\"X7Q2Z\"", "Jesteś gościem? Wpisz kod imprezy").doesNotContain("id=\"retryBtn\"", "??");
         error.setVariable("path", "/p/<b>x</b>");
@@ -207,6 +208,17 @@ class HtmlLangDeclarationTest {
     }
 
     /** A web request's context: the pages link their styles and scripts with "@{/css/...}", which needs one. */
+    /** A page for the pages' audit (tools/page_audit.py): target/browser-harness/NAME. */
+    private static void writeForTheBrowserTests(String name, String html) {
+        try {
+            java.nio.file.Path out = java.nio.file.Path.of("target", "browser-harness", name);
+            java.nio.file.Files.createDirectories(out.getParent());
+            java.nio.file.Files.writeString(out, html, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     private static WebContext webContext(Locale locale) {
         MockServletContext servletContext = new MockServletContext();
         return new WebContext(JakartaServletWebApplication.buildApplication(servletContext)

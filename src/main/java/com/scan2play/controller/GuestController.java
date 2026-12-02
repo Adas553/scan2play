@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -46,6 +47,9 @@ import static com.scan2play.controller.ViewAttributes.*;
 @RequiredArgsConstructor
 @Slf4j
 public class GuestController {
+
+    /** A query kept by the redirect of a code in lower case: names, values, percent escapes — nothing a redirect reads otherwise. */
+    private static final Pattern PLAIN_QUERY = Pattern.compile("[A-Za-z0-9_=&%.+\\-]{1,200}");
 
     private final GuestQueueService guestQueueService;
     private final PartySettingsQueryService partySettingsQueryService;
@@ -64,8 +68,9 @@ public class GuestController {
     /**
      * "Jesteś gościem? Wpisz kod imprezy" (the landing page, the page of a code that is no party): the code a guest typed — copied
      * from a sheet written by hand, a TV, or the whole link pasted ({@link PartyCodes#typed}) — leads to its party's page. One that is
-     * no party, or no code at all, goes back to the landing page with what was typed and a word on it ({@code ?partyCode=…}); a
-     * GET, so no CSRF token and no session. {@code /p} alone (an address cut short) is the landing page.
+     * no party but reads as exactly one party's with O / 0, I / 1 the other way round (an older code copied by eye) leads there too.
+     * Any other goes back to the landing page with what was typed and a word on it ({@code ?partyCode=…}); a GET, so no CSRF token
+     * and no session. {@code /p} alone (an address cut short) is the landing page.
      */
     @GetMapping
     public String byTypedCode(@RequestParam(required = false) String code) {
@@ -80,6 +85,10 @@ public class GuestController {
             } catch (IllegalArgumentException noSuchParty) {
                 log.debug("A typed party code that is no party: {}", typed);
             }
+            Optional<String> meant = partySettingsQueryService.lookalikeParty(typed);
+            if (meant.isPresent()) {
+                return "redirect:/p/" + meant.get();
+            }
         }
         return "redirect:/?partyCode=" + typed + "#guestCode";
     }
@@ -92,10 +101,14 @@ public class GuestController {
      */
     @GetMapping("/{partyCode}")
     public String partyIndex(@PathVariable String partyCode, Model model, HttpServletRequest request) {
-        // a code typed by hand into the address on a phone comes in lower case ("/p/7k2xb"): the codes are upper case
+        // a code typed by hand into the address on a phone comes in lower case ("/p/7k2xb"): the codes are upper case. The query
+        // (?lang=en) goes along — after our own path it cannot lead to another site; only plain, encoded characters, never a "{",
+        // which the redirect would take for a URI template's variable
         String upper = PartyCodes.typed(partyCode);
         if (!upper.isEmpty() && !upper.equals(partyCode)) {
-            return "redirect:/p/" + upper;
+            String query = request.getQueryString();
+            boolean plain = query != null && PLAIN_QUERY.matcher(query).matches();
+            return "redirect:/p/" + upper + (plain ? "?" + query : "");
         }
         try {
             // as the organiser's plan lets it work (V35): without Pro no profiles and no tip button

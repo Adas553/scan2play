@@ -435,13 +435,10 @@
     <a th:href="${langSwitch.en}" href="?lang=en" lang="en" hreflang="en" th:attr="aria-current=${english ? 'true' : null}">English</a>
 </nav>
 
-<!-- ======================================================================
-     Footer Fragment — Scan2Play's legal pages (required for Google OAuth verification)
-     ====================================================================== -->
 <!--/* "Jesteś gościem? Wpisz kod imprezy" (GuestController.byTypedCode): a party without a QR code — its code written on a sheet with a
      marker, read off a TV, or the guests' link pasted. A GET: no CSRF token, no session. The field asks the keyboard for capitals
      (autocapitalize; the server takes lower case too). typed / note: what came back when it led to no party (HomeController) — the
-     field holds it again, the note says why: "invalid", "unknown", "lookalike" (O / 0, I / 1 in it). */-->
+     field holds it again, the note says why: "invalid", "unknown", "lookalike" (tried with O / 0, I / 1 swapped too). */-->
 <form th:fragment="partyCodeForm(formId, typed, note)" th:action="@{/p}" action="/p" method="get" th:id="${formId}"
       class="s2p-party-code-form">
     <label th:for="${formId + 'Input'}" class="form-label" th:text="#{partycode.label}">Are you a guest? Enter the party code</label>
@@ -450,12 +447,15 @@
                autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"
                th:value="${typed}" th:placeholder="#{partycode.placeholder}" placeholder="e.g. 7K2XB"
                th:aria-describedby="${note != null} ? ${formId + 'Note'} : null">
-        <button type="submit" class="btn btn-action" th:text="#{partycode.button}">Go</button>
+        <button type="submit" class="btn btn-outline-light" th:text="#{partycode.button}">Go</button>
     </div>
     <p th:if="${note != null}" th:id="${formId + 'Note'}" class="text-danger small mt-2 mb-0" role="alert"
        th:text="${note == 'invalid'} ? #{partycode.invalid} : (${note == 'lookalike'} ? #{partycode.lookalike(${typed})} : #{partycode.unknown(${typed})})">There is no party with that code.</p>
 </form>
 
+<!-- ======================================================================
+     Footer Fragment — Scan2Play's legal pages (required for Google OAuth verification)
+     ====================================================================== -->
 <footer th:fragment="footer" class="text-center py-4 mt-5 border-top border-secondary s2p-footer">
     <div class="container">
         <!--/* under a DJ's logo (V45) our own name, quiet: the party's pages are the DJ's */-->
