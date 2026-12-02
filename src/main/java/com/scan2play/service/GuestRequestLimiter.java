@@ -272,6 +272,37 @@ public class GuestRequestLimiter {
         log.info("Party [{}]: the guests' daily request limit started again", partyCode);
     }
 
+    /**
+     * "Zmień kod imprezy" ({@link PartyCodeService#changeCode}): the party's day and its addresses' windows go on under the new code.
+     * They are keyed by the code, so without this a new code would be a new day of AI checks — and a new window for the address that
+     * spent the old one. Requests the new code counted meanwhile are added; a window that has ended is not moved.
+     * {@link GuestLimitStore} writes the new key and deletes the old one at its next write.
+     */
+    public void moveParty(String oldCode, String newCode) {
+        Instant now = clock.instant();
+        Window day = partyWindows.asMap().remove(oldCode);
+        if (day != null && now.isBefore(day.start().plus(PARTY_WINDOW))) {
+            partyWindows.asMap().merge(newCode, day, (opened, moved) -> together(opened, moved, PARTY_WINDOW, now));
+        }
+        Cache<String, Window> addresses = clientWindowsByParty.asMap().remove(oldCode);
+        if (addresses != null) {
+            Cache<String, Window> target = clientWindowsOf(newCode);
+            addresses.asMap().forEach((address, window) -> {
+                if (now.isBefore(window.start().plus(clientWindow))) {
+                    target.asMap().merge(address, window, (opened, moved) -> together(opened, moved, clientWindow, now));
+                }
+            });
+        }
+    }
+
+    /** The moved window (open) and the one the new code opened meanwhile as one: the earlier start, the counts added. */
+    private static Window together(Window opened, Window moved, Duration length, Instant now) {
+        if (!now.isBefore(opened.start().plus(length))) {
+            return moved;
+        }
+        return new Window(opened.start().isBefore(moved.start()) ? opened.start() : moved.start(), opened.count() + moved.count());
+    }
+
     // ---- Kept across a restart (GuestLimitStore) ----
 
     /** A party's 24-hour window as it is kept across a restart: when it started and what it has counted. */
