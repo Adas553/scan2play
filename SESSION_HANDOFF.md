@@ -36,10 +36,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-12-02 — released #339 / #340** (`main` = `44aaebb`; the deploy 15:12 UTC SUCCESS, "Origin guard on", Flyway at v90, 0 × 5xx):
   no start without `ORIGIN_SECRET` while `GUEST_CLIENT_IP_HEADER` is set; every `party_code` follows a new code (`MigrationIT`), the
   guests' limits too (`moveParty`); the backup restore check (waits for the owner, below).
-- **`claude/party-code-by-hand`** (no PR yet): a party without a printer — "Jesteś gościem? Wpisz kod imprezy" on `/` and the 404 of a
+- **`claude/party-code-by-hand`** (#341 to `dev`, #342 to `main`): a party without a printer — "Jesteś gościem? Wpisz kod imprezy" on `/` and the 404 of a
   code (`GET /p?code=`), `/p/{code}` in lower case redirected, new codes without O, I, 0, 1, "🖨 Nie masz drukarki?" under the empty
   queue. Reviewed: `docs/history/review-2026-12-02-party-code-by-hand.md` (B1, P1–P7, D1–D4 fixed; P5: on a laptop one line in the header —
-  the owner's pick). Waits: a look on a phone, then PRs to `dev` and `main`.
+  the owner's pick). Waits: a look on a phone, then the merge.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
