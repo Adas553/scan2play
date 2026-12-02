@@ -108,7 +108,9 @@ address too (`oqz5xl6q.up.railway.app`, checked with `curl --resolve`: `Server: 
 may send any `CF-Connecting-IP` / `X-Forwarded-For` — the guests' limit per address and the address the app sees would be its to
 choose. A Cloudflare Transform Rule adds `X-Scan2Play-Origin: <secret>` to every request; with `ORIGIN_SECRET` set the filter, first of
 every filter (before Spring Session and Spring Security), answers a request without it `403 Forbidden` in plain text. Railway's
-healthcheck (a `GET` with the host `healthcheck.railway.app`, from inside) passes. Empty secret: off (locally, the tests).
+healthcheck (a `GET` with the host `healthcheck.railway.app`, from inside) passes. Empty secret: off (locally, the tests) — but not
+while `GUEST_CLIENT_IP_HEADER` is set: then the app refuses to start (`IllegalStateException` naming both variables), so a secret
+deleted or lost on Railway fails that deploy and leaves the one before running instead of opening the app.
 `OriginGuardFilterTest`, `OriginGuardWebTest`. The steps to switch it on: Section 10.
 
 **The DJ's program** (V78, `DeviceApiController`): `POST /api/device/pair`, `/plays` and `/unpair` are public and exempt from CSRF —
