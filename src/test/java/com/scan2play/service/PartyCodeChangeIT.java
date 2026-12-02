@@ -39,6 +39,7 @@ class PartyCodeChangeIT extends PostgresIntegrationTest {
     @Autowired CacheManager cacheManager;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired GuestRequestLimiter limiter;
 
     private static final List<String> TABLES = List.of("song_requests", "feedback", "party_staff", "staff_invitation", "dj_library",
             "dj_library_track", "party_logo", "evening_song", "evening_summary", "evening_refusal");
@@ -91,6 +92,31 @@ class PartyCodeChangeIT extends PostgresIntegrationTest {
         assertThat(cacheManager.getCache(PartySettingsQueryService.CACHE).get(oldCode)).as("the old code forgotten").isNull();
         assertThatThrownBy(() -> queries.getSettings(oldCode)).isInstanceOf(IllegalArgumentException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM party_code_retired WHERE party_code = ?", Integer.class, oldCode)).isOne();
+    }
+
+    /**
+     * The guests' limits are kept by the code: they follow it once the change is committed — a new code is no new day of AI checks —,
+     * and not when it is rolled back.
+     */
+    @Test
+    void theGuestsLimits_followTheNewCode_onlyOnceCommitted() {
+        String owner = "code-" + System.nanoTime();
+        String oldCode = party(owner).getPartyCode();
+        assertThat(limiter.tryAcquire("203.0.113.7", oldCode)).isEmpty();
+        assertThat(limiter.tryAcquire("203.0.113.8", oldCode)).isEmpty();
+
+        String[] rolledBack = new String[1];
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            rolledBack[0] = codes.changeCode(oldCode);
+            status.setRollbackOnly();
+        });
+        assertThat(limiter.partyRequestsUsed(oldCode)).as("rolled back: still the old code's").isEqualTo(2);
+        assertThat(limiter.partyRequestsUsed(rolledBack[0])).isZero();
+
+        String newCode = codes.changeCode(oldCode);
+
+        assertThat(limiter.partyRequestsUsed(newCode)).isEqualTo(2);
+        assertThat(limiter.partyRequestsUsed(oldCode)).isZero();
     }
 
     /** A retired code, the next random one: never given again — to a new code nor to a new DJ's party. */

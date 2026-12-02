@@ -31,6 +31,7 @@ public class PartyCodeService {
     private final SongRequestRepository songRequestRepository;
     private final PartySettingsRepository partySettingsRepository;
     private final CacheManager cacheManager;
+    private final GuestRequestLimiter guestRequestLimiter;
 
     /** A code no party has and none had. */
     public String freshCode() {
@@ -51,7 +52,8 @@ public class PartyCodeService {
 
     /**
      * Gives the party a new code and retires the old one; everything of the party moves with it — its requests (the history, the
-     * queue), feedback, staff, invitations, library and logo (the foreign keys follow, V49). Returns the new code.
+     * queue), feedback, staff, invitations, library and logo (the foreign keys follow, V49), and after the commit the guests' limits
+     * ({@link GuestRequestLimiter#moveParty}). Returns the new code.
      * <p>
      * The locks as "Usuń konto" takes them ({@link AccountDeletionService}): the guests' requests' lock first, then the party's row. A
      * guest's request being saved finishes first and moves with the rest; one the AI was still judging waits, then finds no party
@@ -72,13 +74,17 @@ public class PartyCodeService {
         log.info("Party code changed: {} -> {}", oldCode, newCode);
 
         // after the commit, as a deletion: a read while this was open would otherwise put the old party back into the cache
-        AfterCommit.run(() -> AccountDeletionService.PARTY_CACHES.stream()
-                .map(cacheManager::getCache)
-                .filter(Objects::nonNull)
-                .forEach(cache -> {
-                    cache.evict(oldCode);
-                    cache.evict(newCode);
-                }));
+        AfterCommit.run(() -> {
+            AccountDeletionService.PARTY_CACHES.stream()
+                    .map(cacheManager::getCache)
+                    .filter(Objects::nonNull)
+                    .forEach(cache -> {
+                        cache.evict(oldCode);
+                        cache.evict(newCode);
+                    });
+            // the guests' limits are kept by the code: a new code is no new day of AI checks
+            guestRequestLimiter.moveParty(oldCode, newCode);
+        });
         return newCode;
     }
 }

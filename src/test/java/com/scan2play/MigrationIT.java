@@ -197,6 +197,27 @@ class MigrationIT extends PostgresIntegrationTest {
                 + " AND is_nullable = 'NO' ORDER BY column_name", String.class)).containsExactly("party_code", "retired_at");
     }
 
+    /**
+     * "Nowy link" ({@code PartyCodeService.changeCode}) moves a party to a new code by one UPDATE of {@code party_settings}; every
+     * other table's {@code party_code} follows by its foreign key's ON UPDATE CASCADE. A new table with a party's code and no such
+     * key would keep the old code — its rows cut off from the party, silently. The only exceptions: the party's own row, the
+     * retired codes (kept as they were on purpose) and the two tables {@code changeCode} moves itself ({@code PartyCodeChangeIT}).
+     * The key must lead to {@code party_settings}: straight, or through {@code dj_library} (its tracks), whose own key this checks.
+     * A party's code under another column's name (a limit's {@code key}) is not seen here.
+     */
+    @Test
+    void everyPartysCode_followsANewCode() {
+        assertThat(jdbc.queryForList("SELECT t.relname FROM pg_attribute a"
+                + " JOIN pg_class t ON t.oid = a.attrelid JOIN pg_namespace n ON n.oid = t.relnamespace"
+                + " WHERE n.nspname = 'public' AND t.relkind IN ('r', 'p') AND a.attname = 'party_code' AND NOT a.attisdropped"
+                + " AND NOT EXISTS (SELECT 1 FROM pg_constraint f WHERE f.contype = 'f' AND f.conrelid = t.oid"
+                + " AND f.confupdtype = 'c' AND a.attnum = ANY (f.conkey)"
+                + " AND f.confrelid IN ('public.party_settings'::regclass, 'public.dj_library'::regclass))"
+                + " ORDER BY t.relname", String.class))
+                .as("tables with party_code but no foreign key ON UPDATE CASCADE — add one, or move them in PartyCodeService.changeCode")
+                .containsExactly("feedback", "party_code_retired", "party_settings", "song_requests");
+    }
+
     /** V50: the QR print's number of tables — none, or 1 … 50 (the editor's "Liczba stołów"). */
     @Test
     void theQrPrint_hasANumberOfTables_noneOrOneTo50() {
