@@ -394,7 +394,8 @@
             const link = document.getElementById('staffLinkCard');
             t.step('both folded (people help already: inviting is not the first thing to do)', [invite.open, link.open], [false, false]);
             t.step('their states: the places free, the link\'s role and how long it works',
-                [stateOf('staffInviteCard'), /^Podgląd · do \d{1,2}\.\d{2}$/.test(stateOf('staffLinkCard'))], ['Wolne miejsca: 7 z 10', true]);
+                // the link works 30 days from the render: in December its day falls in the next year, and Times.day adds the year
+                [stateOf('staffInviteCard'), /^Podgląd · do \d{1,2}\.\d{2}(\.\d{4})?$/.test(stateOf('staffLinkCard'))], ['Wolne miejsca: 7 z 10', true]);
             t.step('each line a finger\'s height', [invite, link].map(function (fold) {
                 return fold.querySelector('summary').getBoundingClientRect().height >= 44;
             }), [true, true]);
