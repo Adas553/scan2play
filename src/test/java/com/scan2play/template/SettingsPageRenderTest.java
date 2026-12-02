@@ -956,4 +956,92 @@ class SettingsPageRenderTest {
         assertThat(html).contains("Twoja biblioteka jest zapisana — znaczniki w kolejce wrócą z planem Pro.", "action=\"/dj/library/delete\"")
                 .doesNotContain("id=\"libraryForm\"");
     }
+
+    // ---------------------------------------------------------------- "Twoje konto" (AccountAdvice, AccountController)
+
+    private static final com.scan2play.controller.AccountAdvice.Account PASSWORD_ACCOUNT =
+            new com.scan2play.controller.AccountAdvice.Account("ola.kowalska-dj-na-wesela@example.com", "DJ Ola", true);
+    private static final com.scan2play.controller.AccountAdvice.Account GOOGLE_ACCOUNT =
+            new com.scan2play.controller.AccountAdvice.Account("ola@gmail.com", "Ola", false);
+
+    private static String renderAccount(PartyStaffService.Access access, Map<String, Object> flash, Locale locale) {
+        Map<String, Object> model = new java.util.HashMap<>(flash);
+        model.putIfAbsent(com.scan2play.controller.AccountAdvice.ACCOUNT, PASSWORD_ACCOUNT);
+        return render(access, new GuestRequestLimiter(30, 10, 300, ""), locale, com.scan2play.service.Plans.off(), mock(DjService.class), model);
+    }
+
+    /**
+     * Everyone's own login, last, in a group of its own — the organiser's and the staff's alike: the address (on the folded line and
+     * whole inside), how they log in, "Zmień hasło" with the current password first, and the other devices logged out. The account
+     * menu says who is logged in and leads here. {@code settings-account.html} for the pages' audit.
+     */
+    @Test
+    void aPasswordAccount_seesItsAddress_andChangesItsPassword() throws IOException {
+        String html = renderAccount(owner(), Map.of(), PL);
+
+        assertThat(groupsOf(html)).containsEntry("settingsGroupAccount", List.of("accountCard"));
+        assertThat(html).contains(">Twoje konto<", ">Logowanie i hasło<",
+                "id=\"accountState\">ola.kowalska-dj-na-wesela@example.com<", ">ola.kowalska-dj-na-wesela@example.com</dd>",
+                ">Adres e-mail i hasło</dd>", "id=\"passwordChangeForm\"", "action=\"/dj/account/password\"",
+                "name=\"partyCode\" value=\"HARN1\"", "autocomplete=\"username\"",
+                "name=\"currentPassword\"", "autocomplete=\"current-password\"",
+                "name=\"newPassword\"", "name=\"repeatPassword\"", "minlength=\"" + com.scan2play.service.PasswordAccountService.PASSWORD_MIN + "\"",
+                "maxlength=\"" + com.scan2play.service.PasswordAccountService.PASSWORD_MAX + "\"", "autocomplete=\"new-password\"",
+                ">Co najmniej 8 znaków.<", "href=\"/password/forgot\"", "id=\"accountLogoutOthersForm\"", "action=\"/dj/logout-others\"");
+        assertThat(html).as("the folded card, nothing to say yet").contains("id=\"accountCard\">")
+                .doesNotContain("id=\"accountError\"", "id=\"accountChanged\"", "id=\"googlePasswordNote\"");
+        assertThat(html).as("the menu: who is logged in, the way to this card")
+                .contains("id=\"accountWho\"", ">Zalogowano jako<", "href=\"/dj/settings?party=HARN1#accountCard\"", ">Twoje konto i hasło<");
+        assertThat(html.indexOf("id=\"accountWho\"")).as("first in the menu").isLessThan(html.indexOf("id=\"guideMenuLink\""));
+        write("settings-account.html", html);
+
+        assertThat(groupsOf(renderAccount(staff(StaffRole.QUEUE.permissions()), Map.of(), PL)))
+                .as("the staff have their own account too").containsEntry("settingsGroupAccount", List.of("accountCard"));
+        assertThat(renderAccount(owner(), Map.of(), Locale.ENGLISH)).contains(">Your account<", ">Login and password<",
+                ">Current password<", ">Repeat the new password<", ">Logged in as<", ">Your account and password<");
+    }
+
+    /** The answer of "Zmień hasło": the card unfolded with it — never a password put back into a field. */
+    @Test
+    void theAnswerOfAChange_unfoldsTheCard() throws IOException {
+        String done = renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.ACCOUNT_CHANGED, true), PL);
+        assertThat(done).contains("id=\"accountCard\" open=\"open\"", "id=\"accountChanged\"",
+                ">Hasło zmienione. Pozostałe urządzenia zostały wylogowane.<");
+        write("settings-account-changed.html", done);   // the card unfolded, for the pages' audit (a folded card hides its fields)
+
+        Map<String, String> errors = Map.of("account.change.wrong", "Obecne hasło jest nieprawidłowe.",
+                "account.password.short", "Hasło musi mieć co najmniej 8 znaków.",
+                "account.password.long", "Hasło może mieć najwyżej 64 znaki.",
+                "account.change.mismatch", "Nowe hasła się różnią. Wpisz to samo hasło dwa razy.",
+                "account.change.locked", "Za dużo błędnych haseł.");
+        errors.forEach((key, text) -> assertThat(renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.ACCOUNT_ERROR, key), PL))
+                .as(key).contains("id=\"accountCard\" open=\"open\"", "id=\"accountError\"", text)
+                .doesNotContainPattern("type=\"password\"[^>]*value="));
+    }
+
+    /** A Google account: its address, no form — the password is Google's —, the way to Google's security page. */
+    @Test
+    void aGoogleAccount_hasNoPasswordForm_butTheWayToGoogle() throws IOException {
+        String html = renderAccount(owner(), Map.of(com.scan2play.controller.AccountAdvice.ACCOUNT, GOOGLE_ACCOUNT), PL);
+
+        assertThat(html).contains("id=\"accountState\">ola@gmail.com<", ">Konto Google</dd>", "id=\"googlePasswordNote\"",
+                "href=\"https://myaccount.google.com/security\" target=\"_blank\" rel=\"noopener noreferrer\"",
+                "id=\"accountLogoutOthersForm\"")
+                .doesNotContain("id=\"passwordChangeForm\"", "name=\"currentPassword\"");
+        assertThat(html).as("the card's name: no password to speak of either").contains(">Logowanie</h3>").doesNotContain(">Logowanie i hasło<");
+        assertThat(html).as("the menu's way to the card: no password to speak of").contains("id=\"accountMenuLink\"", ">Twoje konto</a>")
+                .doesNotContain(">Twoje konto i hasło<");
+        write("settings-account-google.html", html);
+
+        String noAddress = renderAccount(owner(), Map.of(com.scan2play.controller.AccountAdvice.ACCOUNT,
+                new com.scan2play.controller.AccountAdvice.Account(null, null, false)), PL);
+        assertThat(noAddress).as("Google gave no address nor name: the menu still says which kind of account")
+                .contains("id=\"accountWhoName\">Konto Google<", ">Google nie podał adresu</dd>");
+    }
+
+    @Test
+    void withoutALogin_thereIsNoAccountCard_norTheMenusLine() {
+        String html = render(owner(), new GuestRequestLimiter(30, 10, 300, ""), PL);
+        assertThat(html).doesNotContain("id=\"accountCard\"", "id=\"accountWho\"", "settingsGroupAccount");
+    }
 }

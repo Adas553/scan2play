@@ -35,7 +35,10 @@ import java.util.regex.Pattern;
  * <li>e-mails about accounts from everyone: {@value #ACCOUNT_EMAILS_DAY} a day — the account's e-mails go through the same Brevo
  *     account as every other e-mail of the app (the daily report, the automatic ones), whose day has a limit: a flood of account
  *     e-mails stops at this, not at Brevo's;</li>
- * <li>new accounts from one client: {@value #REGISTRATIONS_PER_CLIENT_HOUR} an hour — each costs a bcrypt hash.</li>
+ * <li>new accounts from one client: {@value #REGISTRATIONS_PER_CLIENT_HOUR} an hour — each costs a bcrypt hash;</li>
+ * <li>"hasło zostało zmienione" ({@link #mayNotify}): {@value #NOTICES_PER_ADDRESS_DAY} a day to one address, past every limit above —
+ *     each takes the account's right password, so a stranger cannot send it, and a stranger's requests filling the address's limits
+ *     must not keep the owner from hearing that their password changed.</li>
  * </ul>
  */
 @Component
@@ -52,6 +55,7 @@ public class LoginLimiter {
     static final int EMAILS_PER_ADDRESS_DAY = 30;
     static final int ACCOUNT_EMAILS_DAY = 150;
     static final int REGISTRATIONS_PER_CLIENT_HOUR = 10;
+    static final int NOTICES_PER_ADDRESS_DAY = 10;
     private static final int MAX_KEYS = 50_000;
     /** The characters of an IPv6 literal (with an embedded IPv4 part or a zone): nothing else reaches {@link InetAddress}. */
     private static final Pattern IPV6_LITERAL = Pattern.compile("[0-9A-Fa-f:.]+(%[0-9A-Za-z_.-]+)?");
@@ -67,6 +71,7 @@ public class LoginLimiter {
     private final Cache<String, AtomicInteger> emailsByClient;
     private final Cache<String, AtomicInteger> emailsDay;
     private final Cache<String, AtomicInteger> registrationsByClient;
+    private final Cache<String, AtomicInteger> noticesDay;
 
     public LoginLimiter() {
         this(Ticker.systemTicker());
@@ -84,6 +89,7 @@ public class LoginLimiter {
         emailsByClient = window(hour, ticker);
         emailsDay = window(Duration.ofDays(1), ticker);
         registrationsByClient = window(hour, ticker);
+        noticesDay = window(Duration.ofDays(1), ticker);
     }
 
     /** A counter's window starts with its first count (expireAfterWrite: counting in place is no write). */
@@ -171,6 +177,19 @@ public class LoginLimiter {
         add(emailsHour, email);
         add(emailsByClient, key);
         add(emailsDay, email);
+        add(emailsDay, ALL);
+        return true;
+    }
+
+    /**
+     * Whether "hasło zostało zmienione" may go to this address — counted when it may, and among the day's account e-mails (Brevo's
+     * day), though no other limit stops it (see the class).
+     */
+    public boolean mayNotify(String email) {
+        if (count(noticesDay, email) >= NOTICES_PER_ADDRESS_DAY) {
+            return false;
+        }
+        add(noticesDay, email);
         add(emailsDay, ALL);
         return true;
     }
