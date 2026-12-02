@@ -116,9 +116,6 @@ Remove-Item Env:PGPASSWORD
 All three right: write the day and the file into `SESSION_HANDOFF.md` ("The database's copies"). Anything else: stop, keep the
 file, and look at the `db-backup` service's log of that night (`BACKUP FAILED: …`, or no `Backup done:` line).
 
-Tried on a throwaway database (2026-12-02, PostgreSQL 16 here, the same tool both ways): the schema of the migrations dumped as
-`db-backup` dumps it (`--format=custom --no-owner --no-privileges`) and restored by the block above — exit code 0, no error.
-
 ## Restore production (only after losing data)
 
 1. Stop the app: Railway → service **scan2play** → the deployment's menu → **Remove** (or set its replicas to 0), so nothing

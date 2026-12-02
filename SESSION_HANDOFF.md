@@ -46,9 +46,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **The plans:** everyone keeps Pro (`PLANS_ENFORCE=false`) until there are customers and a registered business; `/pro` public with
   one free card; the day's steps: `docs/plans-switch-on.md`; the owner's picks: `docs/history/session-handoff-2026-11-17.md`.
 - **Only Cloudflare reaches the app** (since 2026-11-06): the Cloudflare Transform Rule `X-Scan2Play-Origin` and Railway's
-  `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together — between the two the
-  site is 403 for a minute (`PROJECT_CONTEXT.md` Sections 8, 10). Without `ORIGIN_SECRET` (and `GUEST_CLIENT_IP_HEADER` set) the app
-  does not start, so that deploy fails and the one before keeps running (`claude/fervent-einstein-ftum9y`, no PR yet).
+  `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together (403 for a minute between
+  the two); never delete it on the live site — with `GUEST_CLIENT_IP_HEADER` set the app then does not start (Sections 8, 10).
 - **The database's copies:** nightly to Cloudflare R2 (`db-backup`): "Backup done" every night 11-26 … 12-02 (278–292 KB; 12-02 98 KB
   after one account deleted 12-01 14:58 UTC). **Waits for the owner:** the bucket and a restore, never checked — "Check that a copy
   restores" in `docs/database-backup.md` (~15 min). By hand only before a migration that changes existing rows (the TCP proxy only

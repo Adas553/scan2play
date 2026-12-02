@@ -7,13 +7,15 @@
 `GOOGLE_CLIENT_ID` / `_SECRET`, `GOOGLE_AI_API_KEY`, the database (`PGHOST`, `PGPORT`, `PGDATABASE`, and **`PGUSER` / `PGPASSWORD`
 required** — no defaults since review 5.5; Railway sets all five), `SCAN2PLAY_GUEST_URL` (the base URL in the QR code; locally the LAN
 address, so a phone on the same Wi-Fi can open it), `SCAN2PLAY_SITE_URL` (optional; the site's address for search engines and shared links,
-default the production domain — not set on Railway), `GUEST_CLIENT_IP_HEADER=CF-Connecting-IP` (Railway), **`ORIGIN_SECRET`** (a secret; Section 8, "Only Cloudflare reaches
+default the production domain — not set on Railway), `GUEST_CLIENT_IP_HEADER=CF-Connecting-IP` (Railway; set with `ORIGIN_SECRET`, step (2) below), **`ORIGIN_SECRET`** (a secret; Section 8, "Only Cloudflare reaches
 the app" — in this order: (1) Cloudflare → the zone → Rules → Transform Rules → Modify Request Header → "Set static" header
 `X-Scan2Play-Origin` = a long random value, for every request to the host `www.scan2play.com.pl`; (2) Railway → `scan2play` →
-Variables → `ORIGIN_SECRET` = the same value; (3) the start's log says "Origin guard on"; `curl -sI https://www.scan2play.com.pl` is a
+Variables → `ORIGIN_SECRET` = the same value and `GUEST_CLIENT_IP_HEADER=CF-Connecting-IP`, together (the header trusted without
+the secret: the app does not start, `OriginGuardFilter`); (3) the start's log says "Origin guard on"; `curl -sI https://www.scan2play.com.pl` is a
 200 and `curl -sI https://www.scan2play.com.pl --resolve www.scan2play.com.pl:443:<the address of oqz5xl6q.up.railway.app>` a 403.
-The variable before the rule refuses every page — back: delete it together with `GUEST_CLIENT_IP_HEADER`, since the app does not
-start with that header trusted and no secret — the deploy before keeps running), **`VAPID_PUBLIC_KEY` /
+The secret before the rule refuses every page — back, only while setting it up (no rule yet): delete both variables. On the live
+site never delete them: without both the guard is off and the guests' limit reads `X-Forwarded-For`, which a client past
+Cloudflare can forge — a 403 after changing the secret means the rule and the variable differ: make them the same), **`VAPID_PUBLIC_KEY` /
 `VAPID_PRIVATE_KEY`** (the notifications' key pair, made once by `VapidKeyGenerator` in `src/test/java` — secrets; without them the
 notifications are off; a new pair makes every device switch them on again; `VAPID_SUBJECT` optional), and the optional overrides
 below. The app no longer reads `YOUTUBE_API_KEY`, `SPOTIFY_*` or `YOUTUBE_SEARCH_DAILY_BUDGET`. The DJ's login works only on
