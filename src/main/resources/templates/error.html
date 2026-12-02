@@ -10,7 +10,7 @@
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
 </head>
 <body class="page-status page-error"
-      th:with="guestPage=${status == 404 and path != null and #strings.startsWith(path, '/p/') and #arrays.length(#strings.arraySplit(path, '/')) > 1}">
+      th:with="guestPage=${status == 404 and path != null and #strings.startsWith(path, '/p/') and #arrays.length(#strings.arraySplit(path, '/')) == 2}">
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
@@ -28,7 +28,8 @@
                 <h1 class="display-1 mb-3">🔍</h1>
                 <h2 class="mb-3 fw-bold" th:text="#{error.404.title}">Page Not Found</h2>
                 <p class="desc" th:text="#{error.404.description}">That party code doesn't exist or the link is incorrect.</p>
-                <!--/* a guest's page of a code that is no party (a typo in the address, an old poster): the code once more, at hand */-->
+                <!--/* a guest's page of a code that is no party (a typo in the address, an old poster): the code once more, at hand. Only
+                     for /p/{code} itself — a 404 under a party's own page (/p/{code}/…) keeps the way back to that party below */-->
                 <th:block th:if="${guestPage}" th:with="code=${T(com.scan2play.util.PartyCodes).typed(#strings.arraySplit(path, '/')[1])}">
                     <form th:replace="~{fragments/components :: partyCodeForm('guestCodeAgain', ${code}, null)}"></form>
                 </th:block>
@@ -44,8 +45,8 @@
             <p class="error-code mt-2">
                 <span th:text="#{error.code.label}">Error</span> <span th:text="${status}">???</span>
             </p>
-            <!--/* A guest's page (/p/CODE/…) goes back to the party's own link (a 404 there: the code's form above instead — the same
-                 code in it, one Enter away); any other page of this site is opened again. The
+            <!--/* A guest's page (/p/CODE/…) goes back to the party's own link (a 404 of /p/CODE itself: the code's form above instead
+                 — the same code in it, one Enter away); any other page of this site is opened again. The
                  landing page is mostly for DJs (a Google login; a guest's code form at its top) — only a small link to it. A path that is not one of ours ("//evil.example/x",
                  "/\evil.example" — a browser reads both as another site) is the home page: no open redirect (review 2026-10-14). */-->
             <div class="mt-4" th:unless="${guestPage}">

@@ -184,9 +184,12 @@ class HtmlLangDeclarationTest {
         writeForTheBrowserTests("error-404-code.html", html);   // the pages' audit: the form on the error page's card
         assertThat(html).containsPattern("<form [^>]*action=\"/p\"[^>]*id=\"guestCodeAgain\"")
                 .contains("value=\"X7Q2Z\"", "Jesteś gościem? Wpisz kod imprezy").doesNotContain("id=\"retryBtn\"", "??");
-        error.setVariable("path", "/p/<b>x</b>");
+        error.setVariable("path", "/p/<b>x");
         assertThat(engine.process("error", error)).contains("id=\"guestCodeAgain\"").doesNotContain("value=\"<", "&lt;b&gt;");
 
+        // a 404 under a party's own page (its code is right): the way back to that party, not the code's form
+        error.setVariable("path", "/p/X7Q2Z/request/5");
+        assertThat(engine.process("error", error)).contains("id=\"retryBtn\"", "href=\"/p/X7Q2Z\"").doesNotContain("guestCodeAgain");
         error.setVariable("path", "/dj/nothing");
         assertThat(engine.process("error", error)).contains("id=\"retryBtn\"").doesNotContain("guestCodeAgain");
         error.setVariable("status", 500);

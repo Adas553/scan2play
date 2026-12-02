@@ -85,15 +85,18 @@ konsoli**, małe cele dotyku tylko stare („Szczegóły” 36 px, linki harmono
 | P2 | Zrobione oba: serwer sam próbuje odczytów z zamienionymi O/0, I/1 — `PartyCodes.lookalikeReadings` (≤ 31 kodów, tylko dla kodu ≤ 5 znaków), jedno zapytanie JPQL `PartySettingsRepository.findExistingCodes` (`IN`, po unikalnym indeksie), `PartySettingsQueryService.lookalikeParty`: przy dokładnie jednym trafieniu `GET /p?code=` przekierowuje od razu, przy dwóch lub zera — powrót z notką. Notka mówi teraz, że zamiany sprawdzono: „Nie ma imprezy z kodem {0} — także po zamianie O na 0 i I na 1 (i odwrotnie). Sprawdź go na plakacie, kartce albo ekranie na imprezie.” (EN analogicznie). `PartyCodes.hasLookalikes` usunięte (nieużywane). Testy: `PartyCodesTest`, `PartySettingsQueryServiceTest`, `GuestNoSessionWebTest`, `LandingPageSessionWebTest`, nowy `PartyCodeLookalikeIT` (prawdziwy PostgreSQL). |
 | P3 | „Wyślij gościom link — na grupę albo SMS-em (przycisk „Kopiuj link” wyżej).”; kartka narysowana tak, jak ma wyglądać (`#noPrinterSheet`, ramka przerywana): adres strony, pod nim „kod: **7K2XB**”; tekst „Napisz mazakiem na kartce adres i kod — goście otworzą stronę i wpiszą kod:”. Nowy klucz `dashboard.noprinter.sheet.code`. |
 | P4 | `#noPrinterTv` z `class="link-info"` — `#0dcaf0`, jak reszta linków panelu. |
-| P5 | Tylko „Wejdź” jako `btn-outline-light` (jeden wypełniony przycisk na ekranie: „Zbieraj prośby gości”). Miejsce ramki gościa na stronie głównej bez zmian — **decyzja właściciela**. |
-| P6 | Bez zmian (jak proponowano). Na 404 przycisk „Wejdź” i tak przechodzi przez `byTypedCode`, więc zamiany O/0, I/1 działają też stamtąd. |
+| P5 | „Wejdź” jako `btn-outline-light`. Po decyzji właściciela (propozycja z czatu): na telefonie ramka zostaje na górze pod „Cennik / Polski / English” (gość przychodzi z telefonem); od `lg` bez ramki, jedna linia w nagłówku po lewej — „Jesteś gościem? Wpisz kod imprezy [pole] Wejdź” — więc logo i tytuł wracają na górę (tytuł na 1280 px: 192 px od góry zamiast ok. 300); z notką po błędnym kodzie pełna ramka na każdej szerokości. Formularz w slocie `.s2p-guest-code-slot` (cała linia, więc zawsze pod linkami na telefonie). Scenariusze `landing-guest-code-phone`, `-wide` (czerwony przed zmianą), `-noted-wide`; zrzuty `po-p5-*.png`. |
+| P6 | Formularz tylko dla 404 samego `/p/{kod}` (dokładnie dwa człony ścieżki, `error.html`); 404 podstrony imprezy (`/p/{kod}/request/5`) ma z powrotem „Spróbuj ponownie” prowadzące do imprezy — asercja w `HtmlLangDeclarationTest`. Przycisk „Wejdź” na 404 przechodzi przez `byTypedCode`, więc zamiany O/0, I/1 działają też stamtąd. |
 | P7 | 05-2 (strona główna „mostly for DJs”, małe litery, 404 z formularzem), 05-1d (kartka), 11-12 (warianty, zapytanie przy przekierowaniu, licznik), komentarz w `error.html`. |
 | D1 | `noPrinter` pod metodą `element`, javadoc wrócił na miejsce. |
 | D2 | `partyCodeForm` nad banerem stopki. |
 | D3 | `SEPARATORS = [\s\p{Z}\-.]+` — twarda spacja i kropka; testy `"7K2 XB"`, `"7K2XB."`. |
 | D4 | Przekierowanie małych liter zachowuje zapytanie, gdy składa się tylko ze zwykłych znaków (`PLAIN_QUERY`: litery, cyfry, `_=&%.+-`, ≤ 200) — `{` (zmienna szablonu dla `RedirectView`) ani `/` nie przechodzą; testy `?lang=en`, `?x={lang}`, `?next=//evil.example`. |
-| D5 | Bez zmian (uwaga). |
+| D5 | Bez zmian: znaki nowych kodów zostają (33,5 mln kodów). Gdyby na imprezach widać było pomyłki Z/2, S/5, B/8, G/6 — dopisać te pary do `PartyCodes.lookalikeReadings` (zapytanie dalej ≤ 31 kodów), nie zmieniać alfabetu. |
 
 Testy po poprawkach: unit **1683 / 0**; it **282 / 0** (+ `PartyCodeLookalikeIT` 1 / 0; w kontenerze hasło `postgres` ustawione na
 `1111` z profilu `local`); audyt `error-404`, `landing-*`, `dashboard*` — 21 stron × 3 szerokości, bez przewijania w bok i błędów,
 małe cele tylko stare; browser **546 / 547** (jak przed poprawkami: czerwony tylko `kiosk-full-fits-820x1180`, ten sam co na `main`).
+
+Po P5 / P6: unit **1683 / 0**; browser **549 / 550** (czerwony tylko `kiosk-full-fits-820x1180`, jak na `main`); audyt
+`landing*`, `error*` — 9 stron × 3 szerokości, bez przewijania w bok i błędów; szerokości 320 / 390 / 992 / 1280 bez przewijania.

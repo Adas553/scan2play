@@ -818,6 +818,19 @@ th[data-sort].sort-desc::after {
 .s2p-party-code-input       { text-transform: uppercase; letter-spacing: 0.08em; }
 .s2p-party-code-input::placeholder { text-transform: none; letter-spacing: normal; }
 .s2p-guest-code             { border: 1px solid var(--s2p-border); border-radius: 8px; background: var(--s2p-bg-elevated); padding: 0.75rem 1rem; }
+/* on the landing page's top line: on a phone a box of its own under "Cennik" and the language — its slot the whole line, so it
+   always wraps under them; the box the column's width up to 500 px. From lg, unless it carries a note, one line left of "Cennik" —
+   label, field, "Wejdź" — with no box, so the logo and the title stay at the top for a DJ on a laptop */
+.s2p-guest-code-slot                { order: 1; flex: 0 0 100%; margin: 0.5rem 0 1rem; }
+.s2p-guest-code-slot .s2p-guest-code { max-width: 500px; }
+@media (min-width: 992px) {
+    .s2p-guest-code-slot:not(.s2p-guest-code-noted) { order: -1; flex: 0 1 auto; margin: 0 auto 0 0; }
+    .s2p-guest-code-slot:not(.s2p-guest-code-noted) .s2p-guest-code { border: 0; background: none; padding: 0; }
+    .s2p-guest-code-slot:not(.s2p-guest-code-noted) .s2p-party-code-form { display: flex; align-items: center; gap: 0.5rem; }
+    .s2p-guest-code-slot:not(.s2p-guest-code-noted) .form-label { margin: 0; font-weight: 400; font-size: 0.875rem;
+                                                                 color: var(--s2p-text-muted); }
+    .s2p-guest-code-slot:not(.s2p-guest-code-noted) .s2p-party-code-input { width: 9rem; }
+}
 /* the label in the page's own text colour wherever the form stands: on the error page's card Bootstrap's own dark text cannot
    be read */
 .s2p-party-code-form .form-label { color: var(--s2p-text); font-weight: 600; margin-bottom: 0.4rem; }

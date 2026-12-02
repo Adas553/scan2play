@@ -20,15 +20,19 @@
 
 <header class="container s2p-landing-hero">
     <!--/* the language at the top too: a visitor reads the page's first lines in it; and the price, a visitor's first question */-->
-    <div class="d-flex justify-content-end align-items-center gap-1 mb-2">
+    <div class="s2p-landing-top d-flex flex-wrap justify-content-end align-items-center gap-1 mb-2">
         <a th:href="${lang == 'en' ? '/pro?lang=en' : '/pro'}" href="/pro" id="headerPricing" class="s2p-top-link small"
            th:text="#{footer.pricing}">Pricing</a>
         <nav th:replace="~{fragments/components :: langSwitch('langSwitchTop', 'small')}"></nav>
-    </div>
-    <!--/* A guest of a party with no QR code at hand (a code written on a sheet, read off a TV) comes here with it: the first thing on
-         the page, before the DJs' own lines — small, the rest of the page is for the DJs */-->
-    <div class="s2p-guest-code s2p-mw-500 mb-4">
-        <form th:replace="~{fragments/components :: partyCodeForm('guestCode', ${typedPartyCode}, ${typedPartyCodeNote})}"></form>
+        <!--/* A guest of a party with no QR code at hand (a code written on a sheet, read off a TV) comes here with it, on a phone: there
+             a box under these links, the first thing before the DJs' own lines. A DJ looks at the page on a laptop: there one line in
+             this header, left of "Cennik" (app.css), the logo and the title at the top. Back with a code that led to no party
+             (s2p-guest-code-noted): the box with its note on any screen. */-->
+        <div class="s2p-guest-code-slot" th:classappend="${typedPartyCodeNote != null} ? 's2p-guest-code-noted'">
+            <div class="s2p-guest-code">
+                <form th:replace="~{fragments/components :: partyCodeForm('guestCode', ${typedPartyCode}, ${typedPartyCodeNote})}"></form>
+            </div>
+        </div>
     </div>
     <!--/* gx-4 on a phone: the row's negative margin (half the gutter) no wider than the container's padding — with g-5 it stuck out
          12 px each side and the page moved left and right (the owner, 2026-10-19); the wide gutter from lg up */-->
