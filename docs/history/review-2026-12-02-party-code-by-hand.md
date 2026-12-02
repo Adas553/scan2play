@@ -20,7 +20,7 @@ nie jest pusty. Teksty w obu językach, escape'y `\uXXXX` poprawne, polskie teks
 1,08 : 1) — gość widzi samo pole z błędnym kodem i „Wejdź”, bez słowa, co z tym zrobić (B1). Do poprawy przed merge'em warto też
 P1 (każdy błędny kod liczy się jako odwiedzina strony głównej) i P2 (niejasna podpowiedź O/0). Reszta może poczekać.
 
-Testy: unit **1680 / 0**; browser (w toku przy zapisie: 403 zielone, 1 czerwony) — nie przechodzi tylko `kiosk-full-fits-820x1180`, jak na `main` (przegląd
+Testy: unit **1680 / 0**; browser **546 / 547** — nie przechodzi tylko `kiosk-full-fits-820x1180`, jak na `main` (przegląd
 2026-12-01); audyt 28 stron × 3 szerokości (`landing-*`, `dashboard*`, 10 stron przeglądu): **bez przewijania w bok i błędów
 konsoli**, małe cele dotyku tylko stare („Szczegóły” 36 px, linki harmonogramu) — żaden z tej zmiany. „Wejdź”, pole kodu i
 `summary` „Nie masz drukarki?” mają na telefonie ≥ 44 px (summary 45 px; na 1280 px 21 px — tam mysz, jak w reszcie aplikacji).
