@@ -55,9 +55,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together (403 for a minute between
   the two); never delete it on the live site — with `GUEST_CLIENT_IP_HEADER` set the app then does not start (Sections 8, 10).
 - **The database's copies:** nightly to Cloudflare R2 (`db-backup`): "Backup done" every night 11-26 … 12-02 (278–292 KB; 12-02 98 KB
-  after one account deleted 12-01 14:58 UTC); the bucket seen by the owner 2026-12-02: a file every night since 11-16. **Waits for the
-  owner:** the bucket's Settings (not public, the 30-day rule) and a restore, never tried — "Check that a copy restores" in
-  `docs/database-backup.md` (~15 min). By hand only before a migration that changes existing rows (the TCP proxy only for the copy).
+  after one account deleted 12-01 14:58 UTC); the bucket: a file every night since 11-16. **Restore checked 2026-12-02** (the owner's
+  machine, PostgreSQL 18.3, `scan2play-2026-12-02.dump`): exit 0, no error, Flyway 90, 13 parties, 36 requests — next in a month.
+  Waits: a look at the bucket's Settings (not public, the 30-day rule). By hand only before a migration that changes existing rows.
 - **The repository is public** (`LICENSE`: viewing only) — GitHub Actions have no minute limit. Nothing secret in the repo, the docs
   or a commit — ever.
 - **Cloud sessions:** the environment `scan2play` (personal) allows `www.scan2play.com.pl` — the curl of a release check; the
