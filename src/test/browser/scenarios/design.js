@@ -158,6 +158,28 @@
         }
     });
 
+    // A row of the guide is a grid of two columns (the picture or name, the text): a third child wraps into the narrow first column
+    // under the name — a second paragraph or a list goes inside one <div>.
+    const guideRowsTwoColumns = async function (t) {
+        t.step('the rows with more than two parts', Array.from(document.querySelectorAll('.s2p-guide-row:not(.s2p-guide-text)'))
+            .filter(function (row) { return row.children.length > 2; })
+            .map(function (row) { return row.firstElementChild.textContent.trim(); }), []);
+    };
+    S2P.scenario({
+        name: 'guide-rows-two-columns-pl',
+        title: 'the guide on a computer: every row is the name and one text beside it, nothing wrapped under the name',
+        page: 'guide-pl',
+        viewport: '1280,900',
+        run: guideRowsTwoColumns
+    });
+    S2P.scenario({
+        name: 'guide-rows-two-columns-en',
+        title: 'the guide (English) on a computer: every row is the name and one text beside it, nothing wrapped under the name',
+        page: 'guide-en',
+        viewport: '1280,900',
+        run: guideRowsTwoColumns
+    });
+
     // THE PANEL'S CLEAN-UP (2026-10-10, the design review: four rows above a phone's queue, seven cards in the settings): our logo
     // beside "Zakończ" and "Konto", the settings as two cards, the rare settings on a page of their own.
     S2P.scenario({

@@ -179,11 +179,13 @@ body::before {
     .btn-action, .btn-action:hover { transition: none; transform: none; }
 }
 /* The text button in the action's cyan: Bootstrap's blue (#0d6efd) was 3.6 : 1 on a card, under WCAG AA, and the only blue of the
-   page. A grey or red one (.text-secondary, .text-danger) keeps its own colour. */
+   page. A grey or red one (.text-secondary, .text-danger) keeps its own colour. The underline below the descenders: at the default
+   offset a comma and a "j" cut gaps in it ("Zobacz, jak" read as stray marks between the words). */
 .btn-link {
     --bs-btn-color: var(--s2p-action);
     --bs-btn-hover-color: var(--s2p-action-hover);
     --bs-btn-active-color: var(--s2p-action-active);
+    text-underline-offset: 0.3em;
 }
 .btn { --bs-btn-border-radius: var(--s2p-radius); --bs-btn-border-radius-sm: var(--s2p-radius); }
 .form-control,
@@ -1449,6 +1451,7 @@ th[data-sort].sort-desc::after {
 .s2p-guide-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.35rem 1rem; align-items: start; }
 .s2p-guide-row:not(.s2p-guide-text) > :first-child { justify-self: start; pointer-events: none; }
 .s2p-guide-row p { margin: 0; color: var(--s2p-text); max-width: 62ch; }
+.s2p-guide-row p + p { margin-top: 0.6rem; }
 .s2p-guide-text { grid-template-columns: minmax(0, 1fr); }
 .s2p-guide-row ol, .s2p-guide-row ul { margin: 0; padding-left: 1.25rem; color: var(--s2p-text); max-width: 62ch; }
 .s2p-guide-row ol > li + li, .s2p-guide-row ul > li + li { margin-top: 0.35rem; }
