@@ -75,6 +75,11 @@ public final class Times {
         return moment == null ? "" : moment.atZone(DISPLAY_ZONE).toLocalDate().toString();
     }
 
+    /** "01.10.2026" in Polish time, the year always (an e-mail may be read much later); empty for no moment. */
+    public static String dayWithYear(Instant moment) {
+        return moment == null ? "" : DAY_WITH_YEAR.format(moment);
+    }
+
     /** The day of the week of the moment in Polish time, in the page's language: "sobota" / "Saturday"; empty for no moment. */
     public static String weekday(Instant moment, Locale locale) {
         return moment == null ? "" : moment.atZone(DISPLAY_ZONE).getDayOfWeek().getDisplayName(TextStyle.FULL, locale);

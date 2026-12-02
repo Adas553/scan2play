@@ -44,7 +44,8 @@ What every page shares, so a new screen looks like the others:
 - **"Ustawienia imprezy"** (2026-11-20): the cards in four groups under a small grey heading (`.s2p-settings-group-title`) —
   **Impreza** (Godziny, Limity gości, Lista gospodarzy, Kiosk), **Dla gości** (Motyw, Życzenia, Pytanie), **Ty jako DJ** (Profile,
   Logo, Biblioteka, Poranne podsumowanie), **Dostęp** (Obsługa, To urządzenie, Kod imprezy — last, rare and it kills the posters;
-  for the staff, who see this device alone there, the heading is **Urządzenie**); a
+  for the staff, who see this device alone there, the heading is **Urządzenie**), **Twoje konto** (Logowanie i hasło — everyone's,
+  the staff's too: the address folded on its line, cut with "…", Section 8); a
   group shows only when a card of it does. A card with nothing to set that leads to a page of its own ("Obsługa", "Życzenia", "Pytanie")
   is a row with "›" (`.s2p-fold-link`), not a card to unfold first; its name an `h3` like the cards' (a screen reader jumping by
   headings meets them all). **The folded line's state**: a capital first letter, no

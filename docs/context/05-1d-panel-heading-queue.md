@@ -20,7 +20,7 @@ it, side by side — `settings-beside-queue-wide`, `settings-above-queue-laptop`
 not greyed): a co-organiser sees "Impreza" by their permissions; the rest of the staff the QR code.
 **The page "Ustawienia imprezy"** (`GET /dj/settings?party=`, `settings.html`, `DjDashboardController.settingsPage`; anyone with
 access to the party — a 403 for another): the heading and the tabs of the panel ("Ustawienia" lit, the panel's width; the cards 800 px),
-then the cards of 6.7 in four groups (`06-7-look.md`: Impreza / Dla gości / Ty jako DJ / Dostęp, a group only when a card of it
+then the cards of 6.7 in five groups (`06-7-look.md`: Impreza / Dla gości / Ty jako DJ / Dostęp / Twoje konto, a group only when a card of it
 shows), **each folded to one line**
 (2026-10-25; `details.s2p-fold`): its heading and on the right its state ("🚫 0 · ⭐ 1 · link",
 "Ustawione: 3", "2 na gościa · 3 min" or a server limit near in yellow, "Utworów: 1 234", "Powiadomienia włączone"; nothing set greyed), none beside "PRO" —

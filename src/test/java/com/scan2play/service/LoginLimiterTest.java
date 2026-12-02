@@ -133,4 +133,22 @@ class LoginLimiterTest {
         assertThat(limiter.mayRegister("198.51.100.1")).isFalse();
         assertThat(limiter.mayRegister("203.0.113.7")).isTrue();
     }
+
+    /** "Hasło zostało zmienione": past the limits a stranger fills, but a few a day to one address, counted in the day's ceiling. */
+    @Test
+    void theNoticeOfAChangedPassword_isNotStoppedByAStrangersRequests() {
+        for (int i = 0; i < LoginLimiter.EMAILS_PER_ADDRESS_DAY + 5; i++) {
+            limiter.mayEmail(OLA, "2001:db8:0:" + Integer.toHexString(i) + "::1");
+        }
+        assertThat(limiter.mayEmail(OLA, "203.0.113.7")).as("the address's day is used up").isFalse();
+
+        for (int i = 0; i < LoginLimiter.NOTICES_PER_ADDRESS_DAY; i++) {
+            assertThat(limiter.mayNotify(OLA)).isTrue();
+        }
+        assertThat(limiter.mayNotify(OLA)).as("a few a day").isFalse();
+        assertThat(limiter.mayNotify("inna@example.com")).isTrue();
+
+        later(Duration.ofDays(1).plusSeconds(1));
+        assertThat(limiter.mayNotify(OLA)).as("the next day").isTrue();
+    }
 }
