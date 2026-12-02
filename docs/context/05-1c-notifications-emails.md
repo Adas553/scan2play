@@ -15,9 +15,14 @@ per device (`localStorage`), not on the server: the notifications belong to a br
 asked (the permission "default") and the browser can take push — never in an iPhone's Safari tab ("Panel jako aplikacja" says how);
 after "Włącz" a note: on, blocked (unblock, then switch them on in the settings) or failed — each with the link to the card "To
 urządzenie", where the switch is (unblocked in the browser, the permission is there but no subscription, and the offer does not come
-back). Rendered only with the server's keys, to the owner and the staff, never beside the welcome or "Nowości" (one card at a time),
-never in the demo; **only over an empty queue** (`app.css`, as "Panel jako aplikacja": never over a party's requests; an answer stays,
-`data-answered`); while it shows, "Panel jako aplikacja" waits. Browser scenarios `push-offer-*`.
+back). Blocked in the app opened from a phone's Home Screen, the note (and the switch's, `push.js` `deniedNote`) sends to the
+phone's settings — the app has no address bar and no padlock. The service worker is registered in the click, while the browser
+asks, so the subscription follows the permission at once. Rendered only with the server's keys, to the owner and the staff, never in
+the demo; one card at a time: rendered under the welcome and "Nowości" too, `app.css` keeps it hidden while they show and shows it
+the moment they are closed, with no reload (a DJ seldom reloads the panel); **only over an empty queue** (`app.css`, as "Panel jako
+aplikacja": never over a party's requests) — but not taken away while the browser asks (`data-asking`); a note that asks for
+something (blocked, failed) stays over requests (`data-answered`), "✓ on" goes for good with the first request; while it shows,
+"Panel jako aplikacja" waits. Browser scenarios `push-offer-*`.
 **"Zainstaluj aplikację"** in the same card (`js/dashboard/install.js`): the browser's own offer to install comes when it decides
 and, once dismissed or the app removed, not again for months — the button asks when the DJ wants (Chrome / Edge: the kept
 `beforeinstallprompt` opens the install window — once per offer: closed without installing, the next click says where the browser's

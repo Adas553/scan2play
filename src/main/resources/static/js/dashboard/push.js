@@ -31,6 +31,14 @@ export function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
+/**
+ * The note for blocked notifications: 'denied-app' in the app opened from a phone's Home Screen — it has no address bar and no
+ * padlock, they are unblocked in the phone's settings —, else 'denied' (the browser's padlock).
+ */
+export function deniedNote() {
+    return isInstalledApp() && (isIos() || /Android/.test(navigator.userAgent)) ? 'denied-app' : 'denied';
+}
+
 /** The service worker's registration for the dashboard's pages (registering it again gives the same one). */
 function registerWorker() {
     return navigator.serviceWorker.register('/sw.js', { scope: '/dj/' })
@@ -66,6 +74,11 @@ function post(url, body) {
  * 'on', 'denied', 'default' (the question closed without an answer) or 'error' (nothing is left subscribed then); never rejects.
  */
 export async function subscribeThisDevice(key) {
+    // The worker registered while the DJ reads the question, not after the answer: on the panel it is not registered yet, and its
+    // first registration would stand between the DJ's tap and the subscription (an iPhone's app wants them close). Registering needs
+    // no gesture and the question is still asked in this same click; a failed registration is said only once the permission is there.
+    const registering = registerWorker();
+    registering.catch(function () {});
     let permission;
     try {
         permission = await Notification.requestPermission();
@@ -75,7 +88,7 @@ export async function subscribeThisDevice(key) {
     if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'default';
     let subscription = null;
     try {
-        const registration = await registerWorker();
+        const registration = await registering;
         subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         await post('/dj/push/subscribe', subscription.toJSON());
         return 'on';
@@ -88,7 +101,7 @@ export async function subscribeThisDevice(key) {
 async function switchOn(key) {
     const result = await subscribeThisDevice(key);
     toggle.checked = result === 'on';
-    showState(result === 'on' || result === 'default' ? null : result);
+    showState(result === 'on' || result === 'default' ? null : result === 'denied' ? deniedNote() : result);
 }
 
 async function switchOff(registration) {
@@ -121,7 +134,7 @@ async function init() {
     }
     toggle.checked = Boolean(subscription) && Notification.permission === 'granted';
     toggle.disabled = false;
-    showState(Notification.permission === 'denied' ? 'denied' : null);
+    showState(Notification.permission === 'denied' ? deniedNote() : null);
 
     toggle.addEventListener('change', function () {
         toggle.disabled = true;

@@ -60,6 +60,7 @@
             on().click();
             await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
             t.step('the permission asked once', S2P_PUSH.permissionAsked, 1);
+            t.step('the service worker registered while the browser asks, not after the answer', S2P_PUSH.registeredWhenAsked, true);
             t.check('subscribed with the server\'s key (65 bytes, uncompressed point)',
                 !!S2P_PUSH.subscribedWith && S2P_PUSH.subscribedWith.length === 65 && S2P_PUSH.subscribedWith[0] === 4);
             const sent = await t.stand.requests(SUBSCRIBE);
@@ -71,11 +72,16 @@
             t.step('not offered again on this device', remembered(), '1');
             const go = card().querySelector('[data-push-offer-state="on"] a');
             t.step('… a link to that card', go && new URL(go.href).hash, '#deviceCard');
+            t.step('… in the card\'s link colour, as "Nie, dziękuję", not the browser\'s blue', getComputedStyle(go).color,
+                getComputedStyle(document.getElementById('pushOfferLater')).color);
             await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
             await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
-            t.step('the answer stays over a request that came', shows(card()), true);
-            card().querySelector('.btn-close').click();
-            t.step('"✕" closes the note', shows(card()), false);
+            // the first request is what the DJ was told about: the note has said its piece, and does not stand over the party's requests
+            t.step('the first request: the note gone for good', [shows(card()), card().hidden], [false, true]);
+            t.check('the focus not lost with it', document.activeElement !== document.body);
+            await t.stand.config({ queue: [] });
+            await t.waitFor(function () { return shows(document.getElementById('queueEmpty')); }, 'the empty queue again', 8000);
+            t.step('… not back over an empty queue', shows(card()), false);
         }
     });
 
@@ -106,6 +112,48 @@
             t.step('… a link to that card', note.querySelector('a') && new URL(note.querySelector('a').href).hash, '#deviceCard');
             t.step('nothing subscribed or sent', [S2P_PUSH.subscribedWith, await t.stand.count(SUBSCRIBE)], [null, 0]);
             t.step('not offered again on this device', remembered(), '1');
+            await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
+            await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
+            t.step('the answer stays over a request that came: there is still something to do', shows(card()), true);
+            card().querySelector('.btn-close').click();
+            t.step('"✕" closes the note', shows(card()), false);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-offer-blocked-in-the-app',
+        title: '"Włącz" in the iPhone\'s app, and the DJ blocks them: the note sends to the phone\'s settings, not to an address bar the app has not',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            S2P_PUSH.answer = 'denied';
+            await ready(t);
+            on().click();
+            await t.waitFor(function () { return notes().length > 0; }, 'the answer', 3000);
+            t.step('the note for the app', notes(), ['denied-app']);
+            const note = card().querySelector('[data-push-offer-state="denied-app"]');
+            t.check('… the phone\'s settings, then the switch', note.textContent.includes('ustawieniach telefonu') && note.textContent.includes('potem włącz je'));
+            t.step('… a link to that card', note.querySelector('a') && new URL(note.querySelector('a').href).hash, '#deviceCard');
+            t.step('the focus on the note', document.activeElement === note, true);
+        }
+    });
+
+    S2P.scenario({
+        name: 'push-offer-request-while-asking',
+        title: 'a request comes while the browser asks: the offer stays under the question (no jump under the DJ\'s finger); closed unanswered, it waits for an empty queue again',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            S2P_PUSH.answer = 'wait';
+            await ready(t);
+            on().click();
+            await t.waitFor(function () { return typeof S2P_PUSH.answerNow === 'function'; }, 'the question', 3000);
+            await t.stand.config({ queue: [{ id: 7, name: 'Wilki - Baśka', url: '' }] });
+            await t.waitFor(function () { return !!document.querySelector('#song-list > tr[data-song-id]'); }, 'a request', 8000);
+            t.step('the offer stays while the browser asks', shows(card()), true);
+            S2P_PUSH.answerNow('default');
+            await t.waitFor(function () { return !on().disabled; }, 'the question closed', 3000);
+            t.step('closed unanswered: it waits for an empty queue', shows(card()), false);
         }
     });
 
@@ -178,14 +226,61 @@
         }
     });
 
+    // One card at a time, without a reload: the offer waits under the welcome / the news and comes the moment it is closed
+    // (as "Panel jako aplikacja" does) — a DJ seldom reloads the panel, the queue refreshes itself
+    const afterTheCard = function (cardId, closeSelector) {
+        return async function (t) {
+            const first = document.getElementById(cardId);
+            await t.waitFor(function () { return shows(first) && shows(document.getElementById('queueEmpty')); }, 'the first card', 8000);
+            t.step('rendered, waiting under the first card', [!!card(), shows(card())], [true, false]);
+            first.querySelector(closeSelector).click();
+            t.step('the first card gone', shows(first), false);
+            t.step('the offer at once, no reload', shows(card()), true);
+            t.check('above the queue', card().getBoundingClientRect().bottom <= document.getElementById('queueList').getBoundingClientRect().top);
+        };
+    };
+    S2P.scenario({
+        name: 'push-offer-after-the-welcome',
+        title: 'a new organiser: the offer waits while "Pierwszy raz?" shows, and comes the moment it is closed, without a reload',
+        page: 'dashboard-welcome',
+        setup: { queue: [] },
+        run: afterTheCard('welcomeCard', 'button[data-welcome-close].btn-close')
+    });
+    S2P.scenario({
+        name: 'push-offer-after-the-news',
+        title: '"Nowości" first: the offer waits under it, and comes the moment it is closed, without a reload',
+        page: 'dashboard-news',
+        setup: { queue: [] },
+        run: afterTheCard('newsCard', '[data-news-close]')
+    });
+
+    S2P.scenario({
+        name: 'push-offer-before-the-install-hint',
+        title: 'a phone whose browser offers the app: "Panel jako aplikacja" waits while the offer shows, and comes once it is closed',
+        viewport: '390,844',
+        setup: { queue: [] },
+        run: async function (t) {
+            const hint = document.getElementById('installHint');
+            window.dispatchEvent(new Event('beforeinstallprompt'));   // the browser offers the app: install-hint.js shows the hint
+            await ready(t);
+            t.step('the hint waits under the offer', [hint.hidden, shows(hint)], [false, false]);
+            document.getElementById('pushOfferLater').click();
+            t.step('the offer closed: the hint comes', shows(hint), true);
+        }
+    });
+
+    // Over an empty queue: with requests the offer waits anyway (app.css), and these steps would pass whatever the script did
     const notShown = function (why) {
         return async function (t) {
-            await t.waitFor(function () { return shows(document.getElementById('queueList')); }, 'the queue', 4000);
+            await t.waitFor(function () { return shows(document.getElementById('queueEmpty')); }, 'the empty queue', 8000);
             await t.sleep(300);
             t.step('rendered, but not shown: ' + why, [!!card(), shows(card())], [true, false]);
         };
     };
-    S2P.scenario({ name: 'push-offer-asked-before', title: 'a browser that answered the question before: no offer', run: notShown('asked before') });
-    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie, dziękuję" on this device before: no offer', run: notShown('"Nie, dziękuję" before') });
-    S2P.scenario({ name: 'push-offer-iphone-tab', title: 'an iPhone\'s Safari in a tab (no push there): no offer — "Panel jako aplikacja" says how', run: notShown('no push here') });
+    S2P.scenario({ name: 'push-offer-asked-before', title: 'a browser that answered the question before: no offer', setup: { queue: [] },
+        run: notShown('asked before') });
+    S2P.scenario({ name: 'push-offer-dismissed-before', title: '"Nie, dziękuję" on this device before: no offer', setup: { queue: [] },
+        run: notShown('"Nie, dziękuję" before') });
+    S2P.scenario({ name: 'push-offer-iphone-tab', title: 'an iPhone\'s Safari in a tab (no push there): no offer — "Panel jako aplikacja" says how',
+        setup: { queue: [] }, run: notShown('no push here') });
 })();

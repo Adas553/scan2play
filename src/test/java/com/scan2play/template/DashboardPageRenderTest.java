@@ -349,7 +349,7 @@ class DashboardPageRenderTest {
 
     /**
      * "Powiadomienia o prośbach" above the queue: rendered hidden with the server's key (push-offer.js shows it only while this
-     * browser has not been asked), to the owner and the staff; never beside the welcome or the news, never without the keys
+     * browser has not been asked), to the owner and the staff; under the welcome or the news (app.css shows it once they are closed), never without the keys
      * ({@code scenarios/push-offer.js}).
      */
     @Test
@@ -358,7 +358,9 @@ class DashboardPageRenderTest {
 
         assertThat(html).contains("id=\"pushOffer\" hidden", "data-public-key=\"B", ">Powiadomienia o prośbach<",
                 "id=\"pushOfferOn\"", ">Włącz<", "id=\"pushOfferLater\"", ">Nie, dziękuję<", "aria-label=\"Zamknij propozycję powiadomień\"",
-                "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"error\"");
+                "data-push-offer-state=\"on\"", "data-push-offer-state=\"denied\"", "data-push-offer-state=\"denied-app\"", "data-push-offer-state=\"error\"");
+        assertThat(html).as("blocked in the phone's app: its settings, not a padlock it has not").contains(
+                "odblokuj je w ustawieniach telefonu (powiadomienia aplikacji Scan2Play), potem włącz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">");
         assertThat(html).as("each answer: where the switch is, a link to the card").contains(
                 "Wyłączysz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">„Ustawieniach imprezy”, w karcie „To urządzenie”</a>.",
                 "potem włącz je w <a href=\"/dj/settings?party=" + PARTY + "#deviceCard\">",
@@ -370,12 +372,15 @@ class DashboardPageRenderTest {
 
         PartySettingsEntity welcomed = party();
         welcomed.setWelcomeDismissedAt(null);
-        assertThat(renderDashboard(welcomed, List.of(), PL)).as("the welcome first").contains("id=\"welcomeCard\"")
-                .doesNotContain("id=\"pushOffer\"");
+        // rendered under them too: app.css keeps it hidden while they show and shows it the moment they are closed (push-offer-after-*)
+        String withWelcome = renderDashboard(welcomed, List.of(), PL);
+        assertThat(withWelcome.indexOf("id=\"welcomeCard\"")).as("the welcome first").isNotNegative()
+                .isLessThan(withWelcome.indexOf("id=\"pushOffer\""));
         PartySettingsEntity news = party();
         news.setNewsSeen(0);
-        assertThat(renderDashboard(news, List.of(), PL)).as("the news first").contains("id=\"newsCard\"")
-                .doesNotContain("id=\"pushOffer\"");
+        String withNews = renderDashboard(news, List.of(), PL);
+        assertThat(withNews.indexOf("id=\"newsCard\"")).as("the news first").isNotNegative()
+                .isLessThan(withNews.indexOf("id=\"pushOffer\""));
         assertThat(renderStaffPanel(StaffRole.QUEUE, List.of(new PartyStaffService.Panel(PARTY, "Klub Ola", false))))
                 .as("the staff get the notifications too").contains("id=\"pushOffer\"");
         push = mock(PushNotificationService.class);   // no keys on the server: nothing to switch on
