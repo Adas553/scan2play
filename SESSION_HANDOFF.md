@@ -47,10 +47,12 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   one free card; the day's steps: `docs/plans-switch-on.md`; the owner's picks: `docs/history/session-handoff-2026-11-17.md`.
 - **Only Cloudflare reaches the app** (since 2026-11-06): the Cloudflare Transform Rule `X-Scan2Play-Origin` and Railway's
   `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together — between the two the
-  site is 403 for a minute (`PROJECT_CONTEXT.md` Sections 8, 10).
-- **The database's copies:** nightly to Cloudflare R2 (the Railway service `db-backup`, since 2026-11-16; 2026-11-17 03:19 UTC
-  `scan2play-2026-11-17.dump`, 255 KB, done — the bucket itself and a restore not checked yet). By hand only before a migration that
-  changes existing rows (`docs/database-backup.md`: the Postgres TCP proxy only for the copy, removed after it).
+  site is 403 for a minute (`PROJECT_CONTEXT.md` Sections 8, 10). Without `ORIGIN_SECRET` (and `GUEST_CLIENT_IP_HEADER` set) the app
+  does not start, so that deploy fails and the one before keeps running (`claude/fervent-einstein-ftum9y`, no PR yet).
+- **The database's copies:** nightly to Cloudflare R2 (`db-backup`): "Backup done" every night 11-26 … 12-02 (278–292 KB; 12-02 98 KB
+  after one account deleted 12-01 14:58 UTC). **Waits for the owner:** the bucket and a restore, never checked — "Check that a copy
+  restores" in `docs/database-backup.md` (~15 min). By hand only before a migration that changes existing rows (the TCP proxy only
+  for the copy, removed after it).
 - **The repository is public** (`LICENSE`: viewing only) — GitHub Actions have no minute limit. Nothing secret in the repo, the docs
   or a commit — ever.
 - **Cloud sessions:** the environment `scan2play` (personal) allows `www.scan2play.com.pl` — the curl of a release check; the
