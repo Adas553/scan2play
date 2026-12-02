@@ -21,9 +21,14 @@ import java.security.MessageDigest;
  * ({@code GuestRequestLimiter}) and the address the app sees would be its to choose. Cloudflare adds {@link #HEADER} with a secret to
  * every request (a Transform Rule); a request without it is refused before anything else runs — no session, no security chain.
  * <p>
- * Off while {@code scan2play.origin-secret} (env {@code ORIGIN_SECRET}) is empty: locally, in the tests, and on Railway until the
- * Cloudflare rule sends the header — set the variable only after that, or every request is refused ({@code PROJECT_CONTEXT.md},
- * Section 10). Railway's own healthcheck comes from inside, with the host {@value #RAILWAY_HEALTHCHECK_HOST}, and is let through.
+ * Off while {@code scan2play.origin-secret} (env {@code ORIGIN_SECRET}) is empty: locally and in the tests. Railway's own healthcheck
+ * comes from inside, with the host {@value #RAILWAY_HEALTHCHECK_HOST}, and is let through.
+ * <p>
+ * The app does not start with the guard off while it trusts a client-address header ({@code guest.client-ip-header}, env
+ * {@code GUEST_CLIENT_IP_HEADER}): that header is honest only when Cloudflare alone can reach the app, and a missing secret would
+ * otherwise go unnoticed — the site works, open to anyone. On Railway the failed start keeps the deploy before it running.
+ * Set the secret only after the Cloudflare rule sends the header, or every request is refused ({@code PROJECT_CONTEXT.md},
+ * Section 10).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -38,8 +43,18 @@ public class OriginGuardFilter extends OncePerRequestFilter {
 
     private final byte[] secret;
 
-    public OriginGuardFilter(@Value("${scan2play.origin-secret:}") String secret) {
+    /**
+     * @param clientIpHeader the header the guests' limit reads the client's address from; empty when none
+     * @throws IllegalStateException when that header is trusted and the secret is empty
+     */
+    public OriginGuardFilter(@Value("${scan2play.origin-secret:}") String secret,
+                             @Value("${guest.client-ip-header:}") String clientIpHeader) {
         String value = secret == null ? "" : secret.strip();
+        if (value.isEmpty() && clientIpHeader != null && !clientIpHeader.isBlank()) {
+            throw new IllegalStateException("ORIGIN_SECRET is not set while GUEST_CLIENT_IP_HEADER=" + clientIpHeader.strip()
+                    + " is trusted: past Cloudflare anyone could send that header. Set ORIGIN_SECRET to the value of Cloudflare's"
+                    + " Transform Rule (" + HEADER + "), or unset both variables.");
+        }
         this.secret = value.getBytes(StandardCharsets.UTF_8);
         log.info(value.isEmpty()
                 ? "Origin guard off: ORIGIN_SECRET is not set — the app answers requests that did not come through Cloudflare"

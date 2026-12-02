@@ -78,19 +78,46 @@ The database sleeps when nobody uses it (Railway's serverless): the first connec
 
 ## Check that a copy restores (once a month, or after changing these steps)
 
-Into a throwaway local database — **never** into the developer's `scan2play` (`CLAUDE.md`):
+A copy nobody has restored is not known to be a copy. About 15 minutes; nothing here touches production.
+
+**1. The bucket** — Cloudflare → R2 → `scan2play-backups`:
+
+- **Objects**: a file for last night (`scan2play-<day>.dump`, the day in UTC) and one for nearly every night before it, none older
+  than 30 days. The sizes follow the data slowly; a file much smaller than the night before (a third, say) is worth a question —
+  the nightly jobs' lines in the app's log (the purges at 4:40–4:56 Polish time) or an account deleted usually explain it.
+- **Settings**: Public access disabled (no `r2.dev` address, no custom domain); Object lifecycle rules: the 30-day rule is there.
+- Download the newest file (its menu → Download) into `$HOME\scan2play-backups` — not the repository, not a shared folder: it holds
+  personal data. Delete it after the check.
+
+**2. Restore it** into a throwaway local database — **never** into the developer's `scan2play` (`CLAUDE.md`). PowerShell, the
+whole block at once (it needs nothing from the sections above; PostgreSQL 18 locally, as on Railway — an older `pg_restore` cannot
+read the file):
 
 ```powershell
+$pg = "C:\Program Files\PostgreSQL\18\bin"
 $env:PGPASSWORD = "1111"                        # the local PostgreSQL (application-local.properties)
 $file = (Get-ChildItem "$HOME\scan2play-backups\*.dump" | Sort-Object Name -Descending | Select-Object -First 1).FullName
+"Checking $file ($((Get-Item $file).Length) bytes)"
+& "$pg\dropdb.exe" -U postgres --if-exists s2p_restore_check
 & "$pg\createdb.exe" -U postgres s2p_restore_check
 & "$pg\pg_restore.exe" -U postgres -d s2p_restore_check --no-owner --no-privileges $file
-& "$pg\psql.exe" -U postgres -d s2p_restore_check -c "SELECT count(*) AS parties FROM party_settings" -c "SELECT count(*) AS requests FROM song_requests" -c "SELECT max(version) AS flyway FROM flyway_schema_history"
+"pg_restore exit code: $LASTEXITCODE"
+& "$pg\psql.exe" -U postgres -d s2p_restore_check -c "SELECT max(version::int) AS flyway FROM flyway_schema_history WHERE success" -c "SELECT (SELECT count(*) FROM party_settings) AS parties, (SELECT count(*) FROM song_requests) AS requests, (SELECT count(*) FROM dj_account) AS password_accounts, (SELECT max(requested_at) FROM song_requests) AS newest_request"
 & "$pg\dropdb.exe" -U postgres s2p_restore_check
 Remove-Item Env:PGPASSWORD
 ```
 
-The counts should match what the panel shows; `flyway` is the newest migration (`V<n>`).
+**3. Read the answer:**
+
+- `pg_restore exit code: 0` and no `pg_restore: error` line above it (a line `errors ignored on restore: N` is a failure);
+- `flyway` = the newest migration deployed on production (the number of the newest `V<n>__…sql` on `main` that has gone out);
+- `parties` about the number of organisers `/dj/stats` shows; `newest_request` from the last evening with guests before the copy.
+
+All three right: write the day and the file into `SESSION_HANDOFF.md` ("The database's copies"). Anything else: stop, keep the
+file, and look at the `db-backup` service's log of that night (`BACKUP FAILED: …`, or no `Backup done:` line).
+
+Tried on a throwaway database (2026-12-02, PostgreSQL 16 here, the same tool both ways): the schema of the migrations dumped as
+`db-backup` dumps it (`--format=custom --no-owner --no-privileges`) and restored by the block above — exit code 0, no error.
 
 ## Restore production (only after losing data)
 

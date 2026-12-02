@@ -12,7 +12,8 @@ the app" — in this order: (1) Cloudflare → the zone → Rules → Transform 
 `X-Scan2Play-Origin` = a long random value, for every request to the host `www.scan2play.com.pl`; (2) Railway → `scan2play` →
 Variables → `ORIGIN_SECRET` = the same value; (3) the start's log says "Origin guard on"; `curl -sI https://www.scan2play.com.pl` is a
 200 and `curl -sI https://www.scan2play.com.pl --resolve www.scan2play.com.pl:443:<the address of oqz5xl6q.up.railway.app>` a 403.
-The variable before the rule refuses every page — back: delete the variable), **`VAPID_PUBLIC_KEY` /
+The variable before the rule refuses every page — back: delete it together with `GUEST_CLIENT_IP_HEADER`, since the app does not
+start with that header trusted and no secret — the deploy before keeps running), **`VAPID_PUBLIC_KEY` /
 `VAPID_PRIVATE_KEY`** (the notifications' key pair, made once by `VapidKeyGenerator` in `src/test/java` — secrets; without them the
 notifications are off; a new pair makes every device switch them on again; `VAPID_SUBJECT` optional), and the optional overrides
 below. The app no longer reads `YOUTUBE_API_KEY`, `SPOTIFY_*` or `YOUTUBE_SEARCH_DAILY_BUDGET`. The DJ's login works only on
