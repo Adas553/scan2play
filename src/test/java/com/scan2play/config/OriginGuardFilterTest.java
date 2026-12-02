@@ -6,11 +6,13 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Railway answers our domain at its own address too, past Cloudflare — where a client may send any CF-Connecting-IP. With the secret
  * set only a request carrying Cloudflare's header reaches the app; Railway's healthcheck from inside still does; without the secret
- * (locally, the tests, Railway before the Cloudflare rule) nothing changes.
+ * (locally, the tests) nothing changes — unless a client-address header is trusted, then the app does not start.
  */
 class OriginGuardFilterTest {
 
@@ -23,7 +25,7 @@ class OriginGuardFilterTest {
     private static Outcome send(String secret, MockHttpServletRequest request) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
-        new OriginGuardFilter(secret).doFilter(request, response, chain);
+        new OriginGuardFilter(secret, "").doFilter(request, response, chain);
         return new Outcome(response.getStatus(), chain.getRequest() != null);
     }
 
@@ -65,5 +67,25 @@ class OriginGuardFilterTest {
     void withoutTheSecret_theGuardIsOff() throws Exception {
         assertThat(send("", get("/", null))).isEqualTo(new Outcome(200, true));
         assertThat(send("  ", get("/", null))).isEqualTo(new Outcome(200, true));
+    }
+
+    /** Production's pair: a trusted client-address header is honest only behind the guard — without the secret no start. */
+    @Test
+    void aTrustedClientAddressHeader_withoutTheSecret_stopsTheStart() {
+        for (String missing : new String[] {"", "  ", null}) {
+            assertThatThrownBy(() -> new OriginGuardFilter(missing, "CF-Connecting-IP"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("ORIGIN_SECRET")
+                    .hasMessageContaining("CF-Connecting-IP");
+        }
+    }
+
+    @Test
+    void aTrustedClientAddressHeader_withTheSecret_starts_andGuards() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        new OriginGuardFilter(SECRET, "CF-Connecting-IP").doFilter(get("/p/ABC12", null), response, chain);
+        assertThat(new Outcome(response.getStatus(), chain.getRequest() != null)).isEqualTo(new Outcome(403, false));
+        assertThatCode(() -> new OriginGuardFilter("", "  ")).as("a blank header is none").doesNotThrowAnyException();
     }
 }

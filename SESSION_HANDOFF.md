@@ -33,6 +33,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   (`push-offer.js`), now also right after "Pierwszy raz?" / "Nowości" is closed, no reload. Reviewed:
   `docs/history/review-2026-12-01-push-offer.md`, then `-push-offer-2.md` (all fixed, W1 and D1–D7 on the owner's word). Waits: a
   try of "Włącz" on Android and the iPhone app (P9).
+- **`claude/fervent-einstein-ftum9y`** (#339 → `dev`, #340 → `main`, open): the app does not start with `GUEST_CLIENT_IP_HEADER` and
+  no `ORIGIN_SECRET`; `MigrationIT` checks every `party_code` follows a new code; a new code keeps the guests' limits (`moveParty`);
+  the backup restore check. Reviewed (high), all fixed.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
@@ -46,11 +49,12 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **The plans:** everyone keeps Pro (`PLANS_ENFORCE=false`) until there are customers and a registered business; `/pro` public with
   one free card; the day's steps: `docs/plans-switch-on.md`; the owner's picks: `docs/history/session-handoff-2026-11-17.md`.
 - **Only Cloudflare reaches the app** (since 2026-11-06): the Cloudflare Transform Rule `X-Scan2Play-Origin` and Railway's
-  `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together — between the two the
-  site is 403 for a minute (`PROJECT_CONTEXT.md` Sections 8, 10).
-- **The database's copies:** nightly to Cloudflare R2 (the Railway service `db-backup`, since 2026-11-16; 2026-11-17 03:19 UTC
-  `scan2play-2026-11-17.dump`, 255 KB, done — the bucket itself and a restore not checked yet). By hand only before a migration that
-  changes existing rows (`docs/database-backup.md`: the Postgres TCP proxy only for the copy, removed after it).
+  `ORIGIN_SECRET`; Railway's own address is 403. To change the secret: the rule and the variable together (403 for a minute between
+  the two); never delete it on the live site — with `GUEST_CLIENT_IP_HEADER` set the app then does not start (Sections 8, 10).
+- **The database's copies:** nightly to Cloudflare R2 (`db-backup`): "Backup done" every night 11-26 … 12-02 (278–292 KB; 12-02 98 KB
+  after one account deleted 12-01 14:58 UTC). **Waits for the owner:** the bucket and a restore, never checked — "Check that a copy
+  restores" in `docs/database-backup.md` (~15 min). By hand only before a migration that changes existing rows (the TCP proxy only
+  for the copy, removed after it).
 - **The repository is public** (`LICENSE`: viewing only) — GitHub Actions have no minute limit. Nothing secret in the repo, the docs
   or a commit — ever.
 - **Cloud sessions:** the environment `scan2play` (personal) allows `www.scan2play.com.pl` — the curl of a release check; the

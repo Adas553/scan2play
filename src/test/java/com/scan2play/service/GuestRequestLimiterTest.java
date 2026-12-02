@@ -171,6 +171,45 @@ class GuestRequestLimiterTest {
     }
 
     /**
+     * "Zmień kod imprezy": the party's day and its addresses' windows go on under the new code — a new code is no new day of AI
+     * checks, nor a new window for the address that spent the old one. Requests the new code counted meanwhile are added.
+     */
+    @Test
+    void aNewCode_keepsThePartysDay_andItsAddressesWindows() {
+        GuestRequestLimiter limiter = limiter();
+        for (int i = 0; i < 3; i++) {
+            assertThat(limiter.tryAcquire(IP, PARTY)).isEmpty();
+        }
+        assertThat(limiter.tryAcquire("198.51.100.4", "NEW99")).as("one counted under the new code meanwhile").isEmpty();
+        clock.advance(Duration.ofMinutes(1));
+
+        limiter.moveParty(PARTY, "NEW99");
+
+        assertThat(limiter.partyRequestsUsed("NEW99")).isEqualTo(4);
+        assertThat(limiter.partyRequestsUsed(PARTY)).isZero();
+        assertThat(limiter.tryAcquire(IP, "NEW99")).as("the address that spent its window: still held")
+                .contains(new Refusal(Scope.CLIENT, 540));
+        assertThat(limiter.tryAcquire("192.0.2.1", "NEW99")).isEmpty();
+        assertThat(limiter.isPartyLimitReached("NEW99")).as("5 a day: 3 + 1 + 1").isTrue();
+        clock.advance(Duration.ofHours(24));
+        assertThat(limiter.tryAcquire("192.0.2.1", "NEW99")).as("the day counted from the old code's first request").isEmpty();
+    }
+
+    /** A window that has ended is not moved: the new code starts its own day. */
+    @Test
+    void aNewCode_afterThePartysDayEnded_startsItsOwn() {
+        GuestRequestLimiter limiter = limiter();
+        assertThat(limiter.tryAcquire(IP, PARTY)).isEmpty();
+        clock.advance(Duration.ofHours(25));
+
+        limiter.moveParty(PARTY, "NEW99");
+
+        assertThat(limiter.partyRequestsUsed("NEW99")).isZero();
+        assertThat(limiter.addressWindowsOf("NEW99")).isZero();
+        assertThat(limiter.partyDays()).isEmpty();
+    }
+
+    /**
      * Once the party's day is spent, a request from a new address is refused without a window kept for that address: a flood from
      * ever new addresses (IPv6: one for each request) no longer grows the party's map in memory.
      */
