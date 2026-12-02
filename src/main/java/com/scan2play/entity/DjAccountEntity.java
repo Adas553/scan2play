@@ -67,6 +67,18 @@ public class DjAccountEntity {
         return USER_ID_PREFIX + id;
     }
 
+    /** The row's id of a password account's {@link #userId()}; empty for a Google subject or anything else. */
+    public static java.util.Optional<Long> idOf(String userId) {
+        if (userId == null || !userId.startsWith(USER_ID_PREFIX)) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return java.util.Optional.of(Long.parseLong(userId.substring(USER_ID_PREFIX.length())));
+        } catch (NumberFormatException notAnId) {
+            return java.util.Optional.empty();
+        }
+    }
+
     public boolean isVerified() {
         return emailVerifiedAt != null;
     }

@@ -40,6 +40,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   code (`GET /p?code=`), `/p/{code}` in lower case redirected, new codes without O, I, 0, 1, "🖨 Nie masz drukarki?" under the empty
   queue. Reviewed: `docs/history/review-2026-12-02-party-code-by-hand.md` (B1, P1–P7, D1–D4 fixed; P5: on a laptop one line in the header —
   the owner's pick). Waits: a look on a phone, then the merge.
+- **`claude/brave-darwin-pecf6s`** (no PR yet): "Twoje konto" — the last group of the settings (everyone's): the address and the way
+  of logging in, "Zmień hasło" for a password account (the current one first, `LoginLimiter`, other sessions end, an e-mail
+  `account-changed`), Google's security page for a Google account; "Zalogowano jako" first in the account menu (Section 8).
+  Waits: the owner's look on a phone, a review, then a PR to `dev`.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

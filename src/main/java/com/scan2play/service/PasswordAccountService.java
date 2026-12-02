@@ -86,8 +86,21 @@ public class PasswordAccountService {
     public record LoginResult(LoginOutcome outcome, DjAccountEntity account) {
     }
 
+    /** "Zmień hasło" of a logged-in DJ ({@link #changePassword}). */
+    public enum ChangeOutcome {
+        OK,
+        /** The current password is wrong (counted as a wrong login, {@link LoginLimiter}). */
+        WRONG,
+        /** Too many wrong passwords for now ({@link LoginLimiter}). */
+        LOCKED,
+        /** The new password is the current one: nothing changed. */
+        SAME,
+        /** No password account behind the login (a Google account, or one deleted meanwhile). */
+        NO_ACCOUNT
+    }
+
     /** The e-mails about an account: {@code templates/email/account-<kind>_<pl|en>.html}. */
-    enum Mail { CONFIRM, RESET, EXISTS, PENDING, GOOGLE }
+    enum Mail { CONFIRM, RESET, EXISTS, PENDING, GOOGLE, CHANGED }
 
     private final DjAccountRepository accounts;
     private final LoginLimiter limiter;
@@ -369,6 +382,50 @@ public class PasswordAccountService {
         });
     }
 
+    // ---------------------------------------------------------------- "Zmień hasło" (logged in)
+
+    /**
+     * A logged-in DJ's new password, the current one asked first: a session left open on someone else's device must not be enough
+     * to take the account. The current password is checked as at the login — the same limits, a wrong one counted as one — so the
+     * form cannot be used to guess it. A new password (checked by the caller, {@link #passwordProblem}) makes a waiting
+     * "Nie pamiętam hasła" link dead, forgets the address's wrong passwords, and is told to the address by e-mail: if it was not
+     * the owner, the e-mail leads to a new password of their own. The caller ends the account's other sessions.
+     */
+    @Transactional
+    public ChangeOutcome changePassword(String userId, String currentPassword, String newPassword, String client, Locale locale) {
+        if (passwordProblem(newPassword) != null) {
+            throw new IllegalArgumentException("The caller checks the new password first");
+        }
+        Optional<DjAccountEntity> found = DjAccountEntity.idOf(userId).flatMap(accounts::findById).filter(DjAccountEntity::isVerified);
+        if (found.isEmpty()) {
+            return ChangeOutcome.NO_ACCOUNT;
+        }
+        DjAccountEntity account = found.get();
+        String email = account.getEmail();
+        if (limiter.locked(email, client)) {
+            return ChangeOutcome.LOCKED;
+        }
+        if (check(currentPassword, account.getPasswordHash()) == Match.NONE) {
+            limiter.failed(email, client);
+            return ChangeOutcome.WRONG;
+        }
+        limiter.succeeded(email, client);
+        String typed = normalized(newPassword);
+        if (encoder.matches(typed, account.getPasswordHash())) {
+            return ChangeOutcome.SAME;
+        }
+        account.setPasswordHash(encoder.encode(typed));
+        account.setResetTokenHash(null);
+        account.setResetExpiresAt(null);
+        accounts.save(account);
+        limiter.passwordChanged(email);
+        log.info("Password account {}: the password changed in the panel", account.userId());
+        if (limiter.mayEmail(email, client)) {
+            send(email, Mail.CHANGED, null, locale);
+        }
+        return ChangeOutcome.OK;
+    }
+
     // ---------------------------------------------------------------- the e-mails
 
     /** An e-mail about the account, with a new link where it carries one; the caller has asked the limit. */
@@ -390,6 +447,7 @@ public class PasswordAccountService {
             case CONFIRM -> "/register/confirm?token=" + token;
             case RESET, EXISTS, PENDING -> "/password/reset?token=" + token;
             case GOOGLE -> "/login";
+            case CHANGED -> "/password/forgot";   // not the owner? a new password of their own, by a link to their address
         };
         if (!devLinks.isEmpty() && !mailer.isOn()) {
             log.info("No e-mail on this machine (no BREVO_API_KEY): the {} e-mail's link is {}", kind, devLinks + path);
@@ -412,6 +470,7 @@ public class PasswordAccountService {
             case EXISTS -> en ? "Scan2Play — you have an account already" : "Scan2Play — masz już konto";
             case PENDING -> en ? "Scan2Play — finish your account" : "Scan2Play — dokończ zakładanie konta";
             case GOOGLE -> en ? "Scan2Play — you log in with Google" : "Scan2Play — logujesz się przez Google";
+            case CHANGED -> en ? "Scan2Play — your password was changed" : "Scan2Play — hasło zostało zmienione";
         };
     }
 

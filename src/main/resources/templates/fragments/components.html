@@ -68,6 +68,18 @@
                 <!--/* the menu is about the person and their help; the party's staff is a row of the settings ("Obsługa", 2026-10-10).
                      "Instrukcja" (the public guide, LegalController.guide) and "Pomoc i kontakt" — the address and the old "Zgłoś uwagę"
                      in one window (the owner, 2026-10-12: two "write to us" side by side would confuse) */-->
+                <!--/* who is logged in (AccountAdvice) — on a shared laptop at a club, which account this is — and the card "Twoje konto"
+                     of the settings (the address, the way of logging in, the password) */-->
+                <th:block th:if="${account != null}">
+                    <li><div class="dropdown-header s2p-account-who" id="accountWho">
+                        <span class="d-block small" th:text="#{dashboard.menu.logged_in_as}">Logged in as</span>
+                        <span class="d-block text-light text-truncate" th:text="${account.email() != null} ? ${account.email()} : ${account.name()}">ola@example.com</span>
+                    </div></li>
+                    <li><a class="dropdown-item" id="accountMenuLink"
+                           th:href="${partyCode != null} ? (@{/dj/settings(party=${partyCode})} + '#accountCard') : '/dj/settings#accountCard'"
+                           href="/dj/settings#accountCard" th:text="#{dashboard.menu.account}">Your account and password</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                </th:block>
                 <li>
                     <a class="dropdown-item" id="guideMenuLink" th:href="#{help.guide.href}" href="/how-it-works"
                        th:text="#{help.guide.label}">Guide</a>

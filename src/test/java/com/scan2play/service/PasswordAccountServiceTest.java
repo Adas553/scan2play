@@ -3,6 +3,7 @@ package com.scan2play.service;
 import com.scan2play.entity.DjAccountEntity;
 import com.scan2play.repository.DjAccountRepository;
 import com.scan2play.service.EmailSender.Email;
+import com.scan2play.service.PasswordAccountService.ChangeOutcome;
 import com.scan2play.service.PasswordAccountService.LoginOutcome;
 import com.scan2play.service.PasswordAccountService.PasswordProblem;
 import org.junit.jupiter.api.BeforeEach;
@@ -445,5 +446,80 @@ class PasswordAccountServiceTest {
         assertThat(locale.getValue()).isEqualTo(Locale.ENGLISH);
         assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — confirm your e-mail address");
         assertThat(Optional.ofNullable(sent.getLast().stopUrl())).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- "Zmień hasło" (logged in)
+
+    @Test
+    void aLoggedInDjsNewPassword_needsTheCurrentOne_andTellsTheAddress() {
+        DjAccountEntity account = registered("ola@example.com", "dobre-haslo-1");
+        now = now.plus(Duration.ofMinutes(2));
+        service.requestPasswordReset("ola@example.com", CLIENT, PL);
+        String waitingLink = lastToken();
+        now = now.plus(Duration.ofMinutes(2));
+        String hashBefore = account.getPasswordHash();
+
+        assertThat(service.changePassword("local:1", "zle-haslo-123", "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.WRONG);
+        assertThat(account.getPasswordHash()).as("a wrong current password changes nothing").isEqualTo(hashBefore);
+
+        int before = sent.size();
+        assertThat(service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.OK);
+        assertThat(account.getPasswordHash()).startsWith("{bcrypt}").doesNotContain("nowe-haslo-22").isNotEqualTo(hashBefore);
+        assertThat(service.logIn("ola@example.com", "dobre-haslo-1", CLIENT, PL).outcome()).isEqualTo(LoginOutcome.WRONG);
+        assertThat(service.logIn("ola@example.com", "nowe-haslo-22", CLIENT, PL).outcome()).isEqualTo(LoginOutcome.OK);
+        assertThat(service.toReset(waitingLink)).as("a waiting \"Nie pamiętam hasła\" link dies with the old password").isEmpty();
+
+        assertThat(sent).hasSize(before + 1);
+        assertThat(sent.getLast().to()).isEqualTo("ola@example.com");
+        assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — hasło zostało zmienione");
+        assertThat(sent.getLast().html()).as("not the owner? a new password of their own, by their address")
+                .isEqualTo("account-changed | https://www.scan2play.com.pl/password/forgot?lang=pl");
+    }
+
+    @Test
+    void theCurrentPassword_isGuessedNoFasterThanAtTheLogin() {
+        registered("ola@example.com", "dobre-haslo-1");
+        for (int i = 0; i < LoginLimiter.FAILURES_PER_EMAIL_AND_CLIENT; i++) {
+            assertThat(service.changePassword("local:1", "zle-haslo-" + i, "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.WRONG);
+        }
+        assertThat(service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", CLIENT, PL)).as("the login's lock")
+                .isEqualTo(ChangeOutcome.LOCKED);
+        assertThat(service.logIn("ola@example.com", "dobre-haslo-1", CLIENT, PL).outcome()).as("the same count as the login's")
+                .isEqualTo(LoginOutcome.LOCKED);
+    }
+
+    @Test
+    void theSamePasswordAgain_changesNothing_andSendsNothing() {
+        DjAccountEntity account = registered("ola@example.com", "dobre-haslo-1");
+        String hash = account.getPasswordHash();
+        int before = sent.size();
+
+        assertThat(service.changePassword("local:1", "dobre-haslo-1", "dobre-haslo-1", CLIENT, PL)).isEqualTo(ChangeOutcome.SAME);
+        assertThat(account.getPasswordHash()).isEqualTo(hash);
+        assertThat(sent).hasSize(before);
+    }
+
+    @Test
+    void onlyAConfirmedPasswordAccount_hasAPasswordToChange() {
+        service.requestRegistration("ola@example.com", "dobre-haslo-1", null, CLIENT, PL);   // not confirmed
+
+        assertThat(service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.NO_ACCOUNT);
+        assertThat(service.changePassword("1234567890", "x", "nowe-haslo-22", CLIENT, PL)).as("a Google subject")
+                .isEqualTo(ChangeOutcome.NO_ACCOUNT);
+        assertThat(service.changePassword("local:99", "x", "nowe-haslo-22", CLIENT, PL)).as("deleted").isEqualTo(ChangeOutcome.NO_ACCOUNT);
+        assertThat(service.changePassword("local:abc", "x", "nowe-haslo-22", CLIENT, PL)).isEqualTo(ChangeOutcome.NO_ACCOUNT);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.changePassword("local:1", "dobre-haslo-1", "krotkie", CLIENT, PL))
+                .as("the caller checks the new password first").isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void theChangedEMail_isInEnglishToo() {
+        registered("ola@example.com", "dobre-haslo-1");
+        now = now.plus(Duration.ofMinutes(2));
+
+        service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", CLIENT, Locale.ENGLISH);
+
+        assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — your password was changed");
+        assertThat(sent.getLast().html()).endsWith("/password/forgot?lang=en");
     }
 }
