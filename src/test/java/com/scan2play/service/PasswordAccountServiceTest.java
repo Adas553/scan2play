@@ -9,6 +9,10 @@ import com.scan2play.service.PasswordAccountService.PasswordProblem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.templatemode.TemplateMode;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -88,7 +92,11 @@ class PasswordAccountServiceTest {
         });
         when(repository.googleAccountHas(anyString())).thenAnswer(call -> googleHasTheAddress);
         when(mailer.siteUrl()).thenReturn("https://www.scan2play.com.pl");
-        when(mailer.render(anyString(), any(), anyMap())).thenAnswer(call -> call.getArgument(0) + " | " + ((Map<?, ?>) call.getArgument(2)).get("link"));
+        when(mailer.render(anyString(), any(), anyMap())).thenAnswer(call -> {
+            Map<?, ?> variables = call.getArgument(2);
+            return call.getArgument(0) + " | " + variables.get("link")
+                    + (variables.containsKey("day") ? " | " + variables.get("day") + " " + variables.get("time") : "");
+        });
         doAnswer(call -> {
             ((Runnable) call.getArgument(0)).run();
             return true;
@@ -474,7 +482,7 @@ class PasswordAccountServiceTest {
         assertThat(sent.getLast().to()).isEqualTo("ola@example.com");
         assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — hasło zostało zmienione");
         assertThat(sent.getLast().html()).as("not the owner? a new password of their own, by their address")
-                .isEqualTo("account-changed | https://www.scan2play.com.pl/password/forgot?lang=pl");
+                .isEqualTo("account-changed | https://www.scan2play.com.pl/password/forgot?lang=pl | 18.11.2026 13:04");
     }
 
     @Test
@@ -521,7 +529,27 @@ class PasswordAccountServiceTest {
         service.changePassword("local:1", "dobre-haslo-1", "nowe-haslo-22", CLIENT, Locale.ENGLISH);
 
         assertThat(sent.getLast().subject()).isEqualTo("Scan2Play — your password was changed");
-        assertThat(sent.getLast().html()).endsWith("/password/forgot?lang=en");
+        assertThat(sent.getLast().html()).contains("/password/forgot?lang=en");
+    }
+
+    /** The e-mail itself, rendered by Thymeleaf: when, in Polish time, and the way to a new password — in both languages. */
+    @Test
+    void theChangedEMail_saysWhen() {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setTemplateMode(TemplateMode.HTML);
+        resolver.setCharacterEncoding("UTF-8");
+        SpringTemplateEngine templates = new SpringTemplateEngine();
+        templates.setTemplateResolver(resolver);
+        Map<String, Object> variables = Map.of("day", "18.11.2026", "time", "13:06", "link", "https://x.example/password/forgot?lang=pl");
+
+        String pl = templates.process("email/account-changed_pl", new Context(PL, variables));
+        assertThat(pl).contains("zmienione w panelu <span>18.11.2026</span> o <span>13:06</span> (czasu polskiego)",
+                "także to, na którym zmieniono hasło", "href=\"https://x.example/password/forgot?lang=pl\"");
+        String en = templates.process("email/account-changed_en", new Context(Locale.ENGLISH, variables));
+        assertThat(en).contains("changed in the panel on <span>18.11.2026</span> at <span>13:06</span> (Polish time)",
+                "the one the password was changed on too");
     }
 
     /**

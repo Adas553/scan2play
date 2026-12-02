@@ -1637,8 +1637,9 @@ th[data-sort].sort-desc::after {
 /* "Twoje konto": the address is one long word — it is cut with "…" rather than pushing the line wider than a phone (the card's body
    shows it whole); a long address breaks anywhere there */
 .s2p-fold-state.s2p-account-state { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* its name beside it breaks only between words ("Logowanie i / hasło", not "Logowan / ie"): the address gives way, being cut anyway */
-.s2p-fold-name.s2p-account-name { min-width: min-content; overflow-wrap: normal; word-break: normal; }
+/* a folded card's name that breaks only between words ("Logowanie i / hasło", "To / urządzenie" — not "Logowan / ie" on 320 px): its
+   state beside it gives way (the account's address, cut anyway; the device's notifications, short words) */
+.s2p-fold-name.s2p-fold-name-words { min-width: min-content; overflow-wrap: normal; word-break: normal; }
 .s2p-account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1rem; font-size: 0.9375rem; }
 .s2p-account-facts dt { font-weight: 400; color: var(--s2p-text-muted); }
 .s2p-account-facts dd { margin: 0; overflow-wrap: anywhere; }

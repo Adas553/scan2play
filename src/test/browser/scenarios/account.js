@@ -68,7 +68,7 @@
 
     S2P.scenario({
         name: 'account-phone-320',
-        title: 'on the narrowest phone: the folded card\'s name breaks between words, not inside one; the menu shows the whole address',
+        title: 'on the narrowest phone: the folded cards\' names ("Logowanie i hasło", "To urządzenie") break between words, not inside one; the menu shows the whole address',
         page: 'settings-account',
         viewport: '320,640',
         run: async function (t) {
@@ -82,6 +82,7 @@
                 return new Set(Array.from(range.getClientRects()).map(function (r) { return Math.round(r.top); })).size;
             };
             t.step('"Logowanie" on one line', lines(name, 'Logowanie'), 1);
+            t.step('"To urządzenie" breaks between its words too', lines(document.querySelector('#deviceCard .s2p-fold-name'), 'urządzenie'), 1);
             const state = document.getElementById('accountState');
             t.step('the address beside it, cut', [shows(state), state.scrollWidth > state.clientWidth], [true, true]);
 
@@ -109,6 +110,7 @@
             const google = document.getElementById('googleSecurityLink');
             t.step('Google\'s page, in a new tab', [shows(google), google.getAttribute('href'), google.getAttribute('target')],
                 [true, 'https://myaccount.google.com/security', '_blank']);
+            t.step('the card\'s name names no password', document.querySelector('#accountCard .s2p-fold-name').textContent.trim(), 'Logowanie');
             t.step('the menu\'s way to the card names no password', document.getElementById('accountMenuLink').textContent.trim(),
                 'Twoje konto');
         }

@@ -43,7 +43,7 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **`claude/brave-darwin-pecf6s`** (no PR yet): "Twoje konto" — the last group of the settings (everyone's): the address and the way
   of logging in, "Zmień hasło" (the current one first, other sessions end, an e-mail), Google's page for a Google account,
   "Zalogowano jako" in the account menu (Section 8). Reviewed: `docs/history/review-2026-12-02-account-password.md` (S1, P1–P6,
-  D1–D5 fixed); waits for the owner: P7, P8, S2, S3, a look on a phone, then a PR to `dev`.
+  D1–D6, S2, P8 fixed; P7, S3 kept — the owner's word); waits: a look on a phone, then a PR to `dev`.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

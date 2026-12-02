@@ -6,6 +6,7 @@ import com.scan2play.service.EmailSender.Email;
 import com.scan2play.util.AfterCommit;
 import com.scan2play.util.EmailAddresses;
 import com.scan2play.util.Texts;
+import com.scan2play.util.Times;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
@@ -422,7 +424,9 @@ public class PasswordAccountService {
         limiter.passwordChanged(email);
         log.info("Password account {}: the password changed in the panel", account.userId());
         if (limiter.mayNotify(email)) {
-            send(email, Mail.CHANGED, null, locale);
+            // when, in Polish time: an e-mail read the next morning must say whether it was the owner's change of last night
+            Instant now = clock.instant();
+            send(email, Mail.CHANGED, null, locale, Map.of("day", Times.dayWithYear(now), "time", Times.clock(now)));
         }
         return ChangeOutcome.OK;
     }
@@ -444,6 +448,11 @@ public class PasswordAccountService {
     }
 
     private void send(String to, Mail kind, String token, Locale locale) {
+        send(to, kind, token, locale, Map.of());
+    }
+
+    /** {@code more}: the template's own variables beside the link. */
+    private void send(String to, Mail kind, String token, Locale locale, Map<String, Object> more) {
         String path = switch (kind) {
             case CONFIRM -> "/register/confirm?token=" + token;
             case RESET, EXISTS, PENDING -> "/password/reset?token=" + token;
@@ -458,7 +467,9 @@ public class PasswordAccountService {
         String lang = Mailer.languageOf(locale);
         String template = "account-" + kind.name().toLowerCase(Locale.ROOT);
         AfterCommit.run(() -> mailer.later(() -> {
-            String html = mailer.render(template, locale, Map.of("link", link + (link.contains("?") ? "&" : "?") + "lang=" + lang));
+            Map<String, Object> variables = new HashMap<>(more);
+            variables.put("link", link + (link.contains("?") ? "&" : "?") + "lang=" + lang);
+            String html = mailer.render(template, locale, variables);
             mailer.send(new Email(to, subject(kind, lang), html, Mailer.plainText(html), null));
         }));
     }

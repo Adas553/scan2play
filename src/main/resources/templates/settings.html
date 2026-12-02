@@ -671,7 +671,7 @@
                      party pasted here — on the person's own panel only (on another's party they have joined already). */-->
                 <details class="card bg-dark border-secondary s2p-fold" id="deviceCard">
                     <summary class="s2p-fold-summary">
-                        <h3 class="s2p-card-title s2p-fold-name" th:text="#{dashboard.device.title}">This device</h3>
+                        <h3 class="s2p-card-title s2p-fold-name s2p-fold-name-words" th:text="#{dashboard.device.title}">This device</h3>
                         <!--/* this browser's notifications, on or off: written by settings-rows.js (as the panel's row) */-->
                         <span class="s2p-fold-state" data-device-state th:if="${pushPublicKey != null}"
                               th:attr="data-on=#{settings.row.device.on},data-off=#{settings.row.device.off}"></span>
@@ -754,7 +754,8 @@
                 <details class="card bg-dark border-secondary s2p-fold" id="accountCard"
                          th:attr="open=${accountChanged != null or accountError != null} ? 'open' : null">
                     <summary class="s2p-fold-summary">
-                        <h3 class="s2p-card-title s2p-fold-name s2p-account-name" th:text="#{account.card.title}">Login and password</h3>
+                        <h3 class="s2p-card-title s2p-fold-name s2p-fold-name-words"
+                            th:text="${account.password()} ? #{account.card.title} : #{account.card.title.google}">Login and password</h3>
                         <span class="s2p-fold-state s2p-account-state" id="accountState"
                               th:text="${account.email() != null} ? ${account.email()} : #{account.card.method.google}">ola@example.com</span>
                     </summary>

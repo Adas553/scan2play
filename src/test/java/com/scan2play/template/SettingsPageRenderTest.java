@@ -1028,6 +1028,7 @@ class SettingsPageRenderTest {
                 "href=\"https://myaccount.google.com/security\" target=\"_blank\" rel=\"noopener noreferrer\"",
                 "id=\"accountLogoutOthersForm\"")
                 .doesNotContain("id=\"passwordChangeForm\"", "name=\"currentPassword\"");
+        assertThat(html).as("the card's name: no password to speak of either").contains(">Logowanie</h3>").doesNotContain(">Logowanie i hasło<");
         assertThat(html).as("the menu's way to the card: no password to speak of").contains("id=\"accountMenuLink\"", ">Twoje konto</a>")
                 .doesNotContain(">Twoje konto i hasło<");
         write("settings-account-google.html", html);
