@@ -21,6 +21,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (savedScroll !== null && !window.location.hash) {
         window.scrollTo({ top: parseInt(savedScroll, 10), behavior: 'instant' });
     }
+    // The answer of a form that reloads the page, shown under its button (settings.html, "Zmień hasło"): brought onto the screen
+    // only when the place the page came back to leaves it below the edge (a phone's short screen).
+    var answer = document.querySelector('[data-s2p-answer]');
+    if (answer) answer.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 
     document.documentElement.style.visibility = '';
 

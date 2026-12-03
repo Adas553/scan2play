@@ -44,6 +44,24 @@
     });
 
     S2P.scenario({
+        name: 'account-password-answer',
+        title: 'the answer of "Zmień hasło" (a page load back, no anchor): under the button, not above the form — the page does not jump — and on the screen',
+        page: 'settings-account-error',
+        viewport: '390,844',
+        run: async function (t) {
+            const answer = document.getElementById('accountError');
+            const button = document.getElementById('passwordChangeBtn');
+            t.step('the card unfolded with the answer', [document.getElementById('accountCard').open, shows(answer),
+                answer.textContent.trim()], [true, true, 'Nowe hasła się różnią. Wpisz to samo hasło dwa razy.']);
+            t.step('under the button', answer.getBoundingClientRect().top > button.getBoundingClientRect().bottom, true);
+            const box = answer.getBoundingClientRect();
+            t.step('brought onto the screen from the page\'s top (scroll-restore.js)',
+                [box.top >= 0 && box.bottom <= document.documentElement.clientHeight, window.scrollY > 0], [true, true]);
+            t.step('no anchor in the address', location.hash, '');
+        }
+    });
+
+    S2P.scenario({
         name: 'account-menu-who',
         title: 'the account menu: "Zalogowano jako" with the address first, and "Twoje konto i hasło" unfolding the card',
         page: 'settings-account',
