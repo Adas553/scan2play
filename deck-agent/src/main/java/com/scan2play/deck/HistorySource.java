@@ -6,7 +6,7 @@ import java.util.List;
 /** One DJ program's play history on this computer. */
 public interface HistorySource {
 
-    /** The program, as the window names it ("VirtualDJ", "Serato"). */
+    /** The program, as the window names it ("VirtualDJ", "Serato", "djay"). */
     String program();
 
     /** Whether the program's history is on this computer at all. */

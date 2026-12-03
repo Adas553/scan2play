@@ -27,7 +27,7 @@ import java.util.Optional;
 
 /**
  * The DJ's program on the DJ's computer ("Program na komputerze", docs/ideas.md item 19, V78): it pairs with a party by the code the
- * panel shows, then sends the songs VirtualDJ or Serato played, with its own token instead of the DJ's session. Public (no login, no CSRF: no cookie is used — SecurityConfig); a token unknown or revoked
+ * panel shows, then sends the songs VirtualDJ, Serato or djay played, with its own token instead of the DJ's session. Public (no login, no CSRF: no cookie is used — SecurityConfig); a token unknown or revoked
  * ("Odłącz") is a 401, too many calls a 429, a party whose organiser has no Pro (any more) a 403 {@code {"error": "plan"}}. The
  * program's own "Odłącz ten komputer" forgets its computer here too ({@code /unpair}). Every song sent is kept for the party's set too
  * ({@link DeckSetService}, V83), while the party keeps it.

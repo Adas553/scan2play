@@ -172,7 +172,7 @@ class SmokeTest {
                 .andExpect(content().string(containsString("program czyta na komputerze DJ-a historię grania")))
                 .andExpect(content().string(not(containsString("przeglądarka albo program"))));
         mockMvc.perform(get("/privacy").param("lang", "en")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("the program reads VirtualDJ’s or Serato’s play history")))
+                .andExpect(content().string(containsString("the program reads VirtualDJ’s, Serato’s or djay’s play history")))
                 .andExpect(content().string(not(containsString("the browser or the program"))));
     }
 

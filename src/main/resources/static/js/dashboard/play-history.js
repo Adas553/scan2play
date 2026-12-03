@@ -1,6 +1,6 @@
 /**
  * "Zagrane samo" (docs/ideas.md item 19, V78): the card of the queue pairs the DJ's program on the computer, which reads the play
- * history VirtualDJ or Serato writes and sends each new song to the server itself (/api/device/plays, DeviceApiController). Shown on a
+ * history VirtualDJ, Serato or djay writes and sends each new song to the server itself (/api/device/plays, DeviceApiController). Shown on a
  * screen 768 px wide or more (a computer), in any browser. "Połącz komputer" shows the code from /dj/devices/code until the program
  * takes it (the list of /dj/devices grows), the paired computers with "Odłącz" (/dj/devices/remove).
  *
