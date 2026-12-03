@@ -1024,6 +1024,8 @@ class SettingsPageRenderTest {
                 .isGreaterThan(mismatch.indexOf("id=\"passwordChangeBtn\""));
         assertThat(done.indexOf("id=\"accountChanged\"")).as("the success after the button")
                 .isGreaterThan(done.indexOf("id=\"passwordChangeBtn\""));
+        assertThat(mismatch.indexOf("id=\"passwordForgotLink\"")).as("the way out of a forgotten password after the answer")
+                .isGreaterThan(mismatch.indexOf("id=\"accountError\""));
         write("settings-account-error.html", mismatch);
     }
 

@@ -747,8 +747,7 @@
         <!--/* "Twoje konto" (AccountAdvice, AccountController): the person's own login, whatever party this is and whatever their role —
              the address they log in with and how. A password account changes its password here, the current one asked first (a page
              load back to this page where it was, the card unfolded with its answer under the button; the passwords are never put
-             back into the page). A Google account has no
-             password of ours: the card says so and leads to Google's. Both can log out their other devices, as in the account menu. */-->
+             back into the page). A Google account has no password of ours: the card says so and leads to Google's. Both can log out their other devices, as in the account menu. */-->
         <section class="s2p-settings-group" aria-labelledby="settingsGroupAccount" th:if="${account != null}">
             <h2 class="s2p-settings-group-title" id="settingsGroupAccount" th:text="#{settings.group.account}">Your account</h2>
             <div class="d-flex flex-column gap-2">
@@ -804,9 +803,6 @@
                         <p class="small text-secondary mt-2 mb-0" th:text="#{account.change.note}">After the change your other devices are logged out.</p>
                         <button type="submit" id="passwordChangeBtn" class="btn btn-sm btn-outline-light mt-3"
                                 th:text="#{account.change.submit}">Change password</button>
-                        <p class="small text-secondary mt-3 mb-0"><span th:text="#{account.change.forgot}">Forgot your current password?</span>
-                            <a href="/password/forgot" th:href="@{/password/forgot}" class="text-secondary-bright" id="passwordForgotLink"
-                               th:text="#{account.change.forgot.link}">Set a new one by e-mail</a></p>
                     </form>
 
                     <div th:unless="${account.password()}" class="pt-3 border-top border-secondary" id="googlePasswordNote">
@@ -817,12 +813,16 @@
 
                     <!--/* the answer under the button that was pressed, not above the form: the page comes back where it was
                          (scroll-restore.js), and nothing above the button grows, so the button stays under the finger; scrolled to
-                         only if it is off the screen (data-s2p-answer) */-->
+                         only if it is off the screen (data-s2p-answer). Outside the form: a Google account's answer shows too. */-->
                     <div th:if="${accountChanged != null}" class="alert alert-success py-2 mt-3 mb-0" role="status" id="accountChanged"
                          data-s2p-answer th:text="#{account.change.done}">Password changed. Your other devices have been logged out.</div>
                     <div th:if="${accountError != null}" class="alert alert-danger py-2 mt-3 mb-0" role="alert" id="accountError"
                          data-s2p-answer th:text="#{__${accountError}__(${T(com.scan2play.service.PasswordAccountService).PASSWORD_MIN}, ${T(com.scan2play.service.PasswordAccountService).PASSWORD_MAX})}">
                         The current password is wrong.</div>
+                    <!--/* after the answer: "Obecne hasło jest nieprawidłowe" is followed by its way out */-->
+                    <p th:if="${account.password()}" class="small text-secondary mt-3 mb-0"><span th:text="#{account.change.forgot}">Forgot your current password?</span>
+                        <a href="/password/forgot" th:href="@{/password/forgot}" class="text-secondary-bright" id="passwordForgotLink"
+                           th:text="#{account.change.forgot.link}">Set a new one by e-mail</a></p>
 
                     <form th:action="@{/dj/logout-others}" method="POST" class="m-0 mt-3 pt-3 border-top border-secondary" id="accountLogoutOthersForm"
                           th:data-confirm="#{dashboard.confirm.logout_others}">
