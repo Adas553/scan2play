@@ -237,6 +237,17 @@ piece of work or when a task names an item. A finished item stays here until its
    to iTunes's answer, never from the DJ's library; with it each song's versions once and no padding without the typed words. The
    list's review every few months (next 2027-02, `tools/check_artists.py`) and **the learning to come** — an endpoint of the
    artists guests asked for across parties, after a few dozen real parties: `docs/song-suggestions-artists.md`.
+   **iTunes's search hides explicit-only songs — measured, nothing built** (the owner, 2026-12-03: "safaera" gave only "Party Tyme
+   Karaoke", "American Idiot" not there). `/search` returns no song marked explicit, whatever the store (PL, US) or `explicit=Yes`;
+   a song with a clean version on Apple Music is found (WAP, Lose Yourself, HUMBLE.). `/lookup?id=<artist>&entity=song` does return
+   them (Green Day: "American Idiot", explicit). Of 42 party songs 4 are missing for this reason (~10%: American Idiot, Safaera,
+   Tití Me Preguntó, SICKO MODE). The guest can still send the song as typed (`songName`, the suggestions only help). Weighed:
+   (1) the artist's catalogue by `/lookup` when the typed words name an artist of the answer — finds all 4, but only with the
+   artist typed, and one more ask against iTunes's ~20 a minute per address (a venue's shared Wi-Fi); (2) the title read from a
+   karaoke version ("Safaera (made popular by Bad Bunny, …)") — **rejected**: a karaoke version only for 1 of the 4, guessed
+   names; (3) another source on the server (Deezer: explicit songs, popularity) — a new dependency, its terms and one Railway
+   address's limit. The owner's pick: **nothing now**; the better answer is "Later" A in `SESSION_HANDOFF.md` (the DJ's library
+   first in the suggestions — a song the DJ has is found whatever iTunes hides); (1) if guests or DJs complain.
 
 15. **"Pytanie do gości" — the DJ's own question to the room** (the owner, 2026-11-19: "DJ miałby możliwość zamiany strony gościa na
    swoje pytanie … TAK/NIE … wyniki, wykres"; then 2–4 answers "od razu", a new permission, the plan and the results to the guest
@@ -301,7 +312,9 @@ piece of work or when a task names an item. A finished item stays here until its
    every load / eject. **Serato 4** — medium: `master.sqlite` (unencrypted, `history_entry` of the open `history_session`), read
    read-only; not tried on a real file. **rekordbox** — high: `master.db` SQLCipher; rekordbox 7's key is typed in by hand (a debugger
    or "known sources"); no official output (a request on Pioneer's forum). **Traktor** — high: only its Broadcasting (a local Icecast
-   stream), turned on every set. **djay Pro** — medium ("basic" in What's Now Playing). **Poland:** no data; the world's census 2026
+   stream), turned on every set. **djay Pro** — medium ("basic" in What's Now Playing); **read since 2026-12-03** (`DjayLibrary`,
+   tried on the owner's Windows 11, djay Pro 6.0, a request marked by itself on production;
+   `tools/spike/djay_spike.py`; Section 5, `05-1d-panel-heading-queue.md`). **Poland:** no data; the world's census 2026
    (Digital DJ Tips, club-heavy): rekordbox 34 %, Serato 27 %, VirtualDJ ~17 %; the guess for wedding DJs with a laptop: VirtualDJ
    and Serato — to measure first (a question "Na czym grasz?" to the DJs; `dj_library.format` read-only on production; Railway's logs
    hold 7 days, no upload in them). **The spike** `tools/spike/dj_history_spike.py` (reads, sends nothing; `selftest`): four real
@@ -313,7 +326,7 @@ piece of work or when a task names an item. A finished item stays here until its
    1 call per 5 s, 600 songs a day, 3 devices a party; never in "Trendy" (16); a line in the privacy policy. **Variants:** E (recommended
    first) no program — the panel in Chrome / Edge reads the History folder (File System Access API; VirtualDJ and Serato 2/3 only, the tab
    open on the DJ's laptop); A a Java tray app (jpackage; signing: Apple 99 USD a year and notarisation, a Windows certificate and
-   SmartScreen); B Electron; C Go / Rust; D a script (a beta with 1–2 DJs). **Not to promise:** rekordbox, Traktor, djay, CDJs without a
+   SmartScreen); B Electron; C Go / Rust; D a script (a beta with 1–2 DJs). **Not to promise:** rekordbox, Traktor, CDJs without a
    laptop, the DJ's phone, "at once". **Open for the owner:** E first or A at once; the question to the DJs before building; rekordbox
    left out (recommended) or with a typed key; Pro or Free; the whole set kept or only the requests marked; "Leci Twoja piosenka!" and
    "Co to było?" with it or later; 1–2 DJs for a beta with a real history file.
@@ -351,7 +364,7 @@ piece of work or when a task names an item. A finished item stays here until its
    same ≤ 20 songs and the same match), 1 call per 5 s and 600 songs a day a device; a revoked token 401, the program says "Połączenie
    odłączone w panelu". **Stages:** (1) VirtualDJ and Serato 2/3 (the parsers of `play-history.js` in Java), Serato 4 (`master.sqlite`
    read-only, `sqlite-jdbc`), the pairing, Windows and macOS — roughly 1–2 weeks of work plus tries on a real Mac and PC (a guess); (2)
-   djay Pro (its `MediaLibrary.db`); (3) Traktor — the program listens as a local Icecast server Traktor broadcasts to (as What's Now
+   djay Pro (its `MediaLibrary.db`; built 2026-12-03, item 18); (3) Traktor — the program listens as a local Icecast server Traktor broadcasts to (as What's Now
    Playing does; the DJ turns broadcasting on each set, the artist sometimes missing); (4) CDJs / XDJs on a network — the Java library
    beat-link (Deep Symmetry; not beside rekordbox on the same computer), only if customers play clubs. **Not planned:** rekordbox's
    encrypted `master.db` (a key typed in by hand, AlphaTheta's licence, broken by each update); recognising the sound (paid services,

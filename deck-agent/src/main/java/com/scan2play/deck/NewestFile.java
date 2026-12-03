@@ -41,6 +41,21 @@ final class NewestFile {
         return Optional.ofNullable(newest);
     }
 
+    /** When a program last wrote its SQLite database: the journal ({@code -wal}) changes with each song, the file itself less often. */
+    static FileTime databaseWrittenAt(Path database) {
+        try {
+            Path journal = database.resolveSibling(database.getFileName() + "-wal");
+            FileTime file = Files.getLastModifiedTime(database);
+            if (Files.isRegularFile(journal)) {
+                FileTime wal = Files.getLastModifiedTime(journal);
+                return wal.compareTo(file) > 0 ? wal : file;
+            }
+            return file;
+        } catch (IOException e) {
+            return FileTime.fromMillis(0);
+        }
+    }
+
     static String version(Path file) throws IOException {
         return file + "|" + Files.getLastModifiedTime(file).toMillis() + "|" + Files.size(file);
     }

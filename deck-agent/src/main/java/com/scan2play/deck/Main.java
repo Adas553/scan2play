@@ -16,8 +16,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * "Scan2Play — Zagrane samo" (docs/ideas.md item 19): the program on the DJ's computer. It reads VirtualDJ's and Serato's play history
- * and sends each new song to Scan2Play, which marks the queue's request of it played. A window and a tray icon on a computer with a
+ * "Scan2Play — Zagrane samo" (docs/ideas.md item 19): the program on the DJ's computer. It reads VirtualDJ's, Serato's and djay's play
+ * history and sends each new song to Scan2Play, which marks the queue's request of it played. A window and a tray icon on a computer with a
  * screen; without one (a test on a server) it runs in the terminal:
  * <pre>
  *   java -jar deck-agent.jar --pair 123456 [--server https://dev.scan2play.com.pl]   once: the panel's code
@@ -124,7 +124,7 @@ public final class Main {
         Window.polishDialogs();
     }
 
-    /** Whether a folder the DJ picked holds a VirtualDJ or Serato history (the window says so when not). */
+    /** Whether a folder the DJ picked holds a VirtualDJ, Serato or djay history (the window says so when not). */
     static boolean holdsAHistory(Path folder) {
         for (HistorySource source : Platform.sourcesIn(folder)) {
             try {

@@ -139,7 +139,7 @@ class GuidePageRenderTest {
                 ">Zagrane samo z programu DJ-a</h2>", ">🎧 Z programu DJ-a<", "Pro", "Windows", "Mac", "„Scan2Play Zagrane”",
                 "„Połącz komputer”", "6-cyfrowy kod", "Połączenie zostaje", "do 3 komputerów", "„Odłącz ten komputer”",
                 "z Serato po kilku sekundach", "z VirtualDJ po około 45 sekundach", "tylko załadowana", "„Oznaczone”",
-                "„Wskaż folder historii…”", "tylko wykonawca, tytuł i godzina", "Traktor", "„Zagrane”");
+                "„Wskaż folder historii…”", "albo „djay Media Library”", "tylko wykonawca, tytuł i godzina", "Traktor", "„Zagrane”");
         assertThat(html.substring(html.indexOf("s2p-btn-played"), html.indexOf("s2p-btn-skip"))).as("the row of \"Zagrane\" points to it")
                 .contains("href=\"#deck\"");
         assertTheLayout(html, "Jak połączyć", "Na imprezie");

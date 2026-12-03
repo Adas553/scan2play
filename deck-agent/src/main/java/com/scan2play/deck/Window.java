@@ -70,23 +70,24 @@ final class Window {
     static String noHistory(List<String> apps) {
         String closed = switch (apps.size()) {
             case 0 -> "";
-            case 1 -> ", " + apps.getFirst() + " zamknięty";
-            default -> ", " + String.join(" i ", apps) + " zamknięte";
+            case 1 -> "; " + apps.getFirst() + " zamknięty";
+            default -> "; " + String.join(" i ", apps) + " zamknięte";
         };
-        return "<html>Brak historii VirtualDJ i Serato" + closed + ".<br>"
+        return "<html>Brak historii VirtualDJ, Serato i djay" + closed + ".<br>"
                 + "Zagraj w programie DJ-a jedną piosenkę albo wskaż folder, w którym trzyma historię.</html>";
     }
     /**
-     * The quiet link when something is read, with its tooltip. It names the two programs: a DJ with rekordbox and Spotify open would
+     * The quiet link when something is read, with its tooltip. It names the programs read: a DJ with rekordbox and Spotify open would
      * read "your program is not on the list" as an invitation to pick rekordbox's folder, which holds nothing the program reads.
      */
-    static final String OTHER_FOLDER = "VirtualDJ albo Serato nie na liście? Wskaż ich folder…";
-    static final String OTHER_FOLDER_TIP = ("<html>Gdy VirtualDJ albo Serato trzyma historię w nietypowym miejscu<br>"
-            + "(np. na dysku zewnętrznym). Wskaż folder tego programu: „VirtualDJ” albo „_Serato_”<br>"
-            + "(Serato 4/5: „Serato\\Library”).</html>").replace('\\', java.io.File.separatorChar);
+    static final String OTHER_FOLDER = "VirtualDJ, Serato albo djay nie na liście? Wskaż ich folder…";
+    static final String OTHER_FOLDER_TIP = ("<html>Gdy VirtualDJ, Serato albo djay trzyma historię w nietypowym miejscu<br>"
+            + "(np. na dysku zewnętrznym). Wskaż folder tego programu: „VirtualDJ”, „_Serato_”<br>"
+            + "(Serato 4/5: „Serato\\Library”) albo „djay Media Library”.</html>").replace('\\', java.io.File.separatorChar);
     /** The folder picked holds no history the program reads; the paths with this system's separator. */
     static final String NOT_IN_FOLDER = ("<html>W tym folderze nie ma historii — VirtualDJ: …\\VirtualDJ\\History,<br>"
-            + "Serato: …\\_Serato_\\History\\Sessions albo …\\Serato\\Library.</html>").replace('\\', java.io.File.separatorChar);
+            + "Serato: …\\_Serato_\\History\\Sessions albo …\\Serato\\Library,<br>"
+            + "djay: …\\djay\\djay Media Library.</html>").replace('\\', java.io.File.separatorChar);
     /**
      * A Spotify row that hears nothing though Spotify may play ({@link NowPlaying#HIDDEN}, {@link NowPlaying#NO_CONSENT}):
      * what to do, in the row's tooltip.
@@ -112,19 +113,20 @@ final class Window {
 
     /**
      * "Oznaczone" before the first song: when a song marks itself, for each program — Serato's library counts a play a few seconds
-     * after Play ({@link Serato4Database}), VirtualDJ writes its history after ~45 s, a music app's song counts after
-     * {@link NowPlaying#PLAYED_AFTER} — only the apps of this system named.
+     * after Play ({@link Serato4Database}), VirtualDJ writes its history after ~45 s, a song of djay or a music app counts after
+     * {@link NowPlaying#PLAYED_AFTER} — only the apps of this system named. In short lines: the window is as wide as the longest.
      */
     static final String NOTHING_MARKED = nothingMarked(NowPlaying.appsOnThisComputer());
 
     static String nothingMarked(List<String> apps) {
         String music = switch (apps.size()) {
             case 0 -> "";
-            case 1 -> ", ze " + apps.getFirst() + " po 30 s";
-            default -> ", ze " + String.join(" i ", apps.subList(0, apps.size() - 1)) + " i " + genitive(apps.getLast()) + " po 30 s";
+            case 1 -> " i " + genitive(apps.getFirst());
+            default -> ", " + String.join(", ", apps.subList(0, apps.size() - 1)) + " i " + genitive(apps.getLast());
         };
         return "<html>Jeszcze nic. Piosenka z kolejki oznaczy się sama po puszczeniu:<br>"
-                + "z Serato po kilku sekundach, z VirtualDJ po około 45 s" + music + ".</html>";
+                + "z Serato po kilku sekundach, z VirtualDJ po około 45 s,<br>"
+                + "z djay" + music + " po 30 s.</html>";
     }
 
     /**
@@ -139,7 +141,7 @@ final class Window {
         return heard.program().isEmpty() ? heard.song() : heard.song() + " (" + heard.program() + ")";
     }
 
-    /** "ze Spotify i Tidala": Spotify does not change, Tidal does. */
+    /** "Spotify i Tidala": Spotify does not change, Tidal does. */
     private static String genitive(String app) {
         return app.equals("Tidal") ? "Tidala" : app;
     }
@@ -452,7 +454,7 @@ final class Window {
 
     private void pick() {
         JFileChooser chooser = new JFileChooser(settings.folder() != null ? settings.folder().toFile() : null);
-        chooser.setDialogTitle("Folder historii VirtualDJ albo Serato");
+        chooser.setDialogTitle("Folder historii VirtualDJ, Serato albo djay");
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setApproveButtonText("Wybierz");
         if (chooser.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {

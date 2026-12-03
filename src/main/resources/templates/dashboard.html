@@ -399,8 +399,8 @@
                         class="btn btn-sm btn-outline-light text-nowrap" aria-expanded="false" aria-controls="addSongForm"
                         th:attr="aria-label=#{dashboard.add_song.label}"><span class="d-none d-sm-inline" th:text="#{dashboard.add_song}">+ Add a song</span><span
                         class="d-sm-none" th:text="#{dashboard.add_song.short}">+ Add</span></button>
-                <!--/* "Zagrane samo" (docs/ideas.md item 19): the program on the DJ's computer (V78) reads VirtualDJ's or Serato's play
-                     history and the queue's songs are marked played; the card pairs it (play-history.js). Shown by the script on
+                <!--/* "Zagrane samo" (docs/ideas.md item 19): the program on the DJ's computer (V78) reads VirtualDJ's, Serato's or djay's
+                     play history and the queue's songs are marked played; the card pairs it (play-history.js). Shown by the script on
                      a screen 768 px wide or more (a computer); not in the demo. With Pro (PlanFeature.DECK): without it nothing here, no
                      offer in the queue — /pro names it. */-->
                 <button th:if="${(access == null or access.may('QUEUE')) and demo != true and (plan == null or plan.allows('DECK'))}" type="button" id="deckToggle" hidden
