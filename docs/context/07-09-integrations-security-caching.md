@@ -15,7 +15,12 @@
 - **The prompt** (rewritten 2026-10-07, measured by the same comparison): three steps — work out the song (`songName`,
   `requestKind`), judge it (`decision`), write the comment —, and `ANSWER_SCHEMA` orders the answer the same way
   (the verdict first let the model judge a song it had not named yet). A plain tone (no "ruthless DJ", no capitals); the DJ's note
-  comes before the genre ("Salsa" with the genre ANY: Macarena rejected — the owner: salsa, not latino); in doubt, accept.
+  comes before the genre ("Salsa" with the genre ANY: Macarena rejected — the owner: salsa, not latino); in doubt, accept (the DJ never sees a rejected request in the queue). A song is rejected for the genre or the notes **only when the AI
+  knows the artist and for certain what they play**, never by the name, the title or the language (El Zorro, a Swiss timba band, was
+  rejected under "Salsa"). The rule stands in the notes' block too: a general "accept a song you do not know" in Step 2 alone changed
+  nothing — the model does not notice that it does not know —, and last in it, after "a particular style means that style" (Macarena at
+  "Salsa"). The comment promises no play: the DJ decides. 2026-12-03, `gemini-3.6-flash` low: El Zorro accepted 30 of 30 (before: 3), the
+  requests with notes 129 of 129, the whole set 171 ok / 1 WRONG, 1.7 s; `gemini-4-hydrogen` low 172 / 0, but 3.0 s and twice the price.
   Built by `PromptBuilder`. **A message is a "mood"** (S1 b, live since 2026-10-24): an insult, profanity, hate, words about a
   person or to the room ("pan młody to frajer") is `requestKind` "mood" — nothing saved, not on the DJ's list, the TV or the guests'
   list; the guest gets the field back and "guest.error.song_only" —, a real song with a strong word ("CeeLo Green - Fuck You") is
