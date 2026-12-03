@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * "Zagrane samo" (docs/ideas.md item 19): the songs the DJ's own program wrote to its play history — VirtualDJ's or Serato's, read
+ * "Zagrane samo" (docs/ideas.md item 19): the songs the DJ's own program wrote to its play history — VirtualDJ's, Serato's or djay's, read
  * by the program on the DJ's computer and sent to {@link com.scan2play.controller.DeviceApiController} — mark the party's waiting
  * requests played, as the DJ's
  * "Zagrane" does ({@link DjService#markSongAsPlayed}). Nothing of the history is kept: a song that matches no request is dropped.

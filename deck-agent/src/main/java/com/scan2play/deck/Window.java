@@ -70,8 +70,8 @@ final class Window {
     static String noHistory(List<String> apps) {
         String closed = switch (apps.size()) {
             case 0 -> "";
-            case 1 -> ", " + apps.getFirst() + " zamknięty";
-            default -> ", " + String.join(" i ", apps) + " zamknięte";
+            case 1 -> "; " + apps.getFirst() + " zamknięty";
+            default -> "; " + String.join(" i ", apps) + " zamknięte";
         };
         return "<html>Brak historii VirtualDJ, Serato i djay" + closed + ".<br>"
                 + "Zagraj w programie DJ-a jedną piosenkę albo wskaż folder, w którym trzyma historię.</html>";
@@ -113,20 +113,20 @@ final class Window {
 
     /**
      * "Oznaczone" before the first song: when a song marks itself, for each program — Serato's library counts a play a few seconds
-     * after Play ({@link Serato4Database}), VirtualDJ writes its history after ~45 s, djay's song counts after
-     * {@link DjayLibrary#PLAYED_AFTER} heard, a music app's song after
-     * {@link NowPlaying#PLAYED_AFTER} — only the apps of this system named.
+     * after Play ({@link Serato4Database}), VirtualDJ writes its history after ~45 s, a song of djay or a music app counts after
+     * {@link NowPlaying#PLAYED_AFTER} — only the apps of this system named. In short lines: the window is as wide as the longest.
      */
     static final String NOTHING_MARKED = nothingMarked(NowPlaying.appsOnThisComputer());
 
     static String nothingMarked(List<String> apps) {
         String music = switch (apps.size()) {
             case 0 -> "";
-            case 1 -> ", ze " + apps.getFirst() + " po 30 s";
-            default -> ", ze " + String.join(" i ", apps.subList(0, apps.size() - 1)) + " i " + genitive(apps.getLast()) + " po 30 s";
+            case 1 -> " i " + genitive(apps.getFirst());
+            default -> ", " + String.join(", ", apps.subList(0, apps.size() - 1)) + " i " + genitive(apps.getLast());
         };
         return "<html>Jeszcze nic. Piosenka z kolejki oznaczy się sama po puszczeniu:<br>"
-                + "z Serato po kilku sekundach, z djay po 30 s, z VirtualDJ po około 45 s" + music + ".</html>";
+                + "z Serato po kilku sekundach, z VirtualDJ po około 45 s,<br>"
+                + "z djay" + music + " po 30 s.</html>";
     }
 
     /**
@@ -141,7 +141,7 @@ final class Window {
         return heard.program().isEmpty() ? heard.song() : heard.song() + " (" + heard.program() + ")";
     }
 
-    /** "ze Spotify i Tidala": Spotify does not change, Tidal does. */
+    /** "Spotify i Tidala": Spotify does not change, Tidal does. */
     private static String genitive(String app) {
         return app.equals("Tidal") ? "Tidala" : app;
     }

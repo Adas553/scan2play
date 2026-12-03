@@ -315,7 +315,7 @@ piece of work or when a task names an item. A finished item stays here until its
    1 call per 5 s, 600 songs a day, 3 devices a party; never in "Trendy" (16); a line in the privacy policy. **Variants:** E (recommended
    first) no program — the panel in Chrome / Edge reads the History folder (File System Access API; VirtualDJ and Serato 2/3 only, the tab
    open on the DJ's laptop); A a Java tray app (jpackage; signing: Apple 99 USD a year and notarisation, a Windows certificate and
-   SmartScreen); B Electron; C Go / Rust; D a script (a beta with 1–2 DJs). **Not to promise:** rekordbox, Traktor, djay, CDJs without a
+   SmartScreen); B Electron; C Go / Rust; D a script (a beta with 1–2 DJs). **Not to promise:** rekordbox, Traktor, CDJs without a
    laptop, the DJ's phone, "at once". **Open for the owner:** E first or A at once; the question to the DJs before building; rekordbox
    left out (recommended) or with a typed key; Pro or Free; the whole set kept or only the requests marked; "Leci Twoja piosenka!" and
    "Co to było?" with it or later; 1–2 DJs for a beta with a real history file.
@@ -353,7 +353,7 @@ piece of work or when a task names an item. A finished item stays here until its
    same ≤ 20 songs and the same match), 1 call per 5 s and 600 songs a day a device; a revoked token 401, the program says "Połączenie
    odłączone w panelu". **Stages:** (1) VirtualDJ and Serato 2/3 (the parsers of `play-history.js` in Java), Serato 4 (`master.sqlite`
    read-only, `sqlite-jdbc`), the pairing, Windows and macOS — roughly 1–2 weeks of work plus tries on a real Mac and PC (a guess); (2)
-   djay Pro (its `MediaLibrary.db`); (3) Traktor — the program listens as a local Icecast server Traktor broadcasts to (as What's Now
+   djay Pro (its `MediaLibrary.db`; built 2026-12-03, item 18); (3) Traktor — the program listens as a local Icecast server Traktor broadcasts to (as What's Now
    Playing does; the DJ turns broadcasting on each set, the artist sometimes missing); (4) CDJs / XDJs on a network — the Java library
    beat-link (Deep Symmetry; not beside rekordbox on the same computer), only if customers play clubs. **Not planned:** rekordbox's
    encrypted `master.db` (a key typed in by hand, AlphaTheta's licence, broken by each update); recognising the sound (paid services,

@@ -128,8 +128,9 @@ final class Platform {
     /**
      * A short look through the folders for the DJ programs' histories in places no reader names (another version, another install —
      * Serato DJ Lite 5.1 moved its database): a folder "Serato" with {@code Library/master.sqlite}, "_Serato_" with
-     * {@code History/Sessions}, "VirtualDJ" with {@code History}, at most {@value #LOOK_DEPTH} levels down and {@value #LOOK_MAX_FOLDERS}
-     * folders in all; links not followed, a folder that cannot be opened skipped. Once, at the start.
+     * {@code History/Sessions}, "VirtualDJ" with {@code History}, "djay" with its library, at most
+     * {@value #LOOK_DEPTH} levels down and {@value #LOOK_MAX_FOLDERS} folders in all; links not followed, a folder that cannot be
+     * opened skipped. Once, at the start.
      */
     static Found look(List<Path> roots) {
         return look(roots, LOOK_MAX_FOLDERS);

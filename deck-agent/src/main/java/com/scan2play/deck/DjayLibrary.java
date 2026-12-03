@@ -18,7 +18,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.sqlite.SQLiteConfig;
 
 /**
@@ -30,7 +29,7 @@ import org.sqlite.SQLiteConfig;
  *
  * <p>djay writes an entry about a second after a song becomes audible (on the deck the crossfader opens), with no end and no "played"
  * — so a song counts once it has had {@link #PLAYED_AFTER} without another entry on its deck (a song loaded by mistake and replaced,
- * a restart of the same song: the later entry counts). The library's own rows (titles, analysis, play counts) are written on load
+ * a restart of the same song: the later entry counts), and once while it lasts ({@link #played}). The library's own rows (titles, analysis, play counts) are written on load
  * already, or rise with the entry: not read. Seen in djay Pro 6.0 on Windows 11 (docs/context/05-1d-panel-heading-queue.md).
  */
 final class DjayLibrary implements HistorySource {
@@ -42,6 +41,15 @@ final class DjayLibrary implements HistorySource {
     static final int MAX_ENTRIES = 2000;
 
     static final String COLLECTION = "historySessionItems";
+
+    /** The entries looked at: more than the server takes (12 hours), so a song's earlier entry is still there to compare with. */
+    static final Duration TONIGHT = Duration.ofHours(24);
+
+    /** A song's length when djay does not say it. */
+    static final Duration LENGTH_UNKNOWN = Duration.ofMinutes(5);
+
+    /** This many of the newest entries unreadable in a row: djay's format changed, not one odd entry. */
+    static final int UNREADABLE = 3;
 
     private final List<Path> databases;
     private final Clock clock;
@@ -74,7 +82,7 @@ final class DjayLibrary implements HistorySource {
      */
     @Override
     public String version() throws IOException {
-        current = databases.stream().filter(Files::isRegularFile).max(Comparator.comparing(DjayLibrary::writtenAt)).orElse(null);
+        current = databases.stream().filter(Files::isRegularFile).max(Comparator.comparing(NewestFile::databaseWrittenAt)).orElse(null);
         if (current == null) {
             return "";
         }
@@ -82,20 +90,6 @@ final class DjayLibrary implements HistorySource {
         String files = NewestFile.version(current) + (Files.isRegularFile(journal) ? "|" + NewestFile.version(journal) : "");
         Instant due = nextDue;
         return due != null && !clock.instant().isBefore(due) ? files + "|" + due : files;
-    }
-
-    private static java.nio.file.attribute.FileTime writtenAt(Path database) {
-        try {
-            Path journal = database.resolveSibling(database.getFileName() + "-wal");
-            java.nio.file.attribute.FileTime file = Files.getLastModifiedTime(database);
-            if (Files.isRegularFile(journal)) {
-                java.nio.file.attribute.FileTime wal = Files.getLastModifiedTime(journal);
-                return wal.compareTo(file) > 0 ? wal : file;
-            }
-            return file;
-        } catch (IOException e) {
-            return java.nio.file.attribute.FileTime.fromMillis(0);
-        }
     }
 
     @Override
@@ -109,33 +103,43 @@ final class DjayLibrary implements HistorySource {
             return List.of();
         }
         Instant now = clock.instant();
-        List<Entry> entries = newestSession(read(current));
+        List<Entry> entries = tonight(read(current), now);
         nextDue = entries.stream().map(entry -> entry.start().plus(PLAYED_AFTER)).filter(now::isBefore).min(Comparator.naturalOrder())
                 .orElse(null);
         return played(entries, now);
     }
 
-    /** One history entry: its id, its session, when it became audible, its deck (null: not said), the song. */
-    record Entry(String id, String session, Instant start, Integer deck, String artist, String title) {
+    /** One history entry: when it became audible, its deck (null: not said), the song and its length. */
+    record Entry(Instant start, Integer deck, String artist, String title, Duration length) {
     }
 
-    /** The entries of the database, newest {@value #MAX_ENTRIES}; one that cannot be read (a format not known yet) left out. */
+    /**
+     * The entries of the database, newest {@value #MAX_ENTRIES}; one that cannot be read (a format not known yet) left out. The newest
+     * {@value #UNREADABLE} unreadable, or all there are: an error, which the window shows as "nie da się odczytać" — no songs and no
+     * error would look like a program that works.
+     */
     static List<Entry> read(Path database) throws IOException {
         SQLiteConfig options = new SQLiteConfig();
         options.setReadOnly(true);
         options.setBusyTimeout(3000);
         try (Connection connection = options.createConnection("jdbc:sqlite:" + database.toAbsolutePath());
              PreparedStatement query = connection.prepareStatement(
-                     "SELECT key, data FROM database2 WHERE collection = ? ORDER BY rowid DESC LIMIT " + MAX_ENTRIES)) {
+                     "SELECT data FROM database2 WHERE collection = ? ORDER BY rowid DESC LIMIT " + MAX_ENTRIES)) {
             query.setString(1, COLLECTION);
             List<Entry> entries = new ArrayList<>();
+            int newestUnreadable = 0;
             try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
-                    Entry entry = entry(rows.getString(1), rows.getBytes(2));
+                    Entry entry = entry(rows.getBytes(1));
                     if (entry != null) {
                         entries.add(entry);
+                    } else if (entries.isEmpty()) {
+                        newestUnreadable++;
                     }
                 }
+            }
+            if (newestUnreadable >= UNREADABLE || newestUnreadable > 0 && entries.isEmpty()) {
+                throw new IOException("djay: history entries in a format not known");
             }
             return entries;
         } catch (SQLException e) {
@@ -144,7 +148,7 @@ final class DjayLibrary implements HistorySource {
     }
 
     /** An entry from its archived value; null when it cannot be read or has no start or no song. */
-    static Entry entry(String key, byte[] data) {
+    static Entry entry(byte[] data) {
         Map<String, Object> item;
         try {
             item = Tsaf.decode(data);
@@ -157,47 +161,58 @@ final class DjayLibrary implements HistorySource {
             return null;
         }
         Integer deck = item.get("deckNumber") instanceof Number number ? number.intValue() : null;
-        String id = item.get("uuid") instanceof String uuid ? uuid : key;
         Played played = new Played(at, text(title.get("artist")), text(title.get("title")));
-        return played.isEmpty() ? null : new Entry(id, text(item.get("sessionUUID")), at, deck, played.artist(), played.title());
+        return played.isEmpty() ? null : new Entry(at, deck, played.artist(), played.title(), length(title.get("duration")));
     }
 
     private static String text(Object value) {
         return value instanceof String s ? s : "";
     }
 
-    /**
-     * Tonight's entries: the session of the newest one (djay keeps every night's sessions in the one database), by their start. An
-     * entry without a session goes with any.
-     */
-    static List<Entry> newestSession(List<Entry> entries) {
-        Entry newest = entries.stream().max(Comparator.comparing(Entry::start)).orElse(null);
-        if (newest == null) {
-            return List.of();
-        }
-        return entries.stream()
-                .filter(entry -> newest.session().isEmpty() || entry.session().isEmpty() || entry.session().equals(newest.session()))
-                .sorted(Comparator.comparing(Entry::start)).toList();
+    private static Duration length(Object seconds) {
+        return seconds instanceof Double s && s > 0 && s < TONIGHT.toSeconds() ? Duration.ofMillis(Math.round(s * 1000)) : LENGTH_UNKNOWN;
+    }
+
+    /** Tonight's entries ({@link #TONIGHT}) by their start: djay keeps every night in the one database. */
+    static List<Entry> tonight(List<Entry> entries, Instant now) {
+        Instant since = now.minus(TONIGHT);
+        return entries.stream().filter(entry -> entry.start().isAfter(since)).sorted(Comparator.comparing(Entry::start)).toList();
     }
 
     /**
-     * The entries that played: {@link #PLAYED_AFTER} since their start, and no later entry on the same deck within it — that one
-     * replaced it (another song, or the same one started again). Oldest first.
+     * The entries that played, of entries by their start: {@link #PLAYED_AFTER} since it, and no later entry on the same deck within it —
+     * that one replaced it (another song, or the same one started again). An entry of a song that still lasts is the same play: djay
+     * writes another one for it, and a guest asking for the song while it plays must not have the request marked by it.
      */
     static List<Played> played(List<Entry> entries, Instant now) {
         List<Played> songs = new ArrayList<>();
-        for (Entry entry : entries) {
-            Instant counts = entry.start().plus(PLAYED_AFTER);
-            if (now.isBefore(counts)) {
+        Map<List<String>, Instant> lasts = new HashMap<>();
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            if (now.isBefore(entry.start().plus(PLAYED_AFTER))) {
+                break;   // and so are all the later ones
+            }
+            if (replaced(entries, i)) {
                 continue;
             }
-            boolean replaced = entry.deck() != null && entries.stream().anyMatch(other -> other != entry
-                    && Objects.equals(other.deck(), entry.deck()) && other.start().isAfter(entry.start()) && other.start().isBefore(counts));
-            if (!replaced) {
+            Instant until = lasts.put(List.of(entry.artist(), entry.title()), entry.start().plus(entry.length()));
+            if (until == null || !entry.start().isBefore(until)) {
                 songs.add(new Played(entry.start(), entry.artist(), entry.title()));
             }
         }
         return songs;
+    }
+
+    private static boolean replaced(List<Entry> entries, int index) {
+        Entry entry = entries.get(index);
+        Instant counts = entry.start().plus(PLAYED_AFTER);
+        for (int i = index + 1; i < entries.size() && entries.get(i).start().isBefore(counts); i++) {
+            Entry later = entries.get(i);
+            if (entry.deck() != null && entry.deck().equals(later.deck()) && later.start().isAfter(entry.start())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -212,8 +227,12 @@ final class DjayLibrary implements HistorySource {
 
         private static final long APPLE_EPOCH = 978_307_200L;
 
+        /** Objects in objects: an entry has 2. Damaged data nested without end would overflow the stack and stop the program's looks. */
+        private static final int MAX_DEPTH = 16;
+
         private final ByteBuffer bytes;
         private final List<String> strings = new ArrayList<>();
+        private int depth;
 
         private Tsaf(byte[] data) {
             this.bytes = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
@@ -275,6 +294,9 @@ final class DjayLibrary implements HistorySource {
         }
 
         private Map<String, Object> object() {
+            if (++depth > MAX_DEPTH) {
+                throw new IllegalArgumentException("nested too deep");
+            }
             Map<String, Object> fields = new HashMap<>();
             fields.put("class", value());
             while (bytes.get(bytes.position()) != 0) {
@@ -285,6 +307,7 @@ final class DjayLibrary implements HistorySource {
                 fields.put(name, value);
             }
             bytes.get();
+            depth--;
             return fields;
         }
     }

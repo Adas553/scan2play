@@ -44,7 +44,7 @@ public enum PlanFeature {
      */
     POLLS,
     /**
-     * "Zagrane samo" (docs/ideas.md items 18, 19, V78): VirtualDJ's or Serato's play history — read by the panel or by the program on
+     * "Zagrane samo" (docs/ideas.md items 18, 19, V78): VirtualDJ's, Serato's or djay's play history — read by the program on
      * the DJ's computer — marks the queue's requests played. Without Pro the panel shows no "🎧 Z programu DJ-a" (no offer in the queue:
      * /pro names it), no code is made, and a paired program's songs are refused ({@code 403 {"error": "plan"}}); the computers stay
      * paired, and "Odłącz" needs no plan.

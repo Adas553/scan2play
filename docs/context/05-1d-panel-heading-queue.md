@@ -212,14 +212,15 @@ of the session are not sent (no "10 minutes before" for Serato 5); a new session
 (`DjayLibrary`; read-only; `Music\djay\djay Media Library` — the profile's, Windows' own Music, OneDrive's —, on macOS
 `~/Music/djay/djay Media Library.djayMediaLibrary`, not tried yet), a YapDatabase: table `database2`, collection
 `historySessionItems`, each value an archived object "TSAF" (`DjayLibrary.Tsaf`: its tags as seen in djay Pro 6.0 — an unknown tag
-leaves that entry out, never guessed) with `titleID.artist` / `.title`, `deckNumber`, `startTime` (seconds since 2001) and
-`sessionUUID`; djay writes an entry ~1 s after a song becomes audible (none for a deck the crossfader keeps closed), with no end and
-no "played", so an entry of the newest session counts 30 s after its start (`NowPlaying.PLAYED_AFTER`) unless its deck started another
-entry within them (a song replaced, the same one restarted: the later counts); the version changes by itself when an entry comes of
-age, as djay may write nothing then; the titles and analysis djay writes on a *load* (`mediaItemTitleIDs`, `mediaItemAnalyzedData`) and
-its `playCount` are not read (seen on the owner's Windows 11, djay Pro 6.0.2410, 2026-12-03; tried end to end on production the same
-day: a request played with the crossfader closed marked nothing, as djay wrote no entry; open, the entry at 17:54:58 marked it
-by itself within 44 s; not tried: TIDAL and local files in djay, decks 3/4, Automix, macOS); a
+leaves that entry out, never guessed) with `titleID` (`artist`, `title`, `duration`), `deckNumber` and `startTime` (seconds since 2001); djay writes an entry ~1 s after a song
+becomes audible (none for a deck the crossfader keeps closed), with no end and no "played", so an entry of the last 24 hours counts 30 s
+after its start (`NowPlaying.PLAYED_AFTER`) unless its deck started another entry within them (a song replaced, the same one restarted: the
+later counts); another entry of a song that still lasts (by its length) is the same play; the version changes by itself when an entry comes
+of age, as djay may write nothing then; the newest three entries unreadable is an error the window says. Known limit: the 30 s are from
+the start, not of playing — a song stopped after 5 s, or replaced on the *other* deck, still marks its request. What djay writes on a
+*load* (`mediaItemTitleIDs`, `mediaItemAnalyzedData`) and its `playCount` are not read. Tried on Windows 11 with djay Pro 6.0 and Spotify
+(a request marked 33 s after it became audible: `docs/history/review-2026-12-03-djay.md`); not tried: TIDAL and local files in djay,
+decks 3/4, Automix, macOS; a
 history there that cannot be read is said in the window ("Serato (master.sqlite — nie da się odczytać)"); and, in the background after the window is up (the usual places are read at once), a short
 look through the user's folders (Music, Documents, OneDrive, AppData, the profile last; 4 levels, at most 30 000 folders in all, no
 links followed, a root not looked through twice, hidden folders, `node_modules`, `Packages`, `Caches`, `Containers` skipped) for a "Serato" with `Library/master.sqlite`, a "_Serato_" with `History/Sessions`, a "VirtualDJ" with `History`, a "djay" with

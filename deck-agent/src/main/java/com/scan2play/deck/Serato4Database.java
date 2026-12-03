@@ -49,27 +49,12 @@ final class Serato4Database implements HistorySource {
 
     @Override
     public String version() throws IOException {
-        current = databases.stream().filter(Files::isRegularFile).max(java.util.Comparator.comparing(Serato4Database::writtenAt)).orElse(null);
+        current = databases.stream().filter(Files::isRegularFile).max(java.util.Comparator.comparing(NewestFile::databaseWrittenAt)).orElse(null);
         if (current == null) {
             return "";
         }
         Path journal = current.resolveSibling(current.getFileName() + "-wal");
         return NewestFile.version(current) + (Files.isRegularFile(journal) ? "|" + NewestFile.version(journal) : "");
-    }
-
-    /** When Serato last wrote the database: its journal ({@code -wal}) changes with each song, the file itself less often. */
-    private static java.nio.file.attribute.FileTime writtenAt(Path database) {
-        try {
-            Path journal = database.resolveSibling(database.getFileName() + "-wal");
-            java.nio.file.attribute.FileTime file = Files.getLastModifiedTime(database);
-            if (Files.isRegularFile(journal)) {
-                java.nio.file.attribute.FileTime wal = Files.getLastModifiedTime(journal);
-                return wal.compareTo(file) > 0 ? wal : file;
-            }
-            return file;
-        } catch (IOException e) {
-            return java.nio.file.attribute.FileTime.fromMillis(0);
-        }
     }
 
     /** The database read (the tests). */

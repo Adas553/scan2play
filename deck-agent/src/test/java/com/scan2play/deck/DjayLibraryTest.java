@@ -25,6 +25,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** djay Pro's history: its archived entries ("TSAF") in MediaLibrary.db, and when an entry counts as played. */
@@ -51,9 +52,8 @@ class DjayLibraryTest {
         assertEquals("GXJ2E2623019", title.get("isrc"));
         assertEquals(137.555, (Double) title.get("duration"), 0.001);
 
-        DjayLibrary.Entry entry = DjayLibrary.entry("key", REAL_ENTRY);
-        assertEquals(new DjayLibrary.Entry("1D892B74-918E-5F0F-620E-CBA5B29D9CE7", "B36ADA06-E195-7F0F-584F-9A8DDECB6C22", REAL_START, 2,
-                "Derro Baby", "A New Level"), entry);
+        assertEquals(new DjayLibrary.Entry(REAL_START, 2, "Derro Baby", "A New Level", Duration.ofMillis(137_555)),
+                DjayLibrary.entry(REAL_ENTRY));
     }
 
     /** A tag not seen yet (a later djay): that entry is left out — never guessed —, and nothing else stops. */
@@ -63,17 +63,21 @@ class DjayLibraryTest {
         int duration = indexOf(changed, (byte) 0x14);
         changed[duration] = (byte) 0x99;
 
-        assertNull(DjayLibrary.entry("key", changed));
-        assertNull(DjayLibrary.entry("key", "not an archive".getBytes(StandardCharsets.UTF_8)));
-        assertNull(DjayLibrary.entry("key", java.util.Arrays.copyOf(REAL_ENTRY, 200)), "cut in the middle");
+        assertNull(DjayLibrary.entry(changed));
+        assertNull(DjayLibrary.entry("not an archive".getBytes(StandardCharsets.UTF_8)));
+        assertNull(DjayLibrary.entry(java.util.Arrays.copyOf(REAL_ENTRY, 200)), "cut in the middle");
+        byte[] nested = new byte[200_000];
+        java.util.Arrays.fill(nested, (byte) 0x2b);
+        System.arraycopy(REAL_ENTRY, 0, nested, 0, 20);
+        assertNull(DjayLibrary.entry(nested), "nested without end: no StackOverflowError, which would stop the program's looks");
     }
 
     @Test
     void aSong_countsAfter30s_unlessItsDeckStartedAnotherWithinThem() {
-        DjayLibrary.Entry sanah = entry("1", 1, NIGHT, "Sanah", "Szampan");
-        DjayLibrary.Entry mistake = entry("2", 2, NIGHT.plusSeconds(60), "Preview", "Załadowana przez pomyłkę");
-        DjayLibrary.Entry replaced = entry("3", 2, NIGHT.plusSeconds(70), "Dżem", "Wehikuł czasu");
-        DjayLibrary.Entry otherDeck = entry("4", 1, NIGHT.plusSeconds(80), "Kombii", "Słodkiego miłego życia");
+        DjayLibrary.Entry sanah = entry(1, NIGHT, "Sanah", "Szampan");
+        DjayLibrary.Entry mistake = entry(2, NIGHT.plusSeconds(60), "Preview", "Załadowana przez pomyłkę");
+        DjayLibrary.Entry replaced = entry(2, NIGHT.plusSeconds(70), "Dżem", "Wehikuł czasu");
+        DjayLibrary.Entry otherDeck = entry(1, NIGHT.plusSeconds(80), "Kombii", "Słodkiego miłego życia");
         List<DjayLibrary.Entry> night = List.of(sanah, mistake, replaced, otherDeck);
 
         assertEquals(List.of(), DjayLibrary.played(night, NIGHT.plusSeconds(29)), "under 30 s: not yet");
@@ -86,18 +90,51 @@ class DjayLibraryTest {
     /** The same song started again on its deck (seen after 12 s): one play, from the later start. */
     @Test
     void aSongStartedAgain_isOnePlay_fromTheLaterStart() {
-        List<DjayLibrary.Entry> night = List.of(entry("1", 1, NIGHT, "Sanah", "Szampan"), entry("2", 1, NIGHT.plusSeconds(12), "Sanah", "Szampan"));
+        List<DjayLibrary.Entry> night = List.of(entry(1, NIGHT, "Sanah", "Szampan"), entry(1, NIGHT.plusSeconds(12), "Sanah", "Szampan"));
 
         assertEquals(List.of(new Played(NIGHT.plusSeconds(12), "Sanah", "Szampan")), DjayLibrary.played(night, NIGHT.plusSeconds(60)));
     }
 
+    /**
+     * djay writes another entry of a song that plays on (seen after 130 s of a longer song): one play, also with the next song mixed in
+     * between. Played again once it has ended: a play of its own.
+     */
     @Test
-    void onlyTonightsSession_isRead() {
-        DjayLibrary.Entry lastWeek = new DjayLibrary.Entry("1", "A", NIGHT.minus(Duration.ofDays(7)), 1, "Stary", "Set");
-        DjayLibrary.Entry tonight = new DjayLibrary.Entry("2", "B", NIGHT, 1, "Sanah", "Szampan");
-        DjayLibrary.Entry later = new DjayLibrary.Entry("3", "B", NIGHT.plusSeconds(200), 2, "Dżem", "Wehikuł czasu");
+    void anotherEntryOfASongThatStillLasts_isTheSamePlay() {
+        List<DjayLibrary.Entry> night = List.of(entry(1, NIGHT, "Sanah", "Szampan"), entry(2, NIGHT.plusSeconds(90), "Dżem", "Wehikuł czasu"),
+                entry(1, NIGHT.plusSeconds(130), "Sanah", "Szampan"), entry(1, NIGHT.plusSeconds(600), "Sanah", "Szampan"));
 
-        assertEquals(List.of(tonight, later), DjayLibrary.newestSession(List.of(later, lastWeek, tonight)));
+        assertEquals(List.of(new Played(NIGHT, "Sanah", "Szampan"), new Played(NIGHT.plusSeconds(90), "Dżem", "Wehikuł czasu"),
+                new Played(NIGHT.plusSeconds(600), "Sanah", "Szampan")), DjayLibrary.played(night, NIGHT.plusSeconds(900)));
+    }
+
+    /** Also with an entry of a wrong clock (a year ahead) in the database: it neither counts nor hides tonight's. */
+    @Test
+    void onlyTonight_isRead() {
+        DjayLibrary.Entry lastWeek = entry(1, NIGHT.minus(Duration.ofDays(7)), "Stary", "Set");
+        DjayLibrary.Entry tonight = entry(1, NIGHT, "Sanah", "Szampan");
+        DjayLibrary.Entry later = entry(2, NIGHT.plusSeconds(200), "Dżem", "Wehikuł czasu");
+        DjayLibrary.Entry nextYear = entry(1, NIGHT.plus(Duration.ofDays(365)), "Zły", "Zegar");
+
+        List<DjayLibrary.Entry> read = DjayLibrary.tonight(List.of(nextYear, later, lastWeek, tonight), NIGHT.plusSeconds(300));
+        assertEquals(List.of(tonight, later, nextYear), read);
+        assertEquals(2, DjayLibrary.played(read, NIGHT.plusSeconds(300)).size());
+    }
+
+    /** A djay whose entries cannot be read: an error, said in the window; one odd entry among readable ones is only left out. */
+    @Test
+    void aFormatNotKnown_isAnError_oneOddEntryIsNot(@TempDir Path dir) throws Exception {
+        Path database = dir.resolve("MediaLibrary.db");
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database)) {
+            table(connection);
+            insert(connection, DjayLibrary.COLLECTION, "e1", REAL_ENTRY);
+            insert(connection, DjayLibrary.COLLECTION, "e2", new byte[]{1});
+            insert(connection, DjayLibrary.COLLECTION, "e3", new byte[]{1});
+            assertEquals(1, DjayLibrary.read(database).size());
+
+            insert(connection, DjayLibrary.COLLECTION, "e4", new byte[]{1});
+            assertThrows(java.io.IOException.class, () -> DjayLibrary.read(database), "the newest three");
+        }
     }
 
     /**
@@ -109,13 +146,11 @@ class DjayLibraryTest {
         Path database = dir.resolve("djay").resolve("djay Media Library").resolve("MediaLibrary.db");
         Files.createDirectories(database.getParent());
         MutableClock clock = new MutableClock(NIGHT.plusSeconds(10));
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
-             Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE database2 (rowid INTEGER PRIMARY KEY, collection CHAR NOT NULL, key CHAR NOT NULL, data BLOB,"
-                    + " metadata BLOB)");
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database)) {
+            table(connection);
             insert(connection, "mediaItemTitleIDs", "t1", archive(title("Załadowana", "Tylko")));
             insert(connection, DjayLibrary.COLLECTION, "e1", archive(item("e1", "S", NIGHT, 1, "Sanah", "Szampan")));
-            insert(connection, DjayLibrary.COLLECTION, "e0", REAL_ENTRY);   // another session, a day before
+            insert(connection, DjayLibrary.COLLECTION, "e0", REAL_ENTRY);   // two days before
         }
         DjayLibrary djay = new DjayLibrary(List.of(dir.resolve("nowhere.db"), database), clock);
 
@@ -154,8 +189,8 @@ class DjayLibraryTest {
 
     // ------------------------------------------------------------------------------------------------------------------ helpers
 
-    private static DjayLibrary.Entry entry(String id, int deck, Instant start, String artist, String title) {
-        return new DjayLibrary.Entry(id, "S", start, deck, artist, title);
+    private static DjayLibrary.Entry entry(int deck, Instant start, String artist, String title) {
+        return new DjayLibrary.Entry(start, deck, artist, title, Duration.ofSeconds(200));
     }
 
     private static Map<String, Object> title(String artist, String title) {
@@ -194,6 +229,7 @@ class DjayLibraryTest {
                 out.writeBytes(text.getBytes(StandardCharsets.UTF_8));
                 out.write(0);
             }
+            case Integer number when number == 1 -> out.write(0x2d);   // deck 1, as djay writes it
             case Integer number -> {
                 out.write(0x0f);
                 out.write(number);
@@ -226,6 +262,13 @@ class DjayLibraryTest {
             out.write(0);
         }
         out.writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(number).array());
+    }
+
+    private static void table(Connection connection) throws Exception {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE database2 (rowid INTEGER PRIMARY KEY, collection CHAR NOT NULL, key CHAR NOT NULL, data BLOB,"
+                    + " metadata BLOB)");
+        }
     }
 
     private static void insert(Connection connection, String collection, String key, byte[] data) throws Exception {

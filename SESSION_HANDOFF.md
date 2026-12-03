@@ -50,9 +50,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **`claude/inspiring-volta-fqi4um`** (no PR yet): "Zagrane samo" reads djay Pro (`deck-agent` `DjayLibrary`: `MediaLibrary.db`'s
   `historySessionItems`, a song counts 30 s after its start unless its deck started another; tried on the owner's Windows, djay 6.0),
   the texts (panel, guide, `/pro`, privacy) name djay; `tools/spike/djay_spike.py`. **Tried end to end 2026-12-03** (the branch's
-  build, production, Spotify in djay): a request marked by itself within 44 s of its audible start, none while silent. Waits: the
-  review, PRs to `dev` / `main`, then "Run workflow" from `main` with the deploy. Not tried: TIDAL / local files in djay, decks 3/4,
-  Automix, macOS.
+  build, production, Spotify in djay): a request marked by itself 33 s after its audible start, none while silent. Reviewed:
+  `docs/history/review-2026-12-03-djay.md` (all fixed). Waits: PRs to `dev` / `main`, then "Run workflow" from `main` with
+  the deploy. Not tried: TIDAL / local files in djay, decks 3/4, Automix, macOS.
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
