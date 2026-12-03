@@ -80,12 +80,16 @@ public class AccountController {
         return back;
     }
 
-    /** The settings of the party the form came from, the card "Twoje konto" unfolded (folds.js). */
+    /**
+     * The settings of the party the form came from; the card unfolded by its answer (settings.html). No {@code #accountCard}: an
+     * anchor scrolls the card's top to the screen's, a jump from the button just pressed — without one the page comes back where it
+     * was (scroll-restore.js).
+     */
     static String backToTheCard(String partyCode) {
         UriComponentsBuilder settings = UriComponentsBuilder.fromPath("/dj/settings");
         if (PARTY_CODE.matcher(partyCode).matches()) {
             settings.queryParam("party", partyCode);
         }
-        return "redirect:" + settings.fragment("accountCard").build().toUriString();
+        return "redirect:" + settings.build().toUriString();
     }
 }

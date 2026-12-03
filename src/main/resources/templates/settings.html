@@ -746,7 +746,8 @@
 
         <!--/* "Twoje konto" (AccountAdvice, AccountController): the person's own login, whatever party this is and whatever their role —
              the address they log in with and how. A password account changes its password here, the current one asked first (a page
-             load back to this card, unfolded with its answer; the passwords are never put back into the page). A Google account has no
+             load back to this page where it was, the card unfolded with its answer under the button; the passwords are never put
+             back into the page). A Google account has no
              password of ours: the card says so and leads to Google's. Both can log out their other devices, as in the account menu. */-->
         <section class="s2p-settings-group" aria-labelledby="settingsGroupAccount" th:if="${account != null}">
             <h2 class="s2p-settings-group-title" id="settingsGroupAccount" th:text="#{settings.group.account}">Your account</h2>
@@ -768,12 +769,6 @@
                         <dd id="accountMethod" class="text-light"
                             th:text="${account.password()} ? #{account.card.method.password} : #{account.card.method.google}">E-mail address and password</dd>
                     </dl>
-
-                    <div th:if="${accountChanged != null}" class="alert alert-success py-2 mb-3" role="status" id="accountChanged"
-                         th:text="#{account.change.done}">Password changed. Your other devices have been logged out.</div>
-                    <div th:if="${accountError != null}" class="alert alert-danger py-2 mb-3" role="alert" id="accountError"
-                         th:text="#{__${accountError}__(${T(com.scan2play.service.PasswordAccountService).PASSWORD_MIN}, ${T(com.scan2play.service.PasswordAccountService).PASSWORD_MAX})}">
-                        The current password is wrong.</div>
 
                     <!--/* a page load (forms.js: RELOADS), so the browser's password manager sees the new password saved */-->
                     <form th:if="${account.password()}" th:action="@{/dj/account/password}" method="POST"
@@ -819,6 +814,15 @@
                         <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer"
                            class="btn btn-sm btn-outline-light" id="googleSecurityLink"><span th:text="#{account.card.google.link}">Google account security</span> <span aria-hidden="true">↗</span></a>
                     </div>
+
+                    <!--/* the answer under the button that was pressed, not above the form: the page comes back where it was
+                         (scroll-restore.js), and nothing above the button grows, so the button stays under the finger; scrolled to
+                         only if it is off the screen (data-s2p-answer) */-->
+                    <div th:if="${accountChanged != null}" class="alert alert-success py-2 mt-3 mb-0" role="status" id="accountChanged"
+                         data-s2p-answer th:text="#{account.change.done}">Password changed. Your other devices have been logged out.</div>
+                    <div th:if="${accountError != null}" class="alert alert-danger py-2 mt-3 mb-0" role="alert" id="accountError"
+                         data-s2p-answer th:text="#{__${accountError}__(${T(com.scan2play.service.PasswordAccountService).PASSWORD_MIN}, ${T(com.scan2play.service.PasswordAccountService).PASSWORD_MAX})}">
+                        The current password is wrong.</div>
 
                     <form th:action="@{/dj/logout-others}" method="POST" class="m-0 mt-3 pt-3 border-top border-secondary" id="accountLogoutOthersForm"
                           th:data-confirm="#{dashboard.confirm.logout_others}">

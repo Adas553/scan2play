@@ -85,7 +85,7 @@ class AccountPasswordWebTest {
 
         MvcResult result = mockMvc.perform(form.param("currentPassword", "stare-haslo-1").param("newPassword", "nowe-haslo-22")
                         .param("repeatPassword", "nowe-haslo-22"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dj/settings?party=ABC12#accountCard"))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dj/settings?party=ABC12"))
                 .andExpect(flash().attribute(AccountController.ACCOUNT_CHANGED, true)).andReturn();
 
         verify(accountSessions).endAllBut("local:7", before);
@@ -124,7 +124,7 @@ class AccountPasswordWebTest {
                 .andExpect(flash().attribute(AccountController.ACCOUNT_ERROR, "account.password.long"));
         mockMvc.perform(passwordAccount().param("currentPassword", "stare-haslo-1").param("newPassword", "nowe-haslo-22")
                         .param("repeatPassword", "nowe-haslo-23"))
-                .andExpect(redirectedUrl("/dj/settings?party=ABC12#accountCard"))
+                .andExpect(redirectedUrl("/dj/settings?party=ABC12"))
                 .andExpect(flash().attribute(AccountController.ACCOUNT_ERROR, "account.change.mismatch"));
         verifyNoInteractions(accounts);
     }
@@ -137,7 +137,7 @@ class AccountPasswordWebTest {
             when(accounts.changePassword(anyString(), anyString(), anyString(), any(), any())).thenReturn(answer.getKey());
             mockMvc.perform(passwordAccount().param("currentPassword", "stare-haslo-1").param("newPassword", "nowe-haslo-22")
                             .param("repeatPassword", "nowe-haslo-22"))
-                    .andExpect(redirectedUrl("/dj/settings?party=ABC12#accountCard"))
+                    .andExpect(redirectedUrl("/dj/settings?party=ABC12"))
                     .andExpect(flash().attribute(AccountController.ACCOUNT_ERROR, answer.getValue()))
                     .andExpect(flash().attributeCount(1));
         }
@@ -155,9 +155,9 @@ class AccountPasswordWebTest {
     /** The party code goes back into the address only as a code: anything else is the default panel's settings. */
     @Test
     void theWayBack_carriesOnlyAPartyCode() {
-        assertThat(AccountController.backToTheCard("ABC12")).isEqualTo("redirect:/dj/settings?party=ABC12#accountCard");
-        assertThat(AccountController.backToTheCard("")).isEqualTo("redirect:/dj/settings#accountCard");
-        assertThat(AccountController.backToTheCard("x&y=//evil.example")).isEqualTo("redirect:/dj/settings#accountCard");
-        assertThat(AccountController.backToTheCard("ABC12\r\nSet-Cookie: a=b")).isEqualTo("redirect:/dj/settings#accountCard");
+        assertThat(AccountController.backToTheCard("ABC12")).isEqualTo("redirect:/dj/settings?party=ABC12");
+        assertThat(AccountController.backToTheCard("")).isEqualTo("redirect:/dj/settings");
+        assertThat(AccountController.backToTheCard("x&y=//evil.example")).isEqualTo("redirect:/dj/settings");
+        assertThat(AccountController.backToTheCard("ABC12\r\nSet-Cookie: a=b")).isEqualTo("redirect:/dj/settings");
     }
 }

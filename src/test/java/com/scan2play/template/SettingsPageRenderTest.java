@@ -1017,6 +1017,14 @@ class SettingsPageRenderTest {
         errors.forEach((key, text) -> assertThat(renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.ACCOUNT_ERROR, key), PL))
                 .as(key).contains("id=\"accountCard\" open=\"open\"", "id=\"accountError\"", text)
                 .doesNotContainPattern("type=\"password\"[^>]*value="));
+
+        // under the button, not above the form: the page comes back where it was and nothing above the button moves
+        String mismatch = renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.ACCOUNT_ERROR, "account.change.mismatch"), PL);
+        assertThat(mismatch.indexOf("id=\"accountError\"")).as("the error after the button")
+                .isGreaterThan(mismatch.indexOf("id=\"passwordChangeBtn\""));
+        assertThat(done.indexOf("id=\"accountChanged\"")).as("the success after the button")
+                .isGreaterThan(done.indexOf("id=\"passwordChangeBtn\""));
+        write("settings-account-error.html", mismatch);
     }
 
     /** A Google account: its address, no form — the password is Google's —, the way to Google's security page. */
