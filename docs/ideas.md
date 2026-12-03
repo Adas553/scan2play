@@ -301,7 +301,8 @@ piece of work or when a task names an item. A finished item stays here until its
    every load / eject. **Serato 4** — medium: `master.sqlite` (unencrypted, `history_entry` of the open `history_session`), read
    read-only; not tried on a real file. **rekordbox** — high: `master.db` SQLCipher; rekordbox 7's key is typed in by hand (a debugger
    or "known sources"); no official output (a request on Pioneer's forum). **Traktor** — high: only its Broadcasting (a local Icecast
-   stream), turned on every set. **djay Pro** — medium ("basic" in What's Now Playing). **Poland:** no data; the world's census 2026
+   stream), turned on every set. **djay Pro** — medium ("basic" in What's Now Playing); **read since 2026-12-03** (`DjayLibrary`,
+   tried on the owner's Windows 11, djay Pro 6.0; `tools/spike/djay_spike.py`; Section 5, `05-1d-panel-heading-queue.md`). **Poland:** no data; the world's census 2026
    (Digital DJ Tips, club-heavy): rekordbox 34 %, Serato 27 %, VirtualDJ ~17 %; the guess for wedding DJs with a laptop: VirtualDJ
    and Serato — to measure first (a question "Na czym grasz?" to the DJs; `dj_library.format` read-only on production; Railway's logs
    hold 7 days, no upload in them). **The spike** `tools/spike/dj_history_spike.py` (reads, sends nothing; `selftest`): four real

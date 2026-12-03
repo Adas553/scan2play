@@ -82,7 +82,7 @@ plakietką „bez oceny AI” — przejrzyj je przed zagraniem.", gone with the 
 
 **"Zagrane samo" — the DJ's program marks the queue played** (`docs/ideas.md` items 18, 19; V78; Pro — `PlanFeature.DECK`: without
 Pro neither the button nor the card, no offer in the queue, `/pro` names it). One way: a program on the DJ's computer (below) reads
-VirtualDJ's or Serato's play history and sends the songs; the panel only pairs it. "🎧 Z programu DJ-a" beside "+ Dodaj piosenkę"
+VirtualDJ's, Serato's or djay's play history and sends the songs; the panel only pairs it. "🎧 Z programu DJ-a" beside "+ Dodaj piosenkę"
 (QUEUE, not in the demo; shown by `play-history.js` on a screen 768 px wide or more, any browser; green — `btn-outline-success` —
 whenever a computer is paired: the list is asked when the page loads and when it is shown again) folds out a card framed as "Impreza"
 (`card bg-dark border-secondary`): one line of what the program does — it reads in the background, the panel need not be open; with
@@ -108,7 +108,7 @@ read as "Artist - Title". Each mark is `DjService.markSongAsPlayed` (the conditi
 a code per address and 1000 wrong codes in all per 10 minutes (reaching it: one WARN in the log), 30 calls a minute per computer (in
 memory); `last_seen_at` written once a minute at most. Browser scenarios `deck-reader-program-only`, `deck-connected-on-load`, `deck-computers*`;
 `DeckHistoryServiceTest`, `DjDeviceIT` (PostgreSQL), `DeviceApiControllerTest`, `DeviceApiWebTest` (the real security: no login, no
-CSRF, no session for `/api/device/*`; `/dj/devices` needs the login). The other programs (rekordbox, Traktor, djay — not read):
+CSRF, no session for `/api/device/*`; `/dj/devices` needs the login). The other programs (rekordbox, Traktor — not read):
 `docs/ideas.md` item 18 and `tools/spike/dj_history_spike.py`. The guide (`guide*.html`) has its own section, `#deck` ("Zagrane samo": the button, the three steps, once for
 good, the speed by program, when a request marks, the window, the privacy), linked from its row of "Zagrane"; `GuidePageRenderTest`.
 
@@ -208,11 +208,21 @@ seconds after Play, never by a load) has risen since the session was first read 
 rise given to the song's newest row not given one (the load just played; an earlier load is a preview, its time "before the request"),
 remembered for the session (a row that falls out of the 2000 read keeps its play); a count that fell (reset by the DJ) counts on from
 there; a song only loaded marks nothing, a song played marks its request within seconds; songs played before the program's first read
-of the session are not sent (no "10 minutes before" for Serato 5); a new session (Serato restarted, its songs renumbered) takes the counts again; a
+of the session are not sent (no "10 minutes before" for Serato 5); a new session (Serato restarted, its songs renumbered) takes the counts again; djay Pro's `MediaLibrary.db`
+(`DjayLibrary`; read-only; `Music\djay\djay Media Library` — the profile's, Windows' own Music, OneDrive's —, on macOS
+`~/Music/djay/djay Media Library.djayMediaLibrary`, not tried yet), a YapDatabase: table `database2`, collection
+`historySessionItems`, each value an archived object "TSAF" (`DjayLibrary.Tsaf`: its tags as seen in djay Pro 6.0 — an unknown tag
+leaves that entry out, never guessed) with `titleID.artist` / `.title`, `deckNumber`, `startTime` (seconds since 2001) and
+`sessionUUID`; djay writes an entry ~1 s after a song becomes audible (none for a deck the crossfader keeps closed), with no end and
+no "played", so an entry of the newest session counts 30 s after its start (`NowPlaying.PLAYED_AFTER`) unless its deck started another
+entry within them (a song replaced, the same one restarted: the later counts); the version changes by itself when an entry comes of
+age, as djay may write nothing then; the titles and analysis djay writes on a *load* (`mediaItemTitleIDs`, `mediaItemAnalyzedData`) and
+its `playCount` are not read (seen on the owner's Windows 11, djay Pro 6.0.2410, 2026-12-03; not tried: TIDAL and local files in djay,
+decks 3/4, Automix, macOS); a
 history there that cannot be read is said in the window ("Serato (master.sqlite — nie da się odczytać)"); and, in the background after the window is up (the usual places are read at once), a short
 look through the user's folders (Music, Documents, OneDrive, AppData, the profile last; 4 levels, at most 30 000 folders in all, no
-links followed, a root not looked through twice, hidden folders, `node_modules`, `Packages`, `Caches`, `Containers` skipped) for a "Serato" with `Library/master.sqlite`, a "_Serato_" with `History/Sessions`, a "VirtualDJ" with `History` in places
-no reader names; sends each new song once (≤ 20 a call, the set before the program started minus 10 minutes not), calls once a minute with
+links followed, a root not looked through twice, hidden folders, `node_modules`, `Packages`, `Caches`, `Containers` skipped) for a "Serato" with `Library/master.sqlite`, a "_Serato_" with `History/Sessions`, a "VirtualDJ" with `History`, a "djay" with
+`djay Media Library/MediaLibrary.db` in places no reader names; sends each new song once (≤ 20 a call, the set before the program started minus 10 minutes not), calls once a minute with
 nothing (alive); an artist or title cut at 500 characters (the server refuses a whole call with a longer one) and at once after a new pairing (a party without Pro said at once); a 401 = "Odłącz" in the panel: the token
 forgotten, the window asks for a new code; "Odłącz ten komputer" in the window tells the server (`/api/device/unpair`: the computer
 leaves the panel's list) and forgets the token here even offline. On Windows it asks PowerShell once at the start where the Music and

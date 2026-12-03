@@ -36,8 +36,9 @@ final class Platform {
     private boolean askRegistry = true;
 
     /** The histories found by looking through the user's folders: added to the usual places, never instead of them. */
-    record Found(List<Path> virtualDjFolders, List<Path> seratoSessionFolders, List<Path> serato4Databases, int folders) {
-        static final Found NONE = new Found(List.of(), List.of(), List.of(), 0);
+    record Found(List<Path> virtualDjFolders, List<Path> seratoSessionFolders, List<Path> serato4Databases, List<Path> djayDatabases,
+                 int folders) {
+        static final Found NONE = new Found(List.of(), List.of(), List.of(), List.of(), 0);
     }
 
     /** How deep a look goes below each of its folders, and how many folders it sees at most: seconds, never the whole disk. */
@@ -83,13 +84,21 @@ final class Platform {
     /**
      * The histories a folder the DJ picked may hold, itself or right under it as the programs make them: VirtualDJ's {@code .m3u}
      * (in it or its {@code History}), Serato's {@code .session} (in it, {@code History/Sessions} or {@code Sessions}) and Serato's
-     * {@code master.sqlite} (in it or {@code Library}). Each source says itself whether it is there.
+     * {@code master.sqlite} (in it or {@code Library}) and djay's {@code MediaLibrary.db} (in it or its library folder). Each source
+     * says itself whether it is there.
      */
     static List<HistorySource> sourcesIn(Path folder) {
+        List<Path> djay = new ArrayList<>(List.of(folder.resolve(DJAY_DATABASE)));
+        DJAY_LIBRARY_FOLDERS.forEach(library -> djay.add(folder.resolve(library).resolve(DJAY_DATABASE)));
         return List.of(new VirtualDjHistory(List.of(folder, folder.resolve("History"))),
                 new SeratoSessions(List.of(folder, folder.resolve("History").resolve("Sessions"), folder.resolve("Sessions"))),
-                new Serato4Database(List.of(folder.resolve("master.sqlite"), folder.resolve("Library").resolve("master.sqlite"))));
+                new Serato4Database(List.of(folder.resolve("master.sqlite"), folder.resolve("Library").resolve("master.sqlite"))),
+                new DjayLibrary(djay));
     }
+
+    /** djay's database, and the folder it is in under {@code Music/djay}: so named on Windows, a package of that name on macOS. */
+    static final String DJAY_DATABASE = "MediaLibrary.db";
+    static final List<String> DJAY_LIBRARY_FOLDERS = List.of("djay Media Library", "djay Media Library.djayMediaLibrary");
 
     /**
      * Where {@link #look} looks, the likeliest first — Music, Documents, OneDrive, AppData (both) — and the whole profile last: the
@@ -131,6 +140,7 @@ final class Platform {
         Set<Path> virtualDj = new LinkedHashSet<>();
         Set<Path> sessions = new LinkedHashSet<>();
         Set<Path> databases = new LinkedHashSet<>();
+        Set<Path> djay = new LinkedHashSet<>();
         int[] seen = {0};
         for (Path root : roots) {
             if (!Files.isDirectory(root)) {
@@ -154,6 +164,9 @@ final class Platform {
                             sessions.add(folder.resolve("History").resolve("Sessions"));
                         } else if (name.equalsIgnoreCase("VirtualDJ") && Files.isDirectory(folder.resolve("History"))) {
                             virtualDj.add(folder.resolve("History"));
+                        } else if (name.equalsIgnoreCase("djay")) {
+                            DJAY_LIBRARY_FOLDERS.stream().map(library -> folder.resolve(library).resolve(DJAY_DATABASE))
+                                    .filter(Files::isRegularFile).forEach(djay::add);
                         }
                         return FileVisitResult.CONTINUE;
                     }
@@ -175,13 +188,13 @@ final class Platform {
                 break;
             }
         }
-        return new Found(List.copyOf(virtualDj), List.copyOf(sessions), List.copyOf(databases), seen[0]);
+        return new Found(List.copyOf(virtualDj), List.copyOf(sessions), List.copyOf(databases), List.copyOf(djay), seen[0]);
     }
 
     /** Every program's history this computer may have; which of them is there is the source's own question (present()). */
     List<HistorySource> sources() {
         List<HistorySource> sources = new ArrayList<>(List.of(new VirtualDjHistory(virtualDjFolders()),
-                new SeratoSessions(seratoSessionFolders()), new Serato4Database(serato4Databases())));
+                new SeratoSessions(seratoSessionFolders()), new Serato4Database(serato4Databases()), new DjayLibrary(djayDatabases())));
         sources.addAll(MusicApps.ON_THIS_COMPUTER);
         return List.copyOf(sources);
     }
@@ -243,6 +256,22 @@ final class Platform {
             databases.add(home.resolve("Library").resolve("Application Support").resolve("Serato").resolve("Library").resolve("master.sqlite"));
         }
         databases.addAll(found.serato4Databases());
+        return databases.stream().distinct().toList();
+    }
+
+    /**
+     * djay Pro: {@code MediaLibrary.db} in its library folder under {@code Music/djay} — the profile's Music, Windows' own Music (moved,
+     * named in the system's language) and OneDrive's; the one written last is read ({@link DjayLibrary#version}).
+     */
+    List<Path> djayDatabases() {
+        List<Path> music = new ArrayList<>(List.of(home.resolve("Music")));
+        Optional.ofNullable(known.get("music")).ifPresent(music::add);
+        oneDrive().ifPresent(cloud -> music.add(cloud.resolve("Music")));
+        List<Path> databases = new ArrayList<>();
+        for (Path folder : music) {
+            DJAY_LIBRARY_FOLDERS.forEach(library -> databases.add(folder.resolve("djay").resolve(library).resolve(DJAY_DATABASE)));
+        }
+        databases.addAll(found.djayDatabases());
         return databases.stream().distinct().toList();
     }
 
