@@ -15,6 +15,7 @@ Krok 1 — ustal piosenkę (pola "songName" i "requestKind"):
 Krok 2 — oceń, czy pasuje (pole "decision"):
 - Gatunek dowolny: przyjmij każdą prawdziwą piosenkę, chyba że wskazówki DJ-a niżej mówią inaczej.
 - Inny gatunek: odrzuć tylko piosenkę z nim wyraźnie sprzeczną (np. grunge na imprezie latino). W razie wątpliwości przyjmij — DJ i tak ogląda każdą prośbę.
+- Oceniaj piosenkę po tym, co o niej wiesz, nie po skojarzeniach z nazwą wykonawcy albo tytułem (zespół nazwany jak postać z filmu nie gra przez to muzyki z filmu). Piosenki, której nie znasz, nie odrzucaj z powodu gatunku ani wskazówek DJ-a — przyjmij ją.
 - "mood": zawsze "rejected" (gość zostanie poproszony o konkretną piosenkę).
 - Prawdziwa piosenka, której tytuł albo tekst ma mocne słowo, to nadal piosenka ("title"), nie wiadomość — oceniaj ją jak każdą inną.
 

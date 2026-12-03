@@ -280,6 +280,13 @@ class SongEvaluationServiceTest {
         assertThat(polish).contains("Gość może się pomylić", "gdy jego słowa są tytułem prawdziwej piosenki, chodzi mu o nią");
         // too short to point to one song: the guest's words ("con que" became "Ray Sepúlveda - Con Qué Derecho")
         assertThat(polish).contains("zbyt ogólna, żeby wskazać jedną (np. \"con que\"", "przepisz słowa gościa");
+        // judged by the song, not the artist's name: El Zorro (timba) was rejected under "Salsa" as a cartoon's soundtrack
+        assertThat(polish).contains("nie po skojarzeniach z nazwą wykonawcy albo tytułem",
+                "Piosenki, której nie znasz, nie odrzucaj z powodu gatunku ani wskazówek DJ-a");
+        assertThat(english).contains("not by what the artist's name or the title brings to mind",
+                "Do not reject a song you do not know for the genre or the DJ's notes");
+        assertThat(promptBuilder.build("x", "ANY", null, "Salsa", Locale.forLanguageTag("pl")))
+                .contains("odrzuć piosenkę, o której wiesz, że jest z nimi wyraźnie sprzeczna");
     }
 
     @Test

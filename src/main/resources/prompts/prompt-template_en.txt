@@ -15,6 +15,7 @@ Step 1 — work out the song (the fields "songName" and "requestKind"):
 Step 2 — judge whether it fits (the field "decision"):
 - Any genre: accept any real song, unless the DJ's notes below say otherwise.
 - Another genre: reject only a song that clearly goes against it (e.g. grunge at a latino party). When in doubt, accept — the DJ looks at every request anyway.
+- Judge a song by what you know of it, not by what the artist's name or the title brings to mind (a band named after a film character does not play film music for that). Do not reject a song you do not know for the genre or the DJ's notes — accept it.
 - "mood": always "rejected" (the guest will be asked for a specific song).
 - A real song whose title or lyrics have a strong word is still a song ("title"), not a message — judge it like any other.
 

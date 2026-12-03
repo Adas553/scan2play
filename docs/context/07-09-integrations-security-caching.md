@@ -15,7 +15,8 @@
 - **The prompt** (rewritten 2026-10-07, measured by the same comparison): three steps — work out the song (`songName`,
   `requestKind`), judge it (`decision`), write the comment —, and `ANSWER_SCHEMA` orders the answer the same way
   (the verdict first let the model judge a song it had not named yet). A plain tone (no "ruthless DJ", no capitals); the DJ's note
-  comes before the genre ("Salsa" with the genre ANY: Macarena rejected — the owner: salsa, not latino); in doubt, accept.
+  comes before the genre ("Salsa" with the genre ANY: Macarena rejected — the owner: salsa, not latino); in doubt, accept. A song is judged by what the AI knows of it, never by its artist's name (El Zorro, a Swiss
+  timba band, was rejected under "Salsa" as "a cartoon's soundtrack"); one it does not know is accepted.
   Built by `PromptBuilder`. **A message is a "mood"** (S1 b, live since 2026-10-24): an insult, profanity, hate, words about a
   person or to the room ("pan młody to frajer") is `requestKind` "mood" — nothing saved, not on the DJ's list, the TV or the guests'
   list; the guest gets the field back and "guest.error.song_only" —, a real song with a strong word ("CeeLo Green - Fuck You") is
