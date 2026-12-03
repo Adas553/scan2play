@@ -44,7 +44,7 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   of logging in, "Zmień hasło" (the current one first, other sessions end, an e-mail), Google's page for a Google account,
   "Zalogowano jako" in the account menu (Section 8). Reviewed: `docs/history/review-2026-12-02-account-password.md` (S1, P1–P6,
   D1–D6, S2, P8 fixed; P7, S3 kept — the owner's word); waits: a look on a phone, then the merge.
-- **`claude/hopeful-newton-c5t9hm`** (#345 / #346 merged, `main` = `eb42d6f`, not deployed yet): "Zmień hasło" no longer jumps — the redirect without `#accountCard`, the page back
+- **`claude/hopeful-newton-c5t9hm`** (#345 / #346 merged, `main` = `eb42d6f`): "Zmień hasło" no longer jumps — the redirect without `#accountCard`, the page back
   where it was, the answer under the button (`data-s2p-answer`, `scroll-restore.js`). Tried by the owner locally. Found: iTunes's
   search returns no explicit-only songs (Bad Bunny's "Safaera": only karaoke and covers) — not our filter.
 - **`claude/inspiring-volta-fqi4um`** (#347 to `dev`, #348 to `main`): "Zagrane samo" reads djay Pro (`deck-agent` `DjayLibrary`: `MediaLibrary.db`'s
