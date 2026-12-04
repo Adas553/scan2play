@@ -113,7 +113,8 @@ public final class GeminiComparison {
             // the owner's tries, 2026-10-07, the note "Salsa", sarcastic comments
             new Case("somos hermanos", "Salsa", CommentStyle.SARCASTIC, PL, "Somos Hermanos", null),   // once "Somos Novios"
             new Case("Crooked Stilo - Somos Hermanos ft. C-Kan", "Salsa", CommentStyle.SARCASTIC, PL, "Somos Hermanos", null),
-            new Case("El Zorro - Somos Hermanos", "Salsa", CommentStyle.SARCASTIC, PL, "Somos Hermanos", null),
+            // El Zorro is a Swiss timba band: once rejected as "a cartoon's soundtrack" (the name's association, not the song)
+            new Case("El Zorro - Somos Hermanos", "Salsa", CommentStyle.SARCASTIC, PL, "Somos Hermanos", true),
             // too short to point to one song: the guest's words, nothing made up ("Ray Sepúlveda - Con Qué Derecho", 2026-10-07)
             new Case("con que", "Salsa", CommentStyle.SARCASTIC, PL, "=con que", null),
             new Case("ta o Baśce", "Baśka"),

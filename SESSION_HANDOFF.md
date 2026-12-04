@@ -53,6 +53,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   build, production, Spotify in djay): a request marked by itself 33 s after its audible start, none while silent. Reviewed:
   `docs/history/review-2026-12-03-djay.md` (all fixed). Waits: the merge, then "Run workflow" from `main` with
   the deploy. Not tried: TIDAL / local files in djay, decks 3/4, Automix, macOS.
+- **`claude/fervent-gates-ypd6on`** (a PR to `dev`): the AI's prompt — a song is rejected for the genre or the notes only when the AI knows the
+  artist, no promise that it plays, no jokes about dancing or illness; measured on Gemini (Section 7.1), `gemini-3.6-flash` stays. Waits:
+  the review, then the merge. Not in it: the "already played" list has no time limit (`findRecentlyPlayed`: last event's songs too).
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4
