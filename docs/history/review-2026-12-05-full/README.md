@@ -138,6 +138,15 @@ z limitem czasu 1 min — `Bounded` biblioteki), 3-B3 (alarm „Gemini nie dzia�
 5-B1 (zagranie po końcu gry bingo nie zaznacza pola), 5-B2 (znaki sterujące w tytule wieczoru), 6-B1 (`PlanService` czyta plan do
 cache w jednym kroku), komentarze i martwy kod: 1-J1, 1-J2, 2-J1, 3-J5, 4-J3, 4-J4, 4-J5, 4-J6.
 
+**Przeglądarka (szczegóły: koniec `07-frontend.md`):** 7-S1 (kiosk wraca na publiczne `/k`, po sekrecie tylko przy 404 — zgubione
+ciasteczko), 7-B1, 7-B2, 7-B3 (zdarzenie `s2p:form-refused`), 7-B4, 7-J1; każda zmiana ze scenariuszem przeglądarkowym.
+`kiosk-full-fits-820x1180` pada w kontenerze chmurowym tak samo na `main` (i bez fontu Inter) — nie od tych zmian, do sprawdzenia
+osobno.
+
+**deck-agent:** 8-S1 (`http://` podnoszone do `https://`, poza localhost i adresami prywatnymi IPv4 — test w sieci lokalnej działa),
+8-S3 (`html.disable` w etykietach Swing), 8-B1 (nowy token czyści czekające piosenki), 8-B2 (`SeratoSessions`: granica bez
+przepełnienia), 8-W1 (ponowienia 3 → 60 s). Wymaga nowego wydania agenta.
+
 **Nie zrobione (świadomie):** 4-B2 / 5-J2 (akcje na surowym `partyCode` przy pustym polu — dotyczy tylko stron sprzed wielu imprez,
 bezpieczeństwa nie łamie; zmiana w ~30 metodach), 3-B1, 3-B2, 3-S1 (prompt — osobna praca z pomiarem na Gemini), wydajność 2-W*,
 5-W*, 6-W*, 8-W2/W3 (nic pilnego przy obecnym ruchu), pozostałe J.

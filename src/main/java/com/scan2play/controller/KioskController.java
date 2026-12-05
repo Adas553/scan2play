@@ -59,7 +59,8 @@ import static com.scan2play.controller.ViewAttributes.*;
  * <p>
  * The secret is kept out of the tablet's address bar, where a guest could read it and use the kiosk from home, out of every address's
  * limit: its link leaves a cookie of the kiosk ({@link #COOKIE}) and the page shows {@code /k} (kiosk.js), which opens the same kiosk
- * by the cookie — a pull to refresh too. The forms and kiosk.js's way back still go by the token: a cookie lost costs nothing.
+ * by the cookie — a pull to refresh and kiosk.js's way back too. The forms still go by the token, and the way back falls back to it
+ * when {@code /k} is a 404: a cookie lost costs nothing.
  */
 @Controller
 @RequestMapping("/k")

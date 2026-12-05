@@ -150,6 +150,7 @@ function refused(form, btn) {
         showRefused();
     }
     flash(btn, false);
+    emit(EVENTS.FORM_REFUSED, { form: form });
 }
 
 document.querySelectorAll('[data-form-refused-reload]').forEach(function (button) {

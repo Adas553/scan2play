@@ -15,7 +15,12 @@ export const EVENTS = Object.freeze({
      * The queue's poll answered with tonight's plan's version (`version`, the X-Plan-Tonight header; "-" for none). plan-card.js:
      * a version other than the page's says the plan changed since.
      */
-    PLAN_TONIGHT: 's2p:plan-tonight'
+    PLAN_TONIGHT: 's2p:plan-tonight',
+    /**
+     * A form sent in the background (forms.js) was refused by the server or never reached it (`form`): nothing was done.
+     * queue-keys.js: a request sent with Enter / S may be sent again.
+     */
+    FORM_REFUSED: 's2p:form-refused'
 });
 
 export function emit(name, detail) {

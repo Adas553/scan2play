@@ -94,7 +94,12 @@
 
     // a link into a fold (#guidePicture4, a jump from the panel): the fold opened, then the place shown under the bar
     function openTo() {
-        const id = decodeURIComponent(location.hash.slice(1));
+        let id;
+        try {
+            id = decodeURIComponent(location.hash.slice(1));
+        } catch (e) {
+            return;   // a broken %-code (a link cut in a messenger): no place to open — and the bar is still marked below
+        }
         const target = id && document.getElementById(id);
         if (!target) return;
         const fold = target.closest('details.s2p-guide-more');

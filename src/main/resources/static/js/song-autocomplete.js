@@ -633,6 +633,9 @@
             const results = await fetchSuggestions(input.value);
             if (results === null) return; // aborted request — keep current dropdown
             if (input.value.trim() !== query) return;   // the guest typed on meanwhile: an answer to an old question
+            // the guest moved on meanwhile: the blur closed the list, and a list opened under a field without the focus would hang
+            // there until a tap elsewhere
+            if (document.activeElement !== input) return;
             renderDropdown(results);
         }, DEBOUNCE_MS);
 

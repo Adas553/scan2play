@@ -71,6 +71,33 @@
         }
     });
 
+    // The guest typed and moved on (to "Dedykacja", "Wyślij") before iTunes answered: the blur closed the list, and the late answer
+    // must not open it again under a field without the focus — it would hang there until a tap elsewhere (review 2026-12-05, 7-B1)
+    S2P.scenario({
+        name: 'song-suggestions-late-answer-after-blur',
+        title: 'iTunes answers after the guest left the field: no list opens under the field without the focus; back in it, typing shows the list again',
+        page: 'guest',
+        run: async function (t) {
+            const pending = holdITunes();
+            const input = document.getElementById('songInput');
+            input.focus();
+            type(input, 'despacito');
+            await t.waitFor(function () { return pending.length === 1; }, 'iTunes asked for "despacito"', 3000);
+            input.blur();
+            await t.sleep(300);   // the blur closes the list after 150 ms
+            pending[0].answer(['Luis Fonsi - Despacito']);
+            await t.sleep(300);
+            t.step('the field without the focus: no list', [document.activeElement === input, open()], [false, false]);
+
+            input.focus();
+            type(input, 'arahja');
+            await t.waitFor(function () { return pending.length === 2; }, 'iTunes asked for "arahja"', 3000);
+            pending[1].answer(['Kult - Arahja']);
+            await t.waitFor(open, 'the list, the field focused', 3000);
+            t.check('the field focused: the list open', open());
+        }
+    });
+
     S2P.scenario({
         name: 'song-suggestions-combobox',
         title: 'the song field is a combobox: it says whether its list is open, points at the list, and ↓ names the chosen suggestion',

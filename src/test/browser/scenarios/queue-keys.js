@@ -322,4 +322,26 @@ function keysLegend() {
             t.step('nothing sent', [await t.stand.count(t.PLAY), await t.stand.count('POST /dj/dashboard/dismiss')], [0, 0]);
         }
     });
+
+    // Enter / S is sent once — until the server answers. Refused (403: the session ran out; 5xx, no network: forms.js shows ✗), the
+    // request is still in the queue, and a poll answering 304 leaves the same row: Enter must send it again, not do nothing without
+    // a word (review 2026-12-05, 7-B3)
+    S2P.scenario({
+        name: 'queue-keys-after-refused',
+        title: 'Enter refused by the server (✗): the same row\'s Enter sends "Zagrane" again — the row is not held back as sent; accepted, Enter sends once',
+        page: 'dashboard-cards',
+        setup: { updatesStatus: 304, postStatus: { '/dj/dashboard/play': 403 } },
+        run: async function (t) {
+            press('ArrowDown');
+            t.step('a request chosen', chosen(), ['11']);
+            press('Enter');
+            const button = row(11).querySelector('.s2p-btn-played');
+            await t.waitFor(function () { return button.textContent.trim() === '✗' && !button.disabled; }, '✗ on "Zagrane"', 3000);
+            await t.stand.config({ postStatus: { '/dj/dashboard/play': null } });
+            press('Enter');
+            press('Enter');
+            await t.sleep(800);
+            t.step('refused, then Enter (twice): sent again, once', await ids(t, t.PLAY), ['11', '11']);
+        }
+    });
 })();

@@ -103,8 +103,10 @@ def default_state():
         'kioskList': 'kiosk-list',
         'kioskVoteAnswer': 'kiosk-list-voted',
         'kioskVoteStatus': None,
-        # what the kiosk's own page (/k/<token>) answers: kiosk.js asks for it before it loads it (None: 200, a page)
+        # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
+        # whether the tablet has the kiosk's cookie: without it /k is a 404 (the real KioskController.kioskByCookie)
+        'kioskCookie': True,
         # what the kiosk's card on the settings page is answered with when sent in the background (cards-in-place.js)
         'kioskLinkAnswer': 'settings-kiosk-answer',
         # what the hosts' link sent in the background is answered with: the settings page the real server redirects to
@@ -364,6 +366,12 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/p/') and path.endswith('/queue/more'):   # the folded rest of the guest's list, as the real server renders it
             with open(os.path.join(stand.rendered, 'guest-queue-more.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path == '/k':   # the kiosk's page by its cookie: kiosk.js's way back, asked for before it is loaded
+            if state['kioskPageStatus']:
+                return self._send(state['kioskPageStatus'])
+            if not state['kioskCookie']:
+                return self._send(404, b'<!DOCTYPE html><title>404</title>', 'text/html; charset=utf-8')
+            return self._send(200, b'<!DOCTYPE html><title>kiosk</title>', 'text/html; charset=utf-8')
         if path.startswith('/k/') and path.count('/') == 2:   # the kiosk's own page, asked for by kiosk.js before it is loaded
             if state['kioskPageStatus']:
                 return self._send(state['kioskPageStatus'])

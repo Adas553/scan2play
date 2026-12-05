@@ -31,7 +31,7 @@
     async function nextSent(t, loads) {
         const sent = await t.stand.requests('POST /k/' + TOKEN + '/next');
         t.step('"Następny gość" sent once, in the background, with the token', sent.map(function (r) { return !!r.q._csrf; }), [true]);
-        t.step('then the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+        t.step('then the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
     }
 
     /** Waits (real time) until the stand-in has logged n requests of `match`. */
@@ -134,7 +134,7 @@
             const loads = catchLoads();
             document.querySelector('#kioskList [data-song-id="8"] button').click();
             await t.waitFor(function () { return loads.length > 0; }, 'the page again', 3000);
-            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
             t.step('the list as it was', !!document.querySelector('#kioskList [data-song-id="8"] button.is-given'), false);
         }
     });
@@ -148,7 +148,7 @@
             const loads = catchLoads();
             document.querySelector('#kioskList [data-song-id="8"] button').click();
             await t.waitFor(function () { return loads.length > 0; }, 'the page again', 3000);
-            t.step('the kiosk\'s page by its address, no reload', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+            t.step('the kiosk\'s page by its address, no reload', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
         }
     });
 
@@ -214,8 +214,8 @@
             later(10 * 60000 + 1000);
             await t.waitFor(function () { return loads.length > 0; }, 'loaded again', 3000);
             t.step('the kiosk\'s page asked for first, then loaded by its address — not "Następny gość"',
-                [await t.stand.count('GET /k/' + TOKEN), await t.stand.count('POST /k/' + TOKEN + '/next'),
-                    loads.map(function (l) { return [l[0], l[2]]; })], [1, 0, [['/k/' + TOKEN, 'replace']]]);
+                [await t.stand.count('GET /k'), await t.stand.count('POST /k/' + TOKEN + '/next'),
+                    loads.map(function (l) { return [l[0], l[2]]; })], [1, 0, [['/k', 'replace']]]);
         }
     });
 
@@ -227,14 +227,14 @@
         run: async function (t) {
             const loads = catchLoads();
             later(10 * 60000 + 1000);
-            await requested(t, 'GET /k/' + TOKEN, 1, 3000);
+            await requested(t, 'GET /k', 1, 3000);
             await t.sleep(1500);
             t.step('the page did not answer: the kiosk stays', loads, []);
             await t.stand.config({ kioskPageStatus: null });
             later(31000);
             await t.waitFor(function () { return loads.length > 0; }, 'loaded once the page answers', 3000);
-            t.step('asked again, then loaded by its address', [await t.stand.count('GET /k/' + TOKEN),
-                loads.map(function (l) { return [l[0], l[2]]; })], [2, [['/k/' + TOKEN, 'replace']]]);
+            t.step('asked again, then loaded by its address', [await t.stand.count('GET /k'),
+                loads.map(function (l) { return [l[0], l[2]]; })], [2, [['/k', 'replace']]]);
         }
     });
 
@@ -265,7 +265,7 @@
             t.step('said, no form', [shows(document.getElementById('kioskClosed')), !!document.getElementById('requestForm')], [true, false]);
             later(61000);
             await t.waitFor(function () { return loads.length > 0; }, 'loaded again', 3000);
-            t.step('its page again, by its address', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+            t.step('its page again, by its address', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
         }
     });
 
@@ -409,12 +409,31 @@
 
     S2P.scenario({
         name: 'kiosk-hides-its-secret',
-        title: 'the kiosk\'s secret is not in the address bar: the page shows /k (a guest could read the token there and use the kiosk from home); its forms and its way back still go by the token',
+        title: 'the kiosk\'s secret is not in the address bar: the page shows /k (a guest could read the token there and use the kiosk from home); its forms still go by the token, its way back by /k',
         page: 'kiosk',
         run: async function (t) {
             t.step('the address shown', location.pathname + location.search, '/k');
-            t.step('the forms and the way back by the token', [document.getElementById('requestForm').getAttribute('action'),
-                document.body.dataset.kioskUrl], ['/k/' + TOKEN + '/request', '/k/' + TOKEN]);
+            t.step('the forms by the token, the way back by /k (the token only when the cookie is lost)',
+                [document.getElementById('requestForm').getAttribute('action'), document.body.dataset.kioskPublic,
+                    document.body.dataset.kioskUrl], ['/k/' + TOKEN + '/request', '/k', '/k/' + TOKEN]);
+        }
+    });
+
+    // Every way back loads /k, never /k/<token>: a page loaded by its address is in the browser's history (its list, the address
+    // bar's suggestions), where the next guest could find the secret (review 2026-12-05, 7-S1). The kiosk's cookie lost (or the
+    // link made new): /k is a 404, and the kiosk goes by its token — that page leaves the cookie again, or says the link is new.
+    S2P.scenario({
+        name: 'kiosk-cookie-lost-goes-by-token',
+        title: 'the kiosk\'s cookie lost: /k answers 404, so its way back asks /k/<token> and loads that (its page leaves the cookie again)',
+        page: 'kiosk',
+        setup: { kioskCookie: false },
+        run: async function (t) {
+            const loads = catchLoads();
+            later(10 * 60000 + 1000);
+            await t.waitFor(function () { return loads.length > 0; }, 'loaded again', 3000);
+            t.step('/k asked first, then the token\'s page asked and loaded',
+                [await t.stand.count('GET /k'), await t.stand.count('GET /k/' + TOKEN), loads.map(function (l) { return [l[0], l[2]]; })],
+                [1, 1, [['/k/' + TOKEN, 'replace']]]);
         }
     });
 
@@ -455,7 +474,7 @@
         run: async function (t) {
             const loads = catchLoads();
             await t.waitFor(function () { return loads.length > 0; }, 'the kiosk\'s page', 13000);
-            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
         }
     });
 
@@ -487,7 +506,7 @@
             const loads = catchLoads();
             document.querySelector('#kioskList [data-song-id="8"] button').click();
             await t.waitFor(function () { return loads.length > 0; }, 'the kiosk\'s page again', 13000);
-            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k/' + TOKEN, 'replace']]);
+            t.step('the kiosk\'s page, in place of this one', loads.map(function (l) { return [l[0], l[2]]; }), [['/k', 'replace']]);
         }
     });
 

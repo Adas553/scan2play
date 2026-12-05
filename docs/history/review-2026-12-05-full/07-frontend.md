@@ -214,3 +214,28 @@ Czego nie sprawdziłem: nie uruchamiałem testów przeglądarki ani audytu stron
 wszystkich wzorców XSS, CSP i CSRF oraz przeczytałem wybrane formularze i fragmenty. Dostępności nie oceniałem poza miejscami,
 gdzie psuje działanie. Strony serwera, które JS woła (walidacja `endpoint` push — SSRF, wyjątki CSRF `/h/e/…` i `/email/stop/*`,
 autoryzacja `/dj/devices*`), należą do obszarów 1, 2 i 6.
+
+## Poprawione (2026-12-05)
+
+Tylko `static/js/**`, komentarz w `settings.html` i `src/test/browser/**`. Każdy nowy scenariusz był najpierw czerwony na
+niepoprawionym skrypcie (z właściwego powodu), potem zielony.
+
+- **7-S1** → `kiosk.js` `backHome`: droga powrotna to publiczne `/k` (`data-kiosk-public`, ciasteczko `S2P_KIOSK`), nie
+  `/k/{token}`; dopiero gdy `/k` odpowie 404 (ciasteczko zgubione, link zrobiony od nowa) — pytanie i wczytanie `/k/{token}` (ta
+  strona zostawia ciasteczko z powrotem albo mówi, że link jest nowy). Serwer bez zmian: `KioskController.kioskByCookie` (`GET /k`)
+  otwiera ten sam kiosk po ciasteczku (ścieżka `/k`, `HttpOnly`, 90 dni), bez ciasteczka 404. Formularze (`/k/{token}/request`,
+  `/next`, `/vote`, lista) nadal po tokenie — to POST-y / `fetch`, nie wpisy historii. Stand-in (`server.py`): `GET /k` i stan
+  `kioskCookie`. → scenariusz `kiosk-cookie-lost-goes-by-token` (nowy) oraz oczekiwania `['/k', 'replace']` / `GET /k` w
+  istniejących `kiosk-*` (`kiosk-answer-then-next-guest`, `kiosk-untouched-waits` itd. — czerwone przed poprawką: ładowały
+  `/k/{token}`), `kiosk-hides-its-secret` sprawdza `data-kiosk-public`. Do dopisania przez właściciela Javy: javadoc
+  `KioskController` („kiosk.js's way back still go by the token”) i komentarz `kiosk.html` przy `data-kiosk-url` są teraz
+  nieaktualne (token — tylko gdy ciasteczka brak).
+- **7-B1** → `song-autocomplete.js` `onInput`: po `await fetchSuggestions` `if (document.activeElement !== input) return;`. →
+  `song-suggestions-late-answer-after-blur`.
+- **7-B2** → `dashboard/tabs.js`: licznik kliknięć `tabClick` — „Panel” i „Historia” go zwiększają, odpowiedź „Historii” (i jej
+  błąd) z kliknięcia, po którym było następne, jest odrzucana. → `tabs-late-history-after-panel` (opóźniony fragment 1,5 s).
+- **7-B3** → `forms.js` `refused()` emituje nowe zdarzenie `EVENTS.FORM_REFUSED` (`events.js`, `{ form }`), `queue-keys.js` zdejmuje
+  wtedy `data-key-sent` z wiersza formularza — po ✗ Enter/S wysyła jeszcze raz; po przyjęciu nadal raz. → `queue-keys-after-refused`.
+- **7-B4** → `guide-nav.js` `openTo()`: `decodeURIComponent` w `try` (jak `folds.js`); zły `%` = brak miejsca do otwarcia, `mark()`
+  i `edges()` się wykonują. → `guide-nav-bad-hash` (`#%zz` przy wejściu, potem `#%zy` i dobry `#guidePicture4`).
+- **7-J1** → `settings.html:112`: „(schedule.js)” → „(cards-in-place.js)”. Bez scenariusza (komentarz).
