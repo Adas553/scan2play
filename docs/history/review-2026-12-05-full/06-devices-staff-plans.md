@@ -86,3 +86,24 @@ Przegląd 2026-12-05, tylko odczyt kodu. Ścieżki Javy względem `src/main/java
 
 ### `service/QrCodeService.java`
 - OK — sprawdzone: wywoływane tylko z publicznym linkiem gościa i stałymi rozmiarami (`DjDashboardController`, `TvScreenController`) — żadnego tokenu w treści ani w logu, cache `qr-codes` ograniczony (1000, 24 h), błąd → pusty obraz z logiem.
+
+### `service/LogTally.java`
+- **[W][niski] 6-W3 — `AppenderBase.doAppend` jest `synchronized`, a appender wisi na root loggerze, więc każda linia logu (także INFO, odrzucana dopiero w `count`) przechodzi przez jeden monitor** `service/LogTally.java:183`
+  Scenariusz: wiele wątków logujących INFO naraz (prośby gości, wysyłka push, harmonogramy) czeka na siebie na tym monitorze; praca w środku jest znikoma, więc dziś bez znaczenia — ale to darmowa poprawka. Poprawka: `UnsynchronizedAppenderBase` (licznik już jest wątkowo bezpieczny: `ConcurrentHashMap`, `LongAdder`, blokada odczytu/zapisu). Pewność: potwierdzone (z kodu Logbacka).
+- Reszta OK — sprawdzone: klucz linii z wzorca komunikatu (bez argumentów: bez kodów imprez, adresów, tokenów), cyfry → `#`, długość ≤ 160, ≤ 30 rodzajów (pamięć ograniczona), appender nigdy nie loguje (brak pętli), `take`/`giveBack` pod blokadą zapisu, odłączenie w `@PreDestroy`.
+
+## Podsumowanie obszaru
+
+**Uwagi: 12** — S: 5 (średni 2, niski 3), B: 1 (niski 1), W: 3 (niski 3), J: 3 (niski 3). Wysokich brak. Żadna nie jest znana z wcześniejszych przeglądów (6-S3 przeczy założeniu z `review-2026-10-25.md:49`).
+
+Najważniejsze:
+1. **6-S3 (średni)** — parser biblioteki rekordbox nie ogranicza głębokości zagnieżdżenia elementów innych niż `NODE`, a JDK 21 też nie: 60 MB `<a><a>…` dało w próbie `OutOfMemoryError` przy `-Xmx512m` (organizator z Pro może tym zachwiać całym serwerem). Poprawka: licznik głębokości w pętli StAX.
+2. **6-S4 (średni)** — `AverageBpm="1E-40000000"` → `BigDecimal.setScale` liczy 10^40 mln: 27 s CPU na ścieżkę (zmierzone), większy wykładnik → OOM albo nieobsłużony `ArithmeticException` (500). Poprawka: odrzucać takie liczby w `decimal()` przed `setScale`.
+3. **6-S5 (niski)** — odczyt ciała logo nie ma terminu (biblioteka ma `READ_LIMIT`), a trzyma jedno z 2 pozwoleń semafora: dwa powolne przesyłania blokują logo wszystkim.
+4. **6-S1/6-S2 (niski)** — globalny licznik złych kodów parowania komputera dzieli cache z licznikami adresów (może zostać wyrzucony przy zalewie IPv6), a sam limit globalny pozwala zablokować parowanie wszystkim na 10 min (świadoma decyzja, ryzyko zapisane).
+5. **6-B1 (niski)** — `PlanService.ownPlan` wkłada odczyt do cache poza `cache.get(key, loader)`; odczyt sprzed commita może po `evict` przywrócić „Free” na 10 min nowemu DJ-owi na okresie próbnym.
+6. **6-W1 / 6-W3 (niski)** — termin biblioteki nie obejmuje pracy CPU parsera; `LogTally` na `synchronized` `AppenderBase` (wystarczy `UnsynchronizedAppenderBase`).
+
+Bez uwag: autoryzacja we wszystkich kontrolerach obszaru (`DjSessionHelper.require/requireOwner`, filtry `party_code` przy każdym `id` — brak IDOR), token urządzenia (256 bitów, w bazie SHA-256, unikalny indeks), CSRF (urządzenie bez ciasteczek; panel pod tokenem Springa; ciało pliku czytane dopiero po sprawdzeniach), XXE, SSRF push, bomba obrazkowa logo, blokady przy parowaniu/dołączaniu/zaproszeniach/zapisie setu, ograniczone zapytania i indeksy (V78, V81, V83, PK biblioteki).
+
+Czego nie sprawdziłem: nie uruchamiałem testów ani aplikacji (6-S3 i 6-S4 potwierdzone tylko próbą w izolacji na OpenJDK 21.0.13 tą samą konfiguracją StAX / `BigDecimal`; warto dodać testy w `DjLibraryParserTest`), ustawień cache Cloudflare dla `/p/*/logo.png` z parametrem (6-W2), szablonów i JS tych funkcji (`library.js`, `logo.js`, `play-history.js` — obszar 7), `DjService.markSongAsPlayed` i `NowPlayingService` (obszar 3), `DjSessionHelper` poza `access/require/requireOwner` (obszar 4), programu `deck-agent` (obszar 8).
