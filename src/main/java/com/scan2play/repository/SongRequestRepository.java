@@ -124,7 +124,7 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips and
      * dedications (the DJ's tips change no row count; a guest's dedication on their own waiting song changes no vote, V38). Used for ETag-based 304 Not Modified responses during AJAX polling. The hash, not sums of
      * them (review 2026-10-14 W6): a "Zagrane" and a restore of an older request with as many votes, or a 👍 moved from one song
-     * to another, left the sums as they were and the DJ's other windows on the old list. One pass over the same ≤ 300 rows the
+     * to another, left the sums as they were and the DJ's other windows on the old list. One pass over the same ≤ 400 rows the
      * sums read; {@code idx_party_decision_time} finds them.
      *
      * @param partyCode The unique code of the party.
@@ -210,15 +210,16 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
     /**
      * A guest's 👍 on a song in the list of the party page ({@code GuestVoteService}): one vote more, only for a song of this party
-     * that still waits — the id comes from the guest, so the party is part of the condition. Atomic, as {@link #addVote}: no lock
+     * that still waits — the id comes from the guest, so the party is part of the condition — and that the AI checked: the guests'
+     * list hides a song let through unchecked (V39), so a guessed id must not reach it either. Atomic, as {@link #addVote}: no lock
      * needed, a vote that meets the DJ's "played" either counts or finds the song gone.
      *
-     * @return 1 when the vote was added, 0 when the song no longer waits (or is not this party's)
+     * @return 1 when the vote was added, 0 when the song no longer waits (or is not this party's, or is unchecked)
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SongRequestEntity s SET s.votes = s.votes + 1 "
-            + "WHERE s.id = :id AND s.partyCode = :partyCode AND s.decision = 'accepted'")
+            + "WHERE s.id = :id AND s.partyCode = :partyCode AND s.decision = 'accepted' AND s.checked = true")
     int addGuestVote(@Param("id") Long id, @Param("partyCode") String partyCode);
 
     /**
@@ -286,7 +287,7 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     /**
      * The night's clearing of the queues (review 2026-10-14 W10): every party's requests that have waited since before
      * {@code cutoff} leave the queue as {@link #rejectWaiting} takes them — rejected, with {@code cleared_at}, shown in the history as
-     * cleared. The queue is the 300 oldest waiting requests and a DJ keeps one code for every event, so last week's requests hid
+     * cleared. The queue is the 400 oldest waiting requests and a DJ keeps one code for every event, so last week's requests hid
      * tonight's. A plain conditional {@code UPDATE}, once a night: the waiting rows are few, and the retention keeps the table to 30
      * days of requests.
      *

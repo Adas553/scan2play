@@ -75,6 +75,19 @@ class BingoServiceTest {
         assertThat(late.lines()).isZero();
     }
 
+    /** Plays read while the game ran stay in memory a few seconds: one after "Zakończ grę" ticks nothing. */
+    @Test
+    void aPlayAfterTheGamesEnd_ticksNothing() {
+        BingoService.Game base = game(1, 12);
+        BingoService.Game ended = new BingoService.Game(1, "PARTY", base.artists(), START, START.plus(Duration.ofMinutes(30)), 0);
+        int[] cells = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+        Map<Integer, BingoService.Play> plays = Map.of(
+                0, new BingoService.Play(START.plusSeconds(60), BingoService.Source.SET),
+                1, new BingoService.Play(START.plus(Duration.ofMinutes(31)), BingoService.Source.SET));
+        assertThat(BingoService.cardOf(ended, cells, START, plays).fields()).extracting(BingoService.Field::ticked)
+                .startsWith(true, false);
+    }
+
     @Test
     void aSwappedField_countsOnlyTheSongsFromItsSwap_theOthersAsTheCardDoes() {
         BingoService.Game game = game(1, 12);

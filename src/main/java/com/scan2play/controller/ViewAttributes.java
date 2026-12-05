@@ -194,6 +194,8 @@ public final class ViewAttributes {
     public static final String HOST_DROPPED = "hostDropped";
     /** Flash: the party's new code after "Zmień kod imprezy" (V49) — its card says it and leads to printing it again. */
     public static final String CODE_CHANGED = "codeChanged";
+    /** Flash: "Zmień kod imprezy" refused — the day's changes used up (their number). */
+    public static final String CODE_CHANGE_REFUSED = "codeChangeRefused";
 
     // --- The venue's kiosk (V56) ---
     /** The kiosk's secret on its own page ({@code /k/{token}}): its forms and its list's address. */
@@ -432,6 +434,4 @@ public final class ViewAttributes {
     public static final String BINGO_DONE = "bingoDone";
     /** The evening summary: the evening's games. */
     public static final String EVENING_BINGO = "eveningBingo";
-    /** The settings' card: the game running now, or null. */
-    public static final String BINGO_ACTIVE = "bingoActive";
 }

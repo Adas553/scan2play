@@ -1,5 +1,7 @@
 package com.scan2play.controller;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.CommentStyle;
 import com.scan2play.model.GuestTheme;
@@ -39,9 +41,11 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -74,6 +78,12 @@ public class DjPartySettingsController {
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
     private final PartyScheduleService partyScheduleService;
+
+    /** "Zmień kod imprezy" a day for one organiser: each moves the party's rows in about ten tables and retires a code for good. */
+    static final int CODE_CHANGES_PER_DAY = 5;
+    /** The organisers' changes of the code, a day's window from the first (in memory: a restart forgets them, which costs nothing). */
+    private final Cache<String, AtomicInteger> codeChanges =
+            Caffeine.newBuilder().expireAfterWrite(Duration.ofDays(1)).maximumSize(10_000).build();
 
     @Value("${scan2play.guest-url}")
     private String rawBaseUrl;
@@ -538,12 +548,18 @@ public class DjPartySettingsController {
      * one stops working for good ({@link PartyCodeService}) — against a guest who keeps the code and spams every party. A full page
      * load: "Ustawienia imprezy" of the new code, its card unfolded with the new code and the way to print it again. This browser's
      * panel follows at once; the organiser's other devices and the staff's open panels find the old code gone at their next poll
-     * (a 403) and load their panel again, which is the new code's.
+     * (a 403) and load their panel again, which is the new code's. {@value #CODE_CHANGES_PER_DAY} a day: more is a script, not a
+     * DJ — said on the card, nothing changed.
      */
     @PostMapping("/dashboard/party-code")
     public String changePartyCode(@RequestParam String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
                                   RedirectAttributes redirectAttributes) {
         sessionHelper.requireOwner(partyCode, authentication, session);
+        if (codeChanges.get(authentication.getName(), owner -> new AtomicInteger()).incrementAndGet() > CODE_CHANGES_PER_DAY) {
+            log.info("Party [{}]: the code not changed — {} changes today already", partyCode, CODE_CHANGES_PER_DAY);
+            redirectAttributes.addFlashAttribute(CODE_CHANGE_REFUSED, CODE_CHANGES_PER_DAY);
+            return REDIRECT_SETTINGS + "?party=" + partyCode + "#partyCodeCard";
+        }
         String newCode = partyCodeService.changeCode(partyCode);
         session.setAttribute(DjSessionHelper.SESSION_PARTY_CODE, newCode);
         redirectAttributes.addFlashAttribute(CODE_CHANGED, newCode);

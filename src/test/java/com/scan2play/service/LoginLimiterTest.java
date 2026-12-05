@@ -199,4 +199,15 @@ class LoginLimiterTest {
         later(Duration.ofDays(1).plusSeconds(1));
         assertThat(limiter.mayNotify(OLA)).as("the next day").isTrue();
     }
+
+    @Test
+    void newPasswordsLinks_aFewAnHourFromOneClient_beforeAnyWorkIsQueued() {
+        for (int i = 0; i < LoginLimiter.RESETS_PER_CLIENT_HOUR; i++) {
+            assertThat(limiter.mayAskReset("198.51.100.1")).isTrue();
+        }
+        assertThat(limiter.mayAskReset("198.51.100.1")).isFalse();
+        assertThat(limiter.mayAskReset("203.0.113.7")).as("another client").isTrue();
+        later(Duration.ofHours(1).plusSeconds(1));
+        assertThat(limiter.mayAskReset("198.51.100.1")).isTrue();
+    }
 }

@@ -105,3 +105,39 @@ bezpieczeństwa), martwy kod (4-J2, 4-J3, 4-J5), powielona kontrola administrato
    1-S1 (wyjątek healthchecka po ścieżce + test). Potem przegląd tej gałęzi i wydanie.
 2. Druga gałąź: P2 (głównie jednolinijkowe poprawki z testami).
 3. Decyzje P3 — od właściciela.
+
+## Poprawione (2026-12-05, na słowo właściciela)
+
+Gałąź `claude/peaceful-clarke-1vy9uv`. Każda zmiana zachowania z testem.
+
+**P1 (średnie):**
+- **8-S6** — `tools/db-backup/backup.sh` i ręczny `pg_dump` w `docs/database-backup.md`: `--exclude-table-data='spring_session*'`
+  (tabele zostają, bez wierszy; po odtworzeniu wszyscy logują się na nowo). Sprawdzone na próbnej bazie PostgreSQL 16. Szyfrowanie
+  kopii (np. `age`) — nie zrobione: wymaga klucza u właściciela, do decyzji.
+- **1-S3** — `LoginLimiter.tryPassword`: sprawdzenie i policzenie próby w jednym kroku (`synchronized`), przed bcryptem; dobre hasło
+  oddaje próbę (`succeeded`). Logowanie, potwierdzenie konta, zmiana hasła. Pozostałe liczniki limitera też pod tą blokadą (1-B1).
+  Test: 256 równoległych prób → dokładnie 10 przepuszczonych.
+- **6-S3 / 6-S4** — `DjLibraryParser`: limit głębokości dowolnych elementów (`MAX_ELEMENT_DEPTH`), tempo z wykładnikiem
+  (`|scale| > 20`) pomijane. Testy z plikiem 40 000 zagnieżdżeń i `1E-40000000` / `1E-999999999`.
+- **1-S1** — `OriginGuardFilter`: wyjątek healthchecka tylko dla `GET /privacy` bez zapytania i po surowym nagłówku `Host`, nigdy po
+  `getServerName()` (`X-Forwarded-Host` / `Forwarded`). Uwaga: zmiana Healthcheck Path w Railway wymaga zmiany
+  `RAILWAY_HEALTHCHECK_PATH`.
+
+**Decyzje właściciela:**
+- **1-S4** — „Usuń konto” konta z hasłem pyta o obecne hasło (karta „Twoje konto”, `AccountController`, limity jak przy logowaniu);
+  menu prowadzi do karty. Konto Google — jak dotąd pytanie w menu (nie ma naszego hasła).
+- **5-S1** — „⭐ Do Koniecznie zagrać” wymaga też HOST_LISTS (jak „Użyj na imprezie”); bez niego przyciski się nie pokazują.
+- **6-S1** (z 6-S2) — globalny licznik złych kodów parowania w osobnym cache (zalew adresów go nie wyzeruje), klient IPv6 po /64.
+  Propozycja dla 6-S2 — w odpowiedzi sesji (dłuższy kod, bez globalnej blokady); czeka na decyzję.
+
+**P2 (niskie):** 2-S1 (👍 tylko na prośby sprawdzone przez AI, `SongRequestRepositoryIT`), 4-S1 (5 zmian kodu imprezy na dobę),
+1-S2 (20 „Nie pamiętam hasła” na godzinę z jednego klienta, przed kolejką), 1-B2 (log i komentarz `Mailer` bez obietnicy ponowienia),
+2-S2 (okna 👍/odpowiedzi/bingo osobno dla każdej imprezy, życzenia osobno dla każdego linku; idą za nowym kodem), 6-S5 (odczyt logo
+z limitem czasu 1 min — `Bounded` biblioteki), 3-B3 (alarm „Gemini nie działa” powtarzany co 6 h przez całą awarię), 3-B5
+(`Texts.oneLine`: U+2028/U+2029/U+0085/NBSP), 3-B4 (kroki nocnej czystki niezależne), 4-B3 (cache planu czyszczony po commicie),
+5-B1 (zagranie po końcu gry bingo nie zaznacza pola), 5-B2 (znaki sterujące w tytule wieczoru), 6-B1 (`PlanService` czyta plan do
+cache w jednym kroku), komentarze i martwy kod: 1-J1, 1-J2, 2-J1, 3-J5, 4-J3, 4-J4, 4-J5, 4-J6.
+
+**Nie zrobione (świadomie):** 4-B2 / 5-J2 (akcje na surowym `partyCode` przy pustym polu — dotyczy tylko stron sprzed wielu imprez,
+bezpieczeństwa nie łamie; zmiana w ~30 metodach), 3-B1, 3-B2, 3-S1 (prompt — osobna praca z pomiarem na Gemini), wydajność 2-W*,
+5-W*, 6-W*, 8-W2/W3 (nic pilnego przy obecnym ruchu), pozostałe J.

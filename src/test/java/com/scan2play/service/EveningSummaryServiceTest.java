@@ -228,6 +228,8 @@ class EveningSummaryServiceTest {
     void theTitle_isOneLine_atMostSixtyCharacters() {
         assertThat(EveningSummaryService.tidyTitle("  Wesele\n Ani   i Tomka ")).isEqualTo("Wesele Ani i Tomka");
         assertThat(EveningSummaryService.tidyTitle("   ")).isNull();
+        assertThat(EveningSummaryService.tidyTitle("Wesele\u0000Ani\u0007")).as("control characters: PostgreSQL refuses U+0000")
+                .isEqualTo("Wesele Ani");
         assertThat(EveningSummaryService.tidyTitle(null)).isNull();
         assertThat(EveningSummaryService.tidyTitle("💍".repeat(70))).isEqualTo("💍".repeat(60));
         assertThat(EveningSummaryService.tidyTitle("a".repeat(61))).hasSize(60);

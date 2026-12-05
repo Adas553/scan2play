@@ -37,6 +37,8 @@ import java.util.regex.Pattern;
  *     account as every other e-mail of the app (the daily report, the automatic ones), whose day has a limit: a flood of account
  *     e-mails stops at this, not at Brevo's;</li>
  * <li>new accounts from one client: {@value #REGISTRATIONS_PER_CLIENT_HOUR} an hour — each costs a bcrypt hash;</li>
+ * <li>"Nie pamiętam hasła" from one client: {@value #RESETS_PER_CLIENT_HOUR} an hour, counted before the form's work is queued — the
+ *     account forms share one small queue, and a flood of one form must not push out everyone's registrations;</li>
  * <li>"hasło zostało zmienione" ({@link #mayNotify}): {@value #NOTICES_PER_ADDRESS_DAY} a day to one address, past every limit above —
  *     each takes the account's right password, so a stranger cannot send it, and a stranger's requests filling the address's limits
  *     must not keep the owner from hearing that their password changed.</li>
@@ -56,6 +58,7 @@ public class LoginLimiter {
     static final int EMAILS_PER_ADDRESS_DAY = 30;
     static final int ACCOUNT_EMAILS_DAY = 150;
     static final int REGISTRATIONS_PER_CLIENT_HOUR = 10;
+    static final int RESETS_PER_CLIENT_HOUR = 20;
     static final int NOTICES_PER_ADDRESS_DAY = 10;
     private static final int MAX_KEYS = 50_000;
     /** The characters of an IPv6 literal (with an embedded IPv4 part or a zone): nothing else reaches {@link InetAddress}. */
@@ -72,6 +75,7 @@ public class LoginLimiter {
     private final Cache<String, AtomicInteger> emailsByClient;
     private final Cache<String, AtomicInteger> emailsDay;
     private final Cache<String, AtomicInteger> registrationsByClient;
+    private final Cache<String, AtomicInteger> resetsByClient;
     private final Cache<String, AtomicInteger> noticesDay;
 
     public LoginLimiter() {
@@ -90,6 +94,7 @@ public class LoginLimiter {
         emailsByClient = window(hour, ticker);
         emailsDay = window(Duration.ofDays(1), ticker);
         registrationsByClient = window(hour, ticker);
+        resetsByClient = window(hour, ticker);
         noticesDay = window(Duration.ofDays(1), ticker);
     }
 
@@ -223,6 +228,16 @@ public class LoginLimiter {
             return false;
         }
         add(registrationsByClient, key);
+        return true;
+    }
+
+    /** Whether this client may ask for another new password's link now — counted when it may. */
+    public synchronized boolean mayAskReset(String client) {
+        String key = clientKey(client);
+        if (count(resetsByClient, key) >= RESETS_PER_CLIENT_HOUR) {
+            return false;
+        }
+        add(resetsByClient, key);
         return true;
     }
 }

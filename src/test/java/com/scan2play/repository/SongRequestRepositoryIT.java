@@ -268,6 +268,9 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         assertThat(requests.addGuestVote(played, party)).as("played: no longer waits").isZero();
         assertThat(requests.addGuestVote(elsewhere, party)).as("another party's song, by its id").isZero();
         assertThat(List.of(votes.apply(waiting), votes.apply(played), votes.apply(elsewhere))).containsExactly(3, 1, 1);
+        Long unchecked = save(party, "unchecked", "accepted", Instant.now(), null).getId();
+        jdbc.update("UPDATE song_requests SET checked = false WHERE id = ?", unchecked);
+        assertThat(requests.addGuestVote(unchecked, party)).as("let through unchecked: hidden from the guests, no 👍 either").isZero();
 
         assertThat(requests.removeGuestVote(waiting, party)).isEqualTo(1);
         assertThat(requests.removeGuestVote(waiting, party)).isEqualTo(1);

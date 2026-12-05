@@ -2,6 +2,7 @@ package com.scan2play.service;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.scan2play.util.AfterCommit;
 import com.scan2play.util.CodeGenerator;
 import com.scan2play.util.SongList;
 import com.scan2play.util.SongNames;
@@ -226,8 +227,16 @@ public class EventPlanService {
         }
         jdbc.queryForList("UPDATE wish_event SET plan_blocked = ?, plan_wanted = ?, plan_saved_at = now(), plan_saved_by = ? WHERE id = ?"
                 + " RETURNING party_code", String.class, SongList.tidy(blocked), SongList.tidy(wanted), by, eventId)
-                .forEach(tonights::invalidate);   // the panel's card and its "📋 z planu" at once, not in 30 s
+                .forEach(this::forgetTonightAfterCommit);   // the panel's card and its "📋 z planu" at once, not in 30 s
         log.info("Wishes event {}: plan saved by {} ({} moments)", eventId, by, kept.size());
+    }
+
+    /**
+     * The party's plan of tonight forgotten once the change is committed: forgotten before, a panel's poll in between would read the
+     * plan still committed and keep it for {@code TONIGHT_KEPT}.
+     */
+    private void forgetTonightAfterCommit(String partyCode) {
+        AfterCommit.run(() -> tonights.invalidate(partyCode));
     }
 
     /**
@@ -242,7 +251,7 @@ public class EventPlanService {
         }
         jdbc.update("DELETE FROM event_plan_item WHERE event_id = ?", eventId);
         jdbc.queryForList("UPDATE wish_event SET plan_blocked = NULL, plan_wanted = NULL, plan_saved_at = NULL, plan_saved_by = NULL"
-                + " WHERE id = ? RETURNING party_code", String.class, eventId).forEach(tonights::invalidate);
+                + " WHERE id = ? RETURNING party_code", String.class, eventId).forEach(this::forgetTonightAfterCommit);
         log.info("Wishes event {}: plan cleared", eventId);
         return true;
     }

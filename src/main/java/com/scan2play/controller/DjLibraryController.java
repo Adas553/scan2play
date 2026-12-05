@@ -169,18 +169,18 @@ public class DjLibraryController {
     }
 
     /** The file read past the most bytes allowed. */
-    private static final class TooLarge extends IOException {
+    static final class TooLarge extends IOException {
     }
 
     /** The file still arriving past {@link #READ_LIMIT}. */
-    private static final class TooSlow extends IOException {
+    static final class TooSlow extends IOException {
     }
 
     /**
      * The request's body, but never more than {@code max} bytes of it (past them, {@link TooLarge}) and none after {@code deadline}
-     * ({@link System#nanoTime()}; past it, {@link TooSlow}).
+     * ({@link System#nanoTime()}; past it, {@link TooSlow}). The logo's upload reads its body through it too.
      */
-    private static final class Bounded extends FilterInputStream {
+    static final class Bounded extends FilterInputStream {
 
         private final long max;
         private final long deadline;

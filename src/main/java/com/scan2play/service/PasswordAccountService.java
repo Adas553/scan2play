@@ -177,8 +177,15 @@ public class PasswordAccountService {
         inBackground(() -> register(email, password, displayName, client, locale));
     }
 
-    /** "Nie pamiętam hasła": {@link #forgotPassword} on the forms' thread; the caller answers the same whatever happens. */
+    /**
+     * "Nie pamiętam hasła": the client's limit of asking ({@link LoginLimiter#mayAskReset}), then {@link #forgotPassword} on the
+     * forms' thread; the caller answers the same whatever happens.
+     */
     public void requestPasswordReset(String email, String client, Locale locale) {
+        if (!limiter.mayAskReset(client)) {
+            log.info("Password account: no new password's link, the client's limit");
+            return;
+        }
         inBackground(() -> forgotPassword(email, client, locale));
     }
 
