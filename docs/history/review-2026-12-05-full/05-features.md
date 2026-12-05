@@ -157,3 +157,34 @@ Koszt: do 50 × `summarize` (2 × ≤ 2000 wierszy) + trendy — raz dziennie; p
   bez zwrotu.** `src/main/java/com/scan2play/service/AdminReportService.java:239-245`
   `take()` to operacja w pamięci, praktycznie nie rzuca — więc tylko porządek: `take()` do środka `try`. Pewność: potwierdzone (kod),
   skutek mało prawdopodobny.
+
+## Podsumowanie obszaru
+
+**Liczby uwag (nowe):** 13 — S: 1 (niski), B: 2 (niski 2), W: 4 (niski 4), J: 6 (niski 6). Wysokich i średnich brak.
+Znane sprawy (bez liczenia): pełny przegląd pamięci `cards` przy „Wydane” i jej rozmiar, podwójny odczyt karty, `swap` na grze z pamięci
+2 s, spóźnione kliknięcie przy `SWAP_GRACE`, ponowne zadanie zakończonej zgadywanki — wszystkie z `review-2026-11-29-*` / `-11-30-*`.
+
+**Ogólnie:** obszar jest w dobrym stanie. Autoryzacja jest spójna (każda akcja DJ-a przez `require(partyCode, uprawnienie)`, każde
+zapytanie po `party_code AND id` — IDOR na `id` niemożliwy; goście tylko po tokenie sesji lub sekrecie 128 bitów), SQL wyłącznie
+parametryzowany, wszystkie odczyty ograniczone, limity liczone pod blokadami wierszy, pamięci czyszczone po commicie, CSV chroniony
+przed formułami, e-mail właściciela bez danych osobowych. `th:utext` / `th:inline` w szablonach tego obszaru — brak.
+
+**Najważniejsze:**
+1. **5-S1** — „⭐ Do „Koniecznie zagrać”” zmienia listę gospodarzy (`host_wanted`, przepuszczaną przez AI) z samym WISHES, a „Użyj list
+   na imprezie” wymaga do tego HOST_LISTS — niespójne uprawnienia obsługi; do decyzji właściciela (wymagać HOST_LISTS albo opisać).
+2. **5-B1** — zagrania policzone przez obiekt gry sprzed „Zakończ grę” zostają do 10 s w pamięci i mogą dać kod za pole zagrane po końcu
+   (okno sekund; poprawka: w `cardOf` odrzucać zagrania po `endedAt`).
+3. **5-B2** — tytuł wieczoru z `\u0000` → 500 (jedyne pole obszaru, które nie usuwa `\p{Cc}`).
+4. **5-W4** — publiczny link `/s/{token}` liczy całe podsumowanie przy każdym wejściu, bez pamięci i limitu (ryzyko tylko przy
+   wycieku linku).
+5. **5-J2** — POST-y kontrolerów bingo/ankiet/życzeń używają surowego `partyCode` z formularza zamiast kodu z encji zwróconej przez
+   `require` (puste pole → autoryzacja na domyślny panel, operacja na `''`); nieszkodliwe, ale niespójne.
+6. **5-W1 / 5-W2 / 5-W3** — obróbka list z formularza DJ-a (artyści bingo, odpowiedzi ankiety, piosenki „⭐”) bez wczesnego `break` /
+   `Set`; tylko dla zalogowanych z uprawnieniem.
+
+**Czego nie sprawdziłem:** niczego nie uruchamiałem (zgodnie z promptem) — 5-B1 i 5-B2 nie odtworzone testem (proponowane: test
+`BingoServiceTest` z grą zakończoną i zagraniem po końcu w pamięci; `saveTitle("a\u0000b")` w `EveningSummaryIT`); kosztów 5-W1…W4
+nie mierzyłem. Szablony i JS (`bingo.js`, `guest-bingo.js`, `polls.js`, `wishes-list.js`) tylko `grep` na `utext` — pełna ocena w
+obszarze 7; kontrolery gościa (`GuestBingoController`, `GuestPollController`, `WishController`, `SharedSummaryController`) czytane tylko
+w zakresie przepływu — ocena w obszarze 2; `DjSummaryController` (wywołujący `EveningSummaryService`) — obszar 4; zapytania
+`SongRequestRepository.findEvenings` / `findRequestedBetween` — obszar 3.
