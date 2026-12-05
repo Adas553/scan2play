@@ -8,7 +8,6 @@ import com.scan2play.model.PosterLanguage;
 import com.scan2play.model.PosterTheme;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.model.VibeType;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartyCodeService;
 import com.scan2play.service.PartyScheduleService;
 import com.scan2play.service.PartySettingsCommandService;
@@ -71,7 +70,6 @@ public class DjPartySettingsController {
     static final int MAX_COOLDOWN_MINUTES = 1440;
 
     private final PartySettingsCommandService partySettingsCommandService;
-    private final AccountDeletionService accountDeletionService;
     private final PartyCodeService partyCodeService;
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
@@ -550,20 +548,6 @@ public class DjPartySettingsController {
         session.setAttribute(DjSessionHelper.SESSION_PARTY_CODE, newCode);
         redirectAttributes.addFlashAttribute(CODE_CHANGED, newCode);
         return REDIRECT_SETTINGS + "?party=" + newCode + "#partyCodeCard";
-    }
-
-    /**
-     * Deletes all data associated with the currently logged-in DJ account.
-     * Required by Google API Services User Data Policy — users must be able to delete their data.
-     * After deletion, the session is invalidated and the user is redirected to the home page.
-     */
-    @PostMapping("/delete-account")
-    public String deleteAccount(OAuth2AuthenticationToken authentication, HttpSession session) {
-        String ownerId = authentication.getName();
-        log.info("Account deletion requested by ownerId={}", ownerId);
-        accountDeletionService.deleteAllUserData(ownerId);
-        session.invalidate();
-        return REDIRECT_HOME;
     }
 
     /** {@code value} rounded to a whole number within {@code min}..{@code max}; not a number at all is {@code min}. */

@@ -71,12 +71,18 @@ public class DjDeviceService {
     /** A code → the party it pairs with. */
     private final Cache<String, String> codes;
     private final Cache<String, AtomicInteger> pairTries;
+    /**
+     * Every client's wrong codes together, in a cache of its own: among the clients' counters a flood of new addresses could push it
+     * out, and the window would start again at zero.
+     */
+    private final Cache<String, AtomicInteger> allFailures;
     private final Cache<Long, AtomicInteger> calls;
 
     public DjDeviceService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.codes = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).maximumSize(10_000).build();
         this.pairTries = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).maximumSize(100_000).build();
+        this.allFailures = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).build();
         this.calls = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).maximumSize(100_000).build();
     }
 
@@ -125,13 +131,15 @@ public class DjDeviceService {
      */
     @Transactional
     public Pairing pair(String code, String name, String client, Instant now) {
-        if (count(pairTries, client) > PAIR_TRIES_PER_CLIENT || count(pairTries, ALL_FAILURES, false) >= PAIR_FAILURES) {
+        // a client by its address, an IPv6 one by its /64 — one connection owns the whole /64, every address of it
+        if (count(pairTries, LoginLimiter.clientKey(client)) > PAIR_TRIES_PER_CLIENT
+                || count(allFailures, ALL_FAILURES, false) >= PAIR_FAILURES) {
             return new Pairing(null, PairRefusal.TOO_MANY_TRIES);
         }
         String plain = code == null ? "" : code.replaceAll("\\D", "");
         String partyCode = plain.length() == 6 ? codes.asMap().remove(plain) : null;
         if (partyCode == null) {
-            if (count(pairTries, ALL_FAILURES) == PAIR_FAILURES) {
+            if (count(allFailures, ALL_FAILURES) == PAIR_FAILURES) {
                 log.warn("{} wrong pairing codes in {} minutes: pairing is refused to everyone until the window ends", PAIR_FAILURES,
                         CODE_MINUTES);
             }

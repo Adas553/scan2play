@@ -311,6 +311,8 @@ public final class ViewAttributes {
     public static final String WISH_ROWS = "wishRows";
     /** The songs "⭐ Dodaj 10 najczęstszych" would add (the most wished named ones not on the list yet), for its question. */
     public static final String WISH_TOP = "wishTop";
+    /** Whether the person may add wishes to the hosts' "must play" (⭐): the party's lists change, so HOST_LISTS too. */
+    public static final String WISH_MUST_PLAY = "wishMustPlay";
     /** The songs of an event listed at first, and how many more "Pokaż więcej" shows ({@code DjWishesController.SHOWN}, {@code STEP}). */
     public static final String WISH_SHOWN = "wishShown";
     public static final String WISH_STEP = "wishStep";

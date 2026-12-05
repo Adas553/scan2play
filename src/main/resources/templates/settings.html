@@ -752,7 +752,7 @@
             <h2 class="s2p-settings-group-title" id="settingsGroupAccount" th:text="#{settings.group.account}">Your account</h2>
             <div class="d-flex flex-column gap-2">
                 <details class="card bg-dark border-secondary s2p-fold" id="accountCard"
-                         th:attr="open=${accountChanged != null or accountError != null} ? 'open' : null">
+                         th:attr="open=${accountChanged != null or accountError != null or accountDeleteError != null} ? 'open' : null">
                     <summary class="s2p-fold-summary">
                         <h3 class="s2p-card-title s2p-fold-name s2p-fold-name-words"
                             th:text="${account.password()} ? #{account.card.title} : #{account.card.title.google}">Login and password</h3>
@@ -829,6 +829,27 @@
                         <p class="small text-secondary mb-2" th:text="#{account.card.devices}">Someone else may have access? Log it out everywhere else.</p>
                         <button type="submit" class="btn btn-sm btn-outline-warning" id="accountLogoutOthersBtn"
                                 th:text="#{dashboard.button.logout_others}">Log out other devices</button>
+                    </form>
+
+                    <!--/* "Usuń konto": a password account's current password first, as for a new one (AccountController); a Google
+                         account has none of ours — the question is its check. The answer under the button (data-s2p-answer). */-->
+                    <form th:action="@{/dj/delete-account}" method="POST" class="m-0 mt-3 pt-3 border-top border-secondary"
+                          id="accountDeleteForm" th:data-confirm="#{dashboard.confirm.delete_account}">
+                        <input type="hidden" name="partyCode" th:value="${partyCode}">
+                        <h4 class="h6 text-danger mb-2" th:text="#{dashboard.button.delete_account}">Delete account</h4>
+                        <p class="small text-secondary mb-2" th:text="#{account.delete.note}">Everything of the account goes for good.</p>
+                        <div th:if="${account.password()}" class="mb-2 s2p-password-fields">
+                            <input type="email" name="username" class="d-none" th:value="${account.email()}" autocomplete="username"
+                                   tabindex="-1" aria-hidden="true" readonly>
+                            <label for="deletePasswordInput" class="form-label text-light small mb-1"
+                                   th:text="#{account.field.current_password}">Current password</label>
+                            <input type="password" id="deletePasswordInput" name="currentPassword" required maxlength="200"
+                                   autocomplete="current-password" class="form-control form-control-sm bg-black text-light border-secondary">
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-outline-danger" id="accountDeleteBtn"
+                                th:text="#{dashboard.button.delete_account}">Delete account</button>
+                        <div th:if="${accountDeleteError != null}" class="alert alert-danger py-2 mt-3 mb-0" role="alert" id="accountDeleteError"
+                             data-s2p-answer th:text="#{__${accountDeleteError}__}">The current password is wrong.</div>
                     </form>
                     </div>
                 </details>

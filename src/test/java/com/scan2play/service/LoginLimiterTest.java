@@ -3,6 +3,11 @@ package com.scan2play.service;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +57,49 @@ class LoginLimiterTest {
             limiter.failed("dj" + i + "@example.com", "198.51.100.1");
         }
         assertThat(limiter.locked("nowy@example.com", "198.51.100.1")).isTrue();
+    }
+
+    @Test
+    void triesSentSideBySide_passTheLimitNoMoreThanOneByOne() throws Exception {
+        int threads = 64;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger let = new AtomicInteger();
+        try {
+            for (int i = 0; i < threads * 4; i++) {
+                pool.execute(() -> {
+                    try {
+                        start.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    if (limiter.tryPassword(OLA, "198.51.100.1")) {
+                        let.incrementAndGet();
+                    }
+                });
+            }
+            start.countDown();
+        } finally {
+            pool.shutdown();
+            assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(let.get()).isEqualTo(LoginLimiter.FAILURES_PER_EMAIL_AND_CLIENT);
+        assertThat(limiter.locked(OLA, "198.51.100.1")).isTrue();
+    }
+
+    @Test
+    void aRightPassword_takesItsTryBack_fromTheClientsCount() {
+        for (int i = 0; i < LoginLimiter.FAILURES_PER_CLIENT - 1; i++) {
+            assertThat(limiter.tryPassword("dj" + i + "@example.com", "198.51.100.1")).isTrue();   // wrong ones
+        }
+        for (int i = 0; i < 5; i++) {   // the client's own account, the right password each time
+            assertThat(limiter.tryPassword(OLA, "198.51.100.1")).isTrue();
+            limiter.succeeded(OLA, "198.51.100.1");
+        }
+        assertThat(limiter.locked("nowy@example.com", "198.51.100.1")).as("one wrong one still to go").isFalse();
+        assertThat(limiter.tryPassword("nowy@example.com", "198.51.100.1")).isTrue();
+        assertThat(limiter.locked("inny@example.com", "198.51.100.1")).isTrue();
     }
 
     @Test

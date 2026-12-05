@@ -103,6 +103,7 @@ public class DjWishesController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
+        model.addAttribute(WISH_MUST_PLAY, access.may(StaffPermission.HOST_LISTS) && planService.allows(settings, PlanFeature.HOST_LISTS));
         List<WishService.Event> events = wishService.eventsOf(partyCode);
         model.addAttribute(WISH_EVENTS, events);
         model.addAttribute(PLAN_COUNTS, eventPlanService.momentCounts(partyCode));   // "📋 plan (6)" beside an event
@@ -252,12 +253,16 @@ public class DjWishesController {
      * "⭐ Do „Koniecznie zagrać”" and "⭐ Dodaj 10 najczęstszych": the songs named ({@code song}) added to the hosts' wish list — the AI
      * lets a guest's request for one through, the queue marks it. "Dodaj 10" sends the songs its question named, not "the ten most
      * wished" counted again here: guests writing meanwhile would make them others than the DJ said yes to. The list keeps
-     * {@value SongList#MAX_LINES}: what does not fit is said, not dropped in silence.
+     * {@value SongList#MAX_LINES}: what does not fit is said, not dropped in silence. The permission HOST_LISTS too, as for "Użyj na
+     * imprezie" of the event's plan: it is the party's list the AI reads tonight that changes.
      */
     @PostMapping("/{id}/must-play")
     public String mustPlay(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) List<String> song,
                            OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
-        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        PartySettingsEntity party = sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
+        sessionHelper.require(partyCode, StaffPermission.HOST_LISTS, authentication, session);
+        planService.require(party, PlanFeature.WISHES);
+        planService.require(party, PlanFeature.HOST_LISTS);
         WishService.Event event = wishService.event(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         // only songs the event has, named "Artist - Title" (the ones to check the DJ reads first): the form is no way to write to the
         // hosts' list

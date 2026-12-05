@@ -44,7 +44,9 @@ image are first run in step 5.
 
 The owner takes a copy with `pg_dump` from their own computer (Section 10 of `PROJECT_CONTEXT.md`). A copy is one small file (the data is well under the volume's 500 MB).
 
-The copy holds the guests' words, the DJs' parties and Google account ids: personal data. Keep it **outside the repository**
+The copy holds the guests' words, the DJs' parties and Google account ids: personal data. It holds no logins: both copies (the
+nightly one and this) leave out the rows of `spring_session*` — a session's id is a live login — so after a restore everyone logs
+in again. Keep it **outside the repository**
 (`*.dump` is in `.gitignore` anyway) and off shared folders; delete copies older than 90 days. To restore from a nightly copy,
 download its file from the R2 bucket and use it as the file below.
 
@@ -64,7 +66,7 @@ $pg = "C:\Program Files\PostgreSQL\18\bin"
 $dir = "$HOME\scan2play-backups"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $url = Read-Host "DATABASE_PUBLIC_URL"          # paste the value; it is kept only in this window
-& "$pg\pg_dump.exe" --dbname=$url --format=custom --no-owner --no-privileges `
+& "$pg\pg_dump.exe" --dbname=$url --format=custom --no-owner --no-privileges --exclude-table-data='spring_session*' `
     --file="$dir\scan2play-$(Get-Date -Format yyyy-MM-dd).dump"
 Remove-Variable url
 Get-ChildItem $dir | Sort-Object Name -Descending | Select-Object -First 3 Name, Length

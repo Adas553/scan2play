@@ -105,7 +105,7 @@ whose clock is off still matches) mark nothing; a song with no artist (a file wi
 read as "Artist - Title". Each mark is `DjService.markSongAsPlayed` (the conditional `UPDATE`). The privacy policy (PL / EN, section
 2) says what is sent and what is kept (the night's set, V83, below). `DjDeviceService`: only the token's SHA-256 in `dj_device`; at most 3 computers a party
 (pairing a 4th forgets the one seen longest ago); a code used once, one at a time per party (a new one kills the earlier); 10 tries of
-a code per address and 1000 wrong codes in all per 10 minutes (reaching it: one WARN in the log), 30 calls a minute per computer (in
+a code per address (an IPv6 one by its /64) and 1000 wrong codes in all per 10 minutes (a counter of its own; reaching it: one WARN in the log), 30 calls a minute per computer (in
 memory); `last_seen_at` written once a minute at most. Browser scenarios `deck-reader-program-only`, `deck-connected-on-load`, `deck-computers*`;
 `DeckHistoryServiceTest`, `DjDeviceIT` (PostgreSQL), `DeviceApiControllerTest`, `DeviceApiWebTest` (the real security: no login, no
 CSRF, no session for `/api/device/*`; `/dj/devices` needs the login). The other programs (rekordbox, Traktor — not read):

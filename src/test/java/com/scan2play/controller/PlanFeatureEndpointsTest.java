@@ -4,7 +4,6 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.repository.PartySettingsRepository;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.DjService;
 import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.GuestRequestLimiter;
@@ -102,7 +101,7 @@ class PlanFeatureEndpointsTest {
         dashboard.init();
         return MockMvcBuilders.standaloneSetup(
                         new DjSongController(mock(DjService.class), helper, plans, mock(com.scan2play.service.SongRequestCommandService.class)),
-                        new DjPartySettingsController(settings, mock(AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), helper, plans, com.scan2play.service.PartySchedules.of(settings)),
+                        new DjPartySettingsController(settings, mock(com.scan2play.service.PartyCodeService.class), helper, plans, com.scan2play.service.PartySchedules.of(settings)),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), plans, "https://www.scan2play.com.pl/"),
                         new DjLibraryController(mock(com.scan2play.service.DjLibraryService.class), helper, plans, codesAsTexts(),

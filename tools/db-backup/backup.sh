@@ -28,7 +28,9 @@ path="${TMPDIR:-/tmp}/$file"
 trap 'rm -f "$path"' EXIT
 
 echo "Backup: dumping the database"
-pg_dump --format=custom --no-owner --no-privileges --file="$path"
+# Without the rows of the HTTP sessions: their ids are live logins (a DJ's "stay logged in" lasts 14 days), so a copy that leaked
+# would let anyone in. The tables themselves stay in the copy; after a restore everyone simply logs in again.
+pg_dump --format=custom --no-owner --no-privileges --exclude-table-data='spring_session*' --file="$path"
 
 # a copy that cannot be read is no copy: its table of contents must list the parties' table
 if ! pg_restore --list "$path" | grep -q "TABLE DATA public party_settings"; then

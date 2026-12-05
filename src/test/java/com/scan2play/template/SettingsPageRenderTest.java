@@ -183,7 +183,7 @@ class SettingsPageRenderTest {
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(party);
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
-                mock(com.scan2play.service.AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
+                mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
                 com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON));
         ConcurrentModel model = new ConcurrentModel();
         org.springframework.context.i18n.LocaleContextHolder.setLocale(PL);
@@ -585,7 +585,7 @@ class SettingsPageRenderTest {
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(party);
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
-                mock(com.scan2play.service.AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
+                mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
                 com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON));
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateGuestTheme(PARTY, "WEDDING", "fetch", user("owner"), new MockHttpSession(), model);
@@ -643,7 +643,7 @@ class SettingsPageRenderTest {
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.requireOwner(any(), any(), any())).thenReturn(party);
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
-                mock(com.scan2play.service.AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
+                mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
                 com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON));
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateNewsEmails(PARTY, true, "fetch", user("owner"), new MockHttpSession(), model);
@@ -682,7 +682,7 @@ class SettingsPageRenderTest {
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.requireOwner(any(), any(), any())).thenReturn(party);
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
-                mock(com.scan2play.service.AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
+                mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
                 com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON));
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateMorningSummary(PARTY, false, "fetch", user("owner"), new MockHttpSession(), model);
@@ -817,7 +817,7 @@ class SettingsPageRenderTest {
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(row);
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(row, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
-                mock(com.scan2play.service.AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
+                mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
                 com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.texts());
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         ConcurrentModel model = new ConcurrentModel();
@@ -1027,6 +1027,29 @@ class SettingsPageRenderTest {
         assertThat(mismatch.indexOf("id=\"passwordForgotLink\"")).as("the way out of a forgotten password after the answer")
                 .isGreaterThan(mismatch.indexOf("id=\"accountError\""));
         write("settings-account-error.html", mismatch);
+    }
+
+    /**
+     * "Usuń konto" at the card's end: a password account types its current password first — the menu leads here instead of
+     * deleting after a question —; a Google account has none of ours, its menu's question stays. A refusal unfolds the card.
+     */
+    @Test
+    void usunKonto_ofAPasswordAccount_asksItsPasswordOnTheCard() {
+        String html = renderAccount(owner(), Map.of(), PL);
+        assertThat(html).contains("id=\"accountDeleteForm\"", "action=\"/dj/delete-account\"", "id=\"deletePasswordInput\"",
+                ">Usuwa konto i wszystko, co z nim związane: imprezy, piosenki, prośby gości. Tego nie da się cofnąć.<",
+                "id=\"deleteAccountLink\"", "href=\"/dj/settings?party=HARN1#accountDeleteForm\"")
+                .doesNotContain("id=\"deleteAccountBtn\"", "id=\"accountDeleteError\"");
+        assertThat(html.indexOf("id=\"accountDeleteForm\"")).as("last on the card").isGreaterThan(html.indexOf("id=\"accountLogoutOthersForm\""));
+
+        String wrong = renderAccount(owner(), Map.of(com.scan2play.controller.AccountController.DELETE_ERROR, "account.change.wrong"), PL);
+        assertThat(wrong).contains("id=\"accountCard\" open=\"open\"", "id=\"accountDeleteError\"", ">Obecne hasło jest nieprawidłowe.<")
+                .doesNotContain("id=\"accountError\"");
+        assertThat(wrong.indexOf("id=\"accountDeleteError\"")).as("under its button").isGreaterThan(wrong.indexOf("id=\"accountDeleteBtn\""));
+
+        String google = renderAccount(owner(), Map.of(com.scan2play.controller.AccountAdvice.ACCOUNT, GOOGLE_ACCOUNT), PL);
+        assertThat(google).contains("id=\"accountDeleteForm\"", "id=\"deleteAccountBtn\"")
+                .doesNotContain("id=\"deletePasswordInput\"", "id=\"deleteAccountLink\"");
     }
 
     /** A Google account: its address, no form — the password is Google's —, the way to Google's security page. */

@@ -1,12 +1,15 @@
 package com.scan2play.controller;
 
+import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.AccountSessions;
 import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.PasswordAccountService;
 import com.scan2play.service.PasswordAccountService.ChangeOutcome;
 import com.scan2play.service.PasswordAccountService.PasswordProblem;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,13 +25,20 @@ import java.util.regex.Pattern;
  * ({@link PasswordAccountService#changePassword}). A page load back to the card, its answer in a flash — the passwords are never
  * put back into the page. A new password ends every other session of the account (a stolen session ends with the old password) and
  * gives this one a new id. A Google account has no password of ours: its card says so and leads to Google's.
+ * <p>
+ * "Usuń konto" (Google's user data policy: a person must be able to delete their data): everything of the logged-in account
+ * ({@link AccountDeletionService}), then the session ends and the home page opens. A password account types its current password
+ * first, as for a new one; a Google account has none of ours — the menu's question is its check.
  */
 @Controller
 @RequiredArgsConstructor
+@Slf4j
 public class AccountController {
 
     /** Flash: the message key of what was wrong with the form ({@code account.change.*}, {@code account.password.*}). */
     public static final String ACCOUNT_ERROR = "accountError";
+    /** Flash: the message key of why "Usuń konto" was refused (a password account's current password). */
+    public static final String DELETE_ERROR = "accountDeleteError";
     /** Flash: the password was changed. */
     public static final String ACCOUNT_CHANGED = "accountChanged";
     /** A party code as the settings' address may carry it back; anything else is left out (the default panel's settings). */
@@ -37,6 +47,7 @@ public class AccountController {
     private final PasswordAccountService accounts;
     private final AccountSessions sessions;
     private final GuestRequestLimiter clientAddress;
+    private final AccountDeletionService deletion;
 
     @PostMapping("/dj/account/password")
     public String changePassword(@RequestParam(defaultValue = "") String partyCode,
@@ -78,6 +89,32 @@ public class AccountController {
             case NO_ACCOUNT -> redirect.addFlashAttribute(ACCOUNT_ERROR, "account.change.google");
         }
         return back;
+    }
+
+    @PostMapping("/dj/delete-account")
+    public String deleteAccount(@RequestParam(defaultValue = "") String partyCode,
+                                @RequestParam(defaultValue = "") String currentPassword,
+                                OAuth2AuthenticationToken authentication, HttpServletRequest request, RedirectAttributes redirect) {
+        String ownerId = authentication.getName();
+        if (PasswordLoginController.REGISTRATION_ID.equals(authentication.getAuthorizedClientRegistrationId())) {
+            String refused = currentPassword.isEmpty() ? "account.change.current_missing"
+                    : switch (accounts.checkPassword(ownerId, currentPassword, clientAddress.clientIp(request))) {
+                        case OK -> null;
+                        case LOCKED -> "account.change.locked";
+                        case WRONG, SAME, NO_ACCOUNT -> "account.change.wrong";
+                    };
+            if (refused != null) {
+                redirect.addFlashAttribute(DELETE_ERROR, refused);
+                return backToTheCard(partyCode);
+            }
+        }
+        log.info("Account deletion requested by ownerId={}", ownerId);
+        deletion.deleteAllUserData(ownerId);
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return ViewAttributes.REDIRECT_HOME;
     }
 
     /**
