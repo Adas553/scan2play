@@ -70,3 +70,19 @@ Przegląd 2026-12-05, tylko odczyt kodu. Ścieżki Javy względem `src/main/java
 
 ### `service/PushNotificationService.java`
 - OK — sprawdzone: wysyłka poza wątkiem żądania (pula 2, kolejka 200, nadmiar odrzucany z logiem), `HttpClient` bez podążania za przekierowaniami (domyślne `NEVER`) i z limitami czasu (5 s połączenie, 10 s żądanie), adresy tylko z tabeli (walidowane przy zapisie), 404/410 usuwa subskrypcję, klucze VAPID nigdy w logach (tylko długość), para kluczy sprawdzana podpisem przy starcie, treść JSON przez Jacksona (tekst piosenki gościa jako `body` — powiadomienie jest tekstem, nie HTML), błąd wysyłki logowany, nie przerywa reszty urządzeń.
+
+### `controller/PartyLogoController.java`
+- **[S][niski] 6-S5 — odczyt ciała logo (`readNBytes`, do 2 MB) nie ma terminu, a trzyma jedno z dwóch pozwoleń semafora; biblioteka ma na to `READ_LIMIT` (5 min), logo nie** `controller/PartyLogoController.java:82,90-91`
+  Scenariusz: organizator z Pro wysyła ciało po bajcie tuż poniżej limitu czasu odczytu Tomcata (każdy odczyt mieści się w nim) z dwóch kart → oba pozwolenia zajęte na godziny, każde inne przesłanie logo na serwerze dostaje po 10 s 503 „BUSY”. Wymaga zalogowanego konta Pro, szkoda ograniczona do przesyłania logo. Poprawka: ten sam `Bounded` z terminem co w `DjLibraryController` (wydzielić go do wspólnej klasy) albo termin na cały odczyt. Pewność: prawdopodobne (z kodu; test jak `DjLibraryControllerTest` dla `TooSlow`).
+- **[W][niski] 6-W2 — publiczne `/p/{code}/logo.png` przy każdym żądaniu bez pasującego `If-None-Match` czyta PNG z bazy; parametr zapytania (`?x=1`, `?x=2`…) omija pamięć Cloudflare** `controller/PartyLogoController.java:133`
+  Scenariusz: pętla żądań z losowym parametrem → każde to odczyt `bytea` (dziesiątki KB) z PostgreSQL bez limitu zapytań. Logo jest małe (≤ 512 px), więc koszt umiarkowany; strony gościa mają podobną ekspozycję. Poprawka (jeśli potrzebna): mały cache Caffeine `partyCode+version → bytes` (wersja w kluczu, bez unieważniania). Pewność: do sprawdzenia (ustawienia cache Cloudflare dla zapytań z parametrem).
+- Reszta OK — sprawdzone: `requireOwner` + plan przed odczytem ciała, semafor przed odczytem (test z `review-2026-11-06.md` S1), `Content-Length` i `MAX_BYTES + 1`, `finally` zwalnia semafor, publiczny GET przez `asPlanned` (bez Pro → 404), ETag = wersja (SHA-256), `delete` bez planu, redirect na stałą ścieżkę.
+
+### `service/PartyLogoService.java`
+- OK — sprawdzone: zapis i usunięcie pod blokadą wiersza imprezy, wersja w `party_settings` i w `party_logo` zawsze razem, unieważnienie cache ustawień po commicie, FK `party_logo` `ON UPDATE/DELETE CASCADE`.
+
+### `service/LogoImage.java`
+- OK — sprawdzone: format po sygnaturze (tylko PNG/JPEG; SVG/GIF/WebP odrzucone), wymiary z nagłówka przed dekodowaniem (≤ 4096 px, ≤ 16 Mpx — bomba obrazkowa odrzucana), podpróbkowanie dużych obrazów, metadane ignorowane i nie zapisywane (nowy PNG z samych pikseli), wszystkie wyjątki czytników → `UNREADABLE`. Uwaga na przyszłość (nie błąd): `ImageIO.getImageReadersByFormatName(...).next()` wybierze wtyczkę spoza JDK, gdyby kiedyś trafiła na ścieżkę klas (Javadoc mówi „only the JDK's own readers”).
+
+### `service/QrCodeService.java`
+- OK — sprawdzone: wywoływane tylko z publicznym linkiem gościa i stałymi rozmiarami (`DjDashboardController`, `TvScreenController`) — żadnego tokenu w treści ani w logu, cache `qr-codes` ograniczony (1000, 24 h), błąd → pusty obraz z logiem.
