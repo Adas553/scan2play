@@ -97,4 +97,5 @@ każda, oraz czego nie sprawdziłeś. W odpowiedzi końcowej podaj tylko to pods
 
 ## Stan
 
-(Uzupełnia sesja główna.)
+2026-12-05: wszystkie 8 obszarów skończone (każdy plik ma „## Podsumowanie obszaru”); raport zbiorczy z priorytetami: `README.md`.
+Następny krok: poprawki P1 na słowo właściciela.
