@@ -244,3 +244,25 @@ Czego nie sprawdziłem: nic nie uruchamiane (Maven, testy, baza, Windows/macOS) 
 pokrycie `deck-agent/pom.xml` alertami Dependabota (8-S4) i znane CVE zależności sprawdzone tylko z pamięci, bez skanera; konfiguracja
 Railway (builder, zmienne, kubełek R2) poza repozytorium; migracji V1–V60 nie analizowałem pod kątem danych produkcyjnych (są już
 zastosowane — oceniany obecny schemat); testy `deck-agent/src/test` tylko wylistowane, nie czytane.
+
+## Poprawione (2026-12-05)
+
+Tylko `deck-agent/`; testy w kopii modułu (`mvn -B -ntp verify`): 103 testy, 0 błędów, 1 pominięty (tylko Windows). Każdy nowy test
+był najpierw czerwony na starym kodzie.
+
+- **8-S1** → `ServerClient.stripSlash` przemianowane na `address` (też w `Main`): `http://` zamieniane na `https://`, chyba że host to
+  `localhost`, `127.0.0.1` albo `[::1]` (z dowolnym portem; nazwa użytkownika przed `@` się nie liczy — `http://localhost:80@evil…` →
+  https). Działa też dla adresu zapisanego wcześniej w `zagrane.properties` (każde wywołanie przechodzi przez `address`). Test:
+  `ServerClientTest.aServerTypedWithHttp_isCalledOverHttps_exceptThisComputer`.
+- **8-S3** → `Window.longText` (wiersze „Ostatnia piosenka”, „Oznaczone”, „CZYTA”): `html.disable` ustawione przed tekstem; dymek
+  (`JToolTip` to osobny komponent, nie dziedziczy `html.disable` etykiety — sprawdzone) dostaje własne `html.disable`, chyba że
+  program ustawił swój dymek HTML (Spotify „co zrobić”, znacznik `OWN_TIP`). Test: `WindowTest.aTitleWrittenAsHtml_isShownAsText`.
+- **8-B1** → `Agent.tick`: nowy token po wcześniejszym (`lastToken != null`) czyści `waiting`; sprawdzenie tokenu przeniesione przed
+  odczyt historii, więc piosenki odczytane w tym samym spojrzeniu idą już do nowej imprezy. Pierwsze parowanie po starcie programu nie
+  czyści (piosenki od startu są tej nocy). Test: `AgentTest.aNewPairing_doesNotSendTheEarlierPairingsSongs`.
+- **8-B2** → `SeratoSessions.forEachChunk` i `song`: warunek pętli `i + 8L <= to` (long), uszkodzona długość kończy pętlę zamiast
+  `IndexOutOfBoundsException`. Test: `HistoryFormatsTest.serato_aDamagedLength_keepsTheSongsBeforeIt` (uszkodzona długość kawałka
+  `oent` i pola wewnątrz `adat`).
+- **8-W1** → `Agent`: po `FAILED`/`TOO_MANY` następne wywołanie najwcześniej po 3 s, potem 6, 12, 24, 48, dalej co 60 s
+  (`FIRST_RETRY_SECONDS`, `LONGEST_RETRY`); każda odpowiedź serwera (OK, brak Pro, odłączono) i nowy token zerują odstęp. Test:
+  `AgentTest.aServerDownOrAskingForABreak_isCalledLessAndLessOften`.

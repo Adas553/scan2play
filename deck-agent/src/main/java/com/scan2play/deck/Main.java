@@ -70,7 +70,7 @@ public final class Main {
         Agent agent = new Agent(sources, client, settings, Clock.systemDefaultZone(), status -> window[0].update(status));
         agent.useFolder(settings.folder());
         window[0] = new Window(settings, entered -> looks.execute(() -> {
-            String server = entered[1].isBlank() ? Settings.DEFAULT_SERVER : ServerClient.stripSlash(entered[1]);
+            String server = entered[1].isBlank() ? Settings.DEFAULT_SERVER : ServerClient.address(entered[1]);
             ServerClient.Answer answer = client.pair(server, entered[0], Platform.computerName());
             if (answer.outcome() == ServerClient.Outcome.OK) {
                 try {
@@ -157,7 +157,7 @@ public final class Main {
         int pair = given.indexOf("--pair");
         if (pair >= 0) {
             int at = given.indexOf("--server");
-            String server = at >= 0 && at + 1 < args.length ? ServerClient.stripSlash(args[at + 1]) : settings.server();
+            String server = at >= 0 && at + 1 < args.length ? ServerClient.address(args[at + 1]) : settings.server();
             ServerClient.Answer answer = pair + 1 < args.length ? client.pair(server, args[pair + 1], Platform.computerName())
                     : new ServerClient.Answer(ServerClient.Outcome.WRONG_CODE, null, List.of());
             if (answer.outcome() != ServerClient.Outcome.OK) {

@@ -78,9 +78,13 @@ final class SeratoSessions implements HistorySource {
         void at(String name, int start, int end);
     }
 
+    /*
+     * The positions are counted in long: a damaged length (its top bit set) leaves i at Integer.MAX_VALUE, and "i + 8" in int would
+     * wrap below "to" and read past the end — the whole file lost, the songs before the damage too.
+     */
     private static void forEachChunk(ByteBuffer data, int from, int to, Chunk chunk) {
         int i = from;
-        while (i + 8 <= to) {
+        while (i + 8L <= to) {
             String name = new String(new byte[]{data.get(i), data.get(i + 1), data.get(i + 2), data.get(i + 3)}, StandardCharsets.ISO_8859_1);
             long length = Integer.toUnsignedLong(data.getInt(i + 4));
             int end = (int) Math.min(i + 8L + length, to);
@@ -95,7 +99,7 @@ final class SeratoSessions implements HistorySource {
         Long start = null;
         Boolean played = null;
         int i = from;
-        while (i + 8 <= to) {
+        while (i + 8L <= to) {   // long: as in forEachChunk
             int field = data.getInt(i);
             long length = Integer.toUnsignedLong(data.getInt(i + 4));
             int valueStart = i + 8;
