@@ -201,7 +201,7 @@ final class Window {
 
     private final JFrame frame = new JFrame("Scan2Play — Zagrane samo");
     private final JPanel pairPanel = column();
-    private final JTextField code = new JTextField(7);
+    private final JTextField code = new JTextField(10);
     private final JTextField server = new JTextField(24);
     private final JPanel serverRow;
     private final JButton connect = new JButton("Połącz");
@@ -241,8 +241,8 @@ final class Window {
         pairPanel.add(gap(10));
         code.setFont(code.getFont().deriveFont(Font.BOLD, 22f));
         code.setHorizontalAlignment(SwingConstants.CENTER);
-        code.putClientProperty("JTextField.placeholderText", "123 456");
-        code.setMaximumSize(new Dimension(170, 44));
+        code.putClientProperty("JTextField.placeholderText", "K7RM-4XQP");
+        code.setMaximumSize(new Dimension(220, 44));
         connect.putClientProperty("JButton.buttonType", "default");
         connect.setFont(connect.getFont().deriveFont(Font.BOLD));
         pairPanel.add(left(row(code, connect)));

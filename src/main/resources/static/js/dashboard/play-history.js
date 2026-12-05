@@ -264,15 +264,15 @@ function computers() {
     savedAtOnce(nowShown, nowFailed, '/dj/devices/now-playing', 'shown');
 
     /**
-     * "Kod do wpisania w programie: 123 456 (ważny 10 min) [Kopiuj]": the code bold, split in two for the eye; "Kopiuj" copies the
-     * digits alone (the program takes them with or without the space) by dj-nav.js's one handler of every "Kopiuj" (data-copy-text,
+     * "Kod do wpisania w programie: K7RM-4XQP (ważny 10 min) [Kopiuj]": the code bold, split in two for the eye; "Kopiuj" copies the
+     * characters alone (the program takes them with or without the dash, in small letters too) by dj-nav.js's one handler of every "Kopiuj" (data-copy-text,
      * "Skopiowano" for a moment) — the party link's button, the same look.
      */
     function showCode(code, minutes) {
         const [before, after] = text('deviceCode', { minutes: minutes }).split('{code}');
         const shown = document.createElement('strong');
         shown.className = 's2p-device-code';
-        shown.textContent = code.slice(0, 3) + ' ' + code.slice(3);
+        shown.textContent = code.slice(0, 4) + '-' + code.slice(4);
         const copy = document.createElement('button');
         copy.type = 'button';
         copy.className = 'btn btn-sm btn-outline-secondary py-0 ms-2';

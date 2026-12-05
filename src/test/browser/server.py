@@ -519,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
                 state.setdefault('skipped', []).extend(leaving)
             return self._json({})
         if path == '/dj/devices/code':                 # a new pairing code (V78)
-            return self._json({'code': '123456', 'minutes': '10'})
+            return self._json({'code': 'K7RM4XQP', 'minutes': '10'})
         if path == '/dj/devices/silence':              # "Ostrzeż po" (V81): kept, as the real server
             with stand.lock:
                 state['silenceMinutes'] = int(fields.get('minutes'))

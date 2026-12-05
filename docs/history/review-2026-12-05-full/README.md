@@ -113,7 +113,9 @@ Gałąź `claude/peaceful-clarke-1vy9uv`. Każda zmiana zachowania z testem.
 **P1 (średnie):**
 - **8-S6** — `tools/db-backup/backup.sh` i ręczny `pg_dump` w `docs/database-backup.md`: `--exclude-table-data='spring_session*'`
   (tabele zostają, bez wierszy; po odtworzeniu wszyscy logują się na nowo). Sprawdzone na próbnej bazie PostgreSQL 16. Szyfrowanie
-  kopii (np. `age`) — nie zrobione: wymaga klucza u właściciela, do decyzji.
+  (decyzja właściciela: „jak uważasz”): `age` do klucza publicznego ze zmiennej `AGE_RECIPIENT`, plik `.dump.age`; bez zmiennej
+  jak dotąd, z linią w logu. Klucz prywatny tylko u właściciela — kroki w `docs/database-backup.md` („Encrypt the copies”). Skrypt
+  sprawdzony z zastępczym `aws`: zaszyfrowana kopia otwiera się kluczem, zły klucz → `BACKUP FAILED`.
 - **1-S3** — `LoginLimiter.tryPassword`: sprawdzenie i policzenie próby w jednym kroku (`synchronized`), przed bcryptem; dobre hasło
   oddaje próbę (`succeeded`). Logowanie, potwierdzenie konta, zmiana hasła. Pozostałe liczniki limitera też pod tą blokadą (1-B1).
   Test: 256 równoległych prób → dokładnie 10 przepuszczonych.
@@ -128,7 +130,10 @@ Gałąź `claude/peaceful-clarke-1vy9uv`. Każda zmiana zachowania z testem.
   menu prowadzi do karty. Konto Google — jak dotąd pytanie w menu (nie ma naszego hasła).
 - **5-S1** — „⭐ Do Koniecznie zagrać” wymaga też HOST_LISTS (jak „Użyj na imprezie”); bez niego przyciski się nie pokazują.
 - **6-S1** (z 6-S2) — globalny licznik złych kodów parowania w osobnym cache (zalew adresów go nie wyzeruje), klient IPv6 po /64.
-  Propozycja dla 6-S2 — w odpowiedzi sesji (dłuższy kod, bez globalnej blokady); czeka na decyzję.
+- **6-S2** — kod parowania: 8 znaków Crockford Base32 (2^40, np. `K7RM-4XQP`; myślnik, spacje, małe litery, O/I/L czytane jak
+  należy). Limit dla wszystkich zostaje, ale 100 000 na 10 min zamiast 1000: bez niego kod odgadłby atak z tysięcy sieci IPv6 /64
+  (każda to osobny klient), a przy nim zalew sprawdza się tylko z ogromnej liczby adresów. Stary deck-agent wysyła kod, jak go
+  wpisano — działa z nowym; nowe wydanie zmienia tylko podpowiedź i szerokość pola.
 
 **P2 (niskie):** 2-S1 (👍 tylko na prośby sprawdzone przez AI, `SongRequestRepositoryIT`), 4-S1 (5 zmian kodu imprezy na dobę),
 1-S2 (20 „Nie pamiętam hasła” na godzinę z jednego klienta, przed kolejką), 1-B2 (log i komentarz `Mailer` bez obietnicy ponowienia),

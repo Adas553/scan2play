@@ -13,7 +13,7 @@ class WindowTest {
     void anEmptyCode_asksForTheCode_insteadOfSayingItDoesNotWork() {
         assertEquals("Wpisz kod z panelu.", Window.beforeSending(""));
         assertEquals("Wpisz kod z panelu.", Window.beforeSending("   "));
-        assertNull(Window.beforeSending("123456"), "a code typed goes to the server");
+        assertNull(Window.beforeSending("K7RM-4XQP"), "a code typed goes to the server");
     }
 
     /**

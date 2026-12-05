@@ -878,7 +878,7 @@ th[data-sort].sort-desc::after {
 .s2p-deck-device-name    { min-width: 0; overflow-wrap: anywhere; }
 .s2p-deck-device-words   { flex: 1 1 12em; min-width: 0; }
 /* the pairing code: read off the screen and typed in the program — large digits, apart */
-.s2p-device-code         { font-size: 1.1em; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.s2p-device-code         { font-size: 1.1em; letter-spacing: 0.08em; font-family: var(--bs-font-monospace); white-space: nowrap; }
 @media (max-width: 575.98px) {
     #queueList .s2p-list-tools { flex: 1 1 100%; flex-wrap: wrap; }
     #queueList .s2p-list-tools .s2p-list-search { flex: 1 1 8rem; max-width: none !important; }

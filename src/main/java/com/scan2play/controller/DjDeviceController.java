@@ -91,7 +91,7 @@ public class DjDeviceController {
         return watch.setSilenceMinutes(party, minutes) ? ResponseEntity.noContent().build() : ResponseEntity.badRequest().build();
     }
 
-    /** "Połącz komputer": a new code, {@code {"code": "123456", "minutes": "10"}}. */
+    /** "Połącz komputer": a new code, {@code {"code": "K7RM4XQP", "minutes": "10"}}. */
     @PostMapping("/code")
     public Map<String, String> code(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication,
                                     HttpSession session) {

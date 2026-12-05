@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit;
  * history and sends each new song to Scan2Play, which marks the queue's request of it played. A window and a tray icon on a computer with a
  * screen; without one (a test on a server) it runs in the terminal:
  * <pre>
- *   java -jar deck-agent.jar --pair 123456 [--server https://dev.scan2play.com.pl]   once: the panel's code
- *   java -jar deck-agent.jar                                                     then: reads and sends, prints what it does
+ *   java -jar deck-agent.jar --pair K7RM-4XQP [--server https://dev.scan2play.com.pl]   once: the panel's code
+ *   java -jar deck-agent.jar                                                        then: reads and sends, prints what it does
  * </pre>
  */
 public final class Main {

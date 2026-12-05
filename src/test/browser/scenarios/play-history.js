@@ -65,17 +65,17 @@
             t.step('none yet: the steps, no rows', [rows(), setup().hidden], [0, false]);
 
             document.getElementById('deviceConnect').click();
-            await t.waitFor(function () { return code().indexOf('123 456') >= 0; }, 'the code', 3000);
+            await t.waitFor(function () { return code().indexOf('K7RM-4XQP') >= 0; }, 'the code', 3000);
             const copy = document.querySelector('#deviceCode button[data-copy-text]');
             t.step('the code bold, a "Kopiuj" beside it as the party link\'s (the digits alone, the program takes them so)',
                 [!!document.querySelector('#deviceCode .s2p-device-code'), !!copy && copy.classList.contains('btn-outline-secondary'),
-                    copy && copy.getAttribute('data-copy-text'), copy && copy.textContent.trim()], [true, true, '123456', 'Kopiuj']);
+                    copy && copy.getAttribute('data-copy-text'), copy && copy.textContent.trim()], [true, true, 'K7RM4XQP', 'Kopiuj']);
             const written = [];
             Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
                 writeText: function (text) { written.push(text); return Promise.resolve(); } } });
             copy.click();
             await t.sleep(100);
-            t.step('a tap copies it and says so for a moment', [written, copy.textContent.trim()], [['123456'], 'Skopiowano']);
+            t.step('a tap copies it and says so for a moment', [written, copy.textContent.trim()], [['K7RM4XQP'], 'Skopiowano']);
             const asked = (await t.stand.requests('POST /dj/devices/code'))[0].q;
             t.step('the code asked for the party, with the CSRF token', [asked.partyCode, !!asked['X-CSRF-TOKEN']],
                 [document.getElementById('partyCode').value, true]);
@@ -108,11 +108,11 @@
 
             another().click();
             document.getElementById('deviceConnect').click();
-            await t.waitFor(function () { return code().indexOf('123 456') >= 0; }, 'the code', 3000);
+            await t.waitFor(function () { return code().indexOf('K7RM-4XQP') >= 0; }, 'the code', 3000);
 
             await t.stand.config({ devices: [device(6), device(7)] });                  // one disconnected: the code is still good
             await t.waitFor(function () { return rows() === 2; }, 'two computers', 8000);
-            t.check('the code and the steps stay after another computer was disconnected', code().indexOf('123 456') >= 0 && !setup().hidden);
+            t.check('the code and the steps stay after another computer was disconnected', code().indexOf('K7RM-4XQP') >= 0 && !setup().hidden);
 
             await t.stand.config({ devices: [device(6), device(7), device(8)] });       // a program took it
             await t.waitFor(function () { return code() === ''; }, 'the code gone', 8000);
@@ -120,7 +120,7 @@
 
             another().click();
             document.getElementById('deviceConnect').click();
-            await t.waitFor(function () { return code().indexOf('123 456') >= 0; }, 'a second code', 3000);
+            await t.waitFor(function () { return code().indexOf('K7RM-4XQP') >= 0; }, 'a second code', 3000);
             await t.stand.config({ devices: [device(7), device(8), device(9)] });       // the list as long as before: the oldest replaced
             await t.waitFor(function () { return code() === ''; }, 'the code gone, the list as long as before', 8000);
         }
@@ -134,10 +134,10 @@
             await t.sleep(300);
             toggle().click();
             document.getElementById('deviceConnect').click();
-            await t.waitFor(function () { return code().indexOf('123 456') >= 0; }, 'the code', 3000);
+            await t.waitFor(function () { return code().indexOf('K7RM-4XQP') >= 0; }, 'the code', 3000);
             await t.waitFor(loaded, 'the (empty) list came', 4000);
             await t.sleep(300);
-            t.check('the code still shown after the list came', code().indexOf('123 456') >= 0);
+            t.check('the code still shown after the list came', code().indexOf('K7RM-4XQP') >= 0);
         }
     });
 

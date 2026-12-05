@@ -137,7 +137,7 @@ class GuidePageRenderTest {
         assertThat(deck).as("the program \"Zagrane samo\" (V78): the panel's button, the three steps, once for good, the speed by"
                 + " program, a song only loaded not counted, the program's window, what reaches Scan2Play, the programs not read").contains(
                 ">Zagrane samo z programu DJ-a</h2>", ">🎧 Z programu DJ-a<", "Pro", "Windows", "Mac", "„Scan2Play Zagrane”",
-                "„Połącz komputer”", "6-cyfrowy kod", "Połączenie zostaje", "do 3 komputerów", "„Odłącz ten komputer”",
+                "„Połącz komputer”", "8-znakowy kod", "Połączenie zostaje", "do 3 komputerów", "„Odłącz ten komputer”",
                 "z Serato po kilku sekundach", "z VirtualDJ po około 45 sekundach", "tylko załadowana", "„Oznaczone”",
                 "„Wskaż folder historii…”", "albo „djay Media Library”", "tylko wykonawca, tytuł i godzina", "Traktor", "„Zagrane”");
         assertThat(html.substring(html.indexOf("s2p-btn-played"), html.indexOf("s2p-btn-skip"))).as("the row of \"Zagrane\" points to it")
@@ -176,7 +176,7 @@ class GuidePageRenderTest {
         assertThat(html.indexOf("id=\"deck\"")).as("the program, as in Polish").isGreaterThan(html.indexOf("id=\"party\""))
                 .isLessThan(html.indexOf("id=\"phone\""));
         assertThat(section(html, "deck")).contains(">Played, from your DJ software</h2>", ">🎧 From DJ software<", "Pro",
-                "“Scan2Play Zagrane”", "“Connect a computer”", "6-digit code", "stays connected", "up to 3 computers",
+                "“Scan2Play Zagrane”", "“Connect a computer”", "8-character code", "stays connected", "up to 3 computers",
                 "from Serato within a few seconds", "from VirtualDJ about 45 seconds", "only loaded", "only the artist, title and time",
                 "Traktor");
         assertThat(html.substring(html.indexOf("s2p-btn-played"), html.indexOf("s2p-btn-skip"))).contains("href=\"#deck\"");
