@@ -64,3 +64,9 @@ Przegląd 2026-12-05, tylko odczyt kodu. Ścieżki Javy względem `src/main/java
 
 ### `service/PlanRequiredException.java`, `entity/DjPlanEntity.java`, `repository/DjPlanRepository.java`
 - OK — sprawdzone: wyjątek dziedziczy po `AccessDeniedException` (403 bez stack trace dla użytkownika), zapytania natywne z parametrami (bez sklejania), `markTrialUsed` `ON CONFLICT DO NOTHING`; `planAt` = `Read.at` (ta sama reguła).
+
+### `service/PushSubscriptionService.java`, `entity/PushSubscriptionEntity.java`, `repository/PushSubscriptionRepository.java`
+- OK — sprawdzone: SSRF — tylko `https` na hostach usług push (dokładny host albo subdomena, port 443, bez user-info, ≤ 1000 znaków), klucze base64url dokładnej długości, ≤ 10 urządzeń na konto (nadmiar usuwany), wyłączenie tylko własnego wiersza (`owner_id` + `endpoint`), unikalny `endpoint`, indeks `owner_id`, odczyty `Top20`. Przejęcie wiersza o tym samym `endpoint` przez inne konto jest zamierzone (ta sama przeglądarka) — adres usługi push jest tajny dla osób trzecich. Dwa równoczesne `subscribe` tego samego `endpoint` → naruszenie unikalności → 500 (bez skutków; przeglądarka spróbuje ponownie) — nie liczę.
+
+### `service/PushNotificationService.java`
+- OK — sprawdzone: wysyłka poza wątkiem żądania (pula 2, kolejka 200, nadmiar odrzucany z logiem), `HttpClient` bez podążania za przekierowaniami (domyślne `NEVER`) i z limitami czasu (5 s połączenie, 10 s żądanie), adresy tylko z tabeli (walidowane przy zapisie), 404/410 usuwa subskrypcję, klucze VAPID nigdy w logach (tylko długość), para kluczy sprawdzana podpisem przy starcie, treść JSON przez Jacksona (tekst piosenki gościa jako `body` — powiadomienie jest tekstem, nie HTML), błąd wysyłki logowany, nie przerywa reszty urządzeń.

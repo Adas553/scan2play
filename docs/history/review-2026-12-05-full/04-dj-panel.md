@@ -3,8 +3,7 @@
 Przegląd 2026-12-05, tylko odczyt kodu (bez Mavena i testów). Ścieżki Javy względem `src/main/java/com/scan2play/`.
 
 ### `controller/DjSessionHelper.java`
-- **[S][niski] 4-S1 — kod imprezy z żądania idzie bez oczyszczenia do logów (`log.warn("IDOR attempt …", …, partyCode)`) i do komunikatu wyjątku** `src/main/java/com/scan2play/controller/DjSessionHelper.java:141-144`
-  Scenariusz: zalogowany użytkownik wysyła `partyCode=AB%0D%0A2026-12-05 INFO …` → w logu Railway pojawia się fałszywa linia (log injection; domyślny wzorzec logback nie ucieka CR/LF). Skala mała (tylko zalogowani, pole z limitem długości? — nie ma limitu). Poprawka: logować `PartyCodes`-podobnie oczyszczony kod albo odrzucić kod niepasujący do `[A-Z0-9]{1,10}` przed `find`. Pewność: prawdopodobne (zależy od wzorca logów na Railway).
+- (Wycofane po sprawdzeniu: log injection przez `partyCode` w `log.warn("IDOR attempt …")` — linia 143 wykonuje się dopiero, gdy `find(partyCode)` znalazł imprezę o dokładnie tym kodzie, więc kod z CR/LF nigdy nie dociera do logu; nieznany kod kończy się `AccessDeniedException` bez logu na poziomie INFO/WARN.)
 - **[B][niski] 4-B1 — `access()` sprawdza pustość po `strip()`, ale szuka imprezy po kodzie nieobciętym** `src/main/java/com/scan2play/controller/DjSessionHelper.java:138-141`
   Scenariusz: `partyCode=" ABCDE"` (spacja z kopiowania w starym kliencie) → `blankToNull` ≠ null, `find(" ABCDE")` → 403 „No such party”. Dziś formularze wysyłają kod z `th:value`, więc praktycznie nie występuje. Poprawka: `find(blankToNull(partyCode))`. Pewność: potwierdzone (kod), wpływ znikomy.
 - Poza tym OK — sprawdzone: autoryzacja przy każdym żądaniu (`accessOf` bez cache), brak cofania się do innej imprezy przy kodzie nieznanym, `require`/`requireOwner`, wyścig pierwszego logowania (`getOrCreateParty`, 3 próby, każda we własnej transakcji — wywołanie przez proxy serwisu, więc `@Transactional` działa), notatka panelu jednorazowa.
@@ -51,7 +50,7 @@ Przegląd 2026-12-05, tylko odczyt kodu (bez Mavena i testów). Ścieżki Javy w
 - Reszta OK — same stałe (233), bez powtórzonych wartości (dwie nazwy na ten sam atrybut modelu nadpisywałyby się).
 
 ### `controller/DjPartySettingsController.java`
-- **[S][niski] 4-S2 — „Zmień kod imprezy” bez żadnego limitu: każde wywołanie przepisuje wszystkie wiersze `song_requests`/`feedback` imprezy i na zawsze zabiera kod z puli** `src/main/java/com/scan2play/controller/DjPartySettingsController.java:545-553`, `src/main/java/com/scan2play/service/PartyCodeService.java:184-207`
+- **[S][niski] 4-S1 — „Zmień kod imprezy” bez żadnego limitu: każde wywołanie przepisuje wszystkie wiersze `song_requests`/`feedback` imprezy i na zawsze zabiera kod z puli** `src/main/java/com/scan2play/controller/DjPartySettingsController.java:545-553`, `src/main/java/com/scan2play/service/PartyCodeService.java:184-207`
   Scenariusz: zalogowany organizator (konto zakłada każdy) skryptem `POST /dj/dashboard/party-code` w pętli → przy każdym: blokada doradcza + `UPDATE song_requests … WHERE party_code=?` (cała historia, kaskady FK po 10 tabelach) + wiersz w `party_code_retired`; tabela rośnie bez końca, pula 32^5 maleje (realnie wyczerpanie wymaga milionów żądań — zagrożeniem jest raczej obciążenie bazy). Nie ma limitu ani w kontrolerze, ani w `config/` (grep). Poprawka: prosty limit na właściciela (np. 5 zmian / dobę w pamięci albo kolumna `code_changed_at` i „raz na N minut”). Pewność: potwierdzone (brak limitu); skala ryzyka — niska (wymaga konta, szkodzi głównie bazie).
 - Wzorzec 4-B2 (surowy `partyCode` po `require`) występuje też tu: `updateSchedule`, `cancelScheduled`, `updateGlobalVibe`, `updateCommentStyle`, `updateDedications`, `updateGuestTheme`, `updateMorningSummary`, `updateNewsEmails`, `updatePoster`, `updateDjLinks`, `updateBookingContact`, `updateTipLink`, `updateHostLists`, `updateHostLink`, `updateKioskLink`, `updateLimits`, `changePartyCode` (pusty kod → `require` przechodzi dla domyślnego panelu → `updateSettings("")` → `IllegalArgumentException` → 500 zamiast zapisu). Tylko `startParty`/`endParty` używają `settings.getPartyCode()`. Ten sam wpływ (mały) i ta sama poprawka.
 - OK poza tym — sprawdzone: uprawnienia zgodne z opisem (VIBE / HOST_LISTS / KIOSK / LIMITS / OPEN_CLOSE; profile, napiwki, kontakt, e-maile, kod, usunięcie konta — właściciel), plan sprawdzany po autoryzacji, wejście ograniczone (`Texts.oneLine` z maksimum kolumny, `SongList.tidy` ≤ `MAX_LINES`, `SocialLinks`/`TipLinks`/`BookingContact` z białą listą, `posterTables` 1…50, `wholeWithin` z NaN/∞, enumy `of(...)` z wartością domyślną, `cancelsOpen`/`link` z białej listy → 400), dane kontaktowe nie trafiają do logów, przekierowania tylko na stałe ścieżki + kod sprawdzony przez `require` (brak open redirect), nowy sekret linku unieważnia stary.
@@ -100,23 +99,22 @@ Przegląd 2026-12-05, tylko odczyt kodu (bez Mavena i testów). Ścieżki Javy w
 
 Przejrzane w całości 24 pliki z listy obszaru 4 (+ współpracownicy w potrzebnym zakresie: `PartyStaffService.accessOf`, `PlanService`, `DjLibraryService.info`, `WelcomeEmailService.sendLater`, `FreeAiLimit`, `PasswordLoginController.authentication`, `settings.html` — tylko warunki kart, migracje FK V30–V88, `application.properties`).
 
-**Liczby uwag (12, wszystkie niskiej wagi; żadnej wysokiej ani średniej):**
+**Liczby uwag (11, wszystkie niskiej wagi; żadnej wysokiej ani średniej):**
 
 | Typ | wysoki | średni | niski |
 |---|---|---|---|
-| S — bezpieczeństwo | 0 | 0 | 2 (4-S1, 4-S2) |
+| S — bezpieczeństwo | 0 | 0 | 1 (4-S1) |
 | B — błędy w działaniu | 0 | 0 | 3 (4-B1, 4-B2, 4-B3) |
 | W — wydajność | 0 | 0 | 1 (4-W1) |
 | J — jakość | 0 | 0 | 6 (4-J1 … 4-J6) |
 
 **Najważniejsze:**
-1. **4-S2** — „Zmień kod imprezy” nie ma żadnego limitu: skrypt zalogowanego organizatora może w pętli przepisywać całą historię imprezy (kaskady po ~10 tabelach) i zabierać kody z puli na zawsze; poprawka: limit zmian na właściciela.
+1. **4-S1** — „Zmień kod imprezy” nie ma żadnego limitu: skrypt zalogowanego organizatora może w pętli przepisywać całą historię imprezy (kaskady po ~10 tabelach) i zabierać kody z puli na zawsze; poprawka: limit zmian na właściciela.
 2. **4-B2** — prawie wszystkie akcje `DjPartySettingsController` (i kilka w `DjDashboardController`) po `require(partyCode, …)` działają na surowym parametrze zamiast na `settings.getPartyCode()`: obiecana obsługa „strony bez kodu” (pusty `partyCode` → domyślny panel) kończy się 500 albo działaniem na nicości. Bez skutków dla bezpieczeństwa (`DjSongController`, `DjSummaryController` robią to dobrze).
 3. **4-B3** — `EventPlanService` unieważnia cache planu „na dziś” przed commitem zapisu: równoległy poll panelu może włożyć stary plan na 30 s (reszta projektu robi to `AfterCommit`).
-4. **4-S1** — surowy `partyCode` z żądania trafia do `log.warn` (log injection CR/LF; tylko zalogowani).
-5. **4-J4 / 4-J6** — komentarze sprzeczne z kodem w miejscach ważnych dla bezpieczeństwa („kod z sesji, nigdy z formularza”, „nie ma kodu imprezy do podania”) — od 2026-10-10 kod imprezy przychodzi z formularza i chroni go `require`.
-6. **4-J1** — javadoc `lockByStaffToken` wisi nad `applyDueSchedule` w `PartySettingsRepository`; drobiazgi: nieużywana stała `BINGO_ACTIVE` (4-J3), nieużywane importy (4-J5), martwa gałąź losowania kodu w `@PrePersist` bez sprawdzenia `party_code_retired` (4-J2).
+4. **4-J4 / 4-J6** — komentarze sprzeczne z kodem w miejscach ważnych dla bezpieczeństwa („kod z sesji, nigdy z formularza”, „nie ma kodu imprezy do podania”) — od 2026-10-10 kod imprezy przychodzi z formularza i chroni go `require`.
+5. **4-J1** — javadoc `lockByStaffToken` wisi nad `applyDueSchedule` w `PartySettingsRepository`; drobiazgi: nieużywana stała `BINGO_ACTIVE` (4-J3), nieużywane importy (4-J5), martwa gałąź losowania kodu w `@PrePersist` bez sprawdzenia `party_code_retired` (4-J2).
 
 **Ogólna ocena:** obszar w dobrym stanie — autoryzacja sprawdzana przy każdym żądaniu (brak IDOR po `partyCode`/`id`/`wish`), zapisy ustawień pod blokadą wiersza z eviction po commicie, kolumny pisane osobnym SQL-em chronione `updatable=false`, wejście ograniczone (długości, białe listy, 10 KB formularza), polling panelu tani (1–2 zapytania, reszta z cache), logika ryzykowna pokryta testami (w tym `*IT`).
 
-**Czego nie sprawdziłem:** zapytań `SongRequestRepository` używanych przez `DjService` (obszar 3), `EveningSummaryService` poza ochroną CSV (obszar 5), szablonów i JS panelu poza warunkami widoczności linków (obszar 7), wzorca logów na Railway (dla 4-S1), testów nie uruchamiałem (zgodnie z promptem).
+**Czego nie sprawdziłem:** zapytań `SongRequestRepository` używanych przez `DjService` (obszar 3), `EveningSummaryService` poza ochroną CSV (obszar 5), szablonów i JS panelu poza warunkami widoczności linków (obszar 7), testów nie uruchamiałem (zgodnie z promptem).

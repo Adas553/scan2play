@@ -165,20 +165,20 @@
 
 ## Szablony — grupami
 
-### Strony gościa: `index.html`, `result.html`, `party_ended.html`, `wish.html`, `kiosk.html`, `tv.html`, `host*.html`, `fragments/guest-*.html`, `fragments/kiosk*.html`
+### Strony gościa: `index.html`, `result.html`, `party_ended.html`, `wish.html`, `kiosk.html`, `tv.html`, `host.html`, `host-plan.html`, `fragments/guest-*.html`
 - OK — sprawdzone grepem i wyrywkowo: dane gości i DJ-a tylko przez `th:text` / `th:attr` (escapowane); formularze POST przez
   `th:action` (token CSRF dodaje Thymeleaf); linki zewnętrzne `target="_blank" rel="noopener noreferrer nofollow"`; strona gospodarzy
   (`fragments/event-plan.html`) celowo bez tokenu (zapis po sekrecie linku `/h/e/…`, wyjątek CSRF w `SecurityConfig` — decyzja
   opisana w komentarzu szablonu, ocena wyjątku: obszar 1/2).
 
-### Strony DJ-a: `dashboard.html`, `settings.html`, `history.html`, `staff.html`, `bingo.html`, `polls.html`, `wishes.html`, `event-plan.html`, `summary.html`, `qr-print.html`, `stats-report.html`, `fragments/components.html`, `fragments/poll-form.html`, `fragments/bingo-live.html`
+### Strony DJ-a: `dashboard.html`, `settings.html`, `history.html`, `staff.html`, `bingo.html`, `polls.html`, `wishes.html`, `event-plan.html`, `event-plan-print.html`, `summary.html`, `qr-print.html`, `stats-report.html`, `stats-news.html`, `join.html`, `no-panel.html`, `fragments/staff-role.html`, `fragments/components.html`, `fragments/poll-form.html`, `fragments/bingo-live.html`
 - OK — sprawdzone: `<meta name="_csrf">` na stronach z `fetch`; formularze bez `th:action` (`history.html:92,199`,
   `components.html:343,352`, `event-plan.html` przez `djFields`) mają token wstawiony ręcznie; brak skryptów inline i `on*`.
 - **[J][niski] 7-J1 — komentarz w `settings.html` przypisuje „✓ / ✗” karty „Godziny imprezy” skryptowi `schedule.js`, a robi to `cards-in-place.js`.** `src/main/resources/templates/settings.html:112`
   Scenariusz: czytelnik szuka obsługi przycisku w `schedule.js` (który tylko wypełnia pola dnia/godziny). Poprawka: „(cards-in-place.js)”.
   Pewność: potwierdzone.
 
-### Strony publiczne i błędów: `landing.html`, `for-whom.html`, `guide*.html`, `pro.html`, `login*.html`, `legal*.html`, `error.html`, `email-stop*.html`
+### Strony publiczne i błędów: `landing.html`, `for-whom.html`, `guide*.html`, `pro*.html`, `privacy*.html`, `terms*.html`, `login.html`, `register.html`, `password-forgot.html`, `password-reset.html`, `account-confirm.html`, `account-notice.html`, `error.html`, `email-stop*.html`
 - OK — sprawdzone: `error.html` nie pokazuje wyjątku ani śladu stosu (tylko `status`), „Spróbuj ponownie” bez open redirect
   (`//…` i `\` odrzucane — znane: `review-2026-10-14.md`); `email-stop.html` POST bez tokenu — endpoint wyjęty z CSRF celowo
   (jednorazowy token w adresie, `SecurityConfig:234`).
@@ -186,3 +186,31 @@
 ### E-maile: `templates/email/*.html`
 - OK — sprawdzone: style inline tylko tu (CSP nie dotyczy poczty), dane przez `th:text`, linki z serwera (`siteUrl`, `link`,
   `stopUrl`), brak `th:utext`.
+
+## Podsumowanie obszaru
+
+**Uwagi: 6, wszystkie niskiej wagi.** S: 1 (niska), B: 4 (niskie), W: 0, J: 1 (niska). Wysokich i średnich brak.
+
+Stan ogólny: warstwa przeglądarki jest w dobrym stanie pod kątem bezpieczeństwa. Szablony nie mają `th:utext`, `th:inline`,
+skryptów inline ani `on*`; CSP (`script-src 'self'`, wymuszone na produkcji od 2026-10-15) nie ma wyjątków do obchodzenia.
+Każdy `innerHTML` w JS dostaje albo fragment Thymeleaf (escapowany na serwerze), albo tekst z iTunes przepuszczony przez
+`escapeHtml`. Każdy POST z `fetch` ma CSRF w nagłówku albo w ukrytym polu, a odpowiedź strony logowania czy portalu Wi-Fi nigdy
+nie trafia do DOM. Na gorących ścieżkach jest oszczędnie: strona gościa nie ma timera, panel pyta co 3 s z ETag/304 i nie pyta,
+gdy jest ukryty, TV i kiosk co 10 s.
+
+Najważniejsze:
+1. **7-S1** — sekretny link kiosku `/k/{token}` zapisuje się w historii przeglądarki tabletu przy każdym „Następny gość”
+   (`kiosk.js` `backHome` → `location.replace(home)`). Gość może go stamtąd przepisać. Poprawka: wracać przez publiczne `/k`
+   (ciasteczko).
+2. **7-B2** — w `tabs.js` odpowiedź „Historii”, która przyjdzie po kliknięciu „Panel”, przełącza widok z powrotem na historię.
+3. **7-B3** — w `queue-keys.js` po odrzuconym Enter/S (`data-key-sent`) wiersz przestaje reagować na klawisze, dopóki kolejka się
+   nie zmieni (304 nie podmienia wierszy).
+4. **7-B1** — w `song-autocomplete.js` spóźniona odpowiedź iTunes otwiera listę podpowiedzi pod polem, które nie ma już fokusu.
+5. **7-B4** — w `guide-nav.js` `decodeURIComponent` bez `try` przy złym `%` w kotwicy zatrzymuje skrypt przy ładowaniu.
+6. **7-J1** — komentarz w `settings.html:112` wskazuje `schedule.js` zamiast `cards-in-place.js`.
+
+Czego nie sprawdziłem: nie uruchamiałem testów przeglądarki ani audytu stron (zakaz uruchamiania w tym przeglądzie), więc
+7-B1 i 7-S1 są „prawdopodobne”, a nie pokazane. Szablonów (≈750 KB) nie czytałem linia po linii: sprawdziłem je grepem pod kątem
+wszystkich wzorców XSS, CSP i CSRF oraz przeczytałem wybrane formularze i fragmenty. Dostępności nie oceniałem poza miejscami,
+gdzie psuje działanie. Strony serwera, które JS woła (walidacja `endpoint` push — SSRF, wyjątki CSRF `/h/e/…` i `/email/stop/*`,
+autoryzacja `/dj/devices*`), należą do obszarów 1, 2 i 6.

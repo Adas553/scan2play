@@ -160,3 +160,87 @@ uwagi dotyczą obecnego schematu i następnych wersji.
   na imprezę” i kodu wygranej w grze, `CHECK` spójności wygranej; V90 `CHECK` 9 komórek bez NULL.
 - Zapytania na `party_bingo_card … JOIN party_bingo WHERE b.party_code = ?` idą przez `idx_party_bingo_party` i PK karty — OK.
 
+## Budowa i wdrożenie
+
+### `pom.xml`
+- OK — sprawdzone: Spring Boot 4.1.2 (zarządza wersjami sterownika PostgreSQL, Flyway, Caffeine, Spring Session), jawne wersje:
+  `google-genai` 1.74.0, `zerodep-web-push-java` 2.1.5, Bootstrap (webjar) 5.3.8, ZXing 3.5.4 (bez `jcommander`, `jai-imageio`),
+  JaCoCo 0.8.15; tylko Maven Central; `.mvn/wrapper` z sumą SHA-256 dystrybucji. Znanych podatności w tych wersjach nie znam
+  (sprawdzone z pamięci, bez skanera — do sprawdzenia: alerty Dependabota w GitHub albo `dependency-check`).
+- **[J][niski] 8-J4 — komentarz przy webjarze Bootstrapa mówi, że CSP „nie wymienia innego hosta dla skryptów i stylów poza
+  YouTube’em” — YouTube usunięto (V19), w `config/*` nie ma już „youtube”.** `pom.xml:69-71` Poprawka: skreślić „but YouTube's”.
+  Pewność: potwierdzone (`grep -i youtube src/main/java/com/scan2play/config` pusty).
+
+### `.github/dependabot.yml`
+- OK — tylko poprawki bezpieczeństwa (decyzja właściciela).
+- **[S][niski] 8-S4 — obraz `tools/db-backup` (`postgres:18-alpine` + `aws-cli`) nie jest objęty niczym, co powiadomi o
+  podatności; `deck-agent/pom.xml` — do sprawdzenia.** `.github/dependabot.yml:7-19`
+  Wpisy `updates` dotyczą `directory: /` (Maven i Actions). Alerty Dependabota dla Mavena idą z grafu zależności, który zwykle widzi
+  każdy `pom.xml` w repo (wtedy `deck-agent` z `sqlite-jdbc` jest objęty) — sprawdzić w GitHub: Insights → Dependency graph, czy
+  `deck-agent/pom.xml` jest na liście. Obraz Dockera nie ma alertów w ogóle; jest przebudowywany przez Railway (tag pływający), więc
+  łatki Alpine przychodzą same przy przebudowie. Poprawka: nic pilnego; ewentualnie wpis `package-ecosystem: docker` dla
+  `/tools/db-backup` (tylko alerty, `open-pull-requests-limit: 0`). Pewność: do sprawdzenia.
+
+### `.github/workflows/*.yml`, `.github/scripts/*`
+- OK — sprawdzone: akcje przypięte SHA, `permissions: contents: read` (zapis tylko w jobie `release` z `main`, uruchamianym ręcznie),
+  wiadomość commita do `deploy-window.sh` przez zmienną środowiska (bez wstrzyknięcia do skryptu), brak sekretów w PR-ach z forków,
+  `db-tests` na PostgreSQL 18 jak produkcja, obrazy runnerów przypięte (`ubuntu-24.04`), `concurrency` nie przerywa ręcznego wydania.
+- **[S][niski] 8-S5 — wydanie programu DJ-a („zagrane”) bez sum kontrolnych i bez podpisu.** `.github/workflows/deck-agent.yml:136-160`
+  Znane: niepodpisane pakiety to decyzja (beta, komentarz w workflow i „Pierwsze uruchomienie” w panelu). Nowe tylko to: DJ nie ma jak
+  sprawdzić, że ZIP z wydania jest tym z budowy — brak `SHA256SUMS` w wydaniu ani atestacji. Poprawka (tania):
+  `actions/attest-build-provenance` dla trzech ZIP-ów albo plik `sha256sum` w wydaniu i w panelu. Pewność: potwierdzone.
+
+### `tools/db-backup/` (`Dockerfile`, `backup.sh`)
+- OK — sprawdzone: zmienne sprawdzane bez wypisywania wartości, `set -eu`, kopia sprawdzana `pg_restore --list` przed wysłaniem,
+  plik tymczasowy kasowany `trap`, token R2 tylko zapis do jednego kubełka, retencja 30 dni regułą kubełka, `*.dump` w `.gitignore`.
+- **[S][średni] 8-S6 — kopia zawiera żywe sesje (`spring_session`) i leży w R2 niezaszyfrowana: wyciek jednej nocnej kopii daje
+  przejęcie zalogowanych DJ-ów na do 14 dni.** `tools/db-backup/backup.sh:35`
+  Scenariusz: `pg_dump` bez wyłączeń zrzuca `SPRING_SESSION.SESSION_ID` (to jest wartość ciasteczka sesji, jawnie) i atrybuty
+  (kontekst bezpieczeństwa); sesja „Nie wylogowuj mnie” żyje 14 dni od ostatniego użycia (`application.properties:60`). Kto dostanie
+  plik (wyciek tokenu R2, błędnie publiczny kubełek, plik pobrany na laptop do próby odtworzenia), ustawia ciasteczko i jest w panelu
+  DJ-a. Poza tym w kopii są adresy e-mail, skróty haseł i tokenów — to normalne dla kopii, ale też powód do szyfrowania. Poprawka:
+  `pg_dump --exclude-table-data='spring_session*'` (po odtworzeniu DJ-e zalogują się ponownie — i tak pożądane po awarii) oraz
+  szyfrowanie po stronie klienta przed wysłaniem (`age -r <klucz publiczny>`; klucz prywatny poza Railway). Pewność: potwierdzone
+  (skrypt + schemat V11); prawdopodobieństwo wycieku małe (kubełek prywatny, token o wąskich prawach).
+- **[J][niski] 8-J5 — `FROM postgres:18-alpine` bez skrótu obrazu i `apk add aws-cli` bez wersji: każda przebudowa w Railway może
+  wziąć inny `pg_dump`/`aws-cli` (np. zmiana sum kontrolnych S3, którą skrypt już raz obchodzi zmiennymi
+  `AWS_*_CHECKSUM_*`).** `tools/db-backup/Dockerfile:4-5` Ryzyko: cicha awaria nocnej kopii po przebudowie; łagodzi je to, że skrypt
+  kończy się błędem, a `SESSION_HANDOFF.md` śledzi „Backup done”. Poprawka: przypiąć skrót obrazu (i podnosić świadomie) albo
+  alarm na brak „Backup done” w logach. Pewność: potwierdzone (plik).
+
+### `Dockerfile` aplikacji / konfiguracja Railway
+- Brak w repozytorium (Railway buduje z `pom.xml` swoim builderem; zmienne i ustawienia w Railway) — nie sprawdzane; poza kodem.
+
+## Podsumowanie obszaru
+
+**Uwagi: 16** — wysokich 0, średnich 1, niskich 15.
+
+| Typ | wysoki | średni | niski | razem |
+|---|---|---|---|---|
+| S — bezpieczeństwo | 0 | 1 | 5 | 6 |
+| B — błędy w działaniu | 0 | 0 | 2 | 2 |
+| W — wydajność | 0 | 0 | 3 | 3 |
+| J — jakość | 0 | 0 | 5 | 5 |
+
+Najważniejsze:
+1. **8-S6** (średni) — nocna kopia bazy w R2 jest niezaszyfrowana i zawiera `spring_session`: wyciek jednego pliku daje przejęcie
+   sesji DJ-ów („Nie wylogowuj mnie”: 14 dni). Poprawka: `--exclude-table-data='spring_session*'` i szyfrowanie `age` przed wysłaniem.
+2. **8-S3** — program DJ-a wkłada tytuły piosenek (tagi plików, nazwy próśb od serwera) do `JLabel` bez `html.disable`: tekst
+   zaczynający się od `<html>` renderuje się jako HTML Swinga (obrazy z sieci, podmiana wyglądu).
+3. **8-S1** — „Zmień serwer” przyjmuje `http://`, więc token urządzenia może pójść otwartym tekstem; wymusić `https` poza localhost.
+4. **8-B1** — piosenki czekające z poprzedniego parowania (do 200) idą do nowej imprezy po ponownym połączeniu; `waiting.clear()` przy
+   nowym tokenie.
+5. **8-B2** — przepełnienie `int` w parserze sesji Serato przy uszkodzonej długości kawałka czyni cały plik nieczytelnym zamiast
+   oddać piosenki sprzed uszkodzenia.
+6. **8-S5** — wydanie „zagrane” bez sum kontrolnych / atestacji (poza znaną decyzją o braku podpisu).
+7. **8-W1** — program ponawia co 3 s przy 429/awarii serwera bez rosnącego odstępu (mieści się w limicie 30/min, ale po awarii
+   wszyscy naraz).
+
+Migracje: indeksy pokrywają zapytania gorących ścieżek (kolejka, limity gościa, urządzenia, set, bingo, ankiety); braki tylko przy
+nocnych czystkach i statystykach na małych tabelach (8-W2, 8-W3). `song_requests`/`feedback` bez FK do `party_settings` (8-J3) —
+obsłużone ręcznie w `PartyCodeService` i usuwaniu konta, z testami IT.
+
+Czego nie sprawdziłem: nic nie uruchamiane (Maven, testy, baza, Windows/macOS) — zachowanie `ProcessBuilder` na Windows (8-S2),
+pokrycie `deck-agent/pom.xml` alertami Dependabota (8-S4) i znane CVE zależności sprawdzone tylko z pamięci, bez skanera; konfiguracja
+Railway (builder, zmienne, kubełek R2) poza repozytorium; migracji V1–V60 nie analizowałem pod kątem danych produkcyjnych (są już
+zastosowane — oceniany obecny schemat); testy `deck-agent/src/test` tylko wylistowane, nie czytane.

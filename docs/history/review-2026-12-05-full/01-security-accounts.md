@@ -133,3 +133,29 @@ Przegląd klasa po klasie (tylko odczyt kodu), 2026-12-05. Prefiks uwag: `1-`.
 
 ### `controller/AdminReportController.java`
 - OK — sprawdzone: `requireOwner` na każdym endpoincie, czas parsowany (`LocalTime.parse`, zły → 400), dni jako enum (Spring odrzuca inne), `sent`/`saved` porównywane w szablonie ze stałymi. Duplikacja kontroli — 1-J3.
+
+### `application.properties`, `application-local.properties`
+- OK — sprawdzone: brak sekretów (wszystkie klucze z env, bez wartości domyślnych dla `PGUSER`/`PGPASSWORD`, `GOOGLE_*`, `GOOGLE_AI_API_KEY`; `ORIGIN_SECRET`, `BREVO_API_KEY`, VAPID puste domyślnie), ciasteczko sesji `Secure`/`HttpOnly`/`SameSite=Lax` jawnie, `ddl-auto=validate`, OSIV off, ograniczona pula wątków async (kolejka 50) i Hikari (15, timeout 5 s), `max-http-form-post-size=10KB`, `baseline-on-migrate=false`, stack trace skrócony w logach (`%wEx{30}`), błędy bez stack trace i komunikatu w odpowiedzi (domyślne Boot). Hasło `1111` i `cookie.secure=false` tylko w profilu `local`. `server.forward-headers-strategy=FRAMEWORK` ufa `X-Forwarded-*` od każdego — bezpieczne tylko razem z `OriginGuardFilter` i `GUEST_CLIENT_IP_HEADER` (oba wymuszone przy starcie); zob. 1-S1 (`X-Forwarded-Host` a wyjątek healthchecka).
+- Komentarze pełne historii (daty, pomiary, „the review of 2026-10-14 asked”) — reguła komentarzy z `AGENTS.md`, do sprzątania przy dotknięciu; nie liczę jako uwagi.
+
+## Podsumowanie obszaru
+
+Przeczytane w całości: 39 plików (klasa startowa, 11 klas `config/`, 14 kontrolerów, 10 serwisów, encja, repozytorium, `EmailAddresses`, oba pliki `application*.properties`) oraz potrzebne fragmenty współpracowników (migracje V21, V36, V49, V64, V72, V80 i klucze obce, szablony kont i `email/*`, `DjPartySettingsController.deleteAccount`, `StatsController`, `EveningSummaryService.tidyTitle`, wcześniejsze przeglądy haseł).
+
+**Liczby uwag (nowych):** 9 — bezpieczeństwo 4 (średnie 2, niskie 2), błędy 2 (niskie 2), wydajność 0, jakość 3 (niskie 3). Wysokich brak.
+
+**Najważniejsze:**
+1. **1-S3 (S, średni)** — limity złych haseł w `LoginLimiter` to „sprawdź, potem policz” wokół bcrypta: fala równoległych `POST /login/password` z jednego klienta przechodzi przez `locked()` zanim którakolwiek próba się policzy — ~setki prób na okno 15 min zamiast 10 (także `changePassword`, `confirm`); poprawka: atomowe liczenie próby przed porównaniem + test współbieżny.
+2. **1-S1 (S, średni, do sprawdzenia)** — `OriginGuardFilter` przepuszcza każdy `GET`, gdy `getServerName()` = `healthcheck.railway.app`; przy `forward-headers-strategy=FRAMEWORK` nazwa może pochodzić z `X-Forwarded-Host`, więc klient idący prosto na adres Railway omija strażnika dla wszystkich stron GET; poprawka: przepuszczać tylko ścieżkę healthchecka (`/privacy`).
+3. **1-S4 (S, niski, do decyzji)** — usunięcie konta (`POST /dj/delete-account`) nie pyta o hasło, choć zmiana hasła pyta właśnie z powodu sesji zostawionej na cudzym urządzeniu (14 dni „Nie wylogowuj mnie”).
+4. **1-S2 (S, niski)** — „Nie pamiętam hasła” nie ma limitu przed wspólną kolejką 50 zadań tła; zalew zapycha kolejkę i po cichu gubi rejestracje i resety innych osób.
+5. **1-B2 (B, niski)** — maile kont idą przez `Mailer.later`, który przy pełnej kolejce gubi zadanie z logiem „the nightly job sends it”, a dla maili kont ponowienia nie ma; wysyłka nowości (do 200 maili synchronicznie na tym samym wątku) może tę kolejkę zapchać.
+6. **1-J3 (J, niski)** — kontrola administratora skopiowana w trzech kontrolerach (`AdminNews`, `AdminReport`, `Stats`).
+
+Pozostałe: 1-B1 (inne liczniki `LoginLimiter` też nieatomowe; `mayRegister` na wątku żądania), 1-J1 (javadoc CSP przy złej stałej w `SecurityConfig`), 1-J2 (nieaktualny javadoc `EmailAddresses` — „No e-mail is ever sent to it”).
+
+Znane i nie liczone: blokada cudzego adresu 50 próbami (`review-2026-11-18-password-login.md` P2), wyścig resetu ze zmianą hasła (`review-2026-12-02-account-password.md` S3), D7 tamże.
+
+Mocne strony potwierdzone: brak enumeracji kont (te same odpowiedzi, `dummyHash`, praca w tle), tokeny 256 bitów jako SHA-256 i jednorazowe przez `UPDATE … WHERE`, `changeSessionId` + nowy token CSRF przy każdym logowaniu, kończenie innych sesji przy zmianie/resecie hasła i usunięciu konta, CSP bez `unsafe-inline`, nagłówki (Referrer, Permissions, `X-Robots-Tag`), brak `th:utext` w szablonach kont i maili, maile przez JSON API (brak wstrzyknięcia nagłówków), adresy nie w logach.
+
+**Czego nie sprawdziłem:** nie uruchamiałem testów ani aplikacji (zgodnie z promptem) — 1-S1 wymaga sprawdzenia kolejności `ForwardedHeaderFilter` vs `OriginGuardFilter` i zachowania krawędzi Railway wobec `X-Forwarded-Host` (curl `--resolve` albo test w `OriginGuardWebTest`), 1-S3 — testem współbieżnym; reguł Cloudflare (WAF/limity, które mogą łagodzić 1-S2 i 1-S3); walidacji `endpoint` w `PushSubscriptionService` (obszar 6); autoryzacji `/dj/summary` z linku porannego maila (obszar 5); szablonów `email/*` poza brakiem `utext`; zawartości `messages*.properties` (klucze `account.*` — przyjąłem z testów renderujących).

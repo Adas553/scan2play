@@ -134,3 +134,26 @@ OK — sprawdzone: wszystkie natywne zapytania z parametrami (bez sklejania), up
 `claimMorning` jednokrotny przy dwóch przebiegach), `LIMIT` w odczytach list, indeksy V61/V63 pod każde `WHERE`, purge partiami.
 `deleteEveningsBefore` bez indeksu na `evening_summary(evening)` — tabela mała (wiersz tylko dla nazwanego/udostępnionego/wysłanego
 wieczoru), raz na dobę; bez uwagi. `guestRequestsSince` z `IN (:partyCodes)` — rozmiar listy ocenia `AdminReportService` niżej.
+  Uzupełnienie do 5-S1: `DjEventPlanController.java:154` dla „Użyj list na imprezie” woła `require(partyCode, HOST_LISTS)`;
+  `StaffPermissionEndpointsTest.java:153` testuje must-play tylko z WISHES — czyli obecne zachowanie jest utrwalone testem, ale
+  nigdzie nie opisane jako decyzja.
+
+### `service/SongTrendsService.java`
+OK — sprawdzone: jedno zapytanie z `LIMIT 50 001` (ślad obcięcia w raporcie), wyłączenia imprez jako parametr (`string_to_array(?)`,
+bez sklejania), tylko to, co AI przepuściło, bez dodanych przez DJ-a i dema, próg anonimowości `MIN_PARTIES_PER_SONG` = 3 (piosenka
+z jednej imprezy nie trafia do listy), `belowMinimum` tylko jako znacznik (lista widoczna dziś wyłącznie właścicielowi — opisane),
+podział 28 dni na dwie połowy bez dziury (każdy wiersz w jednej), wywołanie raz dziennie (raport) i z podglądu właściciela.
+Indeks `idx_song_requests_requested_at`. Testy `SongTrendsServiceTest`, `SongTrendsIT`.
+
+### `service/AdminReportService.java`
+OK — sprawdzone: wysyłka „raz dziennie” przez warunkowy `UPDATE email_status` (dwa przebiegi / dwa serwery przy wdrożeniu wyślą raz),
+zwrot roszczenia i liczników logu przy błędzie (`finally`), `Mailer.send` synchroniczny (wynik oznacza przyjęcie przez Brevo), e-mail
+bez adresów, imion i tytułów wieczorów (`withoutContacts` dla HTML i osobny `emailText`), linie logu to wzorce komunikatów bez
+argumentów (`LogTally.message`), `lastFailure` to stałe teksty (`Mailer.record`), `guestRequestsSince` z ≤ 50 kodami, imprezy ≤ 50
+(+3 na demo), harmonogram w strefie Polski bez przejścia przez północ, pula harmonogramu 2 wątki (`application.properties:130`).
+Koszt: do 50 × `summarize` (2 × ≤ 2000 wierszy) + trendy — raz dziennie; przy trwałej awarii budowy ponawiane co 5 min przez 3 h
+(36 razy) — do przyjęcia.
+- **[J][niski] 5-J6 — `sendOnce` łapie tylko błąd budowy; wyjątek z `logTally.take()` (przed `try`) zostawiłby dzisiejsze roszczenie
+  bez zwrotu.** `src/main/java/com/scan2play/service/AdminReportService.java:239-245`
+  `take()` to operacja w pamięci, praktycznie nie rzuca — więc tylko porządek: `take()` do środka `try`. Pewność: potwierdzone (kod),
+  skutek mało prawdopodobny.
