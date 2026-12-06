@@ -322,6 +322,36 @@ class DashboardPageRenderTest {
                 .doesNotContain("id=\"planCard\"", "z planu<");
     }
 
+    /**
+     * The hosts changed an event's plan nobody of the party has opened since (V91): a line above the queue with its plan's link — only
+     * for whoever may see the events (WISHES); none without a change.
+     */
+    @Test
+    void theHostsChanges_areSaidAboveTheQueue_toWhoeverSeesTheEvents() {
+        com.scan2play.service.EventPlanService plans = mock(com.scan2play.service.EventPlanService.class);
+        when(plans.hostChanges(org.mockito.ArgumentMatchers.eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
+                new com.scan2play.service.EventPlanService.HostChange(7L, "Wesele Ani i Kuby",
+                        java.time.Instant.parse("2026-12-05T20:14:00Z"))));
+        String html;
+        String bartender;
+        try {
+            eventPlans = plans;
+            html = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL);
+            bartender = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL, new GuestRequestLimiter(30, 10, 300, ""),
+                    ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
+                    new PartyStaffService.Access(party(), false, java.util.EnumSet.of(StaffPermission.QUEUE)), null);
+        } finally {
+            eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        }
+        assertThat(html).doesNotContain("??").contains("id=\"planHostChanges\"", "data-event-id=\"7\"",
+                ">✏️ Gospodarze zmienili plan „Wesele Ani i Kuby” · 05.12.2026 21:14:00<",
+                "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Zobacz plan →<");
+        assertThat(html.indexOf("id=\"planHostChanges\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
+        assertThat(bartender).as("no WISHES: not said").doesNotContain("id=\"planHostChanges\"");
+        assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no change: nothing")
+                .doesNotContain("id=\"planHostChanges\"");
+    }
+
     /** A party of the product: the DJ plays from their own software, the guests' requests wait on the dashboard. */
     private static PartySettingsEntity party() {
         return PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).globalVibe(VibeType.ANY)

@@ -142,6 +142,9 @@ class WishesPageRenderTest {
         messages.setDefaultEncoding("UTF-8");
         com.scan2play.service.EventPlanService eventPlans = org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class);
         when(eventPlans.momentCounts(PARTY)).thenReturn(Map.of(7L, 6));   // "Wesele Ani i Kuby" has a plan, "Osiemnastka Oli" none
+        // the hosts changed the wedding's plan since the DJ's side opened it (V91)
+        when(eventPlans.hostChanges(eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
+                new com.scan2play.service.EventPlanService.HostChange(7L, "Wesele Ani i Kuby", Instant.now())));
         DjWishesController controller = new DjWishesController(wishes, sessionHelper, plans, djService, library, commands, messages,
                 eventPlans);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "https://www.scan2play.com.pl/");
@@ -175,6 +178,9 @@ class WishesPageRenderTest {
                 ">Osiemnastka Oli<", ">zakończone<", ">Wesele Ani i Kuby<", ">zbiera<", "życzeń: 23");
         // which events have a plan, without opening each
         assertThat(html.split(">📋 plan \\(6\\)<", -1)).as("the wedding's plan, once").hasSize(2);
+        // and which the hosts changed since the DJ's side last opened it: the wedding's, once
+        assertThat(html.split(">✏️ zmiany gospodarzy<", -1)).as("the wedding's hosts' change, once").hasSize(2);
+        assertThat(html.indexOf("✏️ zmiany gospodarzy")).isGreaterThan(html.indexOf(">Wesele Ani i Kuby<"));
         // the event opened: its link, the invitation's print, its buttons
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/w/Wish_tok3n-AbCdEfGhIjKl\"",
                 "href=\"/dj/qr-print?party=WISH1&amp;wish=7&amp;layout=cards\"", ">Zakończ zbieranie<", ">Nowy link<", ">Usuń wydarzenie<",

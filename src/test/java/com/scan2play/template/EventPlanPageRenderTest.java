@@ -183,6 +183,20 @@ class EventPlanPageRenderTest {
         write("event-plan.html", html);
     }
 
+    /** The hosts saved the plan since the DJ's side last opened it (V91): this page marks it seen and says so once, in colour. */
+    @Test
+    void theHostsNewSave_isSaidOnce_andMarkedSeen() throws IOException {
+        when(plans.markSeen(7L)).thenReturn(true);
+        String html = page(Plans.off(), StaffPermission.all(), Map.of());
+        verify(plans).markSeen(7L);
+        assertThat(html).contains("✏️ Nowe zmiany gospodarzy, 20.11.2026 19:03:00").containsPattern("class=\"[^\"]*text-warning[^\"]*\" id=\"planSaved\"")
+                .doesNotContain("Ostatni zapis: gospodarze");
+
+        when(plans.markSeen(7L)).thenReturn(false);
+        assertThat(page(Plans.off(), StaffPermission.all(), Map.of())).as("seen already: the plain line")
+                .contains("Ostatni zapis: gospodarze, 20.11.2026 19:03:00").doesNotContain("Nowe zmiany gospodarzy");
+    }
+
     @Test
     void withoutTheHostsListsPermission_theListsAreNotOffered_andWithoutPro_nothingChanges() throws IOException {
         String staff = page(Plans.off(), EnumSet.of(StaffPermission.WISHES), Map.of());

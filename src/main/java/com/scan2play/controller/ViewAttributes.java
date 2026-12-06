@@ -371,6 +371,13 @@ public final class ViewAttributes {
     public static final String PLAN_TONIGHT = "planTonight";
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
     public static final String PLAN_SONGS = "planSongs";
+    /**
+     * The panel and the list of events: the events whose plan the hosts changed since the DJ's side last opened it
+     * ({@code EventPlanService.HostChange}, the latest first); empty for none, null without Pro or WISHES.
+     */
+    public static final String PLAN_HOST_CHANGES = "planHostChanges";
+    /** The plan's page: the hosts' last save was not seen before this page was opened (V91) — "✏️ Nowe zmiany gospodarzy". */
+    public static final String PLAN_HOSTS_NEW = "planHostsNew";
 
     // --- "Pytanie do gości" (V74) ---
     /** The question the guests' page or the TV shows (asked now, or ended a moment ago), or null; its results; the guest's answer. */

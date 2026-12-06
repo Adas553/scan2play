@@ -72,6 +72,8 @@ public class DjEventPlanController {
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
         model.addAttribute(WISH_EVENT, event);
         model.addAttribute(WISH_DATE, WishController.dateText(event.date(), locale));
+        // the hosts' last save seen now: the list of events and the panel stop saying "✏️ zmiany gospodarzy"; this page says it once
+        model.addAttribute(PLAN_HOSTS_NEW, eventPlanService.markSeen(id));
         EventPlanForm.addPlan(model, eventPlanService.plan(id));
         boolean pro = planService.allows(settings, PlanFeature.WISHES);
         model.addAttribute(PLAN_EDITABLE, pro);

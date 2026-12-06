@@ -369,6 +369,37 @@ public class EventPlanService {
         return counts;
     }
 
+    // ---------------------------------------------------------------- the hosts' changes the DJ has not seen (V91)
+
+    /** An event whose plan the hosts saved after the DJ's side last opened it: the event, its name and that save's moment. */
+    public record HostChange(long eventId, String name, Instant savedAt) {
+    }
+
+    /** At most this many hosts' changes are named in the panel (a DJ plans a few events at once). */
+    public static final int MAX_HOST_CHANGES = 3;
+
+    /**
+     * The party's events whose plan the hosts saved since the DJ's side last opened it ({@link #markSeen}), from this evening's on —
+     * a past evening's plan needs nothing more; the latest save first. One query on the party's events (at most
+     * {@link WishService#MAX_EVENTS}, {@code idx_wish_event_party_date}).
+     */
+    public List<HostChange> hostChanges(String partyCode, Instant now, int limit) {
+        return jdbc.query("SELECT id, name, plan_saved_at FROM wish_event WHERE party_code = ? AND event_date >= ?"
+                        + " AND plan_saved_by = ? AND (plan_seen_at IS NULL OR plan_seen_at < plan_saved_at)"
+                        + " ORDER BY plan_saved_at DESC, id LIMIT ?",
+                (row, n) -> new HostChange(row.getLong(1), row.getString(2), row.getTimestamp(3).toInstant()),
+                partyCode, Date.valueOf(EveningSummaryService.eveningOf(now)), BY_HOSTS, limit);
+    }
+
+    /**
+     * The DJ's side has opened the plan: the hosts' last save is seen. Writes only while it was not — the page is opened often, and a
+     * plan the DJ saved last has nothing to see. True when the hosts' save was new (the page says so once).
+     */
+    public boolean markSeen(long eventId) {
+        return jdbc.update("UPDATE wish_event SET plan_seen_at = now() WHERE id = ? AND plan_saved_by = ?"
+                + " AND (plan_seen_at IS NULL OR plan_seen_at < plan_saved_at)", eventId, BY_HOSTS) == 1;
+    }
+
     // ---------------------------------------------------------------- the hosts' link of an event
 
     /** The event whose hosts' link this is; none for an unknown or malformed secret. */
