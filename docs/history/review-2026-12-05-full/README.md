@@ -155,3 +155,7 @@ przepełnienia), 8-W1 (ponowienia 3 → 60 s). Wymaga nowego wydania agenta.
 **Nie zrobione (świadomie):** 4-B2 / 5-J2 (akcje na surowym `partyCode` przy pustym polu — dotyczy tylko stron sprzed wielu imprez,
 bezpieczeństwa nie łamie; zmiana w ~30 metodach), 3-B1, 3-B2, 3-S1 (prompt — osobna praca z pomiarem na Gemini), wydajność 2-W*,
 5-W*, 6-W*, 8-W2/W3 (nic pilnego przy obecnym ruchu), pozostałe J.
+
+**`kiosk-full-fits-820x1180` lokalnie (2026-12-06, Windows, Chrome headless, strony tej gałęzi świeżo wyrenderowane przez
+`check.py all`):** przechodzi — samodzielnie (`check.py browser -t kiosk-full-fits-820x1180`) i w pełnym przebiegu (560
+scenariuszy, 0 błędów). Układ kiosku na tablecie w pionie jest dobry; błąd w chmurze to sprawa kontenera, nie kodu.

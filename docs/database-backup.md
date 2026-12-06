@@ -48,7 +48,10 @@ copies is never in Railway, Cloudflare or the repository, so a leaked R2 token, 
 Without the variable the copy goes up as before, unencrypted, and the log says `AGE_RECIPIENT not set`.
 
 1. On the owner's computer: `winget install FiloSottile.age` (a new PowerShell window afterwards), then
-   `age-keygen -o "$HOME\scan2play-backup-key.txt"`. It prints `Public key: age1…`.
+   `age-keygen -pq=false -o "$HOME\scan2play-backup-key.txt"`. It prints `Public key: age1…` (one line of 62 characters).
+   `-pq=false` makes a classic X25519 key: age 1.4 and later make a post-quantum one by default (`age1pq1…`, ~1960
+   characters), which the `age` of the backup image (Alpine's package) may not know — the nightly run would end in
+   `BACKUP FAILED`.
 2. **The private key is the copies themselves**: lost, every encrypted copy is lost with it. Keep the file
    `scan2play-backup-key.txt` in two places off this computer (the password manager as a secure note, and a USB stick in a
    drawer), never in the repository, a chat or a screenshot.
