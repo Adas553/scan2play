@@ -3,7 +3,6 @@ package com.scan2play.controller;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.PosterLanguage;
 import com.scan2play.model.StaffPermission;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartySettingsCommandService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,7 @@ class DjPartySettingsControllerPosterTest {
         settingsService = mock(PartySettingsCommandService.class);
         sessionHelper = mock(DjSessionHelper.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(
-                settingsService, mock(AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(settingsService))).build();
+                settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(settingsService))).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "owner"), "sub"),
                 AuthorityUtils.createAuthorityList("ROLE_USER"), "google");

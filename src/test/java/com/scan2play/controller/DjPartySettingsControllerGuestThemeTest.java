@@ -3,7 +3,6 @@ package com.scan2play.controller;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.GuestTheme;
 import com.scan2play.model.StaffPermission;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartySchedules;
 import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
@@ -59,8 +58,7 @@ class DjPartySettingsControllerGuestThemeTest {
         sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.require(eq(PARTY), eq(StaffPermission.VIBE), any(), any())).thenReturn(row);
         when(sessionHelper.access(eq(PARTY), any(), any())).thenAnswer(call -> new PartyStaffService.Access(row, false, StaffPermission.all()));
-        mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(AccountDeletionService.class),
-                mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.enforced(),   // the plans enforced, no Pro: any plan may pick a theme
+        mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.enforced(),   // the plans enforced, no Pro: any plan may pick a theme
                 PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON))).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "kasia"), "sub"),

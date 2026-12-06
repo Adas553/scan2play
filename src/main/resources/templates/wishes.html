@@ -187,7 +187,7 @@
         </div>
         <!--/* asks first, naming the songs it sends: the guests wrote them, and "Koniecznie zagrać" lets them past the AI; gone when
              the list has them all */-->
-        <form th:unless="${plan.pro('WISHES') or #lists.isEmpty(wishTop)}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}"
+        <form th:unless="${plan.pro('WISHES') or #lists.isEmpty(wishTop) or wishMustPlay != true}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}"
               method="POST" class="m-0 mb-2" id="wishTopForm" th:attr="data-confirm=#{wishes.top.confirm(${#strings.listJoin(wishTop, '; ')})}">
             <input type="hidden" name="partyCode" th:value="${partyCode}">
             <!--/* the songs the question names, as this page counted them: guests writing meanwhile change no list the DJ said yes to */-->
@@ -246,7 +246,7 @@
                        : #{dashboard.library.bpm(${row.bpm()})} + ' · ' + ${row.tonality()})">128 BPM · 5A</span>
     </span>
     <span th:if="${row.wanted()}" class="small text-warning text-nowrap" th:text="#{wishes.row.wanted}">⭐ On "Must play"</span>
-    <form th:unless="${row.wanted() or plan.pro('WISHES')}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}" method="POST" class="m-0">
+    <form th:unless="${row.wanted() or plan.pro('WISHES') or wishMustPlay != true}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}" method="POST" class="m-0">
         <input type="hidden" name="partyCode" th:value="${partyCode}">
         <input type="hidden" name="song" th:value="${row.songName()}">
         <button type="submit" class="btn btn-sm btn-outline-warning s2p-wish-star" th:text="#{wishes.row.to_wanted}">⭐ To "Must play"</button>

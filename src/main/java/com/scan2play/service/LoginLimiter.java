@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
 
 /**
  * The limits of the login with a password (V72), in memory — one instance by design (Section 13); a restart forgets them, which
- * costs an attacker nothing they could not get by waiting. Each is a fixed window from its first count. A client is its address —
+ * costs an attacker nothing they could not get by waiting. Each is a fixed window from its first count. Every check is made together
+ * with its count under this object's lock (no I/O inside), so requests sent side by side cannot pass a limit together. A client is its address —
  * an IPv6 address by its /64, which one connection owns whole ({@link #clientKey}).
  * <ul>
  * <li>wrong passwords of one address from one client: {@value #FAILURES_PER_EMAIL_AND_CLIENT} in {@value #FAILURE_WINDOW_MINUTES}
@@ -36,6 +37,8 @@ import java.util.regex.Pattern;
  *     account as every other e-mail of the app (the daily report, the automatic ones), whose day has a limit: a flood of account
  *     e-mails stops at this, not at Brevo's;</li>
  * <li>new accounts from one client: {@value #REGISTRATIONS_PER_CLIENT_HOUR} an hour — each costs a bcrypt hash;</li>
+ * <li>"Nie pamiętam hasła" from one client: {@value #RESETS_PER_CLIENT_HOUR} an hour, counted before the form's work is queued — the
+ *     account forms share one small queue, and a flood of one form must not push out everyone's registrations;</li>
  * <li>"hasło zostało zmienione" ({@link #mayNotify}): {@value #NOTICES_PER_ADDRESS_DAY} a day to one address, past every limit above —
  *     each takes the account's right password, so a stranger cannot send it, and a stranger's requests filling the address's limits
  *     must not keep the owner from hearing that their password changed.</li>
@@ -55,6 +58,7 @@ public class LoginLimiter {
     static final int EMAILS_PER_ADDRESS_DAY = 30;
     static final int ACCOUNT_EMAILS_DAY = 150;
     static final int REGISTRATIONS_PER_CLIENT_HOUR = 10;
+    static final int RESETS_PER_CLIENT_HOUR = 20;
     static final int NOTICES_PER_ADDRESS_DAY = 10;
     private static final int MAX_KEYS = 50_000;
     /** The characters of an IPv6 literal (with an embedded IPv4 part or a zone): nothing else reaches {@link InetAddress}. */
@@ -71,6 +75,7 @@ public class LoginLimiter {
     private final Cache<String, AtomicInteger> emailsByClient;
     private final Cache<String, AtomicInteger> emailsDay;
     private final Cache<String, AtomicInteger> registrationsByClient;
+    private final Cache<String, AtomicInteger> resetsByClient;
     private final Cache<String, AtomicInteger> noticesDay;
 
     public LoginLimiter() {
@@ -89,6 +94,7 @@ public class LoginLimiter {
         emailsByClient = window(hour, ticker);
         emailsDay = window(Duration.ofDays(1), ticker);
         registrationsByClient = window(hour, ticker);
+        resetsByClient = window(hour, ticker);
         noticesDay = window(Duration.ofDays(1), ticker);
     }
 
@@ -131,34 +137,55 @@ public class LoginLimiter {
     }
 
     /** Whether this client may not try another password of this address for now (its own, the address's or its wrong ones). */
-    public boolean locked(String email, String client) {
+    public synchronized boolean locked(String email, String client) {
         String key = clientKey(client);
         return count(failuresByEmailAndClient, pair(email, key)) >= FAILURES_PER_EMAIL_AND_CLIENT
                 || count(failuresByEmail, email) >= FAILURES_PER_EMAIL
                 || count(failuresByClient, key) >= FAILURES_PER_CLIENT;
     }
 
-    public void failed(String email, String client) {
+    /**
+     * One try of a password of this address: false when the client is locked out of it ({@link #locked}), otherwise the try is
+     * counted as a wrong one now — before the slow comparison — and {@link #succeeded} takes it back. The check and the count are
+     * one step: requests sent side by side cannot all pass the check before any of them has been counted.
+     */
+    public synchronized boolean tryPassword(String email, String client) {
+        if (locked(email, client)) {
+            return false;
+        }
+        failed(email, client);
+        return true;
+    }
+
+    synchronized void failed(String email, String client) {
         String key = clientKey(client);
         add(failuresByEmailAndClient, pair(email, key));
         add(failuresByEmail, email);
         add(failuresByClient, key);
     }
 
-    /** A right password: the address's wrong ones are forgotten (the client's are not — it may be trying many addresses). */
-    public void succeeded(String email, String client) {
-        failuresByEmailAndClient.invalidate(pair(email, clientKey(client)));
+    /**
+     * A right password: the address's wrong ones are forgotten, and the client's count loses the try {@link #tryPassword} added
+     * (its earlier wrong ones stay — it may be trying many addresses).
+     */
+    public synchronized void succeeded(String email, String client) {
+        String key = clientKey(client);
+        failuresByEmailAndClient.invalidate(pair(email, key));
         failuresByEmail.invalidate(email);
+        AtomicInteger byClient = failuresByClient.getIfPresent(key);
+        if (byClient != null) {
+            byClient.updateAndGet(n -> Math.max(0, n - 1));
+        }
     }
 
     /** A new password set by the e-mail's link: whoever tried this address's old one, it no longer counts. */
-    public void passwordChanged(String email) {
+    public synchronized void passwordChanged(String email) {
         failuresByEmail.invalidate(email);
         failuresByEmailAndClient.asMap().keySet().removeIf(key -> key.startsWith(email + "|"));
     }
 
     /** Whether an e-mail may go to this address, asked from this client — counted when it may. */
-    public boolean mayEmail(String email, String client) {
+    public synchronized boolean mayEmail(String email, String client) {
         String key = clientKey(client);
         String pair = pair(email, key);
         boolean firstOfThePair = count(emailsPairHour, pair) == 0;
@@ -185,7 +212,7 @@ public class LoginLimiter {
      * Whether "hasło zostało zmienione" may go to this address — counted when it may, and among the day's account e-mails (Brevo's
      * day), though no other limit stops it (see the class).
      */
-    public boolean mayNotify(String email) {
+    public synchronized boolean mayNotify(String email) {
         if (count(noticesDay, email) >= NOTICES_PER_ADDRESS_DAY) {
             return false;
         }
@@ -195,12 +222,22 @@ public class LoginLimiter {
     }
 
     /** Whether this client may make another account now — counted when it may. */
-    public boolean mayRegister(String client) {
+    public synchronized boolean mayRegister(String client) {
         String key = clientKey(client);
         if (count(registrationsByClient, key) >= REGISTRATIONS_PER_CLIENT_HOUR) {
             return false;
         }
         add(registrationsByClient, key);
+        return true;
+    }
+
+    /** Whether this client may ask for another new password's link now — counted when it may. */
+    public synchronized boolean mayAskReset(String client) {
+        String key = clientKey(client);
+        if (count(resetsByClient, key) >= RESETS_PER_CLIENT_HOUR) {
+            return false;
+        }
+        add(resetsByClient, key);
         return true;
     }
 }

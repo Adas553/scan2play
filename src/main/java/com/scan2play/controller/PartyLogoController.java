@@ -50,6 +50,8 @@ public class PartyLogoController {
     static final Duration MAX_AGE = Duration.ofHours(1);
 
     private final Semaphore decoding = new Semaphore(2);
+    /** The longest a logo's body may take to arrive: 2 MB in a minute is a very slow phone. */
+    static final Duration READ_LIMIT = Duration.ofMinutes(1);
 
     private final PartyLogoService logoService;
     private final PartySettingsQueryService partySettingsQueryService;
@@ -87,9 +89,13 @@ public class PartyLogoController {
             return answer(HttpStatus.SERVICE_UNAVAILABLE, "settings.logo.error.BUSY", locale);
         }
         LogoImage.Logo logo;
-        try (InputStream in = request.getInputStream()) {
+        // a deadline: a body sent a byte at a time would hold one of the two turns for as long as the connection lives
+        try (InputStream in = new DjLibraryController.Bounded(request.getInputStream(), LogoImage.MAX_BYTES + 1L,
+                System.nanoTime() + READ_LIMIT.toNanos())) {
             byte[] file = in.readNBytes(LogoImage.MAX_BYTES + 1);   // one byte more tells a body without a length that is too long
             logo = LogoImage.reencode(file);
+        } catch (DjLibraryController.TooSlow e) {
+            return answer(HttpStatus.REQUEST_TIMEOUT, "settings.logo.error.SLOW", locale);
         } catch (RefusedLogoException e) {
             return answer(e.reason() == LogoImage.Reason.TOO_LARGE ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.UNPROCESSABLE_ENTITY,
                     "settings.logo.error." + e.reason(), locale);

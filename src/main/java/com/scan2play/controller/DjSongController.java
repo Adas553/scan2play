@@ -16,8 +16,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.Map;
 
 import static com.scan2play.controller.ViewAttributes.REDIRECT_DASHBOARD;
 
@@ -110,8 +108,9 @@ public class DjSongController {
     }
 
     /**
-     * Counts a tip for a song ("💸", V28) — or takes one back ({@code add=false}) — at a song in the queue. Only the
-     * authenticated DJ's own party: the party code comes from the session, the song must be one of its ({@link DjService#countTip}).
+     * Counts a tip for a song ("💸", V28) — or takes one back ({@code add=false}) — at a song in the queue. The party
+     * the form names, if the person may run its queue ({@link DjSessionHelper#require}); the song must be one of its
+     * ({@link DjService#countTip}).
      *
      * @param id The ID of the song request.
      * @return Redirects back to the dashboard.
@@ -127,8 +126,8 @@ public class DjSongController {
     }
 
     /**
-     * Clears the DJ's queue: every waiting request leaves it as rejected (it stays in the history). Only the authenticated DJ's own
-     * party — the party code comes from the session, never from the form.
+     * Clears the DJ's queue: every waiting request leaves it as rejected (it stays in the history). The party the form
+     * names, if the person may run its queue ({@link DjSessionHelper#require}).
      *
      * @return Redirects back to the dashboard.
      */
@@ -141,8 +140,8 @@ public class DjSongController {
     }
 
     /**
-     * Clears the DJ's history: the requests that played or were rejected are deleted ({@link DjService#clearHistory}). Only the
-     * authenticated DJ's own party — the party code comes from the session, never from the form.
+     * Clears the DJ's history: the requests that played or were rejected are deleted ({@link DjService#clearHistory}). The party the
+     * form names, if the person may run its queue ({@link DjSessionHelper#require}).
      *
      * @return Redirects to the standalone history page (the dashboard's History tab sends it in the background and reloads the tab).
      */

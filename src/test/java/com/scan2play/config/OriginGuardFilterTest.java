@@ -55,12 +55,36 @@ class OriginGuardFilterTest {
 
     @Test
     void railwaysHealthcheck_fromInside_goesOn() throws Exception {
-        MockHttpServletRequest check = new MockHttpServletRequest("GET", "/privacy");
-        check.setServerName(OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);
-        assertThat(send(SECRET, check)).isEqualTo(new Outcome(200, true));
-        MockHttpServletRequest post = new MockHttpServletRequest("POST", "/p/ABC12/request");
-        post.setServerName(OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);
-        assertThat(send(SECRET, post)).as("only its GET").isEqualTo(new Outcome(403, false));
+        assertThat(send(SECRET, healthcheck("GET", "/privacy"))).isEqualTo(new Outcome(200, true));
+        MockHttpServletRequest withPort = healthcheck("GET", "/privacy");
+        withPort.removeHeader("Host");
+        withPort.addHeader("Host", OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST + ":8080");
+        assertThat(send(SECRET, withPort)).as("with a port").isEqualTo(new Outcome(200, true));
+        assertThat(send(SECRET, healthcheck("POST", "/p/ABC12/request"))).as("only its GET").isEqualTo(new Outcome(403, false));
+        assertThat(send(SECRET, healthcheck("GET", "/dj"))).as("only its path").isEqualTo(new Outcome(403, false));
+        MockHttpServletRequest query = healthcheck("GET", "/privacy");
+        query.setQueryString("x=1");
+        assertThat(send(SECRET, query)).as("its path alone").isEqualTo(new Outcome(403, false));
+    }
+
+    /**
+     * Past Cloudflare a client may name any server: with {@code server.forward-headers-strategy=FRAMEWORK} its
+     * {@code X-Forwarded-Host} / {@code Forwarded} becomes the server's name — never the healthcheck's way in.
+     */
+    @Test
+    void aForwardedHealthcheckHost_isNoWayIn() throws Exception {
+        MockHttpServletRequest forwarded = get("/privacy", null);
+        forwarded.setServerName(OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);   // as ForwardedHeaderFilter would leave it
+        forwarded.addHeader("Host", "scan2play-production.up.railway.app");
+        forwarded.addHeader("X-Forwarded-Host", OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);
+        assertThat(send(SECRET, forwarded)).isEqualTo(new Outcome(403, false));
+    }
+
+    private static MockHttpServletRequest healthcheck(String method, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setServerName(OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);
+        request.addHeader("Host", OriginGuardFilter.RAILWAY_HEALTHCHECK_HOST);
+        return request;
     }
 
     @Test

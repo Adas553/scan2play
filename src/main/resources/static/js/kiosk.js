@@ -14,8 +14,10 @@
  *   there) and the focus on the same song's 👍; a list longer than its card fades at the bottom (.has-more — a tablet hides the
  *   scrollbar). A list that says the party closed (data-active="false") sends the kiosk to its page, which says when it opens.
  * - The address bar shows the kiosk's public address (body[data-kiosk-public], /k: the kiosk's cookie opens it), never its secret.
- * - The kiosk's own page (body[data-kiosk-url]) is the only page it loads, and only once that page answers (asked for first, in the
- *   background): a page load with the Wi-Fi down, or the server failing, would leave the tablet on the browser's error page, with
+ * - The kiosk's own page is the only page it loads — by its public address, /k: a page loaded by its address is in the browser's
+ *   history (its list, the address bar's suggestions), where the next guest could find the secret. Only when /k is a 404 (the
+ *   cookie lost, or the link made new) by its secret (body[data-kiosk-url]): that page leaves the cookie again, or says the link is
+ *   new. And only once that page answers (asked for first, in the background): a page load with the Wi-Fi down, or the server failing, would leave the tablet on the browser's error page, with
  *   no script to bring it back. Not answering, the kiosk stays and asks again after RETRY_MS. Never reload(): an answer is a POST's
  *   page, and a reload would send the request again.
  * - The next guest: a guest who walked away leaves a typed song, a 👍 or an answer behind. After IDLE_MS without a touch (an answer:
@@ -38,9 +40,10 @@
     const ANSWER_MS = 10000;
     const RETRY_MS = 30000;
     const state = document.body.dataset.kioskState;
-    const home = document.body.dataset.kioskUrl;
+    const byToken = document.body.dataset.kioskUrl;
+    const home = document.body.dataset.kioskPublic || byToken;
     // The secret out of the address bar (a guest could read it there and use the kiosk from home): the address shown is the
-    // kiosk's public one, which opens the same kiosk by its cookie. The way back (home) still goes by the token.
+    // kiosk's public one, which opens the same kiosk by its cookie — and so is the way back (home).
     if (document.body.dataset.kioskPublic) {
         history.replaceState(history.state, '', document.body.dataset.kioskPublic);
     }
@@ -75,15 +78,21 @@
     }
 
     /**
-     * The kiosk's own page in place of this one, once it answers (a 404 too — the link made new: the page says so). No answer, or
-     * the server failing: the kiosk stays, and asks again after RETRY_MS.
+     * The kiosk's own page in place of this one, once it answers: /k, or — a 404 there, the cookie lost — its secret address (a 404
+     * there too — the link made new: the page says so). No answer, or the server failing: the kiosk stays, and asks again after
+     * RETRY_MS.
      */
     function backHome() {
         busy = true;
-        fetch(home, { cache: 'no-store', signal: within(ANSWER_MS) })
-            .then(function (response) {
+        const ask = function (url) {
+            return fetch(url, { cache: 'no-store', signal: within(ANSWER_MS) }).then(function (response) {
                 if (response.status >= 500) throw new Error('HTTP ' + response.status);
-                window.location.replace(home);
+                return response.status === 404 && url !== byToken ? ask(byToken) : url;
+            });
+        };
+        ask(home)
+            .then(function (url) {
+                window.location.replace(url);
             })
             .catch(function () {
                 busy = false;

@@ -194,6 +194,8 @@ public final class ViewAttributes {
     public static final String HOST_DROPPED = "hostDropped";
     /** Flash: the party's new code after "Zmień kod imprezy" (V49) — its card says it and leads to printing it again. */
     public static final String CODE_CHANGED = "codeChanged";
+    /** Flash: "Zmień kod imprezy" refused — the day's changes used up (their number). */
+    public static final String CODE_CHANGE_REFUSED = "codeChangeRefused";
 
     // --- The venue's kiosk (V56) ---
     /** The kiosk's secret on its own page ({@code /k/{token}}): its forms and its list's address. */
@@ -311,6 +313,8 @@ public final class ViewAttributes {
     public static final String WISH_ROWS = "wishRows";
     /** The songs "⭐ Dodaj 10 najczęstszych" would add (the most wished named ones not on the list yet), for its question. */
     public static final String WISH_TOP = "wishTop";
+    /** Whether the person may add wishes to the hosts' "must play" (⭐): the party's lists change, so HOST_LISTS too. */
+    public static final String WISH_MUST_PLAY = "wishMustPlay";
     /** The songs of an event listed at first, and how many more "Pokaż więcej" shows ({@code DjWishesController.SHOWN}, {@code STEP}). */
     public static final String WISH_SHOWN = "wishShown";
     public static final String WISH_STEP = "wishStep";
@@ -430,6 +434,4 @@ public final class ViewAttributes {
     public static final String BINGO_DONE = "bingoDone";
     /** The evening summary: the evening's games. */
     public static final String EVENING_BINGO = "eveningBingo";
-    /** The settings' card: the game running now, or null. */
-    public static final String BINGO_ACTIVE = "bingoActive";
 }

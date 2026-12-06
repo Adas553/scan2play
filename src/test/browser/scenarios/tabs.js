@@ -116,4 +116,29 @@
             t.check('the settings beside the queue again', seen('partyCard') && width('queue-content') < body.getBoundingClientRect().width - 200);
         }
     });
+
+    // "Historia" clicked on a slow network, then "Panel" before the history came: the late history must not take the view back —
+    // the DJ chose the panel last (review 2026-12-05, 7-B2)
+    S2P.scenario({
+        name: 'tabs-late-history-after-panel',
+        title: 'History clicked, then Panel before the history came: the late history is not shown, Panel stays lit; History again loads it',
+        setup: { delays: { '/dj/history-view/fragment': 1.5 } },
+        run: async function (t) {
+            const fetches = function () { return t.stand.count('GET /dj/history-view/fragment'); };
+            link('history').click();
+            await t.sleep(100);
+            link('panel').click();
+            await t.sleep(2500);   // the history's answer has come meanwhile
+            t.step('the history asked for once', await fetches(), 1);
+            t.step('the queue shows, the history not, Panel lit', [shown('queue-content'), shown('history-content'), lit()],
+                [true, false, ['panel']]);
+            t.step('the page is not "Historia"', document.body.classList.contains('s2p-history-shown'), false);
+
+            await t.stand.config({ delays: { '/dj/history-view/fragment': 0 } });
+            link('history').click();
+            await t.waitFor(function () { return shown('history-content') && document.querySelector('#history-content [data-list]'); },
+                'the history shown', 5000);
+            t.step('History again: the history shows, History lit', [shown('queue-content'), lit()], [false, ['history']]);
+        }
+    });
 })();

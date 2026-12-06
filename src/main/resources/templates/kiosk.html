@@ -23,9 +23,9 @@
     guest at the tablet stays in the kiosk.
 */-->
 <!--/* data-kiosk-turn: a guest's turn begun before this page loaded — a refused request back with its words, a 👍 given —, so kiosk.js
-     ends it after a while without a touch; data-kiosk-url: the kiosk's own page, kiosk.js's way back (an answer is a POST's page:
-     a reload would send the request again); data-kiosk-public: the address shown instead, without the secret (the kiosk's cookie
-     opens it) */-->
+     ends it after a while without a touch; data-kiosk-url: the kiosk's own page by its secret, kiosk.js's way back only
+     when the cookie is lost (an answer is a POST's page: a reload would send the request again); data-kiosk-public: the address shown
+     instead, without the secret (the kiosk's cookie opens it), and the way back */-->
 <body class="page-kiosk" th:attr="data-kiosk-state=${!isActive} ? 'closed' : (${response != null} ? 'result' : 'form'),
       data-kiosk-turn=${errorMessage != null or lastRequest != null or (kioskMyVotes != null and !kioskMyVotes.isEmpty())
                        or (kioskMyRequests != null and !kioskMyRequests.isEmpty())} ? 'begun' : null,

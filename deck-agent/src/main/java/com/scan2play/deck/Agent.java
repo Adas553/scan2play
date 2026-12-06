@@ -26,6 +26,14 @@ final class Agent {
     static final Duration EARLIER_SET = Duration.ofMinutes(10);
     static final Duration ALIVE_EVERY = Duration.ofMinutes(1);
 
+    /**
+     * The server down or asking for a break (429): the next call after {@value #FIRST_RETRY_SECONDS} s, then twice as long each time,
+     * at most {@link #LONGEST_RETRY} — every computer calling every 3 s the moment the server is back would keep it down. An answer
+     * starts again from the first.
+     */
+    static final long FIRST_RETRY_SECONDS = 3;
+    static final Duration LONGEST_RETRY = Duration.ofMinutes(1);
+
     /** The window's list of songs marked: the last few, newest first — a night of 100 songs is not a list of 100. */
     static final int MARKED_SHOWN = 5;
 
@@ -65,6 +73,9 @@ final class Agent {
     private final Set<String> seen = new HashSet<>();
     private final List<Played> waiting = new ArrayList<>();
     private Instant lastCall = Instant.EPOCH;
+    /** After a call that did not get an answer: how long the next one waits ({@link #FIRST_RETRY_SECONDS}…), and until when. */
+    private Duration retryAfter = Duration.ZERO;
+    private Instant nextTry = Instant.EPOCH;
     /** The token of the last call: a new pairing is asked about at once, its answer not mixed with the old token's. */
     private String lastToken;
     private List<Marked> lastMarked = List.of();
@@ -88,6 +99,20 @@ final class Agent {
 
     synchronized void tick() {
         Instant now = clock.instant();
+        String token = settings.token();
+        if (token != null && !token.equals(lastToken)) {
+            // a pairing after an earlier one (the panel's "Odłącz", then a code of maybe another party): the songs still waiting
+            // played for the earlier party and are not sent as played at this one; before this look's reading, whose new songs
+            // are the new party's
+            if (lastToken != null) {
+                waiting.clear();
+            }
+            lastToken = token;
+            lastCall = Instant.EPOCH;
+            lastOutcome = null;
+            retryAfter = Duration.ZERO;
+            nextTry = Instant.EPOCH;
+        }
         List<String> reading = new ArrayList<>();
         List<HistorySource> all = new ArrayList<>(sources);
         all.addAll(picked);
@@ -111,13 +136,8 @@ final class Agent {
                 reading.add(source.program() + " (" + (file.isEmpty() ? "" : file + " — ") + "nie da się odczytać)");
             }
         }
-        String token = settings.token();
-        if (token != null && !token.equals(lastToken)) {
-            lastToken = token;
-            lastCall = Instant.EPOCH;
-            lastOutcome = null;
-        }
-        if (token != null && (!waiting.isEmpty() || Duration.between(lastCall, now).compareTo(ALIVE_EVERY) >= 0)) {
+        if (token != null && !now.isBefore(nextTry)
+                && (!waiting.isEmpty() || Duration.between(lastCall, now).compareTo(ALIVE_EVERY) >= 0)) {
             send(token, now);
         }
         window.accept(new Status(settings.token() != null, reading.stream().distinct().toList(), now, lastMarked, markedCount, lastOutcome,
@@ -150,6 +170,13 @@ final class Agent {
         lastCall = now;
         ServerClient.Answer answer = client.plays(settings.server(), token, batch);
         lastOutcome = answer.outcome();
+        if (answer.outcome() == ServerClient.Outcome.FAILED || answer.outcome() == ServerClient.Outcome.TOO_MANY) {
+            retryAfter = retryAfter.isZero() ? Duration.ofSeconds(FIRST_RETRY_SECONDS) : min(retryAfter.multipliedBy(2), LONGEST_RETRY);
+            nextTry = now.plus(retryAfter);
+        } else {
+            retryAfter = Duration.ZERO;
+            nextTry = Instant.EPOCH;
+        }
         switch (answer.outcome()) {
             // without Pro the songs would be refused again and again: dropped, as the server does not look at them
             case NO_PLAN -> waiting.subList(0, batch.size()).clear();
@@ -174,6 +201,10 @@ final class Agent {
             }
             default -> { }   // kept for the next look
         }
+    }
+
+    private static Duration min(Duration a, Duration b) {
+        return a.compareTo(b) <= 0 ? a : b;
     }
 
     /**

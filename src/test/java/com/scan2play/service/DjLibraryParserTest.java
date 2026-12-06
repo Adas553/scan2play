@@ -206,6 +206,19 @@ class DjLibraryParserTest {
                 .as("as deep as allowed: read").isEqualTo(1);
     }
 
+    /**
+     * Elements one in another anywhere, not only folders: refused at once — the JDK's StAX keeps each open element and has no limit
+     * of its own (a 60 MB file of them took the whole memory).
+     */
+    @Test
+    void elementsTooDeep_anywhere_areRefused() {
+        int depth = DjLibraryParser.MAX_ELEMENT_DEPTH * 1000;
+        String file = "<DJ_PLAYLISTS><COLLECTION>" + "<a>".repeat(depth) + "</a>".repeat(depth) + "</COLLECTION></DJ_PLAYLISTS>";
+        assertThatThrownBy(() -> DjLibraryParser.parse(new ByteArrayInputStream(file.getBytes(StandardCharsets.UTF_8)), 10, null))
+                .isInstanceOfSatisfying(UnreadableLibraryException.class,
+                        e -> assertThat(e.reason()).isEqualTo(UnreadableLibraryException.Reason.UNKNOWN_FORMAT));
+    }
+
     /** Two playlists of one name in one folder (rekordbox allows it): the occurrence asked for, not always the first. */
     @Test
     void theSecondPlaylistOfAName_isRead() throws IOException {
@@ -257,9 +270,12 @@ class DjLibraryParserTest {
     void aTracksMissingOrWrongNumbers_areNone_notARefusal() throws IOException {
         Library library = xml("<TRACK TrackID=\"1\" Name=\"Baśka\" Artist=\"Wilki\" AverageBpm=\"0.00\" Tonality=\"\" Genre=\" \" Year=\"0\"/>"
                 + "<TRACK TrackID=\"2\" Name=\"SOS\" Artist=\"ABBA\" AverageBpm=\"fast\" Year=\"1975a\"/>"
-                + "<TRACK TrackID=\"3\" Name=\"Kiler\" Artist=\"Elektryczne Gitary\" AverageBpm=\"1200\" Year=\"-5\"/>");
+                + "<TRACK TrackID=\"3\" Name=\"Kiler\" Artist=\"Elektryczne Gitary\" AverageBpm=\"1200\" Year=\"-5\"/>"
+                // an exponent no tempo has: rounding 1E-40000000 to two places took half a minute of the server's time
+                + "<TRACK TrackID=\"4\" Name=\"Dancing Queen\" Artist=\"ABBA\" AverageBpm=\"1E-40000000\"/>"
+                + "<TRACK TrackID=\"5\" Name=\"Waterloo\" Artist=\"ABBA\" AverageBpm=\"1E-999999999\"/>");
 
-        assertThat(library.songs().values()).hasSize(3).allSatisfy(track -> {
+        assertThat(library.songs().values()).hasSize(5).allSatisfy(track -> {
             assertThat(track.bpm()).isNull();
             assertThat(track.tonality()).isNull();
             assertThat(track.genre()).isNull();

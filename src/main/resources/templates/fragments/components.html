@@ -134,7 +134,13 @@
                         <button type="submit" id="leaveStaffBtn" class="dropdown-item text-danger"
                                 th:text="#{dashboard.button.leave_staff}">Leave the staff</button>
                     </form>
-                    <form th:unless="${isOwner == false}" th:action="@{/dj/delete-account}" method="POST" class="m-0" th:data-confirm="#{dashboard.confirm.delete_account}">
+                    <!--/* A password account types its current password first (AccountController): the card "Twoje konto" has the form */-->
+                    <a th:if="${isOwner != false and account != null and account.password()}" id="deleteAccountLink"
+                       class="dropdown-item text-danger" href="/dj/settings#accountDeleteForm"
+                       th:href="${partyCode != null} ? (@{/dj/settings(party=${partyCode})} + '#accountDeleteForm') : '/dj/settings#accountDeleteForm'"
+                       th:text="#{dashboard.button.delete_account}">Delete Account</a>
+                    <form th:unless="${isOwner == false or (account != null and account.password())}" th:action="@{/dj/delete-account}"
+                          method="POST" class="m-0" th:data-confirm="#{dashboard.confirm.delete_account}">
                         <button type="submit" id="deleteAccountBtn" class="dropdown-item text-danger"
                                 th:text="#{dashboard.button.delete_account}">Delete Account</button>
                     </form>

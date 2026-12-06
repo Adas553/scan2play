@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * What a guest sees of the requests on the party page: one list of the waiting requests, the most votes first and, among equal
  * votes, the newest first — what the room wants on top, a fresh request in sight to be voted for —, the first
- * {@value #SHOWN} shown, the rest folded under "Pokaż wszystkie prośby (N)" (the owner, 2026-10-08: three lists — "🔥 Najwięcej
+ * {@value #SHOWN} shown, the rest folded under "Pokaż pozostałe prośby (N)" (the owner, 2026-10-08: three lists — "🔥 Najwięcej
  * głosów", "Ostatnio wysłane", all of them — showed one song up to three times). Each song once, with its 👍
  * ({@link GuestVoteService}) or "Twoja". No order to play in: the DJ plays from their own software, in the order the DJ likes.
  */
@@ -30,7 +30,7 @@ public class GuestQueueService {
 
     /**
      * @param shown     the first {@value #SHOWN} of the waiting requests, by {@link #byVotes}
-     * @param more      the rest of them (the queue's 100 at most), folded on the page
+     * @param more      the rest of them (the queue's 400 at most), folded on the page
      * @param myIds     the guest's own requests (to mark them in the list)
      * @param mySong    the name of the guest's waiting song when exactly one waits, else null — of several, naming one made the
      *                  guest think the AI had mixed up the songs (the owner, 2026-10-07): the page counts them instead

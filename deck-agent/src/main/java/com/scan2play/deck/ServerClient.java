@@ -84,7 +84,7 @@ class ServerClient {
     }
 
     private HttpResponse<String> send(String server, String path, String json, String token) throws IOException, InterruptedException {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(stripSlash(server) + path))
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(address(server) + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
@@ -96,11 +96,35 @@ class ServerClient {
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
-    static String stripSlash(String server) {
+    /**
+     * The server's address as called: https when none is typed, no slash at the end. Typed (or dictated) with "http://", it is
+     * called over https all the same — every call but the pairing carries the token, and the server's redirect to https is not
+     * followed, so the token would have gone unencrypted before the call failed. Only a server on this computer or the local
+     * network (a developer's, by its numeric address: 10.x, 172.16–31.x, 192.168.x) stays http.
+     */
+    static String address(String server) {
         String plain = server.strip();
-        if (!plain.matches("(?i)https?://.*")) {
+        if (plain.regionMatches(true, 0, "http://", 0, 7)) {
+            if (!thisComputer(plain.substring(7))) {
+                plain = "https://" + plain.substring(7);
+            }
+        } else if (!plain.regionMatches(true, 0, "https://", 0, 8)) {
             plain = "https://" + plain;
         }
         return plain.endsWith("/") ? plain.substring(0, plain.length() - 1) : plain;
+    }
+
+    /**
+     * The address after "http://" names this computer or the local network: localhost, 127.0.0.1, [::1] or a private IPv4 address,
+     * with any port (a user name before "@" not).
+     */
+    private static boolean thisComputer(String rest) {
+        String authority = rest.split("[/?#]", 2)[0];
+        if (authority.contains("@")) {
+            return false;
+        }
+        String host = authority.startsWith("[") ? authority.substring(0, authority.indexOf(']') + 1) : authority.split(":", 2)[0];
+        return host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]")
+                || host.matches("10(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}");
     }
 }

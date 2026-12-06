@@ -73,8 +73,9 @@ public class AiHealthMonitor {
         unchecked.incrementAndGet();
         Instant now = clock.instant();
         lastUnchecked = now;
-        if (uncheckedInARow.incrementAndGet() == DOWN_AFTER) {
-            alarm(now);
+        int inARow = uncheckedInARow.incrementAndGet();
+        if (inARow >= DOWN_AFTER) {
+            alarm(now, inARow == DOWN_AFTER);   // every one past the row, so a long outage pushes again after the hours
         }
     }
 
@@ -83,8 +84,10 @@ public class AiHealthMonitor {
         return uncheckedInARow.get() >= DOWN_AFTER && clock.instant().isBefore(lastUnchecked.plus(DOWN_FOR_AT_MOST));
     }
 
-    private synchronized void alarm(Instant now) {
-        log.error("AI check: {} guest requests in a row went to the DJ unchecked — the AI (Gemini) is down", DOWN_AFTER);
+    private synchronized void alarm(Instant now, boolean justDown) {
+        if (justDown) {
+            log.error("AI check: {} guest requests in a row went to the DJ unchecked — the AI (Gemini) is down", DOWN_AFTER);
+        }
         if (push == null || ownerId.isEmpty() || now.isBefore(lastAlarm.plus(Duration.ofHours(ALARM_EVERY_HOURS)))) {
             return;
         }

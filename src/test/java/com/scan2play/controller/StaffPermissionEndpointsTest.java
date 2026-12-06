@@ -3,7 +3,6 @@ package com.scan2play.controller;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.repository.PartySettingsRepository;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.DjService;
 import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.GuestRequestLimiter;
@@ -81,7 +80,7 @@ class StaffPermissionEndpointsTest {
         dashboard.init();
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new DjSongController(mock(DjService.class), helper, com.scan2play.service.Plans.off(), songCommands),
-                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class))),
+                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class))),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl/"),
                         new StaffController(staff, mock(PartySettingsCommandService.class), helper,
@@ -150,7 +149,6 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/link").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/delete").param("partyCode", PUB)),
-                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka")),
                 Arguments.of(StaffPermission.WISHES, get("/dj/wishes/1/csv").param("party", PUB)),
                 Arguments.of(StaffPermission.WISHES, get("/dj/qr-print").param("party", PUB).param("wish", "1")),
                 // "Plan imprezy" (V77): the event's plan, its save, its template, the hosts' link, the print ("Użyj na imprezie"
@@ -206,6 +204,19 @@ class StaffPermissionEndpointsTest {
 
         kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.HOST_LISTS));
         assertThat(perform(use)).as("let through, and answered").isLessThan(400);
+    }
+
+    /** "⭐ Do „Koniecznie zagrać”": the party's list of the hosts changes, so HOST_LISTS too, as for "Użyj na imprezie". */
+    @org.junit.jupiter.api.Test
+    void aWishToMustPlay_needsTheHostsListsToo() throws Exception {
+        MockHttpServletRequestBuilder star = post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka");
+        kasiaMay(EnumSet.of(StaffPermission.WISHES));
+        assertThatThrownBy(() -> perform(star)).hasRootCauseInstanceOf(AccessDeniedException.class);
+        kasiaMay(EnumSet.of(StaffPermission.HOST_LISTS));
+        assertThatThrownBy(() -> perform(star)).hasRootCauseInstanceOf(AccessDeniedException.class);
+
+        kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.HOST_LISTS));
+        assertThat(perform(star)).as("let through, and answered").isLessThan(400);
     }
 
     /** "Dodaj piosenkę" (V44): the song goes to the party the page names, the person's; nothing typed is a 400, nothing added. */

@@ -1,7 +1,6 @@
 package com.scan2play.controller;
 
 import com.scan2play.entity.PartySettingsEntity;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartyCodeService;
 import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.Plans;
@@ -20,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -32,7 +33,7 @@ class DjPartySettingsControllerPartyCodeTest {
     private final DjSessionHelper helper = mock(DjSessionHelper.class);
     private final PartyCodeService codes = mock(PartyCodeService.class);
     private final DjPartySettingsController controller = new DjPartySettingsController(mock(PartySettingsCommandService.class),
-            mock(AccountDeletionService.class), codes, helper, Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)));
+            codes, helper, Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)));
     private final OAuth2AuthenticationToken ola = new OAuth2AuthenticationToken(new DefaultOAuth2User(
             AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "ola"), "sub"), AuthorityUtils.createAuthorityList("ROLE_USER"),
             "google");
@@ -59,5 +60,22 @@ class DjPartySettingsControllerPartyCodeTest {
         assertThatThrownBy(() -> controller.changePartyCode("OLD01", ola, new MockHttpSession(), new RedirectAttributesModelMap()))
                 .isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(codes);
+    }
+
+    /** A few changes a day are a DJ's; more are a script — each moves the party's rows and retires a code for good. */
+    @Test
+    void aSixthChangeTheSameDay_isRefused_onTheCard() {
+        when(helper.requireOwner(any(), eq(ola), any())).thenReturn(PartySettingsEntity.builder().partyCode("OLD01").build());
+        when(codes.changeCode(any())).thenReturn("NEW01");
+        for (int i = 0; i < DjPartySettingsController.CODE_CHANGES_PER_DAY; i++) {
+            controller.changePartyCode("OLD01", ola, new MockHttpSession(), new RedirectAttributesModelMap());
+        }
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String view = controller.changePartyCode("OLD01", ola, new MockHttpSession(), redirect);
+
+        assertThat(view).isEqualTo("redirect:/dj/settings?party=OLD01#partyCodeCard");
+        assertThat(redirect.getFlashAttributes().get(ViewAttributes.CODE_CHANGE_REFUSED)).isEqualTo(DjPartySettingsController.CODE_CHANGES_PER_DAY);
+        verify(codes, times(DjPartySettingsController.CODE_CHANGES_PER_DAY)).changeCode(any());
     }
 }

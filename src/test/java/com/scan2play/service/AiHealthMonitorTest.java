@@ -80,6 +80,18 @@ class AiHealthMonitorTest {
         assertThat(alarmed.isAiDown()).as("no three in a row").isFalse();
     }
 
+    /** An outage longer than the hours between pushes: told again while it lasts, not only once. */
+    @Test
+    void aLongOutage_isToldAgain_everySixHours() {
+        unchecked(3);
+        now = now.plus(Duration.ofHours(5));
+        unchecked(1);
+        verify(push, times(1)).notifyAiDown("owner-sub");
+        now = now.plus(Duration.ofHours(2));
+        unchecked(1);
+        verify(push, times(2)).notifyAiDown("owner-sub");
+    }
+
     @Test
     void theNextOutage_isToldAgain_onlyAfterSixHours() {
         unchecked(3);

@@ -262,4 +262,25 @@
             }
         }
     });
+
+    // A link with a broken %-code after # (typed by hand, cut in a messenger): decodeURIComponent throws — caught, as in folds.js; the
+    // script goes on to mark the bar and fade the row's edges, and a later hash still opens its fold (review 2026-12-05, 7-B4)
+    S2P.scenario({
+        name: 'guide-nav-bad-hash',
+        title: 'the guide entered as /jak-to-dziala#%zz: no error, the row of jumps faded at its right as on any entry; a broken hash later changes nothing, a good one opens its fold',
+        page: 'guide-pl',
+        viewport: '390,844',
+        hash: '#%zz',
+        run: async function (t) {
+            const row = document.querySelector('#guideJump .s2p-chips');
+            t.step('the row faded at the right (the script ran to its end)', ['s2p-guide-more-start', 's2p-guide-more-end'].filter(function (c) {
+                return row.classList.contains(c);
+            }), ['s2p-guide-more-end']);
+            location.hash = '#%zy';
+            await t.sleep(300);
+            location.hash = '#guidePicture4';
+            await t.waitFor(function () { return document.getElementById('guideDeckMore').open; }, 'a good hash opens its fold', 3000);
+            t.check('its fold open', document.getElementById('guideDeckMore').open);
+        }
+    });
 })();

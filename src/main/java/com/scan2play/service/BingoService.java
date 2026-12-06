@@ -643,7 +643,8 @@ public class BingoService {
             Instant swapped = row.from() == null ? null : row.from()[i];
             Instant from = swapped != null && swapped.plus(SWAP_GRACE).isAfter(card) ? swapped.plus(SWAP_GRACE) : card;
             Play play = plays.get(cells[i]);
-            ticked[i] = play != null && !play.at().isBefore(from);
+            // nor after the game's end: plays read while it still ran stay in memory a few seconds past "Zakończ grę"
+            ticked[i] = play != null && !play.at().isBefore(from) && (game.endedAt() == null || !play.at().isAfter(game.endedAt()));
             count += ticked[i] ? 1 : 0;
             fields.add(new Field(cells[i], game.artists().get(cells[i]), ticked[i], swapped));
         }

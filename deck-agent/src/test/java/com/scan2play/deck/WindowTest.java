@@ -13,7 +13,7 @@ class WindowTest {
     void anEmptyCode_asksForTheCode_insteadOfSayingItDoesNotWork() {
         assertEquals("Wpisz kod z panelu.", Window.beforeSending(""));
         assertEquals("Wpisz kod z panelu.", Window.beforeSending("   "));
-        assertNull(Window.beforeSending("123456"), "a code typed goes to the server");
+        assertNull(Window.beforeSending("K7RM-4XQP"), "a code typed goes to the server");
     }
 
     /**
@@ -76,6 +76,26 @@ class WindowTest {
         javax.swing.JLabel words = (javax.swing.JLabel) Window.readingRow(source).getComponent(2);
         assertEquals(Window.shortened(source), words.getText());
         assertEquals(source, words.getToolTipText());
+    }
+
+    /**
+     * A song's tag or a request's name is written by someone else: one starting with "<html>" would be Swing's HTML in the window (an
+     * image fetched from the network gives away the DJ's address). Shown as written — the line and its tooltip; the program's own
+     * tooltip (Spotify's "what to do") stays HTML.
+     */
+    @Test
+    void aTitleWrittenAsHtml_isShownAsText() {
+        String title = "<html><img src='http://x.example/p.png'>" + "a".repeat(Window.LONGEST_LINE);
+        javax.swing.JLabel words = Window.longText(title, java.awt.Color.WHITE);
+        assertNull(words.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "the line");
+        javax.swing.JToolTip tip = words.createToolTip();
+        tip.setTipText(words.getToolTipText());
+        assertNull(tip.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey), "its tooltip");
+
+        javax.swing.JLabel unseen = (javax.swing.JLabel) Window.readingRow("Spotify (" + NowPlaying.HIDDEN + ")").getComponent(2);
+        javax.swing.JToolTip help = unseen.createToolTip();
+        help.setTipText(unseen.getToolTipText());
+        assertTrue(help.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey) != null, "the program's own tooltip");
     }
 
     /** Spotify silent for a reason: "!" in amber and what to do in the tooltip, not a green "✓". */

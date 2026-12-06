@@ -72,8 +72,8 @@ public class SongRequestRetentionService {
 
     /**
      * Clears from every queue what has waited more than {@link #WAITING_KEPT} (review 2026-10-14 W10) — as "Wyczyść kolejkę" does:
-     * rejected, cleared, kept in the history. The queue is the party's 300 oldest waiting requests and a DJ keeps one party code for
-     * every event, so without "Wyczyść kolejkę" last Saturday's requests stood above tonight's and, past 300, hid them (and a song
+     * rejected, cleared, kept in the history. The queue is the party's 400 oldest waiting requests and a DJ keeps one party code for
+     * every event, so without "Wyczyść kolejkę" last Saturday's requests stood above tonight's and, past 400, hid them (and a song
      * asked for again among the hidden ones became a second row). A day is longer than any evening and shorter than the gap to the
      * next one. Runs daily at 04:40, before the purge.
      */
@@ -88,9 +88,18 @@ public class SongRequestRetentionService {
     /** Runs daily at 04:45. */
     @Scheduled(cron = "0 45 4 * * *", zone = Times.SCHEDULE_ZONE)
     public void purgeStaleRequests() {
-        purgeRequestedBefore(Instant.now().minus(SongRequestEntity.MAX_AGE_DAYS, ChronoUnit.DAYS));
-        purgeSummariesBefore(LocalDate.now(Times.DISPLAY_ZONE).minusMonths(SUMMARY_MONTHS));
-        purgeSetsBefore(Instant.now().minus(DeckSetService.KEPT_DAYS, ChronoUnit.DAYS));
+        // each on its own: one failing (the database busy, a lock) must not keep the others' promises of the privacy policy
+        step("requests", () -> purgeRequestedBefore(Instant.now().minus(SongRequestEntity.MAX_AGE_DAYS, ChronoUnit.DAYS)));
+        step("summaries", () -> purgeSummariesBefore(LocalDate.now(Times.DISPLAY_ZONE).minusMonths(SUMMARY_MONTHS)));
+        step("sets", () -> purgeSetsBefore(Instant.now().minus(DeckSetService.KEPT_DAYS, ChronoUnit.DAYS)));
+    }
+
+    private static void step(String what, Runnable purge) {
+        try {
+            purge.run();
+        } catch (RuntimeException e) {
+            log.error("Cleanup of the {} failed, tried again tomorrow night: {}", what, e.toString());
+        }
     }
 
     /**

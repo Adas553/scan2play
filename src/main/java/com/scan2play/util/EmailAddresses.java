@@ -5,8 +5,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The e-mail address of an invitation to a party's staff (V34): the organiser types it, the login's verified address is matched
- * against it. No e-mail is ever sent to it.
+ * An e-mail address as the app keeps it: the address of an invitation to a party's staff (V34; the login's verified address is
+ * matched against it) and the address of a password account (V72), to which its links are sent.
  */
 public final class EmailAddresses {
 

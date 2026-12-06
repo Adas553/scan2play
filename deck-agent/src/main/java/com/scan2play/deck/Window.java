@@ -11,6 +11,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.JToolTip;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -104,12 +105,33 @@ final class Window {
         return text.length() <= LONGEST_LINE ? text : text.substring(0, LONGEST_LINE - 1) + "…";
     }
 
-    /** A line of a song or a folder: {@link #shortened}, the whole of a long one in its tooltip. */
-    private static JLabel longText(String words, Color color) {
-        JLabel label = text(shortened(words), color, 0);
+    /**
+     * A line of a song or a folder: {@link #shortened}, the whole of a long one in its tooltip. Written by others (a file's tags, a
+     * request's name from the server): shown as text, never as Swing's HTML — one starting with "&lt;html&gt;" would change the
+     * window and could fetch an image from the network (the DJ's address given away). The tooltip is a component of its own and
+     * does not follow the line's "html.disable": it gets its own, unless the program set a tooltip of its own ({@link #OWN_TIP}).
+     */
+    static JLabel longText(String words, Color color) {
+        JLabel label = new JLabel() {
+            @Override
+            public JToolTip createToolTip() {
+                JToolTip tip = super.createToolTip();
+                if (!Boolean.TRUE.equals(getClientProperty(OWN_TIP))) {
+                    tip.putClientProperty("html.disable", Boolean.TRUE);
+                }
+                return tip;
+            }
+        };
+        label.putClientProperty("html.disable", Boolean.TRUE);   // before the text: Swing decides on HTML as the text is set
+        label.setText(shortened(words));
+        label.setForeground(color);
+        label.setFont(label.getFont().deriveFont(Font.PLAIN));
         label.setToolTipText(words.length() > LONGEST_LINE ? words : null);
         return label;
     }
+
+    /** On a {@link #longText} line: its tooltip is the program's own HTML, not the line's words. */
+    private static final String OWN_TIP = "scan2play.ownTip";
 
     /**
      * "Oznaczone" before the first song: when a song marks itself, for each program — Serato's library counts a play a few seconds
@@ -179,7 +201,7 @@ final class Window {
 
     private final JFrame frame = new JFrame("Scan2Play — Zagrane samo");
     private final JPanel pairPanel = column();
-    private final JTextField code = new JTextField(7);
+    private final JTextField code = new JTextField(10);
     private final JTextField server = new JTextField(24);
     private final JPanel serverRow;
     private final JButton connect = new JButton("Połącz");
@@ -219,8 +241,8 @@ final class Window {
         pairPanel.add(gap(10));
         code.setFont(code.getFont().deriveFont(Font.BOLD, 22f));
         code.setHorizontalAlignment(SwingConstants.CENTER);
-        code.putClientProperty("JTextField.placeholderText", "123 456");
-        code.setMaximumSize(new Dimension(170, 44));
+        code.putClientProperty("JTextField.placeholderText", "K7RM-4XQP");
+        code.setMaximumSize(new Dimension(220, 44));
         connect.putClientProperty("JButton.buttonType", "default");
         connect.setFont(connect.getFont().deriveFont(Font.BOLD));
         pairPanel.add(left(row(code, connect)));
@@ -426,6 +448,7 @@ final class Window {
         Color color = broken ? RED : unseen ? AMBER : TEXT;
         JLabel words = longText(source, color);
         if (unseen) {
+            words.putClientProperty(OWN_TIP, Boolean.TRUE);
             words.setToolTipText(SPOTIFY_UNSEEN_TIP);
         }
         return row(text(broken || unseen ? "!" : "✓", broken ? RED : unseen ? AMBER : GREEN, Font.BOLD), words);
