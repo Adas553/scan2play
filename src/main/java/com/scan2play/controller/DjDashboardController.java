@@ -243,6 +243,10 @@ public class DjDashboardController {
         model.addAttribute(PLAN_SONGS, plans ? SongList.of(eventPlanService.tonightSongs(partyCode, Instant.now())) : null);
         model.addAttribute(PLAN_LISTS_OFF, tonight != null && listsOff(tonight, settings, access));
         model.addAttribute(PLAN_TONIGHT_VERSION, plans ? planVersion(tonight) : null);
+        // the hosts saved an event's plan the DJ's side has not opened since (V91): said above the queue at the page's load, not by
+        // the poll — the plan's page or the list of events is where it is read
+        model.addAttribute(PLAN_HOST_CHANGES, plans
+                ? eventPlanService.hostChanges(partyCode, Instant.now(), EventPlanService.MAX_HOST_CHANGES) : null);
 
         return "dashboard";
     }

@@ -316,6 +316,18 @@
             href="/dj/settings#deviceCard" th:text="#{dashboard.push.offer.where}">Party settings, card This device</a>.</p>
     </section>
 
+    <!--/* "Plan imprezy" (V91): the hosts saved an event's plan nobody of the party has opened since — each a line with its plan;
+         gone once its page is opened (EventPlanService.markSeen). At the page's load only: the poll does not ask. */-->
+    <ul th:if="${planHostChanges != null and !#lists.isEmpty(planHostChanges)}" id="planHostChanges"
+        class="list-unstyled s2p-plan-host-changes mb-3" role="status">
+        <li th:each="c : ${planHostChanges}" class="d-flex flex-wrap align-items-baseline justify-content-between gap-2"
+            th:attr="data-event-id=${c.eventId()}">
+            <span class="text-break" th:text="#{eventplan.hosts_changed(${c.name()}, ${T(com.scan2play.util.Times).display(c.savedAt())})}">✏️ The hosts changed the plan of “Wesele Ani i Kuby” · 05.12.2026 21:14</span>
+            <a th:href="@{/dj/wishes/{id}/plan(id=${c.eventId()},party=${partyCode})}" class="btn btn-sm btn-link px-0 text-nowrap"
+               th:text="#{eventplan.hosts_changed.open}">See the plan →</a>
+        </li>
+    </ul>
+
     <!--/* "Plan imprezy" on the night (V77, variant B, Pro, whoever may see the events — WISHES): tonight's event's plan above the
          queue — the next moment counted down to its time (data-at: the moment in Polish time, by the server, so a device in another
          zone counts right), the whole plan folded under it, each moment ticked off with ✓ (by its name and time, data-key: a plan

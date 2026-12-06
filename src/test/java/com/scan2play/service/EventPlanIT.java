@@ -109,6 +109,38 @@ class EventPlanIT extends PostgresIntegrationTest {
         assertThat(plans.byHostToken("x".repeat(33))).isEmpty();
     }
 
+    /**
+     * V91: a hosts' save is new to the DJ's side until the plan's page is opened ({@code markSeen}), again after the next hosts' save;
+     * the DJ's own save, a past evening and another party's event are not.
+     */
+    @Test
+    void theHostsSave_isNewUntilTheDjOpensThePlan_andAgainAfterTheNext() {
+        WishService.Event event = event();
+        java.time.Instant now = java.time.Instant.now();
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("never saved").isEmpty();
+        assertThat(plans.markSeen(event.id())).as("nothing to see").isFalse();
+
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).singleElement().satisfies(change -> {
+            assertThat(change.eventId()).isEqualTo(event.id());
+            assertThat(change.name()).isEqualTo("Wesele Ani i Kuby");
+            assertThat(change.savedAt()).isEqualTo(plans.plan(event.id()).savedAt());
+        });
+        assertThat(plans.markSeen(event.id())).as("new: seen now").isTrue();
+        assertThat(plans.markSeen(event.id())).as("seen already: nothing written").isFalse();
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).isEmpty();
+
+        plans.save(event.id(), List.of(moment("Tort"), moment("Oczepiny")), null, null, EventPlanService.BY_HOSTS);
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("the next hosts' save is new again").hasSize(1);
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_DJ);
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("the DJ saved last: nothing to see").isEmpty();
+
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+        java.time.Instant afterTheEvening = event.date().plusDays(1).atTime(12, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        assertThat(plans.hostChanges(event.partyCode(), afterTheEvening, 3)).as("a past evening's plan").isEmpty();
+        assertThat(plans.hostChanges("ZZZZZ", now, 3)).as("another party").isEmpty();
+    }
+
     @Test
     void aTemplate_startsOnlyAnEmptyPlan_keepingItsLists() {
         WishService.Event event = event();
