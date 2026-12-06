@@ -15,9 +15,12 @@
  *
  * Only while the Queue's list is shown, never while typing (the search box, a form's field), with Alt or with a window open; with
  * Ctrl / ⌘ only the two above. Enter on a focused button or link is that control's. A request sent with Enter / S is sent once:
- * a second press before the poll takes it away does nothing. The chosen request is remembered by its id when the poll replaces the
+ * a second press before the poll takes it away does nothing — unless the server refused it or it never got there (forms.js ✗,
+ * FORM_REFUSED): the request is still in the queue, and a poll answering 304 leaves the same row, so Enter / S sends it again. The chosen request is remembered by its id when the poll replaces the
  * rows (keepChosen, polling.js); once it has left (played, skipped) the request now in its place is chosen — the next one.
  */
+
+import { EVENTS, on } from './events.js';
 
 const ROWS = '#song-list > tr[data-song-id]';
 const TYPING = 'input, textarea, select, [contenteditable]';
@@ -130,6 +133,12 @@ function send(row, buttonClass) {
     row.setAttribute('data-key-sent', '');
     button.click();
 }
+
+// refused or lost: the row may be sent again
+on(EVENTS.FORM_REFUSED, function (detail) {
+    const row = detail.form ? detail.form.closest(ROWS) : null;
+    if (row) row.removeAttribute('data-key-sent');
+});
 
 document.addEventListener('click', function (e) {
     const row = e.target.closest ? e.target.closest(ROWS) : null;

@@ -2,7 +2,6 @@ package com.scan2play.controller;
 
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.StaffPermission;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartySchedules;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PartySettingsCommandService;
@@ -63,8 +62,7 @@ class DjPartySettingsControllerScheduleTest {
         });
         sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.require(eq(PARTY), eq(StaffPermission.OPEN_CLOSE), any(), any())).thenReturn(row);
-        mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(AccountDeletionService.class),
-                mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(),
+        mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(),
                 PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON))).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "owner"), "sub"),

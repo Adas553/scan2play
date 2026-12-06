@@ -338,6 +338,69 @@ class AgentTest {
         assertEquals(ServerClient.Outcome.NO_PLAN, shown.get().last());
     }
 
+    /**
+     * The panel disconnects this computer (its token refused) with songs still waiting, and the DJ pairs it with another party: the
+     * songs of the earlier pairing are not sent as played at the new one. The songs after the new pairing are.
+     */
+    @Test
+    void aNewPairing_doesNotSendTheEarlierPairingsSongs(@TempDir Path dir) throws Exception {
+        Settings settings = paired(dir);
+        Agent agent = agent(settings);
+        agent.tick();
+        source.played(START.plusSeconds(10), "Wczoraj", "Ostatnia poprzedniej imprezy");
+        server.outcome = ServerClient.Outcome.DISCONNECTED;
+        now.set(START.plusSeconds(13));
+        agent.tick();
+        assertEquals(1, agent.waiting().size(), "kept while the computer is not paired");
+
+        settings.paired("https://example.test", "tok2");
+        server.outcome = ServerClient.Outcome.OK;
+        source.played(START.plusSeconds(20), "Sanah", "Szampan");
+        now.set(START.plusSeconds(23));
+        agent.tick();
+
+        assertEquals(List.of(new Played(START.plusSeconds(20), "Sanah", "Szampan", "VirtualDJ")), server.calls.getLast());
+        assertTrue(agent.waiting().isEmpty());
+    }
+
+    /**
+     * The server down or asking for a break (429): the songs are asked about again later and later — 3 s, 6, 12 … at most a minute
+     * apart — so every computer does not call it every 3 s the moment it is back; an answer starts again from 3 s.
+     */
+    @Test
+    void aServerDownOrAskingForABreak_isCalledLessAndLessOften(@TempDir Path dir) throws Exception {
+        Agent agent = agent(paired(dir));
+        agent.tick();
+        source.played(START.plusSeconds(1), "Sanah", "Szampan");
+        server.outcome = ServerClient.Outcome.FAILED;
+        List<Long> calledAt = new ArrayList<>();
+        for (long s = 3; s <= 240; s += 3) {
+            if (s == 60) {
+                server.outcome = ServerClient.Outcome.TOO_MANY;
+            }
+            int before = server.calls.size();
+            now.set(START.plusSeconds(s));
+            agent.tick();
+            if (server.calls.size() > before) {
+                calledAt.add(s);
+            }
+        }
+        assertEquals(List.of(3L, 6L, 12L, 24L, 48L, 96L, 156L, 216L), calledAt, "3, 6, 12, 24, 48, then a minute apart");
+
+        server.outcome = ServerClient.Outcome.OK;
+        now.set(START.plusSeconds(276));
+        agent.tick();
+        assertTrue(agent.waiting().isEmpty());
+        source.played(START.plusSeconds(277), "Kult", "Arahja");
+        server.outcome = ServerClient.Outcome.FAILED;
+        now.set(START.plusSeconds(279));
+        agent.tick();
+        int failed = server.calls.size();
+        now.set(START.plusSeconds(282));
+        agent.tick();
+        assertEquals(failed + 1, server.calls.size(), "after an answer, again 3 s");
+    }
+
     /** "Odłącz ten komputer" in the window: the server forgets the computer too (the panel's list), and so does the disk. */
     @Test
     void theWindowsOdlacz_tellsTheServer_andForgetsTheToken(@TempDir Path dir) throws Exception {

@@ -177,8 +177,15 @@ public class PasswordAccountService {
         inBackground(() -> register(email, password, displayName, client, locale));
     }
 
-    /** "Nie pamiętam hasła": {@link #forgotPassword} on the forms' thread; the caller answers the same whatever happens. */
+    /**
+     * "Nie pamiętam hasła": the client's limit of asking ({@link LoginLimiter#mayAskReset}), then {@link #forgotPassword} on the
+     * forms' thread; the caller answers the same whatever happens.
+     */
     public void requestPasswordReset(String email, String client, Locale locale) {
+        if (!limiter.mayAskReset(client)) {
+            log.info("Password account: no new password's link, the client's limit");
+            return;
+        }
         inBackground(() -> forgotPassword(email, client, locale));
     }
 
@@ -269,12 +276,11 @@ public class PasswordAccountService {
             return new LoginResult(LoginOutcome.WRONG, null);
         }
         DjAccountEntity account = found.get();
-        if (limiter.locked(account.getEmail(), client)) {
+        if (!limiter.tryPassword(account.getEmail(), client)) {
             return new LoginResult(LoginOutcome.LOCKED, null);
         }
         Match match = check(password, account.getPasswordHash());
         if (match == Match.NONE) {
-            limiter.failed(account.getEmail(), client);
             return new LoginResult(LoginOutcome.WRONG, null);
         }
         if (accounts.useVerifyToken(account.getId(), hash(token)) == 0) {
@@ -294,20 +300,18 @@ public class PasswordAccountService {
     /** The login form: one bcrypt comparison whatever the address. */
     @Transactional
     public LoginResult logIn(String email, String password, String client, Locale locale) {
-        if (limiter.locked(email, client)) {
+        if (!limiter.tryPassword(email, client)) {
             return new LoginResult(LoginOutcome.LOCKED, null);
         }
         Optional<DjAccountEntity> found = accounts.findByEmail(email);
         Match match = check(password, found.map(DjAccountEntity::getPasswordHash).orElse(dummyHash));
         if (found.isEmpty() || match == Match.NONE) {
-            limiter.failed(email, client);
             return new LoginResult(LoginOutcome.WRONG, null);
         }
         DjAccountEntity account = found.get();
         if (!account.isVerified()) {
-            // read as a wrong password and counted as one — "not confirmed" would say the address has an account (a stranger can
-            // register any address with a password of their own); the link goes again, off the request's thread
-            limiter.failed(email, client);
+            // read as a wrong password and left counted as one — "not confirmed" would say the address has an account (a stranger
+            // can register any address with a password of their own); the link goes again, off the request's thread
             Long id = account.getId();
             inBackground(() -> resendConfirmation(id, client, locale));
             return new LoginResult(LoginOutcome.WRONG, null);
@@ -384,6 +388,30 @@ public class PasswordAccountService {
         });
     }
 
+    // ---------------------------------------------------------------- "Usuń konto" (logged in)
+
+    /**
+     * A logged-in DJ's current password, asked before the account is deleted: a session left open on someone else's device must not
+     * be enough to take the account away, as it is not enough to change its password ({@link #changePassword}) — the same limits,
+     * a wrong one counted as a wrong login. OK, WRONG, LOCKED, or NO_ACCOUNT for a login that is no password account.
+     */
+    @Transactional(readOnly = true)
+    public ChangeOutcome checkPassword(String userId, String password, String client) {
+        Optional<DjAccountEntity> found = DjAccountEntity.idOf(userId).flatMap(accounts::findById).filter(DjAccountEntity::isVerified);
+        if (found.isEmpty()) {
+            return ChangeOutcome.NO_ACCOUNT;
+        }
+        String email = found.get().getEmail();
+        if (!limiter.tryPassword(email, client)) {
+            return ChangeOutcome.LOCKED;
+        }
+        if (check(password, found.get().getPasswordHash()) == Match.NONE) {
+            return ChangeOutcome.WRONG;
+        }
+        limiter.succeeded(email, client);
+        return ChangeOutcome.OK;
+    }
+
     // ---------------------------------------------------------------- "Zmień hasło" (logged in)
 
     /**
@@ -405,11 +433,10 @@ public class PasswordAccountService {
         }
         DjAccountEntity account = found.get();
         String email = account.getEmail();
-        if (limiter.locked(email, client)) {
+        if (!limiter.tryPassword(email, client)) {
             return ChangeOutcome.LOCKED;
         }
         if (check(currentPassword, account.getPasswordHash()) == Match.NONE) {
-            limiter.failed(email, client);
             return ChangeOutcome.WRONG;
         }
         limiter.succeeded(email, client);

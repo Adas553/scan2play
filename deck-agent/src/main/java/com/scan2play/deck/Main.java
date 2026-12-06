@@ -20,8 +20,8 @@ import java.util.concurrent.TimeUnit;
  * history and sends each new song to Scan2Play, which marks the queue's request of it played. A window and a tray icon on a computer with a
  * screen; without one (a test on a server) it runs in the terminal:
  * <pre>
- *   java -jar deck-agent.jar --pair 123456 [--server https://dev.scan2play.com.pl]   once: the panel's code
- *   java -jar deck-agent.jar                                                     then: reads and sends, prints what it does
+ *   java -jar deck-agent.jar --pair K7RM-4XQP [--server https://dev.scan2play.com.pl]   once: the panel's code
+ *   java -jar deck-agent.jar                                                        then: reads and sends, prints what it does
  * </pre>
  */
 public final class Main {
@@ -70,7 +70,7 @@ public final class Main {
         Agent agent = new Agent(sources, client, settings, Clock.systemDefaultZone(), status -> window[0].update(status));
         agent.useFolder(settings.folder());
         window[0] = new Window(settings, entered -> looks.execute(() -> {
-            String server = entered[1].isBlank() ? Settings.DEFAULT_SERVER : ServerClient.stripSlash(entered[1]);
+            String server = entered[1].isBlank() ? Settings.DEFAULT_SERVER : ServerClient.address(entered[1]);
             ServerClient.Answer answer = client.pair(server, entered[0], Platform.computerName());
             if (answer.outcome() == ServerClient.Outcome.OK) {
                 try {
@@ -157,7 +157,7 @@ public final class Main {
         int pair = given.indexOf("--pair");
         if (pair >= 0) {
             int at = given.indexOf("--server");
-            String server = at >= 0 && at + 1 < args.length ? ServerClient.stripSlash(args[at + 1]) : settings.server();
+            String server = at >= 0 && at + 1 < args.length ? ServerClient.address(args[at + 1]) : settings.server();
             ServerClient.Answer answer = pair + 1 < args.length ? client.pair(server, args[pair + 1], Platform.computerName())
                     : new ServerClient.Answer(ServerClient.Outcome.WRONG_CODE, null, List.of());
             if (answer.outcome() != ServerClient.Outcome.OK) {

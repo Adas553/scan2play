@@ -94,10 +94,15 @@ public class GuestRequestLimiter {
      * one map of 100 000 for every party). A party's map goes a window after its last request.
      */
     private final Cache<String, Cache<String, Window>> clientWindowsByParty;
-    private final Cache<String, Window> voteWindows;
+    /**
+     * The 👍, answers, bingo cards and swaps by party, then by address and kind — split as the requests' windows are, so a flood
+     * at one party cannot push another party's windows out and give its guests a fresh limit.
+     */
+    private final Cache<String, Cache<String, Window>> voteWindowsByParty;
     private final Cache<String, Window> partyWindows;
     private final Cache<String, Window> kioskWindows;
-    private final Cache<String, Window> wishWindows;
+    /** The wishes by the event's link, then by address: the same reason. */
+    private final Cache<String, Cache<String, Window>> wishWindowsByEvent;
 
     @Autowired
     public GuestRequestLimiter(@Value("${guest.limit.per-ip-party:60}") int perClientLimit,
@@ -155,10 +160,10 @@ public class GuestRequestLimiter {
         // Bounded, so a flood of fake addresses cannot grow the maps without end; an entry is dropped one window after its last
         // request at the latest (the window's own start decides whether it is still open).
         this.clientWindowsByParty = Caffeine.newBuilder().expireAfterAccess(clientWindow).maximumSize(MAX_PARTIES).build();
-        this.voteWindows = Caffeine.newBuilder().expireAfterWrite(clientWindow).maximumSize(100_000).build();
+        this.voteWindowsByParty = Caffeine.newBuilder().expireAfterAccess(clientWindow).maximumSize(MAX_PARTIES).build();
         this.partyWindows = Caffeine.newBuilder().expireAfterWrite(PARTY_WINDOW).maximumSize(10_000).build();
         this.kioskWindows = Caffeine.newBuilder().expireAfterWrite(KIOSK_WINDOW).maximumSize(MAX_PARTIES).build();
-        this.wishWindows = Caffeine.newBuilder().expireAfterWrite(clientWindow).maximumSize(100_000).build();
+        this.wishWindowsByEvent = Caffeine.newBuilder().expireAfterAccess(clientWindow).maximumSize(MAX_PARTIES).build();
     }
 
     /**
@@ -212,7 +217,7 @@ public class GuestRequestLimiter {
 
     /** Counts one 👍 (or its taking back) at the party's kiosk (V56) against the kiosk's own limit of votes. */
     public Optional<Long> tryAcquireKioskVote(String partyCode) {
-        return acquire(voteWindows, partyCode + "|kiosk", KIOSK_VOTES, clientWindow, "the kiosk's votes @ " + partyCode);
+        return acquire(windowsOf(voteWindowsByParty, partyCode), "kiosk", KIOSK_VOTES, clientWindow, "the kiosk's votes @ " + partyCode);
     }
 
     /**
@@ -222,7 +227,7 @@ public class GuestRequestLimiter {
      * @return empty if the wish may go on (it has been counted), otherwise the seconds to wait
      */
     public Optional<Long> tryAcquireWish(String clientIp, String eventToken) {
-        return acquire(wishWindows, clientIp + "|" + eventToken, WISHES_PER_ADDRESS, clientWindow, "one address @ a wishes' link");
+        return acquire(windowsOf(wishWindowsByEvent, eventToken), clientIp, WISHES_PER_ADDRESS, clientWindow, "one address @ a wishes' link");
     }
 
     /**
@@ -231,7 +236,7 @@ public class GuestRequestLimiter {
      * @return empty if the vote may go on (it has been counted), otherwise the seconds to wait
      */
     public Optional<Long> tryAcquireVote(String clientIp, String partyCode) {
-        return acquire(voteWindows, clientIp + "|" + partyCode, perClientVoteLimit, clientWindow, "one address's votes @ " + partyCode);
+        return acquire(windowsOf(voteWindowsByParty, partyCode), clientIp, perClientVoteLimit, clientWindow, "one address's votes @ " + partyCode);
     }
 
     /**
@@ -242,7 +247,7 @@ public class GuestRequestLimiter {
      * @return empty if the answer may go on (it has been counted), otherwise the seconds to wait
      */
     public Optional<Long> tryAcquirePollAnswer(String clientIp, String partyCode) {
-        return acquire(voteWindows, clientIp + "|" + partyCode + "|poll", perClientVoteLimit, clientWindow,
+        return acquire(windowsOf(voteWindowsByParty, partyCode), clientIp + "|poll", perClientVoteLimit, clientWindow,
                 "one address's answers @ " + partyCode);
     }
 
@@ -251,13 +256,13 @@ public class GuestRequestLimiter {
      * cost nothing), so a script dropping its cookie gets no thousand cards from one address.
      */
     public Optional<Long> tryAcquireBingoCard(String clientIp, String partyCode) {
-        return acquire(voteWindows, clientIp + "|" + partyCode + "|bingo", perClientVoteLimit, clientWindow,
+        return acquire(windowsOf(voteWindowsByParty, partyCode), clientIp + "|bingo", perClientVoteLimit, clientWindow,
                 "one address's bingo cards @ " + partyCode);
     }
 
     /** A swap of a bingo card's field (V90) from an address: counted as the 👍 are, apart from the cards — each one writes a row. */
     public Optional<Long> tryAcquireBingoSwap(String clientIp, String partyCode) {
-        return acquire(voteWindows, clientIp + "|" + partyCode + "|bingo-swap", perClientVoteLimit, clientWindow,
+        return acquire(windowsOf(voteWindowsByParty, partyCode), clientIp + "|bingo-swap", perClientVoteLimit, clientWindow,
                 "one address's bingo swaps @ " + partyCode);
     }
 
@@ -283,6 +288,10 @@ public class GuestRequestLimiter {
         Window day = partyWindows.asMap().remove(oldCode);
         if (day != null && now.isBefore(day.start().plus(PARTY_WINDOW))) {
             partyWindows.asMap().merge(newCode, day, (opened, moved) -> together(opened, moved, PARTY_WINDOW, now));
+        }
+        Cache<String, Window> votes = voteWindowsByParty.asMap().remove(oldCode);
+        if (votes != null) {
+            voteWindowsByParty.asMap().putIfAbsent(newCode, votes);   // a new code has no guests yet: nothing to add up
         }
         Cache<String, Window> addresses = clientWindowsByParty.asMap().remove(oldCode);
         if (addresses != null) {
@@ -389,6 +398,11 @@ public class GuestRequestLimiter {
         }
         windows.cleanUp();
         return windows.estimatedSize();
+    }
+
+    /** The windows of one party (or one wishes' link): a key's own map, its oldest dropped first when a flood fills it. */
+    private Cache<String, Window> windowsOf(Cache<String, Cache<String, Window>> byKey, String key) {
+        return byKey.get(key, k -> Caffeine.newBuilder().expireAfterWrite(clientWindow).maximumSize(MAX_ADDRESSES_PER_PARTY).build());
     }
 
     private Cache<String, Window> clientWindowsOf(String partyCode) {

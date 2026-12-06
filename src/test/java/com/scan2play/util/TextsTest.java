@@ -10,6 +10,8 @@ class TextsTest {
     void aText_isOneStrippedLine_cutToItsLength() {
         assertThat(Texts.oneLine(null, 10)).isEmpty();
         assertThat(Texts.oneLine("  Wilki \n -\t Baśka  ", 50)).isEqualTo("Wilki - Baśka");
+        assertThat(Texts.oneLine("Wilki\u2028-\u2029Baśka\u00A0\u0085!", 50)).as("Unicode's line breaks and no-break space")
+                .isEqualTo("Wilki - Baśka !");
         assertThat(Texts.oneLine("abcdef", 3)).isEqualTo("abc");
         assertThat(Texts.oneLine("ab cdef", 3)).isEqualTo("ab");
     }

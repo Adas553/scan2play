@@ -26,15 +26,19 @@ public final class Texts {
         return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
     }
 
+    /** White space of any kind: Java's {@code \\s} knows only ASCII's. */
+    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("[\\s\\p{Z}\\u0085]+");
+
     /**
-     * The text on one line (any run of white space, line breaks too, is one space), stripped, at most {@code max} characters;
+     * The text on one line (any run of white space — line breaks too, Unicode's own: U+2028, U+2029, U+0085, a no-break space — is
+     * one space), stripped, at most {@code max} characters;
      * "" for null. An emoji (two {@code char}s) that the cut would split is left out whole, not cut in half.
      */
     public static String oneLine(String text, int max) {
         if (text == null) {
             return "";
         }
-        String line = text.replaceAll("\\s+", " ").strip();
+        String line = SPACES.matcher(text).replaceAll(" ").strip();
         if (line.length() <= max) {
             return line;
         }

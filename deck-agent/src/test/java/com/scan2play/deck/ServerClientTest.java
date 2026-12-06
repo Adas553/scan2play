@@ -69,6 +69,29 @@ class ServerClientTest {
     }
 
     /**
+     * The token goes in every call's header: a server typed with "http://" (or so dictated) would send it unencrypted. Only this
+     * computer's own server (a developer's) may be http; anything else is https.
+     */
+    @Test
+    void aServerTypedWithHttp_isCalledOverHttps_exceptThisComputer() {
+        assertEquals("https://www.scan2play.com.pl", ServerClient.address("http://www.scan2play.com.pl/"));
+        assertEquals("https://dev.example:8080/x", ServerClient.address("HTTP://dev.example:8080/x"));
+        assertEquals("https://www.scan2play.com.pl", ServerClient.address(" www.scan2play.com.pl "));
+        assertEquals("https://dev.example", ServerClient.address("https://dev.example/"));
+        assertEquals("http://localhost:8080", ServerClient.address("http://localhost:8080/"));
+        assertEquals("http://127.0.0.1:8080", ServerClient.address("http://127.0.0.1:8080"));
+        assertEquals("http://[::1]:8080", ServerClient.address("http://[::1]:8080"));
+        assertEquals("http://192.168.1.20:8080", ServerClient.address("http://192.168.1.20:8080"), "the local network's dev server");
+        assertEquals("http://10.0.0.5:8080", ServerClient.address("http://10.0.0.5:8080"));
+        assertEquals("http://172.20.1.2:8080", ServerClient.address("http://172.20.1.2:8080"));
+        assertEquals("https://172.32.1.2:8080", ServerClient.address("http://172.32.1.2:8080"), "not a private range");
+        assertEquals("https://192.168.1.20.evil.example", ServerClient.address("http://192.168.1.20.evil.example"));
+        assertEquals("https://localhost.evil.example", ServerClient.address("http://localhost.evil.example"));
+        assertEquals("https://localhost:80@evil.example", ServerClient.address("http://localhost:80@evil.example"),
+                "\"localhost\" before an @ is a user name, the host is after it");
+    }
+
+    /**
      * The server takes at most 500 characters an artist or a title and refuses the whole call otherwise (400), which the program
      * drops: one broken tag would lose the other songs of its call. Longer is cut here, the rest of the call goes through.
      */

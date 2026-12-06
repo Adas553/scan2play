@@ -333,7 +333,8 @@ public class EveningSummaryService {
         if (title == null) {
             return null;
         }
-        String line = title.replaceAll("\\s+", " ").strip();
+        // control characters too: PostgreSQL refuses a text with U+0000 (a 500), and none belongs in a title
+        String line = title.replaceAll("[\\s\\p{Z}\\p{Cc}]+", " ").strip();
         if (line.isEmpty()) {
             return null;
         }

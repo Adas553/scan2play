@@ -22,7 +22,10 @@ import java.security.MessageDigest;
  * every request (a Transform Rule); a request without it is refused before anything else runs — no session, no security chain.
  * <p>
  * Off while {@code scan2play.origin-secret} (env {@code ORIGIN_SECRET}) is empty: locally and in the tests. Railway's own healthcheck
- * comes from inside, with the host {@value #RAILWAY_HEALTHCHECK_HOST}, and is let through.
+ * comes from inside, with the host {@value #RAILWAY_HEALTHCHECK_HOST}, and is let through — only its {@code GET} of the service's
+ * Healthcheck Path ({@value #RAILWAY_HEALTHCHECK_PATH}), and the host read from the request's own {@code Host} header: the server's
+ * name may come from {@code X-Forwarded-Host} or {@code Forwarded} ({@code server.forward-headers-strategy=FRAMEWORK}), which any
+ * client past Cloudflare could send, while a request with that {@code Host} never reaches the service through Railway's edge.
  * <p>
  * The app does not start with the guard off while it trusts a client-address header ({@code guest.client-ip-header}, env
  * {@code GUEST_CLIENT_IP_HEADER}): that header is honest only when Cloudflare alone can reach the app, and a missing secret would
@@ -40,6 +43,9 @@ public class OriginGuardFilter extends OncePerRequestFilter {
 
     /** The host of Railway's deploy healthcheck (Railway's documentation, "Healthchecks"). */
     static final String RAILWAY_HEALTHCHECK_HOST = "healthcheck.railway.app";
+
+    /** The service's Healthcheck Path in Railway's settings: a page that needs no database row of its own. */
+    static final String RAILWAY_HEALTHCHECK_PATH = "/privacy";
 
     private final byte[] secret;
 
@@ -63,8 +69,15 @@ public class OriginGuardFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return secret.length == 0
-                || ("GET".equals(request.getMethod()) && RAILWAY_HEALTHCHECK_HOST.equalsIgnoreCase(request.getServerName()));
+        return secret.length == 0 || railwaysHealthcheck(request);
+    }
+
+    private static boolean railwaysHealthcheck(HttpServletRequest request) {
+        String host = request.getHeader("Host");
+        int port = host == null ? -1 : host.lastIndexOf(':');
+        String name = port > 0 ? host.substring(0, port) : host;
+        return "GET".equals(request.getMethod()) && RAILWAY_HEALTHCHECK_HOST.equalsIgnoreCase(name)
+                && RAILWAY_HEALTHCHECK_PATH.equals(request.getRequestURI()) && request.getQueryString() == null;
     }
 
     @Override

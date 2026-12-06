@@ -64,6 +64,17 @@ class SongRequestRetentionServiceTest {
     }
 
     @Test
+    @DisplayName("one step failing does not keep the others from running (the privacy policy promises each)")
+    void aFailingStep_doesNotStopTheOthers() {
+        when(repository.deleteRequestedBefore(any(), eq(BATCH_SIZE))).thenThrow(new org.springframework.dao.QueryTimeoutException("busy"));
+        when(deckSetService.deleteStartedBefore(any(), eq(BATCH_SIZE))).thenReturn(0);
+
+        service.purgeStaleRequests();
+
+        verify(deckSetService).deleteStartedBefore(any(), eq(BATCH_SIZE));
+    }
+
+    @Test
     @DisplayName("the nights' sets (V83) go 30 days after their songs, batch by batch as the requests")
     void theSets_arePurgedThirtyDaysBack_inBatches() {
         when(repository.deleteRequestedBefore(any(), eq(BATCH_SIZE))).thenReturn(0);

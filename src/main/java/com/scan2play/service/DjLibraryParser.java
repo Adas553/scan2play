@@ -199,6 +199,16 @@ public final class DjLibraryParser {
      */
     static final int MAX_DEPTH = 32;
 
+    /**
+     * The deepest element of a rekordbox file at all: the playlists' folders and a few levels around them (a track's tempo marks
+     * are 4 deep). The JDK's StAX keeps every open element and has no depth limit of its own, so a file of nothing but elements
+     * one in another would take the whole memory before any other limit is reached.
+     */
+    static final int MAX_ELEMENT_DEPTH = MAX_DEPTH + 8;
+
+    /** The most decimal places (or tens) a tempo may be written with: "1E-40000000" would take minutes to round. */
+    private static final int MAX_DECIMAL_SCALE = 20;
+
     /** The longest line of a playlist: a title and a path, with room. */
     static final int LONGEST_LINE = 8192;
 
@@ -335,8 +345,8 @@ public final class DjLibraryParser {
      * playlist, the tracks its {@code TRACK Key}s point at — the {@code PLAYLISTS} after the collection are a tree of {@code NODE}s,
      * folders ({@code Type="0"}, the tree's own "ROOT" not named) and playlists ({@code Type="1"}), named as rekordbox shows them:
      * "Kluby / Piątek". The DTD and the entities of the file are never read (XXE): the file is the DJ's, not ours. The JDK's own StAX,
-     * whatever else a library on the class path offers: its limits (the elements' depth, an attribute's length) refuse a file built to
-     * use up the memory.
+     * whatever else a library on the class path offers: its limits (an attribute's length, the entities) refuse a file built to use
+     * up the memory; the elements' depth it does not limit — {@link #MAX_ELEMENT_DEPTH} does.
      */
     private static Library rekordbox(InputStream in, int maxTracks, int maxCollection, String playlist, int occurrence)
             throws IOException {
@@ -354,9 +364,13 @@ public final class DjLibraryParser {
             boolean root = true;
             boolean inCollection = false;
             boolean inChosen = false;
+            int depth = 0;
             while (xml.hasNext()) {
                 int event = xml.next();
                 if (event == XMLStreamConstants.START_ELEMENT) {
+                    if (++depth > MAX_ELEMENT_DEPTH) {
+                        throw new UnreadableLibraryException(UnreadableLibraryException.Reason.UNKNOWN_FORMAT);
+                    }
                     String element = xml.getLocalName();
                     if (root && !"DJ_PLAYLISTS".equals(element)) {
                         throw new UnreadableLibraryException(UnreadableLibraryException.Reason.UNKNOWN_FORMAT);
@@ -406,6 +420,7 @@ public final class DjLibraryParser {
                         }
                     }
                 } else if (event == XMLStreamConstants.END_ELEMENT) {
+                    depth--;
                     String element = xml.getLocalName();
                     if ("COLLECTION".equals(element)) {
                         inCollection = false;
@@ -459,10 +474,14 @@ public final class DjLibraryParser {
         }
     }
 
-    /** A decimal of the file ("128.00"); null when it is none. */
+    /**
+     * A decimal of the file ("128.00"); null when it is none, or is written with an exponent no tempo has ("1E-40000000": rounding
+     * it to two places would take the server minutes).
+     */
     private static BigDecimal decimal(String value) {
         try {
-            return value == null || value.isBlank() ? null : new BigDecimal(value.strip());
+            BigDecimal number = value == null || value.isBlank() ? null : new BigDecimal(value.strip());
+            return number == null || Math.abs(number.scale()) > MAX_DECIMAL_SCALE ? null : number;
         } catch (NumberFormatException e) {
             return null;
         }

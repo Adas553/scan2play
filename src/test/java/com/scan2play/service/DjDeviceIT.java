@@ -40,7 +40,9 @@ class DjDeviceIT extends PostgresIntegrationTest {
         String party = party();
         String code = devices.newCode(party);
 
-        DjDeviceService.Pairing first = devices.pair(code, "Laptop\n DJ-a", "it-client", NOW);
+        // as the DJ may type what the panel shows ("K7RM-4XQP"): small letters, the dash
+        String typed = (code.substring(0, 4) + "-" + code.substring(4)).toLowerCase(java.util.Locale.ROOT);
+        DjDeviceService.Pairing first = devices.pair(typed, "Laptop\n DJ-a", "it-client", NOW);
         DjDeviceService.Pairing again = devices.pair(code, "Inny", "it-client", NOW);
 
         assertThat(first.token()).hasSizeGreaterThan(40);

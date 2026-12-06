@@ -62,7 +62,7 @@ import static com.scan2play.controller.ViewAttributes.SUMMARY;
  * the DJ's version, or with {@code view=hosts} the one to give the couple or the client (the evening's songs without what is the
  * DJ's own: the AI's rejections, the skipped and cleared, the library, the tips) —, and the same evening's requests as CSV. In the
  * hosts' version the DJ names the evening and makes its hosts' read-only link ({@code /s/{token}}, {@link SharedSummaryController}).
- * Only the logged-in DJ's party — there is no party code to ask for.
+ * The party the request names ({@code party}), if the person may see its summary ({@link DjSessionHelper#require}, SUMMARY).
  */
 @Controller
 @RequestMapping("/dj/summary")

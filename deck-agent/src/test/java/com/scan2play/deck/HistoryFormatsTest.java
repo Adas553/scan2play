@@ -56,6 +56,23 @@ class HistoryFormatsTest {
         assertEquals("Sanah", SeratoSessions.parse(cut).getFirst().artist());
     }
 
+    /**
+     * A damaged length (its top bit set) after the songs of the night: the songs before it are still read, not the whole file lost
+     * as "nie da się odczytać" — whether the damage is a chunk's length or a field's inside a song.
+     */
+    @Test
+    void serato_aDamagedLength_keepsTheSongsBeforeIt() {
+        byte[] good = song(NIGHT, "Sanah", "Szampan", true);
+        byte[] badChunk = concat(good, ByteBuffer.allocate(16).put("oent".getBytes(StandardCharsets.ISO_8859_1)).putInt(0xFFFFFFF0)
+                .put(chunk("adat", new byte[0])).array());
+        byte[] badField = concat(good, chunk("oent", chunk("adat", concat(field(6, utf16("Uszkodzona")),
+                ByteBuffer.allocate(8).putInt(99).putInt(0xFFFFFFF8).array()))));
+
+        for (byte[] session : List.of(badChunk, badField)) {
+            assertTrue(SeratoSessions.parse(session).contains(new Played(Instant.ofEpochSecond(NIGHT), "Sanah", "Szampan")));
+        }
+    }
+
     @Test
     void serato4_thePlayedSongsOfTheOpenSession(@TempDir Path dir) throws Exception {
         Path database = dir.resolve("master.sqlite");

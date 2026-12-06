@@ -32,7 +32,10 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class Mailer {
 
-    /** One thread: a handful of e-mails a day; a full queue drops the task — the nightly job sends what was dropped. */
+    /**
+     * One thread: a handful of e-mails a day; a full queue drops the task ({@link #later} says so) — the nightly job sends a dropped
+     * morning summary again, nothing else is sent again.
+     */
     private static final int QUEUE = 100;
 
     /** The last send that worked and the last one that did not, with why; any of them null when there was none. */
@@ -125,7 +128,9 @@ public class Mailer {
             });
             return true;
         } catch (RejectedExecutionException e) {
-            log.warn("E-mail task dropped (the queue is full); the nightly job sends it");
+            // the caller decides what comes of it: the morning summaries are tried again by their nightly job, an account's
+            // e-mail is not (the person asks again)
+            log.warn("E-mail task dropped (the queue is full)");
             return false;
         }
     }

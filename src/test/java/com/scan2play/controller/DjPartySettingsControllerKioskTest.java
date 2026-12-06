@@ -3,7 +3,6 @@ package com.scan2play.controller;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.repository.PartySettingsRepository;
-import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.PartySchedules;
 import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PlanRequiredException;
@@ -51,7 +50,7 @@ class DjPartySettingsControllerKioskTest {
             ((Consumer<PartySettingsEntity>) call.getArgument(1)).accept(row);
             return row;
         });
-        return new DjPartySettingsController(settings, mock(AccountDeletionService.class), mock(com.scan2play.service.PartyCodeService.class),
+        return new DjPartySettingsController(settings, mock(com.scan2play.service.PartyCodeService.class),
                 helper, plans, PartySchedules.of(settings));
     }
 

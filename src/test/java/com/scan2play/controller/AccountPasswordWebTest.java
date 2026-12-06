@@ -1,6 +1,7 @@
 package com.scan2play.controller;
 
 import com.scan2play.config.SecurityConfig;
+import com.scan2play.service.AccountDeletionService;
 import com.scan2play.service.AccountSessions;
 import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.PasswordAccountService;
@@ -55,6 +56,8 @@ class AccountPasswordWebTest {
     private SiteCounter siteCounter;
     @MockitoBean
     private AccountSessions accountSessions;
+    @MockitoBean
+    private AccountDeletionService deletion;
 
     private MockHttpSession session;
 
@@ -71,6 +74,57 @@ class AccountPasswordWebTest {
         MvcResult page = mockMvc.perform(get("/password/forgot").session(session)).andReturn();
         return post("/dj/account/password").session(session).param("_csrf", WishWebTest.csrf(WishWebTest.html(page)))
                 .param("partyCode", "ABC12");
+    }
+
+    /** "Usuń konto" as {@link #changeAs} sends "Zmień hasło": a logged-in session with its page's CSRF token. */
+    private MockHttpServletRequestBuilder deleteAs(OAuth2AuthenticationToken who) throws Exception {
+        session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(who));
+        MvcResult page = mockMvc.perform(get("/password/forgot").session(session)).andReturn();
+        return post("/dj/delete-account").session(session).param("_csrf", WishWebTest.csrf(WishWebTest.html(page)))
+                .param("partyCode", "ABC12");
+    }
+
+    /**
+     * A password account deletes itself only with its current password (counted as a login's, {@link PasswordAccountService#checkPassword}):
+     * a session left open on someone else's device is not enough. A wrong or missing one goes back to the card, nothing deleted.
+     */
+    @Test
+    void usunKonto_ofAPasswordAccount_asksTheCurrentPassword() throws Exception {
+        when(accounts.checkPassword(eq("local:7"), eq("zle-haslo"), any())).thenReturn(ChangeOutcome.WRONG);
+        when(accounts.checkPassword(eq("local:7"), eq("za-duzo"), any())).thenReturn(ChangeOutcome.LOCKED);
+        when(accounts.checkPassword(eq("local:7"), eq("stare-haslo-1"), any())).thenReturn(ChangeOutcome.OK);
+        OAuth2AuthenticationToken ola = login("local:7", PasswordLoginController.REGISTRATION_ID);
+
+        mockMvc.perform(deleteAs(ola)).andExpect(redirectedUrl("/dj/settings?party=ABC12"))
+                .andExpect(flash().attribute(AccountController.DELETE_ERROR, "account.change.current_missing"));
+        mockMvc.perform(deleteAs(ola).param("currentPassword", "zle-haslo")).andExpect(redirectedUrl("/dj/settings?party=ABC12"))
+                .andExpect(flash().attribute(AccountController.DELETE_ERROR, "account.change.wrong"));
+        mockMvc.perform(deleteAs(ola).param("currentPassword", "za-duzo"))
+                .andExpect(flash().attribute(AccountController.DELETE_ERROR, "account.change.locked"));
+        verifyNoInteractions(deletion);
+
+        mockMvc.perform(deleteAs(ola).param("currentPassword", "stare-haslo-1")).andExpect(redirectedUrl("/"));
+        verify(deletion).deleteAllUserData("local:7");
+        assertThat(session.isInvalid()).as("logged out").isTrue();
+    }
+
+    /** A Google account has no password of ours: the menu's question is its check. */
+    @Test
+    void usunKonto_ofAGoogleAccount_deletesWithoutAPassword() throws Exception {
+        mockMvc.perform(deleteAs(login("google-sub-1", "google"))).andExpect(redirectedUrl("/"));
+        verify(deletion).deleteAllUserData("google-sub-1");
+        verify(accounts, never()).checkPassword(anyString(), anyString(), any());
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void usunKonto_withoutThePagesCsrfToken_deletesNothing() throws Exception {
+        session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                new SecurityContextImpl(login("google-sub-1", "google")));
+        mockMvc.perform(post("/dj/delete-account").session(session)).andExpect(status().isForbidden());
+        verifyNoInteractions(deletion);
     }
 
     private MockHttpServletRequestBuilder passwordAccount() throws Exception {

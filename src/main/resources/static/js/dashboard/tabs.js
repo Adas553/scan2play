@@ -24,6 +24,9 @@ import { reopenCards } from './cards.js';
     if (!bar || !links.panel || !links.history || !queueContent || !historyContent) return;
 
     let activeList = 'queue';   // the list that shows: 'queue' or 'history' (swapped without leaving the page)
+    // the last click on a tab: a History click's answer that comes after a later click (Panel, on a slow network) is not shown —
+    // it would take the view back to the history the DJ has left
+    let tabClick = 0;
 
     function setLit(name) {
         Object.keys(links).forEach(function(key) {
@@ -114,6 +117,7 @@ import { reopenCards } from './cards.js';
     // Panel: the queue shows (and the history goes away) and the page brings it into view.
     links.panel.addEventListener('click', function(e) {
         e.preventDefault();
+        tabClick++;
         if (activeList === 'history') {
             queueContent.hidden = false;
             historyContent.hidden = true;
@@ -128,6 +132,7 @@ import { reopenCards } from './cards.js';
     // it shows already: the DJ may be deep in it, or looking at the settings above it).
     links.history.addEventListener('click', function(e) {
         e.preventDefault();
+        const click = ++tabClick;
         if (activeList === 'history') {
             setLit('history');
             revealContent(historyContent);
@@ -136,6 +141,7 @@ import { reopenCards } from './cards.js';
 
         fetchHistory()
         .then(function(html) {
+            if (click !== tabClick) return;   // a later click (Panel, History again) decides
             historyContent.innerHTML = html;
             queueContent.hidden = true;
             historyContent.hidden = false;
@@ -149,6 +155,7 @@ import { reopenCards } from './cards.js';
             hideRefused('load');
         })
         .catch(function(err) {
+            if (click !== tabClick) return;
             console.error('[Tabs] History load error:', err);
             showRefused('load');   // the queue stays: the tab would otherwise do nothing at all (review 2026-10-14)
         });

@@ -17,20 +17,25 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * "Program na komputerze" (docs/ideas.md item 19, V78): the DJ's computer paired with a party. The panel makes a 6-digit code
+ * "Program na komputerze" (docs/ideas.md item 19, V78): the DJ's computer paired with a party. The panel makes a code of 8 characters
  * ("Połącz komputer", valid {@value #CODE_MINUTES} minutes, kept in memory, used once); the program swaps it for a token of 256 bits
  * of its own — the DJ's login never leaves the browser. Only the token's SHA-256 is stored, so a copy of the table opens no party.
  * "Odłącz" deletes the row. A party has at most {@value #MAX_DEVICES}: pairing one more forgets the one seen longest ago.
  * <p>
- * Limits, all in memory: {@value #PAIR_TRIES_PER_CLIENT} tries of a code per address and {@value #PAIR_FAILURES} wrong codes in all per
- * {@value #CODE_MINUTES} minutes (a code is one of a million and lives {@value #CODE_MINUTES} minutes, a party has one at a time:
- * guessing one needs far more, and a code guessed opens only the marking of one party's queue — which its DJ sees in the list of
- * computers and takes away). The limit in all is there to stop a guessing run, not a person: reaching it takes a hundred addresses,
- * and it says so in the log once. A device may call {@value #CALLS_PER_MINUTE} times a minute.
+ * Limits, all in memory: {@value #PAIR_TRIES_PER_CLIENT} tries of a code per address (an IPv6 one by its /64) per {@value #CODE_MINUTES}
+ * minutes, and {@value #PAIR_FAILURES} wrong codes of all clients together (the log says so once). A code is one of 2^40
+ * ({@value #CODE_LENGTH} characters of {@link #CODE_ALPHABET}), lives {@value #CODE_MINUTES} minutes, and a party has one at a time:
+ * at the limit for all, finding a code waiting takes some 200 years of guessing for each code waiting (few: a DJ pairs rarely), and
+ * that run locks out every pairing all along, so it is seen in the log long before. The limit for all is that high because it locks
+ * out every DJ's pairing while it holds: only a run of guesses from countless addresses (IPv6 /64s come by the thousand) reaches it,
+ * and the per-client limit alone would not hold such a run back. A code guessed opens only the marking of one party's queue, which
+ * its DJ sees in the list of computers and takes away.
+ * A device may call {@value #CALLS_PER_MINUTE} times a minute.
  */
 @Slf4j
 @Service
@@ -39,7 +44,13 @@ public class DjDeviceService {
     public static final int CODE_MINUTES = 10;
     static final int MAX_DEVICES = 3;
     static final int PAIR_TRIES_PER_CLIENT = 10;
-    static final int PAIR_FAILURES = 1000;
+    static final int PAIR_FAILURES = 100_000;
+    /**
+     * The code's characters: Crockford's Base32 — digits and capitals without I, L, O and U, so nothing read off a screen is taken for
+     * another; what a DJ types instead (o, i, l, small letters) is read as meant ({@link #plainCode}).
+     */
+    static final String CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    static final int CODE_LENGTH = 8;
     static final int CALLS_PER_MINUTE = 30;
     /** The longest device name kept (the column). */
     static final int NAME_MAX = 60;
@@ -71,12 +82,18 @@ public class DjDeviceService {
     /** A code → the party it pairs with. */
     private final Cache<String, String> codes;
     private final Cache<String, AtomicInteger> pairTries;
+    /**
+     * Every client's wrong codes together, in a cache of its own: among the clients' counters a flood of new addresses could push it
+     * out, and the window would start again at zero.
+     */
+    private final Cache<String, AtomicInteger> allFailures;
     private final Cache<Long, AtomicInteger> calls;
 
     public DjDeviceService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.codes = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).maximumSize(10_000).build();
         this.pairTries = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).maximumSize(100_000).build();
+        this.allFailures = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(CODE_MINUTES)).build();
         this.calls = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(1)).maximumSize(100_000).build();
     }
 
@@ -106,15 +123,19 @@ public class DjDeviceService {
     }
 
     /**
-     * A new code for the party (the panel's "Połącz komputer"): 6 digits, valid {@value #CODE_MINUTES} minutes, used once. The party's
-     * earlier code dies with it: a party has one code at a time, so pressing the button again (or a loop of requests) neither leaves
-     * two codes to be guessed nor fills the memory the other parties' codes live in.
+     * A new code for the party (the panel's "Połącz komputer"): {@value #CODE_LENGTH} characters of {@link #CODE_ALPHABET}, valid
+     * {@value #CODE_MINUTES} minutes, used once. The party's earlier code dies with it: a party has one code at a time, so pressing the
+     * button again (or a loop of requests) neither leaves two codes to be guessed nor fills the memory the other parties' codes live in.
      */
     public String newCode(String partyCode) {
         codes.asMap().values().removeIf(partyCode::equals);
         String code;
         do {
-            code = String.format("%06d", RANDOM.nextInt(1_000_000));
+            StringBuilder made = new StringBuilder(CODE_LENGTH);
+            for (int i = 0; i < CODE_LENGTH; i++) {
+                made.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
+            }
+            code = made.toString();
         } while (codes.asMap().putIfAbsent(code, partyCode) != null);
         return code;
     }
@@ -125,13 +146,15 @@ public class DjDeviceService {
      */
     @Transactional
     public Pairing pair(String code, String name, String client, Instant now) {
-        if (count(pairTries, client) > PAIR_TRIES_PER_CLIENT || count(pairTries, ALL_FAILURES, false) >= PAIR_FAILURES) {
+        // a client by its address, an IPv6 one by its /64 — one connection owns the whole /64, every address of it
+        if (count(pairTries, LoginLimiter.clientKey(client)) > PAIR_TRIES_PER_CLIENT
+                || count(allFailures, ALL_FAILURES, false) >= PAIR_FAILURES) {
             return new Pairing(null, PairRefusal.TOO_MANY_TRIES);
         }
-        String plain = code == null ? "" : code.replaceAll("\\D", "");
-        String partyCode = plain.length() == 6 ? codes.asMap().remove(plain) : null;
+        String plain = plainCode(code);
+        String partyCode = plain == null ? null : codes.asMap().remove(plain);
         if (partyCode == null) {
-            if (count(pairTries, ALL_FAILURES) == PAIR_FAILURES) {
+            if (count(allFailures, ALL_FAILURES) == PAIR_FAILURES) {
                 log.warn("{} wrong pairing codes in {} minutes: pairing is refused to everyone until the window ends", PAIR_FAILURES,
                         CODE_MINUTES);
             }
@@ -241,6 +264,32 @@ public class DjDeviceService {
             return false;
         }
         return jdbc.update("DELETE FROM dj_device WHERE token_hash = ?", hash(token)) > 0;
+    }
+
+    /**
+     * The code as typed, as it was made: the dash and spaces the panel shows (or the DJ adds) left out, small letters as capitals,
+     * O as 0, I and L as 1. Null when that is no code (not {@value #CODE_LENGTH} characters of {@link #CODE_ALPHABET}).
+     */
+    static String plainCode(String typed) {
+        if (typed == null || typed.length() > 40) {
+            return null;
+        }
+        StringBuilder plain = new StringBuilder(CODE_LENGTH);
+        for (char c : typed.toUpperCase(Locale.ROOT).toCharArray()) {
+            if (c == '-' || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+                continue;
+            }
+            char meant = switch (c) {
+                case 'O' -> '0';
+                case 'I', 'L' -> '1';
+                default -> c;
+            };
+            if (CODE_ALPHABET.indexOf(meant) < 0) {
+                return null;
+            }
+            plain.append(meant);
+        }
+        return plain.length() == CODE_LENGTH ? plain.toString() : null;
     }
 
     static String cleanName(String name) {

@@ -173,12 +173,10 @@ public class PlanService {
         if (proOwners.contains(ownerId)) {
             return Plan.PRO;
         }
-        Cache cache = cache();
-        Read cached = cache.get(ownerId, Read.class);
-        if (cached == null) {
-            cached = planRepository.findById(ownerId).map(row -> new Read(row.getPlan(), row.getValidUntil())).orElse(Read.NONE);
-            cache.put(ownerId, cached);
-        }
+        // read and kept in one step of the cache: an eviction after a plan's change waits for a read in flight and removes what
+        // it kept — a read put in by hand afterwards could keep the plan before the change for the cache's whole life
+        Read cached = cache().get(ownerId,
+                () -> planRepository.findById(ownerId).map(row -> new Read(row.getPlan(), row.getValidUntil())).orElse(Read.NONE));
         return cached.at(Instant.now());
     }
 

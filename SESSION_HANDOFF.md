@@ -56,6 +56,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **`claude/fervent-gates-ypd6on`** (a PR to `dev`): the AI's prompt — a song is rejected for the genre or the notes only when the AI knows the
   artist, no promise that it plays, no jokes about dancing or illness; measured on Gemini (Section 7.1), `gemini-3.6-flash` stays. Waits:
   the review, then the merge. Not in it: the "already played" list has no time limit (`findRecentlyPlayed`: last event's songs too).
+- **2026-12-05 — the full review** (`claude/peaceful-clarke-1vy9uv`, read only): `docs/history/review-2026-12-05-full/README.md` — 89 new
+  points, 0 high, 5 medium (security: the backup holds live sessions, the password limit vs parallel requests, the library parser's
+  depth and `BigDecimal`, the healthcheck exception of `OriginGuardFilter`). Waits: the owner's pick of what to fix (P1 first).
 - **Waits for the owner (from the releases):** "Run workflow" of "Program DJ-a (deck-agent)" from `main` (the window's "OSTATNIA
   PIOSENKA", the program's name sent); a try on a Mac (the program, Spotify) and a real Serato; a registration with a password on
   production (Brevo must send); on an iPhone Enter ("Idź") on `/login`; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then 2–4

@@ -28,7 +28,7 @@ Railway's scheduled volume backups are not on the Hobby plan. Two copies instead
    are of interest), no domain, no healthcheck.
 4. Its **Variables**: `PGHOST` = `${{Postgres.PGHOST}}`, and the same for `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`
    (references to the Postgres service — the private address, no TCP proxy); `R2_ENDPOINT`, `R2_BUCKET` = `scan2play-backups`,
-   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` from step 2.
+   `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` from step 2; `AGE_RECIPIENT` from "Encrypt the copies" below.
 5. Run it once by hand (the service's **Run now**): its log ends with `Backup done: scan2play-<day>.dump (<size> bytes)` and the
    file is in the bucket. A failure is a line `BACKUP FAILED: …` and a crashed run — Railway's notifications (Account →
    Notifications → deployment crashed) send an e-mail.
@@ -40,11 +40,30 @@ bucket in Cloudflare first). When PostgreSQL on Railway moves to a new major ver
 The script was tried against a local PostgreSQL with a stand-in for the upload (2026-11-16); the upload to R2 itself and the
 image are first run in step 5.
 
+## Encrypt the copies (set up once)
+
+With the variable `AGE_RECIPIENT` the nightly copy is encrypted with [age](https://age-encryption.org) before it leaves Railway and
+goes into the bucket as `scan2play-<day>.dump.age`. The variable is a public key: it can only lock. The private key that opens the
+copies is never in Railway, Cloudflare or the repository, so a leaked R2 token, bucket or Cloudflare account shows nothing.
+Without the variable the copy goes up as before, unencrypted, and the log says `AGE_RECIPIENT not set`.
+
+1. On the owner's computer: `winget install FiloSottile.age` (a new PowerShell window afterwards), then
+   `age-keygen -o "$HOME\scan2play-backup-key.txt"`. It prints `Public key: age1…`.
+2. **The private key is the copies themselves**: lost, every encrypted copy is lost with it. Keep the file
+   `scan2play-backup-key.txt` in two places off this computer (the password manager as a secure note, and a USB stick in a
+   drawer), never in the repository, a chat or a screenshot.
+3. Railway → `db-backup` → **Variables** → `AGE_RECIPIENT` = the `age1…` line (the public key alone), then **Run now**: the log
+   ends with `Backup done: scan2play-<day>.dump.age`. Check once that it opens (below, "Check that a copy restores").
+
+Older copies stay unencrypted until the 30-day lifecycle rule deletes them.
+
 ## A copy by hand (before a migration that changes existing rows)
 
 The owner takes a copy with `pg_dump` from their own computer (Section 10 of `PROJECT_CONTEXT.md`). A copy is one small file (the data is well under the volume's 500 MB).
 
-The copy holds the guests' words, the DJs' parties and Google account ids: personal data. Keep it **outside the repository**
+The copy holds the guests' words, the DJs' parties and Google account ids: personal data. It holds no logins: both copies (the
+nightly one and this) leave out the rows of `spring_session*` — a session's id is a live login — so after a restore everyone logs
+in again. Keep it **outside the repository**
 (`*.dump` is in `.gitignore` anyway) and off shared folders; delete copies older than 90 days. To restore from a nightly copy,
 download its file from the R2 bucket and use it as the file below.
 
@@ -64,7 +83,7 @@ $pg = "C:\Program Files\PostgreSQL\18\bin"
 $dir = "$HOME\scan2play-backups"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $url = Read-Host "DATABASE_PUBLIC_URL"          # paste the value; it is kept only in this window
-& "$pg\pg_dump.exe" --dbname=$url --format=custom --no-owner --no-privileges `
+& "$pg\pg_dump.exe" --dbname=$url --format=custom --no-owner --no-privileges --exclude-table-data='spring_session*' `
     --file="$dir\scan2play-$(Get-Date -Format yyyy-MM-dd).dump"
 Remove-Variable url
 Get-ChildItem $dir | Sort-Object Name -Descending | Select-Object -First 3 Name, Length
@@ -87,7 +106,8 @@ A copy nobody has restored is not known to be a copy. About 15 minutes; nothing 
   the nightly jobs' lines in the app's log (the purges at 4:40–4:56 Polish time) or an account deleted usually explain it.
 - **Settings**: Public access disabled (no `r2.dev` address, no custom domain); Object lifecycle rules: the 30-day rule is there.
 - Download the newest file (its menu → Download) into `$HOME\scan2play-backups` — not the repository, not a shared folder: it holds
-  personal data. Delete it after the check.
+  personal data. Delete it after the check. An encrypted one (`.dump.age`) is opened first, with the private key (the block below
+  does it when it finds one).
 
 **2. Restore it** into a throwaway local database — **never** into the developer's `scan2play` (`CLAUDE.md`). PowerShell, the
 whole block at once (it needs nothing from the sections above; PostgreSQL 18 locally, as on Railway — an older `pg_restore` cannot
@@ -96,7 +116,12 @@ read the file):
 ```powershell
 $pg = "C:\Program Files\PostgreSQL\18\bin"
 $env:PGPASSWORD = "1111"                        # the local PostgreSQL (application-local.properties)
-$file = (Get-ChildItem "$HOME\scan2play-backups\*.dump" | Sort-Object Name -Descending | Select-Object -First 1).FullName
+$file = (Get-ChildItem "$HOME\scan2play-backups\*.dump*" | Sort-Object Name -Descending | Select-Object -First 1).FullName
+if ($file.EndsWith(".age")) {                   # encrypted: opened with the private key, next to it
+    $plain = $file.Substring(0, $file.Length - 4)
+    age --decrypt --identity "$HOME\scan2play-backup-key.txt" --output $plain $file
+    $file = $plain
+}
 "Checking $file ($((Get-Item $file).Length) bytes)"
 & "$pg\dropdb.exe" -U postgres --if-exists s2p_restore_check
 & "$pg\createdb.exe" -U postgres s2p_restore_check
@@ -122,7 +147,8 @@ file, and look at the `db-backup` service's log of that night (`BACKUP FAILED: �
    writes meanwhile.
 2. Take a copy of the broken state first (the steps above, another file name, the TCP proxy kept until step 5) — it may still hold
    something the old copy lacks.
-3. Restore over it:
+3. Restore over it (a nightly `.dump.age` opened first: `age --decrypt --identity "$HOME\scan2play-backup-key.txt" --output
+   <file>.dump <file>.dump.age`):
 
 ```powershell
 $url = Read-Host "DATABASE_PUBLIC_URL"

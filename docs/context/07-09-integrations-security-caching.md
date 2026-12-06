@@ -113,15 +113,17 @@ address too (`oqz5xl6q.up.railway.app`, checked with `curl --resolve`: `Server: 
 may send any `CF-Connecting-IP` / `X-Forwarded-For` — the guests' limit per address and the address the app sees would be its to
 choose. A Cloudflare Transform Rule adds `X-Scan2Play-Origin: <secret>` to every request; with `ORIGIN_SECRET` set the filter, first of
 every filter (before Spring Session and Spring Security), answers a request without it `403 Forbidden` in plain text. Railway's
-healthcheck (a `GET` with the host `healthcheck.railway.app`, from inside) passes. Empty secret: off (locally, the tests) — but not
+healthcheck passes: a `GET` of the Healthcheck Path `/privacy`, no query, whose own `Host` header is `healthcheck.railway.app` —
+never the server's name, which `X-Forwarded-Host` / `Forwarded` of any client could set (review 2026-12-05, 1-S1). Changing the
+Healthcheck Path in Railway means changing `RAILWAY_HEALTHCHECK_PATH` too, or the deploy's healthcheck gets 403. Empty secret: off (locally, the tests) — but not
 while `GUEST_CLIENT_IP_HEADER` is set: then the app refuses to start (`IllegalStateException` naming both variables), so a secret
 deleted or lost on Railway fails that deploy and leaves the one before running instead of opening the app.
 `OriginGuardFilterTest`, `OriginGuardWebTest`. The steps to switch it on: Section 10.
 
 **The DJ's program** (V78, `DeviceApiController`): `POST /api/device/pair`, `/plays` and `/unpair` are public and exempt from CSRF —
 no cookie is read or made; the program's token (256 bits, only its SHA-256 stored, `dj_device`) opens the marking of its party's
-requests played and nothing else; "Odłącz" in the panel kills it. A pairing code is 6 digits for 10 minutes, used once, guessed at
-most 10 times per address and 1000 times in all per 10 minutes (`DjDeviceService`; reaching it is logged once — it takes about a hundred addresses, and a code guessed opens only one party's marking, which its DJ sees and takes away). `DeviceApiWebTest`. The program goes through
+requests played and nothing else; "Odłącz" in the panel kills it. A pairing code is 8 characters of Crockford Base32 (2^40) for 10 minutes, used once, guessed at
+most 10 times per address (an IPv6 one by its /64) and 100 000 times in all per 10 minutes (`DjDeviceService`; reaching it is logged once and locks every pairing out while it holds, so it is set where only a run of guesses from countless addresses gets: at it, a code waiting takes some 200 years to find; a code guessed opens only one party's marking, which its DJ sees and takes away). `DeviceApiWebTest`. The program goes through
 Cloudflare like a browser: should Cloudflare's bot protection ever challenge it, `/api/device/*` needs a skip rule. Its body is refused when over 128 KB (413): unread when it says so, else read no further — a body without its length (chunked) is taken too, a proxy may forward it so (`DeviceBodyLimitFilter`): Spring would parse a JSON body whole before the token is looked at.
 
 ---
