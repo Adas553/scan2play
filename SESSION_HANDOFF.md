@@ -78,6 +78,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   after one account deleted 12-01 14:58 UTC); the bucket: a file every night since 11-16. **Restore checked 2026-12-02** (the owner's
   machine, PostgreSQL 18.3, `scan2play-2026-12-02.dump`): exit 0, no error, Flyway 90, 13 parties, 36 requests — next in a month.
   Waits: a look at the bucket's Settings (not public, the 30-day rule). By hand only before a migration that changes existing rows.
+  **Encrypted since 2026-12-06** (`AGE_RECIPIENT` on `db-backup`, a classic X25519 key): the first run gave
+  `scan2play-2026-12-06.dump.age` (99 KB, no `spring_session*` rows). The private key: the owner's machine
+  (`$HOME\scan2play-backup-key.txt`) and a copy locked with a passphrase in the owner's e-mail. Waits: a restore of a `.age` copy
+  (the next monthly check) — the proof that the key opens them.
 - **The repository is public** (`LICENSE`: viewing only) — GitHub Actions have no minute limit. Nothing secret in the repo, the docs
   or a commit — ever.
 - **Cloud sessions:** the environment `scan2play` (personal) allows `www.scan2play.com.pl` — the curl of a release check; the
