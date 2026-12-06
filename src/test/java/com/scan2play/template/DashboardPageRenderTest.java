@@ -323,16 +323,29 @@ class DashboardPageRenderTest {
     }
 
     /**
-     * The hosts changed an event's plan nobody of the party has opened since (V91): a line above the queue with its plan's link — only
-     * for whoever may see the events (WISHES); none without a change.
+     * The hosts changed an event's plan nobody of the party has opened since (V91): a line above the queue with its plan's link, the
+     * day and the time only — only for whoever may see the events (WISHES); none without a change. Tonight's event is said in its card
+     * "Plan wieczoru", not as a line. {@code dashboard-host-changes.html} for the pages' audit.
      */
     @Test
-    void theHostsChanges_areSaidAboveTheQueue_toWhoeverSeesTheEvents() {
+    void theHostsChanges_areSaidAboveTheQueue_toWhoeverSeesTheEvents() throws IOException {
+        java.time.Instant saved = java.time.Instant.now().minus(java.time.Duration.ofHours(20));
+        String when = com.scan2play.util.Times.day(saved) + " " + com.scan2play.util.Times.clock(saved);
+        List<com.scan2play.service.EventPlanService.HostChange> changes = List.of(
+                new com.scan2play.service.EventPlanService.HostChange(7L, "Wesele Ani i Kuby", saved),
+                new com.scan2play.service.EventPlanService.HostChange(9L, "Osiemnastka Oli", saved));
         com.scan2play.service.EventPlanService plans = mock(com.scan2play.service.EventPlanService.class);
-        when(plans.hostChanges(org.mockito.ArgumentMatchers.eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
-                new com.scan2play.service.EventPlanService.HostChange(7L, "Wesele Ani i Kuby",
-                        java.time.Instant.parse("2026-12-05T20:14:00Z"))));
+        when(plans.hostChanges(org.mockito.ArgumentMatchers.eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(changes);
+        com.scan2play.service.EventPlanService withTonight = mock(com.scan2play.service.EventPlanService.class);
+        when(withTonight.hostChanges(org.mockito.ArgumentMatchers.eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(changes);
+        when(withTonight.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.of(
+                new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele Ani i Kuby",
+                        com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now()),
+                        List.of(new com.scan2play.service.EventPlanService.Moment("Tort", java.time.LocalTime.of(23, 0), null, null)),
+                        null, null)));
         String html;
+        String tonight;
         String bartender;
         try {
             eventPlans = plans;
@@ -340,16 +353,27 @@ class DashboardPageRenderTest {
             bartender = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL, new GuestRequestLimiter(30, 10, 300, ""),
                     ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
                     new PartyStaffService.Access(party(), false, java.util.EnumSet.of(StaffPermission.QUEUE)), null);
+            eventPlans = withTonight;
+            tonight = renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL);
         } finally {
             eventPlans = mock(com.scan2play.service.EventPlanService.class);
         }
-        assertThat(html).doesNotContain("??").contains("id=\"planHostChanges\"", "data-event-id=\"7\"",
-                ">✏️ Gospodarze zmienili plan „Wesele Ani i Kuby” · 05.12.2026 21:14:00<",
-                "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Zobacz plan →<");
+        assertThat(html).doesNotContain("??").contains("id=\"planHostChanges\"", "data-event-id=\"7\"", "data-event-id=\"9\"",
+                ">✏️ Gospodarze zmienili plan „Wesele Ani i Kuby” · " + when + "<",
+                "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Zobacz plan →<")
+                .doesNotContain("id=\"planCardHostsChanged\"");
         assertThat(html.indexOf("id=\"planHostChanges\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         assertThat(bartender).as("no WISHES: not said").doesNotContain("id=\"planHostChanges\"");
         assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no change: nothing")
-                .doesNotContain("id=\"planHostChanges\"");
+                .doesNotContain("id=\"planHostChanges\"", "id=\"planCardHostsChanged\"");
+
+        // tonight's event: in its card, the other event still a line
+        assertThat(tonight).contains("id=\"planCard\"", "id=\"planCardHostsChanged\"", ">✏️ nowe od gospodarzy<",
+                "data-event-id=\"9\"", "Gospodarze zmienili plan „Osiemnastka Oli”")
+                .doesNotContain("data-event-id=\"7\"", "Gospodarze zmienili plan „Wesele Ani i Kuby”");
+        assertThat(tonight.indexOf("id=\"planCardHostsChanged\"")).isGreaterThan(tonight.indexOf("id=\"planCardTitle\""))
+                .isLessThan(tonight.indexOf("id=\"planCardOpen\""));
+        write("dashboard-host-changes.html", tonight);
     }
 
     /** A party of the product: the DJ plays from their own software, the guests' requests wait on the dashboard. */

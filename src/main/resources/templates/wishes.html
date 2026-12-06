@@ -92,8 +92,10 @@
                         <span th:text="#{wishes.count(${e.wishCount()})}">84 wishes</span> ·
                         <th:block th:if="${planCounts != null and planCounts[e.id()] != null}"><span class="text-light"
                                 th:text="#{wishes.plan.count(${planCounts[e.id()]})}">📋 plan (6)</span> ·</th:block>
-                        <th:block th:if="${planHostChanges != null and planHostChanges.contains(e.id())}"><span
-                                class="text-warning s2p-plan-hosts-changed" th:text="#{wishes.plan.hosts_changed}">✏️ changed by the hosts</span> ·</th:block>
+                        <!--/* the hosts changed the plan since the DJ's side opened it (V91): straight to it, the event not unfolded first */-->
+                        <th:block th:if="${planHostChangedIds != null and planHostChangedIds.contains(e.id())}"><a
+                                th:href="@{/dj/wishes/{id}/plan(id=${e.id()},party=${partyCode})}" class="text-warning text-nowrap s2p-plan-host-new"
+                                th:text="#{wishes.plan.hosts_changed}">✏️ new from the hosts</a> ·</th:block>
                         <span th:text="${e.date().isBefore(today)} ? #{wishes.state.after} : (${e.closed()} ? #{wishes.state.closed} : #{wishes.state.open})">collecting</span>
                     </span>
                 </span>

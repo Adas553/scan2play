@@ -141,6 +141,82 @@ class EventPlanIT extends PostgresIntegrationTest {
         assertThat(plans.hostChanges("ZZZZZ", now, 3)).as("another party").isEmpty();
     }
 
+    /** V91: "seen" keeps which save was seen, not the clock — a save with an earlier {@code plan_saved_at} is still new. */
+    @Test
+    void seen_isTheSaveThatWasSeen_notTheClock() {
+        WishService.Event event = event();
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+        assertThat(plans.markSeen(event.id())).isTrue();
+        assertThat(jdbc.queryForObject("SELECT plan_seen_at = plan_saved_at FROM wish_event WHERE id = ?", Boolean.class, event.id()))
+                .as("the save seen, copied").isTrue();
+
+        // a hosts' save whose transaction started before the page was opened: its now() is earlier than the one seen
+        plans.save(event.id(), List.of(moment("Tort"), moment("Oczepiny")), null, null, EventPlanService.BY_HOSTS);
+        jdbc.update("UPDATE wish_event SET plan_saved_at = plan_seen_at - interval '1 second' WHERE id = ?", event.id());
+        assertThat(plans.hostChanges(event.partyCode(), java.time.Instant.now(), 3)).as("not the save seen: new").hasSize(1);
+        assertThat(plans.markSeen(event.id())).isTrue();
+        assertThat(plans.hostChanges(event.partyCode(), java.time.Instant.now(), 3)).isEmpty();
+    }
+
+    /** V91: only the party's own events, the latest save first, as many as asked. */
+    @Test
+    void theHostsChanges_areThePartys_latestFirst_atMostTheLimit() {
+        WishService.Event first = event();
+        WishService.Event second = wishes.create(first.partyCode(), "Osiemnastka Oli", WishService.today().plusDays(20), GuestTheme.CLASSIC)
+                .orElseThrow();
+        WishService.Event third = wishes.create(first.partyCode(), "Chrzciny", WishService.today().plusDays(10), GuestTheme.CLASSIC)
+                .orElseThrow();
+        WishService.Event elsewhere = event();
+        for (WishService.Event e : List.of(second, first, third, elsewhere)) {
+            plans.save(e.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+            jdbc.update("UPDATE wish_event SET plan_saved_at = plan_saved_at + make_interval(secs => ?) WHERE id = ?",
+                    List.of(second, first, third, elsewhere).indexOf(e), e.id());
+        }
+        java.time.Instant now = java.time.Instant.now();
+        assertThat(plans.hostChanges(first.partyCode(), now, 3)).extracting(EventPlanService.HostChange::eventId)
+                .containsExactly(third.id(), first.id(), second.id());
+        assertThat(plans.hostChanges(first.partyCode(), now, 2)).extracting(EventPlanService.HostChange::eventId)
+                .containsExactly(third.id(), first.id());
+        assertThat(plans.hostChanges(elsewhere.partyCode(), now, 3)).extracting(EventPlanService.HostChange::eventId)
+                .containsExactly(elsewhere.id());
+    }
+
+    /** V91: the evening runs until 6:00 — yesterday's event is still tonight's at 3:00, a past one at 7:00. */
+    @Test
+    void theHostsChanges_ofYesterdaysEvent_untilSixInTheMorning() {
+        WishService.Event event = event();
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+        java.time.LocalDate day = event.date();
+        jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(day.minusDays(1)), event.id());
+        java.time.Instant three = day.atTime(3, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        java.time.Instant seven = day.atTime(7, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        assertThat(plans.hostChanges(event.partyCode(), three, 3)).as("3:00: the evening goes on").hasSize(1);
+        assertThat(plans.hostChanges(event.partyCode(), seven, 3)).as("7:00: a past evening").isEmpty();
+    }
+
+    /** V91: after "Wyczyść plan" a hosts' save is new again, a hosts' template is a hosts' save, the DJ's template is not. */
+    @Test
+    void afterAClear_theHostsSave_isNewAgain_andTheHostsTemplateToo() {
+        WishService.Event event = event();
+        java.time.Instant now = java.time.Instant.now();
+        plans.save(event.id(), List.of(moment("Tort")), null, null, EventPlanService.BY_HOSTS);
+        assertThat(plans.markSeen(event.id())).isTrue();
+        assertThat(plans.clear(event.id())).isTrue();
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("cleared: nothing saved").isEmpty();
+        assertThat(plans.markSeen(event.id())).as("cleared: nothing to see").isFalse();
+
+        plans.save(event.id(), List.of(moment("Oczepiny")), null, null, EventPlanService.BY_HOSTS);
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("saved after the clear").hasSize(1);
+        assertThat(plans.markSeen(event.id())).isTrue();
+
+        assertThat(plans.clear(event.id())).isTrue();
+        assertThat(plans.startFrom(event.id(), List.of("Tort", "Oczepiny"), EventPlanService.BY_DJ)).isTrue();
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("the DJ's template").isEmpty();
+        assertThat(plans.clear(event.id())).isTrue();
+        assertThat(plans.startFrom(event.id(), List.of("Tort", "Oczepiny"), EventPlanService.BY_HOSTS)).isTrue();
+        assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("the hosts' template").hasSize(1);
+    }
+
     @Test
     void aTemplate_startsOnlyAnEmptyPlan_keepingItsLists() {
         WishService.Event event = event();

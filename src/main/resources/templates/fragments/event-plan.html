@@ -90,11 +90,9 @@
     </div>
     </fieldset>
     <button th:if="${planEditable}" type="submit" id="planSave" class="btn btn-action w-100" th:text="#{eventplan.save}">Save the plan</button>
-    <!--/* planHostsNew (the DJ's page only): the hosts' save was not seen before this page was opened — said once, in colour */-->
-    <p class="small m-0" id="planSaved" th:classappend="${planHostsNew == true} ? 'text-warning' : 'text-secondary'"
+    <p class="small text-secondary m-0" id="planSaved"
        th:text="${eventPlan.savedAt() == null} ? #{eventplan.saved.never}
-                : (${planHostsNew == true} ? #{eventplan.saved.hosts_new(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})}
-                : #{${'eventplan.saved.' + eventPlan.savedBy()}(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})})">Last saved by the hosts: 12.06.2027 21:03:00</p>
+                : #{${'eventplan.saved.' + eventPlan.savedBy()}(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})}">Last saved by the hosts: 12.06.2027 21:03:00</p>
 </form>
 </body>
 </html>

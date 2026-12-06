@@ -191,3 +191,34 @@ nim stoi (`eveningOf`). To spójne z „wieczór trwa do 6:00”, więc nie trze
   Kolejność wierszy w tabeli `10-2` (V83, V90, V91, V89 …) była pomieszana już wcześniej.
 - **Wygląd.** Na 320 / 390 / 1280 px nic nie przewija się w bok. Link „Zobacz plan →” ma 44 px. Nazwa wydarzenia łamie się
   (`text-break`), a długa nazwa nie rozpycha strony.
+
+## Poprawione (2026-12-06, „popraw wszystko”)
+
+Na gałęzi `claude/bold-carson-itego4`: `claude/optimistic-shannon-ukbc61` scalona, a na niej poprawki.
+
+- **P1**: „✏️ Nowe zmiany gospodarzy, …” jest na górze strony planu (`event-plan.html`, `#planHostsNew`, pod nazwą wydarzenia). Linia
+  `#planSaved` na dole jest znów taka jak na `main`. Test: napis jest przed `#planForm`.
+- **P2**: zmiana dzisiejszego wydarzenia nie ma już osobnej linii. Jest znacznik „✏️ nowe od gospodarzy” w nagłówku karty
+  „Plan wieczoru” (`#planCardHostsChanged`, `PLAN_TONIGHT_HOSTS_CHANGED`). Inne wydarzenia nadal mają linię nad kolejką (do 3, kontroler
+  pyta o 4 i odfiltrowuje dzisiejsze). Test z dwoma zmianami i planem na dziś.
+- **P3**: nad szkicem odmówionego zapisu (`planDraft`) nie ma `markSeen`. Test: `never()`.
+- **P4**: w `EventPlanIT` doszły testy: druga impreza z własną zmianą, kolejność i limit, granica 6:00 (3:00 / 7:00), „Wyczyść plan” i
+  szablony DJ-a / gospodarzy.
+- **P5**: `markSeen` ustawia `plan_seen_at = plan_saved_at`, a oba zapytania używają `IS DISTINCT FROM`. Komentarz V91 (migracja jeszcze
+  niewydana) i wiersz w `10-2-migrations.md` opisują nowe znaczenie. Test `seen_isTheSaveThatWasSeen_notTheClock` był czerwony na starym
+  SQL, zanim stał się zielony.
+- **P6**: lista wydarzeń ma osobny atrybut `PLAN_HOST_CHANGED_IDS`. Bez Pro znacznika nie ma (test z `Plans.enforced()`). Javadoc
+  `PLAN_HOST_CHANGES` mówi już tylko o panelu.
+- **D1**: w panelu jest dzień i godzina (`Times.day` + `Times.clock`, „05.12 21:14”).
+- **D2**: „✏️ nowe od gospodarzy” / „✏️ new from the hosts”.
+- **D3**: na liście znacznik to link do planu, z `text-nowrap`.
+- **D4**: link „Zobacz plan →” stoi zaraz po zdaniu.
+- **D5**: zamiast `role="status"` jest `aria-label`.
+- **D6**: martwa klasa usunięta, wszędzie jest teraz `s2p-plan-host-new`, a komentarz CSS poprawiony.
+- **D7**: znacznik w karcie ma ten sam żółty kolor.
+- **Pytanie 5**: przy „Życzenia i plan imprezy” w Ustawieniach jest „✏️” (z ukrytym tekstem dla czytnika, `PLAN_HOSTS_CHANGED_ANY`,
+  z Pro i WISHES). W `05-1i-wishes.md` jest napisane wprost, że „obejrzane” jest jedno dla imprezy. Bez pollu i bez push.
+
+Testy: unit **1733 / 0**; `it -t EventPlanIT,MigrationIT` **42 / 0**. Audyt objął 26 stron (`dashboard-host-changes`, `dashboard-plan`,
+`wishes*`, `event-plan*`, `settings*`) × 3 szerokości: bez przewijania w bok i bez błędów. Jest tylko znany wcześniej „Szczegóły” (36 px).
+Zrzuty 390 / 1280 px panelu, góry strony planu i listy wydarzeń obejrzane.

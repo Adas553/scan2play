@@ -385,19 +385,22 @@ public class EventPlanService {
      */
     public List<HostChange> hostChanges(String partyCode, Instant now, int limit) {
         return jdbc.query("SELECT id, name, plan_saved_at FROM wish_event WHERE party_code = ? AND event_date >= ?"
-                        + " AND plan_saved_by = ? AND (plan_seen_at IS NULL OR plan_seen_at < plan_saved_at)"
+                        + " AND plan_saved_by = ? AND plan_seen_at IS DISTINCT FROM plan_saved_at"
                         + " ORDER BY plan_saved_at DESC, id LIMIT ?",
                 (row, n) -> new HostChange(row.getLong(1), row.getString(2), row.getTimestamp(3).toInstant()),
                 partyCode, Date.valueOf(EveningSummaryService.eveningOf(now)), BY_HOSTS, limit);
     }
 
     /**
-     * The DJ's side has opened the plan: the hosts' last save is seen. Writes only while it was not — the page is opened often, and a
-     * plan the DJ saved last has nothing to see. True when the hosts' save was new (the page says so once).
+     * The DJ's side has opened the plan: the hosts' last save is seen. {@code plan_seen_at} keeps which save that was (its
+     * {@code plan_saved_at}), not the clock: a save's {@code now()} is its transaction's start, which can be before this
+     * {@code UPDATE} when the save waited for the row's lock — compared with a clock, a save nobody saw could count as seen. Writes
+     * only while it was not seen — the page is opened often, and a plan the DJ saved last has nothing to see. True when the hosts'
+     * save was new (the page says so once).
      */
     public boolean markSeen(long eventId) {
-        return jdbc.update("UPDATE wish_event SET plan_seen_at = now() WHERE id = ? AND plan_saved_by = ?"
-                + " AND (plan_seen_at IS NULL OR plan_seen_at < plan_saved_at)", eventId, BY_HOSTS) == 1;
+        return jdbc.update("UPDATE wish_event SET plan_seen_at = plan_saved_at WHERE id = ? AND plan_saved_by = ?"
+                + " AND plan_seen_at IS DISTINCT FROM plan_saved_at", eventId, BY_HOSTS) == 1;
     }
 
     // ---------------------------------------------------------------- the hosts' link of an event

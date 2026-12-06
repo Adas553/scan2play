@@ -94,14 +94,18 @@ over the party's stay the party's. **Where:** Ustawienia → "Życzenia i plan i
 "📋 Plan imprezy"; the list of events says which have a plan ("📋 plan (6)", `EventPlanService.momentCounts`, one query). The
 hosts' link of the plan says it is not the party's "Lista gospodarzy" link.
 
-**The hosts' changes the DJ has not seen** (V91, `wish_event.plan_seen_at`): a hosts' save (`plan_saved_by` 'hosts') after the DJ's
-side last opened the plan's page is new — "✏️ zmiany gospodarzy" beside the event on the list of events, and above the queue in the
-panel (Pro, WISHES; `#planHostChanges`, at most `EventPlanService.MAX_HOST_CHANGES` = 3, the latest first: "✏️ Gospodarze zmienili
-plan „…” · <the save's time>" with "Zobacz plan →") — only events of this evening on (`EventPlanService.hostChanges`, one query,
-`idx_wish_event_party_date`). Opening the plan's page (`DjEventPlanController.page`, anyone of the party with WISHES) marks it seen
-(`markSeen`: one `UPDATE`, written only while it was new) and says it once there: "✏️ Nowe zmiany gospodarzy, …" in place of
-"Ostatni zapis: gospodarze, …". The DJ's own save is nothing to see. The panel says it at the page's load, not by the queue's poll
-(tonight's plan has its own "Plan wieczoru się zmienił"); no e-mail, no push.
+**The hosts' changes the DJ has not seen** (V91, `wish_event.plan_seen_at`): a hosts' save (`plan_saved_by` 'hosts') other than
+the one the DJ's side last saw on the plan's page is new (`plan_seen_at` keeps that save's `plan_saved_at`, not the clock: a save
+whose transaction started before the page was opened stays new) — only events of this evening on (`EventPlanService.hostChanges`,
+one query, `idx_wish_event_party_date`), with Pro and WISHES. Said as "✏️ nowe od gospodarzy" beside the event on the list of
+events (a link to its plan), "✏️" beside "Życzenia i plan imprezy" in the party's settings, and above the queue in the panel
+(`#planHostChanges`, at most `EventPlanService.MAX_HOST_CHANGES` = 3, the latest first: "✏️ Gospodarze zmienili plan „…” · 05.12
+21:14" with "Zobacz plan →"); tonight's event not as a line but in the card "Plan wieczoru" (`#planCardHostsChanged`). Opening the
+plan's page (`DjEventPlanController.page`, anyone of the party with WISHES — one "seen" for the party, the organiser and the staff
+alike) marks it seen (`markSeen`: one `UPDATE`, written only while it was new) and says it once at the top: "✏️ Nowe zmiany
+gospodarzy, …" (`#planHostsNew`); not over a refused save's draft (`planDraft`: the form shows what the DJ typed, not the hosts'
+plan). The DJ's own save is nothing to see. The panel says it at the page's load, not by the queue's poll (tonight's plan has its
+own "Plan wieczoru się zmienił"); no e-mail, no push.
 
 **"Plan wieczoru" in the panel** (variant B, Pro, whoever has WISHES — the notes hold names): on the evening of an event with moments
 (`EventPlanService.tonight`: the event dated `EveningSummaryService.eveningOf(now)` — until 6:00 the night is the day before's —;

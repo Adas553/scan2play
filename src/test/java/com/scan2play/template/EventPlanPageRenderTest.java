@@ -183,18 +183,33 @@ class EventPlanPageRenderTest {
         write("event-plan.html", html);
     }
 
-    /** The hosts saved the plan since the DJ's side last opened it (V91): this page marks it seen and says so once, in colour. */
+    /**
+     * The hosts saved the plan since the DJ's side last opened it (V91): this page marks it seen and says so once, at the top — not at
+     * the plan's last line, a whole plan's scroll away. {@code event-plan-hosts-new.html} for the pages' audit.
+     */
     @Test
-    void theHostsNewSave_isSaidOnce_andMarkedSeen() throws IOException {
+    void theHostsNewSave_isSaidOnce_atTheTop_andMarkedSeen() throws IOException {
         when(plans.markSeen(7L)).thenReturn(true);
         String html = page(Plans.off(), StaffPermission.all(), Map.of());
         verify(plans).markSeen(7L);
-        assertThat(html).contains("✏️ Nowe zmiany gospodarzy, 20.11.2026 19:03:00").containsPattern("class=\"[^\"]*text-warning[^\"]*\" id=\"planSaved\"")
-                .doesNotContain("Ostatni zapis: gospodarze");
+        assertThat(html).contains("id=\"planHostsNew\"", ">✏️ Nowe zmiany gospodarzy, 20.11.2026 19:03:00<");
+        assertThat(html.indexOf("id=\"planHostsNew\"")).as("above the plan").isLessThan(html.indexOf("id=\"planForm\""));
+        write("event-plan-hosts-new.html", html);
 
         when(plans.markSeen(7L)).thenReturn(false);
-        assertThat(page(Plans.off(), StaffPermission.all(), Map.of())).as("seen already: the plain line")
-                .contains("Ostatni zapis: gospodarze, 20.11.2026 19:03:00").doesNotContain("Nowe zmiany gospodarzy");
+        assertThat(page(Plans.off(), StaffPermission.all(), Map.of())).as("seen already: the plain line only")
+                .contains("Ostatni zapis: gospodarze, 20.11.2026 19:03:00").doesNotContain("id=\"planHostsNew\"", "Nowe zmiany gospodarzy");
+    }
+
+    /** A refused save's draft (CHANGED): the form shows what the DJ typed, not the hosts' plan — the hosts' save is not seen yet. */
+    @Test
+    void overARefusedSavesDraft_theHostsSave_isNotMarkedSeen() {
+        when(plans.markSeen(7L)).thenReturn(true);
+        String html = page(Plans.off(), StaffPermission.all(), Map.of(ViewAttributes.PLAN_DRAFT,
+                new EventPlanService.Draft(new java.util.ArrayList<>(List.of(new Moment("Tort", null, null, null))),
+                        null, null)));
+        verify(plans, never()).markSeen(org.mockito.ArgumentMatchers.anyLong());
+        assertThat(html).doesNotContain("id=\"planHostsNew\"", "Nowe zmiany gospodarzy");
     }
 
     @Test

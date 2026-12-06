@@ -372,10 +372,17 @@ public final class ViewAttributes {
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
     public static final String PLAN_SONGS = "planSongs";
     /**
-     * The panel and the list of events: the events whose plan the hosts changed since the DJ's side last opened it
-     * ({@code EventPlanService.HostChange}, the latest first); empty for none, null without Pro or WISHES.
+     * The panel: the events other than tonight's whose plan the hosts changed since the DJ's side last opened it
+     * ({@code EventPlanService.HostChange}, the latest first, at most {@code EventPlanService.MAX_HOST_CHANGES}); empty for none,
+     * null without Pro or WISHES.
      */
     public static final String PLAN_HOST_CHANGES = "planHostChanges";
+    /** The panel: tonight's event's plan is one of those changes — said in its card ("✏️ nowe od gospodarzy"), not as a line. */
+    public static final String PLAN_TONIGHT_HOSTS_CHANGED = "planTonightHostsChanged";
+    /** The list of events: the ids ({@code Set<Long>}) of the events whose plan the hosts changed since; empty without Pro. */
+    public static final String PLAN_HOST_CHANGED_IDS = "planHostChangedIds";
+    /** Party settings: some event's plan has a hosts' change not seen yet — "✏️" beside "Życzenia i plan imprezy". */
+    public static final String PLAN_HOSTS_CHANGED_ANY = "planHostsChangedAny";
     /** The plan's page: the hosts' last save was not seen before this page was opened (V91) — "✏️ Nowe zmiany gospodarzy". */
     public static final String PLAN_HOSTS_NEW = "planHostsNew";
 

@@ -244,9 +244,15 @@ public class DjDashboardController {
         model.addAttribute(PLAN_LISTS_OFF, tonight != null && listsOff(tonight, settings, access));
         model.addAttribute(PLAN_TONIGHT_VERSION, plans ? planVersion(tonight) : null);
         // the hosts saved an event's plan the DJ's side has not opened since (V91): said above the queue at the page's load, not by
-        // the poll — the plan's page or the list of events is where it is read
-        model.addAttribute(PLAN_HOST_CHANGES, plans
-                ? eventPlanService.hostChanges(partyCode, Instant.now(), EventPlanService.MAX_HOST_CHANGES) : null);
+        // the poll — the plan's page or the list of events is where it is read. Tonight's event is said in its card instead: a line
+        // of its own would be a second block about the same plan, with a second link to the same page
+        List<EventPlanService.HostChange> hostChanges = plans
+                ? eventPlanService.hostChanges(partyCode, Instant.now(), EventPlanService.MAX_HOST_CHANGES + 1) : List.of();
+        boolean tonightChanged = tonight != null && hostChanges.stream().anyMatch(c -> c.eventId() == tonight.eventId());
+        model.addAttribute(PLAN_TONIGHT_HOSTS_CHANGED, tonightChanged);
+        model.addAttribute(PLAN_HOST_CHANGES, plans ? hostChanges.stream()
+                .filter(c -> tonight == null || c.eventId() != tonight.eventId())
+                .limit(EventPlanService.MAX_HOST_CHANGES).toList() : null);
 
         return "dashboard";
     }
@@ -277,6 +283,10 @@ public class DjDashboardController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         addSettings(model, settings, access.owner());
+        // "✏️" beside "Życzenia i plan imprezy": the hosts save their plan before the party, when the DJ is not in the panel, and this
+        // row is the way to the list of events (V91) — for whoever may see the events, with Pro (the hosts cannot save without it)
+        model.addAttribute(PLAN_HOSTS_CHANGED_ANY, planService.allows(settings, PlanFeature.WISHES) && access.may(StaffPermission.WISHES)
+                && !eventPlanService.hostChanges(settings.getPartyCode(), Instant.now(), 1).isEmpty());
         return "settings";
     }
 

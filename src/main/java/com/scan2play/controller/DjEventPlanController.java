@@ -72,8 +72,10 @@ public class DjEventPlanController {
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
         model.addAttribute(WISH_EVENT, event);
         model.addAttribute(WISH_DATE, WishController.dateText(event.date(), locale));
-        // the hosts' last save seen now: the list of events and the panel stop saying "✏️ zmiany gospodarzy"; this page says it once
-        model.addAttribute(PLAN_HOSTS_NEW, eventPlanService.markSeen(id));
+        // the hosts' last save seen now: the list of events and the panel stop saying "✏️ nowe od gospodarzy"; this page says it once.
+        // Not over a refused save's draft (planDraft): the form shows what the DJ typed, not the hosts' plan — it is seen once the
+        // page is reloaded
+        model.addAttribute(PLAN_HOSTS_NEW, !model.containsAttribute(PLAN_DRAFT) && eventPlanService.markSeen(id));
         EventPlanForm.addPlan(model, eventPlanService.plan(id));
         boolean pro = planService.allows(settings, PlanFeature.WISHES);
         model.addAttribute(PLAN_EDITABLE, pro);

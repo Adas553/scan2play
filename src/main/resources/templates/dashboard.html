@@ -317,13 +317,13 @@
     </section>
 
     <!--/* "Plan imprezy" (V91): the hosts saved an event's plan nobody of the party has opened since — each a line with its plan;
-         gone once its page is opened (EventPlanService.markSeen). At the page's load only: the poll does not ask. */-->
+         gone once its page is opened (EventPlanService.markSeen). Tonight's event is said in its card below, not here. The day and
+         the time only: the year and the seconds tell the DJ nothing. At the page's load only: the poll does not ask. */-->
     <ul th:if="${planHostChanges != null and !#lists.isEmpty(planHostChanges)}" id="planHostChanges"
-        class="list-unstyled s2p-plan-host-changes mb-3" role="status">
-        <li th:each="c : ${planHostChanges}" class="d-flex flex-wrap align-items-baseline justify-content-between gap-2"
-            th:attr="data-event-id=${c.eventId()}">
-            <span class="text-break" th:text="#{eventplan.hosts_changed(${c.name()}, ${T(com.scan2play.util.Times).display(c.savedAt())})}">✏️ The hosts changed the plan of “Wesele Ani i Kuby” · 05.12.2026 21:14</span>
-            <a th:href="@{/dj/wishes/{id}/plan(id=${c.eventId()},party=${partyCode})}" class="btn btn-sm btn-link px-0 text-nowrap"
+        class="list-unstyled s2p-plan-host-changes mb-3" th:attr="aria-label=#{wishes.plan.hosts_changed}">
+        <li th:each="c : ${planHostChanges}" th:attr="data-event-id=${c.eventId()}">
+            <span class="text-break" th:text="#{eventplan.hosts_changed(${c.name()}, ${T(com.scan2play.util.Times).day(c.savedAt()) + ' ' + T(com.scan2play.util.Times).clock(c.savedAt())})}">✏️ The hosts changed the plan of “Wesele Ani i Kuby” · 05.12 21:14</span>
+            <a th:href="@{/dj/wishes/{id}/plan(id=${c.eventId()},party=${partyCode})}" class="btn btn-sm btn-link px-0 ms-2 text-nowrap"
                th:text="#{eventplan.hosts_changed.open}">See the plan →</a>
         </li>
     </ul>
@@ -344,7 +344,10 @@
              th:attr="data-plan-event=${planTonight.eventId()},data-text-in=#{eventplan.card.in},data-text-in-hours=#{eventplan.card.in_hours},data-text-now=#{eventplan.card.now},data-text-done=#{eventplan.card.all_done}">
         <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
             <h2 id="planCardTitle" class="s2p-plan-card-title"><span th:text="#{eventplan.card.title}">📋 Tonight’s plan</span> <span
-                    class="text-secondary fw-normal text-break" th:text="'· ' + ${planTonight.name()}">· Wesele Ani i Kuby</span></h2>
+                    class="text-secondary fw-normal text-break" th:text="'· ' + ${planTonight.name()}">· Wesele Ani i Kuby</span><!--/*
+                 the hosts changed it since nobody of the party opened it (V91): said here, not as a line of its own above */--><th:block
+                    th:if="${planTonightHostsChanged == true}"> <span id="planCardHostsChanged" class="s2p-plan-host-new fw-normal text-nowrap"
+                    th:text="#{wishes.plan.hosts_changed}">✏️ new from the hosts</span></th:block></h2>
             <a th:href="@{/dj/wishes/{id}/plan(id=${planTonight.eventId()},party=${partyCode})}" id="planCardOpen"
                class="btn btn-sm btn-link px-0" th:text="#{eventplan.card.open}">The whole plan →</a>
         </div>

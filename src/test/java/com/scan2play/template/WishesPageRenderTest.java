@@ -179,8 +179,12 @@ class WishesPageRenderTest {
         // which events have a plan, without opening each
         assertThat(html.split(">📋 plan \\(6\\)<", -1)).as("the wedding's plan, once").hasSize(2);
         // and which the hosts changed since the DJ's side last opened it: the wedding's, once
-        assertThat(html.split(">✏️ zmiany gospodarzy<", -1)).as("the wedding's hosts' change, once").hasSize(2);
-        assertThat(html.indexOf("✏️ zmiany gospodarzy")).isGreaterThan(html.indexOf(">Wesele Ani i Kuby<"));
+        assertThat(html.split(">✏️ nowe od gospodarzy<", -1)).as("the wedding's hosts' change, once").hasSize(2);
+        assertThat(html.indexOf("✏️ nowe od gospodarzy")).isGreaterThan(html.indexOf(">Wesele Ani i Kuby<"));
+        // a link straight to the plan, the event not unfolded first
+        assertThat(html).containsPattern("<a\\s+href=\"/dj/wishes/7/plan\\?party=" + PARTY + "\"[^>]*>✏️ nowe od gospodarzy</a>");
+        // without Pro the hosts cannot save: not said (a change left from before included)
+        assertThat(render(Plans.enforced(), 7L, Map.of())).doesNotContain("nowe od gospodarzy");
         // the event opened: its link, the invitation's print, its buttons
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/w/Wish_tok3n-AbCdEfGhIjKl\"",
                 "href=\"/dj/qr-print?party=WISH1&amp;wish=7&amp;layout=cards\"", ">Zakończ zbieranie<", ">Nowy link<", ">Usuń wydarzenie<",
