@@ -56,10 +56,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **`claude/fervent-gates-ypd6on`** (a PR to `dev`): the AI's prompt — a song is rejected for the genre or the notes only when the AI knows the
   artist, no promise that it plays, no jokes about dancing or illness; measured on Gemini (Section 7.1), `gemini-3.6-flash` stays. Waits:
   the review, then the merge. Not in it: the "already played" list has no time limit (`findRecentlyPlayed`: last event's songs too).
-- **`claude/bold-carson-itego4`** (no PR yet; `claude/optimistic-shannon-ukbc61` + its review's fixes): "✏️ nowe od gospodarzy" — a hosts'
+- **`claude/bold-carson-itego4`** (#355 to `dev`, #356 to `main`; `claude/optimistic-shannon-ukbc61` + its review's fixes): "✏️ nowe od gospodarzy" — a hosts'
   save of a plan the DJ's side has not seen: on the list of events, in the settings, above the queue (tonight's in its card), once at the
   top of the plan's page (V91 `plan_seen_at` = the save seen; `05-1i-wishes.md`; review `review-2026-12-06-plan-hosts-changes.md`).
-  Unit 1733, `EventPlanIT` / `MigrationIT` 42 green. Waits: a look on a phone, then a PR to `dev`.
+  Unit 1733, `EventPlanIT` / `MigrationIT` 42 green. Waits: a look on a phone, the merge (`main` deploys V91).
 - **2026-12-05 — the full review** (`claude/peaceful-clarke-1vy9uv`, read only): `docs/history/review-2026-12-05-full/README.md` — 89 new
   points, 0 high, 5 medium (security: the backup holds live sessions, the password limit vs parallel requests, the library parser's
   depth and `BigDecimal`, the healthcheck exception of `OriginGuardFilter`). Waits: the owner's pick of what to fix (P1 first).
