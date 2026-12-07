@@ -65,6 +65,8 @@ class SettingsPageRenderTest {
     private static final String NBSP = String.valueOf((char) 0xA0);
 
     private static SpringTemplateEngine engine;
+    /** The events' plans the page asks (V91); a test that needs a hosts' change sets its own and puts this back. */
+    private static com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
 
     /**
      * A VAPID public key of the right shape (made here): the page offers the switch of the notifications, and the browser scenarios
@@ -141,7 +143,7 @@ class SettingsPageRenderTest {
         when(push.publicKey()).thenReturn(PUBLIC_KEY);
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
                 mock(QrCodeService.class), sessionHelper, mock(PlayHistoryService.class), limiter, push, staff,
-                mock(StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
+                mock(StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         controller.init();
 
@@ -228,6 +230,29 @@ class SettingsPageRenderTest {
         assertThat(refused).contains("id=\"partyHoursCard\" data-saves-in-place open=\"open\"", "id=\"partyHoursError\"",
                 ">Ta pora już minęła: wybierz późniejszą.<", "name=\"openTime\" value=\"11:30\"");
         write("settings-hours-answer-refused.html", refused);
+    }
+
+    /** "✏️" beside "Życzenia i plan imprezy" while the hosts changed a plan nobody of the party has opened since (V91); Pro only. */
+    @Test
+    void theHostsChange_isMarkedBesideTheWishes() {
+        com.scan2play.service.EventPlanService changed = mock(com.scan2play.service.EventPlanService.class);
+        when(changed.hostChanges(org.mockito.ArgumentMatchers.eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
+                new com.scan2play.service.EventPlanService.HostChange(7L, "Wesele Ani i Kuby", Instant.now())));
+        String html;
+        String free;
+        try {
+            eventPlans = changed;
+            html = render(owner(), new GuestRequestLimiter(30, 10, 300, ""), PL);
+            free = render(owner(), new GuestRequestLimiter(30, 10, 300, ""), PL, com.scan2play.service.Plans.enforced());
+        } finally {
+            eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        }
+        String row = html.substring(html.indexOf("id=\"wishesRow\""), html.indexOf("id=\"pollsRow\""));
+        assertThat(row).contains("id=\"wishesHostsChanged\"", "title=\"✏️ nowe od gospodarzy\"",
+                "class=\"visually-hidden\">✏️ nowe od gospodarzy</span>");
+        assertThat(free).as("without Pro the hosts cannot save").doesNotContain("id=\"wishesHostsChanged\"");
+        assertThat(render(owner(), new GuestRequestLimiter(30, 10, 300, ""), PL)).as("no change: nothing")
+                .doesNotContain("id=\"wishesHostsChanged\"");
     }
 
     private static PartyStaffService.Access owner() {

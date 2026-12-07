@@ -38,6 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -107,6 +110,12 @@ public class DjWishesController {
         List<WishService.Event> events = wishService.eventsOf(partyCode);
         model.addAttribute(WISH_EVENTS, events);
         model.addAttribute(PLAN_COUNTS, eventPlanService.momentCounts(partyCode));   // "📋 plan (6)" beside an event
+        // "✏️ nowe od gospodarzy" beside an event whose plan the hosts saved since the DJ's side last opened it (V91); without Pro
+        // the hosts cannot save, and a change left from before is not said, as in the panel
+        model.addAttribute(PLAN_HOST_CHANGED_IDS, planService.allows(settings, PlanFeature.WISHES)
+                ? eventPlanService.hostChanges(partyCode, Instant.now(), WishService.MAX_EVENTS).stream()
+                        .map(EventPlanService.HostChange::eventId).collect(Collectors.toSet())
+                : Set.of());
         // eventsOf lists MAX_EVENTS at most, which is all a party keeps: as many listed is as many kept
         model.addAttribute(WISH_KEPT_FULL, events.size() >= WishService.MAX_EVENTS);
         model.addAttribute(WISH_MAX_EVENTS, WishService.MAX_EVENTS);
