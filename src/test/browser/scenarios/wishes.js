@@ -125,7 +125,8 @@
                 Array.from(document.querySelectorAll('a[href*="/dj/wishes"], a[href*="/dj/settings"]'))
                     .filter(function (a) { return a.getAttribute('href').indexOf('#') >= 0 && !/#wishEvent$/.test(a.getAttribute('href')); })
                     .map(function (a) { return a.getAttribute('href'); }), []);
-            t.check('"Zobacz życzenia" goes to the event it opens', Array.from(document.querySelectorAll('#wishEvents a'))
+            // the buttons only: "✏️ nowe od gospodarzy" beside an event is a link to its plan's page, not to the event
+            t.check('"Zobacz życzenia" goes to the event it opens', Array.from(document.querySelectorAll('#wishEvents a.btn'))
                 .filter(function (a) { return !a.classList.contains('active'); })
                 .every(function (a) { return /#wishEvent$/.test(a.getAttribute('href')); }));
             const done = document.getElementById('wishDone');

@@ -32,6 +32,10 @@
         <p class="s2p-card-help mb-0" th:text="#{eventplan.help}">The evening's moments with times, songs and notes…</p>
     </div>
 
+    <!--/* the hosts saved the plan since nobody of the party opened this page (V91): said once, at the top — the plan's last line is
+         a whole plan's scroll away, and opening the page is what stops the list of events and the panel saying it */-->
+    <p th:if="${planHostsNew == true and eventPlan.savedAt() != null}" id="planHostsNew" class="s2p-plan-host-new fw-bold mb-0"
+       th:text="#{eventplan.saved.hosts_new(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})}">✏️ New changes by the hosts, 12.06.2027 21:03:00</p>
     <div th:replace="~{fragments/event-plan :: planDone}"></div>
 
     <!--/* without Pro: the offer, the plan as it was, nothing changes */-->
