@@ -172,6 +172,12 @@ body::before {
     transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out,
                 box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
 }
+/* The keyboard's focus on a button or a field: one ring in the accent as text (a guests' theme's own accent, the teal in the DJ's
+   day theme). Bootstrap's own glows (a grey 50 % shadow on a button, a pale blue 25 % one round a field) were under 2 : 1 on the
+   dark page and on the cream; WCAG 2.4.11 wants the focus seen. A field shows it while typed in, a button only from the keyboard. */
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus { outline: 2px solid var(--s2p-action-text, var(--s2p-action)); outline-offset: 2px; box-shadow: none; }
 /* The action rises a little under the pointer (the owner, 2026-10-24) — only with a pointer that hovers: on a phone a tap would
    leave it raised; pressed, it is down again. Not for whom the system asks for less motion. */
 @media (hover: hover) {
@@ -544,7 +550,7 @@ th[data-sort].sort-desc::after {
 .s2p-home-logo .s2p-logo-mark { transition: box-shadow 0.15s ease; }
 .s2p-home-logo:hover { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-home-logo:hover .s2p-logo-mark { box-shadow: 0 0 0 1px var(--s2p-action); }
-.s2p-home-logo:focus-visible { outline: 2px solid var(--s2p-action); outline-offset: 4px; }
+.s2p-home-logo:focus-visible { outline: 2px solid var(--s2p-cyan); outline-offset: 4px; }   /* a ring is cyan as text: --s2p-cyan */
 .s2p-landing-free { color: var(--s2p-text-muted); font-size: 0.9rem; margin: 0.9rem 0 0; }
 
 /* The devices: a laptop (a frame and its base) and a phone over its lower left. Sized in % of the figure, so they scale together. */
@@ -1248,7 +1254,7 @@ th[data-sort].sort-desc::after {
 }
 .s2p-key-what { margin-left: 0.15rem; }
 /* the request the keyboard works on (queue-keys.js: ↑ ↓, C, Enter, S) */
-#song-list > tr.s2p-chosen { outline: 2px solid var(--s2p-action); outline-offset: -2px; }
+#song-list > tr.s2p-chosen { outline: 2px solid var(--s2p-cyan); outline-offset: -2px; }
 /* the AI's comment under a song of the queue: one line, the whole of it in the title */
 .s2p-queue-comment {
     display: -webkit-box;
@@ -1362,7 +1368,7 @@ th[data-sort].sort-desc::after {
 .s2p-file-drop:hover,
 .s2p-file-drop.is-dragover { border-color: var(--s2p-action); background: var(--s2p-action-12); }
 .s2p-file-drop.is-chosen { border-style: solid; border-color: var(--s2p-action-45); }
-.s2p-file-input:focus-visible + .s2p-file-drop { outline: 2px solid var(--s2p-action); outline-offset: 2px; }
+.s2p-file-input:focus-visible + .s2p-file-drop { outline: 2px solid var(--s2p-cyan); outline-offset: 2px; }
 /* "Wgraj" before a file is chosen: plainly not yet a button to press (a dimmed cyan still read as one), the cyan with the file */
 .s2p-library-upload:disabled {
     --bs-btn-disabled-bg: var(--s2p-white-05); --bs-btn-disabled-border-color: var(--s2p-border);
@@ -2135,7 +2141,8 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 /* The hosts changed an event's plan (V91): yellow as something new to read, not an error; the panel's link a full touch target */
 .s2p-plan-host-changes, .s2p-plan-host-new { color: var(--s2p-warning); }
 .s2p-plan-host-changes .btn { min-height: 44px; }
-.s2p-plan-tick[aria-pressed="true"] { background: var(--s2p-action); border-color: var(--s2p-action); color: var(--s2p-bg); }
+/* on the action's fill its ink, as on every filled action (the page's colour is cream on it in the DJ's day theme) */
+.s2p-plan-tick[aria-pressed="true"] { background: var(--s2p-action); border-color: var(--s2p-action); color: var(--s2p-action-ink); }
 .s2p-plan-moment-done { color: var(--s2p-text-muted); }
 .s2p-plan-moment-done b { text-decoration: line-through; }
 /* The plan on paper (event-plan-print.html): black on white, one A4, the times big; the button not printed */

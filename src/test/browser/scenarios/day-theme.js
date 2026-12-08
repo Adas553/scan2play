@@ -74,3 +74,169 @@
         }
     });
 })();
+
+// The day theme read the way a DJ in the sun reads it: every text at WCAG AA on what is really under it (the backgrounds of its
+// ancestors laid on each other, their alpha too), every field's edge at 3 : 1 (WCAG 1.4.11), the focus ring seen, the picked button
+// of a pair picked-looking. A dark class of Bootstrap the theme forgot, a token that misses AA, or a field gone pale fails here; the
+// contrast test of the tokens (DjDayThemeCssTest) cannot see what the templates and app.css's rules make of them.
+(function () {
+    const root = document.documentElement;
+    const parse = function (colour) {
+        const m = colour && colour.match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+        return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    };
+    const channel = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const luminance = function (c) { return 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]); };
+    const ratio = function (a, b) {
+        const x = luminance(a), y = luminance(b);
+        return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100;
+    };
+    const over = function (top, under) {
+        const a = top[3];
+        return [top[0] * a + under[0] * (1 - a), top[1] * a + under[1] * (1 - a), top[2] * a + under[2] * (1 - a), 1];
+    };
+    /** What is under an element: its ancestors' background colours laid on each other, from the page up. */
+    const backgroundOf = function (el) {
+        const stack = [];
+        for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+            const c = parse(getComputedStyle(n).backgroundColor);
+            if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; }
+        }
+        let bg = [255, 255, 255, 1];
+        for (let i = stack.length - 1; i >= 0; i--) bg = over(stack[i], bg);
+        return bg;
+    };
+    const shown = function (el) {
+        const s = getComputedStyle(el), box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
+            && !el.closest('[hidden], .visually-hidden, progress, select, :disabled, [aria-disabled="true"]');
+    };
+    const name = function (el) {
+        return el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + Array.from(el.classList).slice(0, 3).join('.');
+    };
+
+    async function day() {
+        if (root.getAttribute('data-s2p-theme') !== 'day') document.getElementById('themeToggle').click();
+        await new Promise(function (resolve) { setTimeout(resolve, 400); });   // Bootstrap's buttons fade their colours (0.15 s)
+    }
+
+    /** The texts under AA: "name "text" ratio". */
+    function lowTexts() {
+        const low = [];
+        for (const el of document.body.querySelectorAll('*')) {
+            if (!shown(el)) continue;
+            const own = Array.from(el.childNodes).filter(function (n) { return n.nodeType === 3; })
+                .map(function (n) { return n.textContent; }).join('').trim();
+            if (!own || /^[\p{Extended_Pictographic}\s‍️·•|]+$/u.test(own)) continue;
+            const s = getComputedStyle(el);
+            let opacity = 1;
+            for (let n = el; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+            const bg = backgroundOf(el), fg = parse(s.color);
+            const r = ratio(over([fg[0], fg[1], fg[2], fg[3] * opacity], bg), bg);
+            const large = parseFloat(s.fontSize) >= 24 || (parseInt(s.fontWeight, 10) >= 700 && parseFloat(s.fontSize) >= 18.66);
+            if (r < (large ? 3 : 4.5)) low.push(name(el) + ' "' + own.slice(0, 24) + '" ' + r);
+        }
+        return low;
+    }
+
+    /** The fields whose edge is under 3 : 1 against what is around them. */
+    function paleFields() {
+        const pale = [];
+        document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not(.s2p-file-input), select, textarea')
+            .forEach(function (el) {
+                const s = getComputedStyle(el), box = el.getBoundingClientRect();
+                if (box.width === 0 || s.display === 'none' || s.visibility === 'hidden' || el.closest('[hidden]')) return;
+                const around = backgroundOf(el.parentElement), edge = parse(s.borderTopColor);
+                const r = ratio(over(edge, around), around);
+                if (r < 3) pale.push(name(el) + ' ' + r);
+            });
+        return pale;
+    }
+
+    /** Every text at AA, every field's edge at 3 : 1, the folded cards unfolded (run.py reads each scenario's name and viewport
+     *  from its own lines, so each page is written out). */
+    async function reads(t) {
+        document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+        await day();
+        t.step('the day theme', root.getAttribute('data-s2p-theme'), 'day');
+        t.step('no text under AA', lowTexts(), []);
+        t.step('no field with an edge under 3 : 1', paleFields(), []);
+    }
+    const READS = 'by day every text at WCAG AA on what is under it, every field\'s edge at 3 : 1: ';
+    S2P.scenario({ name: 'day-theme-reads-dashboard', page: 'dashboard', title: READS + 'dashboard', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-plan', page: 'dashboard-plan', title: READS + 'dashboard-plan', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-library', page: 'dashboard-library', title: READS + 'dashboard-library', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-settings', page: 'settings', title: READS + 'settings', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-settings-account', page: 'settings-account', title: READS + 'settings-account', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-history-page', page: 'history-page', title: READS + 'history-page', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-staff', page: 'staff', title: READS + 'staff', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-bingo', page: 'bingo', title: READS + 'bingo', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-polls', page: 'polls', title: READS + 'polls', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-wishes', page: 'wishes', title: READS + 'wishes', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-event-plan', page: 'event-plan', title: READS + 'event-plan', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-cards', page: 'dashboard-cards', viewport: '390,844', title: READS + 'the queue\'s cards on a phone', run: reads });
+
+    S2P.scenario({
+        name: 'day-theme-switch-height',
+        page: 'settings',
+        title: 'on a computer the switch is as tall as "Konto" beside it on every DJ page, not only the panel (dj-day.css after app.css)',
+        run: async function (t) {
+            const toggle = document.getElementById('themeToggle').getBoundingClientRect();
+            const account = document.getElementById('accountMenuBtn').getBoundingClientRect();
+            t.step('as tall as "Konto", at its height', [Math.round(toggle.height), Math.round(toggle.top)],
+                [Math.round(account.height), Math.round(account.top)]);
+        }
+    });
+
+    S2P.scenario({
+        name: 'day-theme-states',
+        page: 'dashboard-plan',
+        title: 'by day: a ticked moment\'s ✓, the feedback\'s toast, the keyboard\'s focus rings read on the cream',
+        run: async function (t) {
+            await day();
+            const tick = document.querySelector('[data-plan-tick]');
+            document.getElementById('planAll').open = true;
+            tick.hidden = false;
+            tick.setAttribute('aria-pressed', 'true');
+            const tickStyle = getComputedStyle(tick);
+            t.check('a ticked moment\'s ✓ at AA on its fill: ' + ratio(parse(tickStyle.color), parse(tickStyle.backgroundColor)),
+                ratio(parse(tickStyle.color), parse(tickStyle.backgroundColor)) >= 4.5);
+
+            // the feedback's toast as the template has it (dj-nav.js keeps its kind of class: text-bg-success / -danger)
+            const toast = document.getElementById('feedbackToast');
+            toast.classList.add('show');
+            document.getElementById('feedbackToastBody').textContent = 'Dziękujemy!';
+            const toastText = ratio(parse(getComputedStyle(document.getElementById('feedbackToastBody')).color), backgroundOf(toast));
+            t.check('the toast\'s words at AA on its green: ' + toastText, toastText >= 4.5);
+            t.step('its ✕ white on the green, as at night', getComputedStyle(toast.querySelector('.btn-close')).filter !== 'none', true);
+            toast.classList.remove('show');
+
+            for (const el of [document.querySelector('.s2p-account-bar .s2p-home-logo'), document.getElementById('accountMenuBtn'),
+                document.querySelector('input.form-control:not([type=hidden])')]) {
+                el.focus();
+                const s = getComputedStyle(el);
+                const ring = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2
+                    ? ratio(parse(s.outlineColor), backgroundOf(el.parentElement)) : 0;
+                t.check('the focus ring of ' + name(el) + ' at 3 : 1: ' + ring, ring >= 3);
+                el.blur();
+            }
+        }
+    });
+
+    S2P.scenario({
+        name: 'day-theme-picked-button',
+        page: 'polls',
+        title: 'by day the picked one of "Na TV" (Bootstrap\'s light button) stands out from the card more than the outlined one beside it',
+        run: async function (t) {
+            await day();
+            const picked = document.querySelector('.s2p-poll-tv-toggle[aria-pressed="true"]');
+            const other = document.querySelector('.s2p-poll-tv-toggle[aria-pressed="false"]');
+            const card = backgroundOf(picked.parentElement);
+            const fill = ratio(backgroundOf(picked), card);
+            t.check('the picked one\'s fill at 3 : 1 on the card: ' + fill, fill >= 3);
+            t.check('the other one not filled', backgroundOf(other).join() === card.join());
+        }
+    });
+})();

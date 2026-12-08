@@ -17,6 +17,16 @@
         }
     }
 
+    /** The phone's browser bar (<meta name="theme-color">, the dashboard and the settings): the page's own colour by day, not a dark
+     *  bar over the cream. Read from the stylesheet's --s2p-bg, so it waits for dj-day.css (called again on load). */
+    function paintBar(day) {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) return;
+        if (!meta.hasAttribute('data-night')) meta.setAttribute('data-night', meta.getAttribute('content'));
+        var page = getComputedStyle(root).getPropertyValue('--s2p-bg').trim();
+        meta.setAttribute('content', day && page ? page : meta.getAttribute('data-night'));
+    }
+
     function apply(day) {
         if (day) {
             root.setAttribute('data-s2p-theme', 'day');
@@ -24,7 +34,13 @@
             root.removeAttribute('data-s2p-theme');
         }
         var button = document.getElementById('themeToggle');
-        if (button) button.setAttribute('aria-pressed', day ? 'true' : 'false');
+        if (button) {
+            button.setAttribute('aria-pressed', day ? 'true' : 'false');
+            // the tooltip names where a click goes (🌙 by day: back to the night); the name for a screen reader stays
+            var title = button.getAttribute(day ? 'data-title-night' : 'data-title-day');
+            if (title) button.title = title;
+        }
+        paintBar(day);
     }
 
     apply(stored() === 'day');
@@ -46,8 +62,18 @@
         });
     });
 
-    // Another tab of the panel switched: this one follows, so two tabs never disagree.
+    window.addEventListener('load', function () {
+        paintBar(root.getAttribute('data-s2p-theme') === 'day');
+    });
+
+    // Another tab of the panel switched: this one follows, so two tabs never disagree (a key of null: the storage was cleared).
     window.addEventListener('storage', function (event) {
-        if (event.key === KEY) apply(event.newValue === 'day');
+        if (event.key === KEY || event.key === null) apply(stored() === 'day');
+    });
+
+    // A page brought back by "Wstecz" from the browser's back-forward cache missed the switch made meanwhile (a frozen page gets no
+    // "storage"): it takes what the device chose now.
+    window.addEventListener('pageshow', function (event) {
+        if (event.persisted) apply(stored() === 'day');
     });
 })();

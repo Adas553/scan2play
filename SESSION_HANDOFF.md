@@ -62,7 +62,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   Unit 1733, `EventPlanIT` / `MigrationIT` 42 green. Waits: a look on a phone, the merge (`main` deploys V91).
 - **`claude/happy-cray-lt1m3l`** (no PR yet): the DJ's day theme — "☀️" / "🌙" in the panel's account bar, a cream page with the
   brand's cyan (variant "B" of three previews, the owner's pick), the DJ's pages only, remembered on the device (Section 6.7,
-  `dj-day.css`, `dj-theme.js`). Waits: a look on a laptop and a phone in daylight, the review, then a PR to `dev`.
+  `dj-day.css`, `dj-theme.js`). Reviewed (`docs/history/review-2026-12-08-dj-day-theme.md`, B1–B4, P1–P3, D1–D10 fixed on
+  **`claude/compassionate-albattani-o9j60k`** = this branch + the fixes). Waits: a look in daylight (laptop, phone; the emoji on
+  Windows and an iPhone), then a PR to `dev` from that branch.
 - **2026-12-05 — the full review** (`claude/peaceful-clarke-1vy9uv`, read only): `docs/history/review-2026-12-05-full/README.md` — 89 new
   points, 0 high, 5 medium (security: the backup holds live sessions, the password limit vs parallel requests, the library parser's
   depth and `BigDecimal`, the healthcheck exception of `OriginGuardFilter`). Waits: the owner's pick of what to fix (P1 first).

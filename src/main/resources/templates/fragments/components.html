@@ -65,9 +65,12 @@
         </form>
 
         <!--/* the day theme (dj-theme.js, dj-day.css): one tap, not a menu's item — a DJ switches at the wedding's first dance. Shows
-             where it goes: ☀️ at night, 🌙 by day (CSS, so right from the first paint); pressed = the day theme is on */-->
+             where it goes: ☀️ at night, 🌙 by day (CSS, so right from the first paint); pressed = the day theme is on. Its name for a
+             screen reader stays "Motyw dzienny" (a toggle's name does not change, aria-pressed says the state); the mouse's tooltip
+             names where it goes (dj-theme.js: data-title-day / -night) */-->
         <button type="button" id="themeToggle" class="btn btn-sm btn-outline-secondary s2p-theme-toggle" aria-pressed="false"
-                th:attr="aria-label=#{dashboard.theme.day},title=#{dashboard.theme.day}" aria-label="Day theme" title="Day theme"><span
+                th:attr="aria-label=#{dashboard.theme.day},title=#{dashboard.theme.day},data-title-day=#{dashboard.theme.day},data-title-night=#{dashboard.theme.night}"
+                aria-label="Day theme" title="Day theme" data-title-day="Day theme" data-title-night="Night theme"><span
                 class="s2p-theme-sun" aria-hidden="true">☀️</span><span class="s2p-theme-moon" aria-hidden="true">🌙</span></button>
 
         <div class="dropdown">
@@ -262,7 +265,7 @@
          Feedback Toast (bottom-right, above everything)
          ================================================================ -->
     <div class="position-fixed bottom-0 end-0 p-3 s2p-z-toast">
-        <div id="feedbackToast" class="toast text-white border-0"
+        <div id="feedbackToast" class="toast text-bg-success border-0"
              role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body fw-semibold" id="feedbackToastBody"></div>
