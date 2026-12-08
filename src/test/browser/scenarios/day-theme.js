@@ -214,8 +214,10 @@
             toast.classList.remove('show');
 
             for (const el of [document.querySelector('.s2p-account-bar .s2p-home-logo'), document.getElementById('accountMenuBtn'),
-                document.querySelector('input.form-control:not([type=hidden])')]) {
+                // a field the DJ can reach: the panel's settings are folded, and a hidden field takes no focus
+                [...document.querySelectorAll('input.form-control:not([type=hidden])')].find(i => i.getClientRects().length)]) {
                 el.focus();
+                t.step('the keyboard is on ' + name(el), document.activeElement === el, true);
                 const s = getComputedStyle(el);
                 const ring = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2
                     ? ratio(parse(s.outlineColor), backgroundOf(el.parentElement)) : 0;
