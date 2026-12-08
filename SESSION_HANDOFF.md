@@ -60,6 +60,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   save of a plan the DJ's side has not seen: on the list of events, in the settings, above the queue (tonight's in its card), once at the
   top of the plan's page (V91 `plan_seen_at` = the save seen; `05-1i-wishes.md`; review `review-2026-12-06-plan-hosts-changes.md`).
   Unit 1733, `EventPlanIT` / `MigrationIT` 42 green. Waits: a look on a phone, the merge (`main` deploys V91).
+- **`claude/happy-cray-lt1m3l`** (no PR yet): the DJ's day theme — "☀️" / "🌙" in the panel's account bar, a cream page with the
+  brand's cyan (variant "B" of three previews, the owner's pick), the DJ's pages only, remembered on the device (Section 6.7,
+  `dj-day.css`, `dj-theme.js`). Waits: a look on a laptop and a phone in daylight, the review, then a PR to `dev`.
 - **2026-12-05 — the full review** (`claude/peaceful-clarke-1vy9uv`, read only): `docs/history/review-2026-12-05-full/README.md` — 89 new
   points, 0 high, 5 medium (security: the backup holds live sessions, the password limit vs parallel requests, the library parser's
   depth and `BigDecimal`, the healthcheck exception of `OriginGuardFilter`). Waits: the owner's pick of what to fix (P1 first).
@@ -109,7 +112,8 @@ D. GitHub Actions' minutes: no limit while the repository is public; estimate th
    private (2 000 minutes, budgets at $0 — the tests would stop and Railway might hold `main`'s deploy).
 E. From the history (`session-handoff-2026-10-24.md`): talks with DJs (its item 1), Gemini + Google Search for lyrics (item 6), the
    terms before `PLANS_ENFORCE` (item 5), the Gemini comparison for the next model (item 4).
-F. **A light theme — only when someone asks** (the owner, 2026-10-28: not now). Dark is right where the app is used: a DJ's booth in
+F. **A light theme for the guests — only when someone asks** (the DJ's panel has its day theme since 2026-12-08, Section 6.7;
+   the owner, 2026-10-28, about the rest: not now). Dark is right where the app is used: a DJ's booth in
    a dark room (a bright panel dazzles and lights the room; DJ software is dark), guests' phones in the dark; the print is light
    already (its four themes). The cost: the colours are tokens (`app.css`), but the templates carry dark Bootstrap classes
    (`text-light` ×71, `btn-outline-light` ×60, `border-secondary` ×58, `bg-dark` ×28, `bg-black` ×24, `text-white` ×23) and
