@@ -30,7 +30,9 @@ Testy na tej gałęzi (kopia repo, `TMPDIR=/tmp/s2p`):
 - unit: **1736 / 0** (`python tools/check.py unit`);
 - przeglądarka: **562 scenariusze, 561 zielonych**. Czerwony jest tylko `kiosk-full-fits-820x1180`, czerwony także na `main` (sprawdzone
   2026-12-08), więc nie należy do tej zmiany. Nowe `day-theme`, `day-theme-phone` i zmieniony `phone-width-360` są zielone;
-- audyt `check.py audit`: wynik dopisany w następnym commicie (w chwili zapisu jeszcze trwał).
+- audyt `check.py audit`: **175 stron × 3 szerokości, 0 z przewijaniem w bok lub błędem konsoli**, 5 małych celów. Żaden z nich nie
+  należy do tej zmiany: „Szczegóły” / „Details” 36 px, dwa linki „Otworzy się / Zamknie się …” 22 px, pole `#newsChecked` 24 px.
+  Przycisk ☀️/🌙 nie jest na liście.
 
 Audyt `page_audit.py` sprawdza tylko noc. Motyw dzienny sprawdziłem własnym skryptem Playwright na tych samych stronach i pod tą samą CSP
 (`src/test/browser/server.py`). Skrypt ustawiał `localStorage['s2p-dj-theme']='day'` przez `addInitScript` i działał na 18 stronach:
