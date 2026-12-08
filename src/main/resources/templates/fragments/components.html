@@ -2,12 +2,15 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <!--
-        Per-page scroll memory — include this fragment inside <head>.
-        Hides the page immediately (before first paint), restores scroll on DOMContentLoaded,
-        then reveals the page. Prevents any visible jump when switching between DJ panels.
+        The head of the DJ's pages — include this fragment inside <head>.
+        scroll-restore.js: per-page scroll memory. Hides the page immediately (before first paint), restores scroll on
+        DOMContentLoaded, then reveals the page. Prevents any visible jump when switching between DJ panels.
+        dj-theme.js + dj-day.css: the day theme ("☀️" in dj-nav), set before the first paint from this device's choice.
     -->
-    <th:block th:fragment="scroll-restore-script">
+    <th:block th:fragment="dj-head">
         <script src="/js/scroll-restore.js" th:src="@{/js/scroll-restore.js}"></script>
+        <script src="/js/dj-theme.js" th:src="@{/js/dj-theme.js}"></script>
+        <link href="/css/dj-day.css" th:href="@{/css/dj-day.css}" rel="stylesheet">
     </th:block>
 </head>
 <body>
@@ -60,6 +63,12 @@
                 <span class="d-none d-sm-inline" th:text="#{dashboard.button.end_party}">End Party</span><span class="d-sm-none" th:text="#{dashboard.button.end_party.short}">End</span>
             </button>
         </form>
+
+        <!--/* the day theme (dj-theme.js, dj-day.css): one tap, not a menu's item — a DJ switches at the wedding's first dance. Shows
+             where it goes: ☀️ at night, 🌙 by day (CSS, so right from the first paint); pressed = the day theme is on */-->
+        <button type="button" id="themeToggle" class="btn btn-sm btn-outline-secondary s2p-theme-toggle" aria-pressed="false"
+                th:attr="aria-label=#{dashboard.theme.day},title=#{dashboard.theme.day}" aria-label="Day theme" title="Day theme"><span
+                class="s2p-theme-sun" aria-hidden="true">☀️</span><span class="s2p-theme-moon" aria-hidden="true">🌙</span></button>
 
         <div class="dropdown">
             <button type="button" id="accountMenuBtn" class="btn btn-sm btn-outline-secondary dropdown-toggle"

@@ -13,7 +13,7 @@
     <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
     <!--/* the page loads again after each form: where the DJ was, not at an anchor — a button never makes the page jump */-->
-    <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* "Życzenia przed imprezą" (V68, DjWishesController): the party's events — each a guests' link to send or print as an invitation —
      and the wishes of the one opened, the most wished first, marked by the DJ's library, each with "⭐ Do „Koniecznie zagrać”". Plain
