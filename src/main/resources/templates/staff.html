@@ -13,7 +13,7 @@
     <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
     <!--/* the page loads again after each form: where the owner was, the cards unfolded then unfolded again (folds.js) — no jump */-->
-    <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* The owner's page "Obsługa" (V32, the review of 2026-10-10: the card in the settings was 1750 px down a phone and 990 px tall
      with ten people): who helps, what each may do — a role, or permissions ticked one by one —, the invitations by e-mail waiting

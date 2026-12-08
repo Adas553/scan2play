@@ -36,6 +36,28 @@ What every page shares, so a new screen looks like the others:
   "🎧 Gra: …". Every theme is dark. The statuses (green "Twoja", yellow 👍, red "NIE"), the logo's cyan "2", the layout, 44 px and one
   action are the same in every theme; the accent is the theme's one accent, never a status's hue (`GuestThemesCssTest`). A new token of
   the guests' pages that a theme should follow: add it to every theme and to the test's set.
+- **The DJ's day theme** ("☀️" / "🌙" in the panel's account bar, 2026-12-08): for a DJ in daylight (an outdoor party, a wedding's
+  afternoon) — the DJ's pages only (the eight with `dj-nav`); the guests' pages, the TV and the kiosk stay dark, and the night stays the
+  default. `dj-day.css` sets app.css's tokens again under `html[data-s2p-theme="day"]`: a warm cream page `#f5efe3` and cards a tone
+  lighter `#fffaf0` (white glares in the sun), dark brown-grey text; the action's fill half a tone deeper than at night, `#1fb5d1` with
+  the same dark ink (the night's `#0dcaf0` read as neon on the cream; a deep teal with white text was the other choice — the button
+  would change its look between day and night); **cyan as text** (the lit tab, the logo's "2", "ZAGRANE", focus rings: `--s2p-cyan`)
+  the deep teal `#066a7d`, since no light cyan reads on the cream; the tables' head warm beige with the cyan line. Its second part moves
+  Bootstrap's dark classes the templates keep (`text-light`, `bg-dark`, `btn-outline-light`, `border-secondary`, `dropdown-menu-dark`,
+  `table-dark`, …) onto the tokens, so the templates are unchanged and the night untouched: a field's edge `--s2p-grey` (3 : 1 on every
+  background, though its `border-secondary` stays faint on the cards), Bootstrap's light button (the picked one of a pair, "Na TV") a
+  dark fill, its cyan badge (`text-bg-info`) the day's action. `dj-head` comes after `app.css` on every DJ page. `dj-theme.js` (in
+  `<head>`, `components :: dj-head`) sets the attribute before the first paint from the device's local storage (`s2p-dj-theme`); not
+  the system's light / dark setting — a DJ's laptop may be light, the hall dark; another tab and a page back from the back-forward
+  cache follow, the phone's browser bar (`theme-color`) takes the cream; the switch's tooltip names where it goes, its name for a
+  screen reader stays "Motyw dzienny" with `aria-pressed`. `DjDayThemeCssTest`: colours only in the tokens block, app.css's tokens only,
+  WCAG AA on the cream, a field's edge and a ring at 3 : 1, the action's ink on its fill, `dj-head` after `app.css`; browser scenarios
+  `day-theme`, `day-theme-phone`, `day-theme-reads-*` (every text and field of a page as it is drawn), `day-theme-states`,
+  `day-theme-switch-height`, `day-theme-picked-button`; `tools/check.py audit --day` every page so. A new colour token of app.css used
+  on a DJ's page: give it its day value there.
+- **The keyboard's focus** on a button or a field: one 2 px ring in the accent as text (`var(--s2p-action-text, var(--s2p-action))`:
+  a guests' theme's own, the teal by day); Bootstrap's grey and pale blue glows were under 2 : 1 on the dark and on the cream. Our own
+  rings (a summary, a link, the logo) are `--s2p-cyan`, never the action's fill.
 - **Sizes.** Radius 8 px for buttons and fields, 12–15 px for cards. On a phone (narrower than 768 px, or a touch screen) every button,
   field, tab and menu item is **at least 44 px high** (browser scenarios `guest-touch-targets`, `dashboard-touch-targets`).
 - **Cards** of the settings: `.s2p-card-title` and one line of `.s2p-card-help`, then the fields, then one "Zapisz". The help line

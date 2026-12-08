@@ -48,6 +48,9 @@
     /* THE action colour: the cyan of the "2" in the logo, dark text on it — one filled button per screen (the design review,
        2026-10-09: the main button was cyan, green, yellow or blue depending on the page) */
     --s2p-action:        #0dcaf0;
+    /* the action's colour as TEXT is written var(--s2p-action-text, var(--s2p-action)): no --s2p-action-text here, so at night and in
+       the guests' themes it is the action itself (a theme's own); the DJ's day theme (dj-day.css) sets it to a deep teal — a light
+       cyan does not read on the cream */
     --s2p-action-hover:  #31d2f2;
     --s2p-action-glow:   rgba(13, 202, 240, 0.25);   /* the shadow of a raised action button */
     --s2p-action-ink:    #062c33;
@@ -169,6 +172,12 @@ body::before {
     transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out,
                 box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
 }
+/* The keyboard's focus on a button or a field: one ring in the accent as text (a guests' theme's own accent, the teal in the DJ's
+   day theme). Bootstrap's own glows (a grey 50 % shadow on a button, a pale blue 25 % one round a field) were under 2 : 1 on the
+   dark page and on the cream; WCAG 2.4.11 wants the focus seen. A field shows it while typed in, a button only from the keyboard. */
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus { outline: 2px solid var(--s2p-action-text, var(--s2p-action)); outline-offset: 2px; box-shadow: none; }
 /* The action rises a little under the pointer (the owner, 2026-10-24) — only with a pointer that hovers: on a phone a tap would
    leave it raised; pressed, it is down again. Not for whom the system asks for less motion. */
 @media (hover: hover) {
@@ -182,7 +191,7 @@ body::before {
    page. A grey or red one (.text-secondary, .text-danger) keeps its own colour. The underline below the descenders: at the default
    offset a comma and a "j" cut gaps in it ("Zobacz, jak" read as stray marks between the words). */
 .btn-link {
-    --bs-btn-color: var(--s2p-action);
+    --bs-btn-color: var(--s2p-action-text, var(--s2p-action));
     --bs-btn-hover-color: var(--s2p-action-hover);
     --bs-btn-active-color: var(--s2p-action-active);
     text-underline-offset: 0.3em;
@@ -298,7 +307,7 @@ body::before {
    own .nav-tabs .nav-link.active outweighed a plain .nav-link.active, and its light edge and white bottom hid the line */
 .nav-link.active,
 .nav-tabs .nav-link.active {
-    color: var(--s2p-action) !important;
+    color: var(--s2p-action-text, var(--s2p-action)) !important;
     background-color: var(--s2p-bg-row) !important;
     border-color: var(--s2p-border) var(--s2p-border) var(--s2p-action);
     border-bottom: 2px solid var(--s2p-action);
@@ -360,7 +369,7 @@ th[data-sort] {
     padding-right: 1.2em !important;
 }
 th[data-sort]:hover {
-    color: var(--s2p-action) !important;
+    color: var(--s2p-action-text, var(--s2p-action)) !important;
 }
 th[data-sort]::after {
     content: '⇅';
@@ -372,12 +381,12 @@ th[data-sort]::after {
 th[data-sort].sort-asc::after {
     content: '▲';
     opacity: 0.9;
-    color: var(--s2p-action);
+    color: var(--s2p-action-text, var(--s2p-action));
 }
 th[data-sort].sort-desc::after {
     content: '▼';
     opacity: 0.9;
-    color: var(--s2p-action);
+    color: var(--s2p-action-text, var(--s2p-action));
 }
 
 /* ==========================================================================
@@ -433,7 +442,7 @@ th[data-sort].sort-desc::after {
     max-width: 500px;
 }
 /* the login's and the password's pages (V72): their links in the action's cyan, as .btn-link — Bootstrap's blue is under AA here */
-.page-account .card a:not(.btn):not(.s2p-home-logo) { color: var(--s2p-action); }
+.page-account .card a:not(.btn):not(.s2p-home-logo) { color: var(--s2p-action-text, var(--s2p-action)); }
 .page-account .card a:not(.btn):not(.s2p-home-logo):hover { color: var(--s2p-action-hover); }
 /* "Nie wylogowuj mnie na tym urządzeniu" (login.html): the box and its words one line of 44 px, all of it the box's target */
 .s2p-stay-logged-in { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding-left: 0; margin-bottom: 0; }
@@ -453,7 +462,7 @@ th[data-sort].sort-desc::after {
 }
 .page-guest .accepted { color: var(--s2p-green); }
 /* The guest's dedication (V38): a quiet line under the song's field, unfolded on a tap */
-.s2p-dedication-box summary { color: var(--s2p-action); cursor: pointer; width: fit-content; line-height: 44px; }   /* 44 px to tap */
+.s2p-dedication-box summary { color: var(--s2p-action-text, var(--s2p-action)); cursor: pointer; width: fit-content; line-height: 44px; }   /* 44 px to tap */
 /* The guests' dedications under a song of the DJ's queue; their count only on a phone's folded card (section 8) */
 .s2p-dedication { color: var(--s2p-text); }
 .s2p-dedication-count { display: none; }
@@ -485,7 +494,7 @@ th[data-sort].sort-desc::after {
     border: 1px solid var(--s2p-border);
     border-radius: var(--s2p-radius-card);
 }
-.s2p-booking-dj    { margin: 0; color: var(--s2p-action); font-size: 0.9rem; font-weight: 600; }
+.s2p-booking-dj    { margin: 0; color: var(--s2p-action-text, var(--s2p-action)); font-size: 0.9rem; font-weight: 600; }
 .s2p-booking-title { margin: 0; color: var(--s2p-white); font-size: 1.15rem; font-weight: 700; text-wrap: balance; }
 .s2p-booking-note  { margin: 0 0 0.5rem; color: var(--s2p-text-muted); font-size: 0.9rem; }
 /* The DJ's e-mail and phone (V67): the address is the button's text — a long one breaks anywhere instead of widening a phone's page */
@@ -539,9 +548,9 @@ th[data-sort].sort-desc::after {
    its ring in it (the owner, 2026-10-24); a ring on the keyboard's focus */
 .s2p-home-logo { color: inherit; text-decoration: none; border-radius: var(--s2p-radius); transition: color 0.15s ease; }
 .s2p-home-logo .s2p-logo-mark { transition: box-shadow 0.15s ease; }
-.s2p-home-logo:hover { color: var(--s2p-action); }
+.s2p-home-logo:hover { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-home-logo:hover .s2p-logo-mark { box-shadow: 0 0 0 1px var(--s2p-action); }
-.s2p-home-logo:focus-visible { outline: 2px solid var(--s2p-action); outline-offset: 4px; }
+.s2p-home-logo:focus-visible { outline: 2px solid var(--s2p-cyan); outline-offset: 4px; }   /* a ring is cyan as text: --s2p-cyan */
 .s2p-landing-free { color: var(--s2p-text-muted); font-size: 0.9rem; margin: 0.9rem 0 0; }
 
 /* The devices: a laptop (a frame and its base) and a phone over its lower left. Sized in % of the figure, so they scale together. */
@@ -604,7 +613,7 @@ th[data-sort].sort-desc::after {
 .s2p-landing-step-number {
     display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem;
     border-radius: 50%; border: 1px solid var(--s2p-action-45); background: var(--s2p-action-12);
-    color: var(--s2p-action); font-weight: 800;
+    color: var(--s2p-action-text, var(--s2p-action)); font-weight: 800;
 }
 
 /* The questions: each folded, the question 44 px to tap */
@@ -620,7 +629,7 @@ th[data-sort].sort-desc::after {
 .s2p-landing-faq summary:focus-visible { outline: 2px solid var(--s2p-cyan); outline-offset: -2px; border-radius: var(--s2p-radius-card); }
 .s2p-landing-faq details p { padding: 0 1rem 1rem; margin: 0; color: var(--s2p-text-muted); }
 /* a link in an answer ("Polityka prywatności →"): Bootstrap's blue was 4.0 : 1 on the card — the action's cyan is 9 : 1 (U4) */
-.s2p-landing-faq details a { color: var(--s2p-action); }
+.s2p-landing-faq details a { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-landing-final { padding-block: 3.5rem 1rem; }
 
 /* A page "Dla kogo" (2026-10-21): where one is — the breadcrumbs (the logo, "Dla kogo", this kind) and the kind above the heading */
@@ -704,7 +713,7 @@ th[data-sort].sort-desc::after {
 }
 .song-autocomplete-item:hover .ac-artist,
 .song-autocomplete-item.is-active .ac-artist {
-    color: var(--s2p-action);
+    color: var(--s2p-action-text, var(--s2p-action));
 }
 /* "✓ DJ ma" (V58): a suggestion of a song in the DJ's library — a status, so green (section 6.7), a tag, not a button */
 .song-autocomplete-item .ac-library {
@@ -1245,7 +1254,7 @@ th[data-sort].sort-desc::after {
 }
 .s2p-key-what { margin-left: 0.15rem; }
 /* the request the keyboard works on (queue-keys.js: ↑ ↓, C, Enter, S) */
-#song-list > tr.s2p-chosen { outline: 2px solid var(--s2p-action); outline-offset: -2px; }
+#song-list > tr.s2p-chosen { outline: 2px solid var(--s2p-cyan); outline-offset: -2px; }
 /* the AI's comment under a song of the queue: one line, the whole of it in the title */
 .s2p-queue-comment {
     display: -webkit-box;
@@ -1297,7 +1306,7 @@ th[data-sort].sort-desc::after {
    taken away while the browser asks (data-asking), and an answer (data-answered) stays — push-offer.js takes "✓ on" away itself */
 .page-dj:has(#song-list > tr[data-song-id]) #pushOffer:not([data-answered], [data-asking]) { display: none !important; }
 /* its notes' link to the switch in the card's own link colour, as "Nie, dziękuję" (.btn-link), not the browser's blue */
-#pushOffer [data-push-offer-state] a { color: var(--s2p-action); }
+#pushOffer [data-push-offer-state] a { color: var(--s2p-action-text, var(--s2p-action)); }
 #pushOffer [data-push-offer-state] a:hover { color: var(--s2p-action-hover); }
 /* "Nowości" (V80): the welcome's card, its three lines a list; the offer of the e-mails under them, its button the card's width on a phone */
 .s2p-news-list { margin: 0.25rem 0 0.5rem; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 0.375rem; }
@@ -1359,7 +1368,7 @@ th[data-sort].sort-desc::after {
 .s2p-file-drop:hover,
 .s2p-file-drop.is-dragover { border-color: var(--s2p-action); background: var(--s2p-action-12); }
 .s2p-file-drop.is-chosen { border-style: solid; border-color: var(--s2p-action-45); }
-.s2p-file-input:focus-visible + .s2p-file-drop { outline: 2px solid var(--s2p-action); outline-offset: 2px; }
+.s2p-file-input:focus-visible + .s2p-file-drop { outline: 2px solid var(--s2p-cyan); outline-offset: 2px; }
 /* "Wgraj" before a file is chosen: plainly not yet a button to press (a dimmed cyan still read as one), the cyan with the file */
 .s2p-library-upload:disabled {
     --bs-btn-disabled-bg: var(--s2p-white-05); --bs-btn-disabled-border-color: var(--s2p-border);
@@ -1390,7 +1399,7 @@ th[data-sort].sort-desc::after {
    Never in the queue; never to the staff. */
 .s2p-pro {
     display: inline-flex; align-items: center; margin-left: 0.5rem; padding: 0.05rem 0.45rem;
-    border: 1px solid var(--s2p-action-45); background: var(--s2p-action-12); color: var(--s2p-action);
+    border: 1px solid var(--s2p-action-45); background: var(--s2p-action-12); color: var(--s2p-action-text, var(--s2p-action));
     border-radius: 4px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; line-height: 1.4;
     vertical-align: middle; white-space: nowrap;
 }
@@ -1438,7 +1447,7 @@ th[data-sort].sort-desc::after {
 .s2p-plan ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
 .s2p-plan li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.4rem; color: var(--s2p-text); }
 .s2p-plan li::before { content: "\2713"; color: var(--s2p-text-muted); font-weight: 700; }
-.s2p-plan-pro li::before { color: var(--s2p-action); }
+.s2p-plan-pro li::before { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-plan li b { display: block; color: var(--s2p-white); font-weight: 600; }
 .s2p-plan li span { color: var(--s2p-text-muted); font-size: 0.9rem; }
 .s2p-faq-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--s2p-text-muted); font-weight: 700; margin: 2.25rem 0 0; }
@@ -1449,7 +1458,7 @@ th[data-sort].sort-desc::after {
 .s2p-plan h2 .s2p-pro { margin-left: 0.4rem; }
 .s2p-plan-price { font-size: 2rem; font-weight: 800; color: var(--s2p-white); line-height: 1.1; margin: 0.6rem 0 0; }
 .s2p-plan-price small { font-size: 0.9rem; font-weight: 400; color: var(--s2p-text-muted); }
-.s2p-plan-price-ask { font-size: 1.35rem; color: var(--s2p-action); }
+.s2p-plan-price-ask { font-size: 1.35rem; color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-plan-cta { margin-top: auto; padding-top: 1.25rem; display: grid; gap: 0.6rem; }
 .s2p-plan-address { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; font-size: 0.9rem; }
 .s2p-compare-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--s2p-border); border-radius: var(--s2p-radius-card); }
@@ -1458,7 +1467,7 @@ th[data-sort].sort-desc::after {
 .s2p-compare thead th { background: var(--s2p-bg-thead); color: var(--s2p-light); font-weight: 700; }
 .s2p-compare tbody th { color: var(--s2p-text); font-weight: 400; }
 .s2p-compare td { color: var(--s2p-light); white-space: nowrap; }
-.s2p-compare td:last-child { color: var(--s2p-action); }
+.s2p-compare td:last-child { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-compare td.s2p-compare-no { color: var(--s2p-text-muted); }
 .s2p-compare tbody .s2p-compare-group th { background: var(--s2p-bg-card); color: var(--s2p-text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .s2p-compare tr:last-child th, .s2p-compare tr:last-child td { border-bottom: 0; }
@@ -1472,7 +1481,7 @@ th[data-sort].sort-desc::after {
 }
 .s2p-faq h3 { font-size: 1rem; font-weight: 700; color: var(--s2p-light); margin: 0 0 0.35rem; }
 .s2p-faq p { color: var(--s2p-text-muted); margin: 0; font-size: 0.925rem; }
-.s2p-faq a { color: var(--s2p-action); }   /* as the landing page's questions' links, not Bootstrap's blue */
+.s2p-faq a { color: var(--s2p-action-text, var(--s2p-action)); }   /* as the landing page's questions' links, not Bootstrap's blue */
 
 /* The guide "Jak działa Scan2Play" (guide.html, 2026-10-12): a section per moment of a party, each line the app's own button or badge
    beside what it does — pictures of them (spans), not controls; one column on a phone. One page, not a tab per section: read once
@@ -1541,7 +1550,7 @@ th[data-sort].sort-desc::after {
                      color: var(--s2p-text); text-decoration: none; }
 .s2p-guide-steps a::before { content: counter(s2p-step); grid-column: 1; grid-row: 1 / span 2; align-self: start; display: grid;
                              place-items: center; width: 2rem; height: 2rem; border-radius: 50%; font-weight: 700;
-                             color: var(--s2p-action); background: var(--s2p-action-12); border: 1px solid var(--s2p-action-28); }
+                             color: var(--s2p-action-text, var(--s2p-action)); background: var(--s2p-action-12); border: 1px solid var(--s2p-action-28); }
 .s2p-guide-steps a::after { content: "›"; content: "›" / ""; grid-column: 3; grid-row: 1 / span 2; color: var(--s2p-text-muted); font-size: 1.35rem; line-height: 1; }
 .s2p-guide-steps strong { grid-column: 2; color: var(--s2p-light); font-weight: 600; }
 .s2p-guide-steps span { grid-column: 2; color: var(--s2p-text-muted); font-size: 0.9rem; }
@@ -1561,7 +1570,7 @@ th[data-sort].sort-desc::after {
                             padding: 0.35rem 0.9rem 0.35rem 0.75rem; border: 1px solid var(--s2p-border); border-radius: var(--s2p-radius);
                             color: var(--s2p-text-dim); font-size: 0.9rem; font-weight: 600; }
 .s2p-guide-more > summary::-webkit-details-marker { display: none; }
-.s2p-guide-more > summary::before { content: "▸"; content: "▸" / ""; color: var(--s2p-action); }
+.s2p-guide-more > summary::before { content: "▸"; content: "▸" / ""; color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-guide-more[open] > summary::before { transform: rotate(90deg); }
 .s2p-guide-more > summary:hover { border-color: var(--s2p-border-strong); color: var(--s2p-white); }
 .s2p-guide-more > summary:focus-visible { outline: 2px solid var(--s2p-cyan); outline-offset: 2px; }
@@ -1996,7 +2005,7 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
    page (polls.html). The bars are <progress> elements — their width needs no inline style, which the CSP forbids; the answers that
    lead in the action's cyan, the others grey. The party-ended page centres its text: the card reads from the start. */
 .s2p-poll { text-align: start; }
-.s2p-poll-kicker { color: var(--s2p-action); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.s2p-poll-kicker { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .s2p-poll-question { font-size: 1.35rem; font-weight: 700; color: var(--s2p-white); overflow-wrap: anywhere; }
 .s2p-poll-answer-btn { min-height: 48px; }
 .s2p-poll-form .btn-sm,
@@ -2008,7 +2017,7 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-poll-bar::-webkit-progress-bar { background: var(--s2p-bg-hover); border-radius: 999px; }
 .s2p-poll-bar::-webkit-progress-value { background: var(--s2p-grey); border-radius: 999px; }
 .s2p-poll-bar::-moz-progress-bar { background: var(--s2p-grey); border-radius: 999px; }
-.s2p-poll-lead .s2p-poll-bar { color: var(--s2p-action); }
+.s2p-poll-lead .s2p-poll-bar { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-poll-lead .s2p-poll-bar::-webkit-progress-value { background: var(--s2p-action); }
 .s2p-poll-lead .s2p-poll-bar::-moz-progress-bar { background: var(--s2p-action); }
 .s2p-poll-answer { color: var(--s2p-light); }
@@ -2116,7 +2125,7 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-plan-card { background: var(--s2p-bg-card); border: 1px solid var(--s2p-border); border-left: 3px solid var(--s2p-action); border-radius: 0.5rem; padding: 0.6rem 0.9rem; }
 .s2p-plan-card-title { font-size: 1rem; font-weight: 600; color: var(--s2p-white); margin: 0; }
 .s2p-plan-next { font-size: 1.05rem; color: var(--s2p-white); overflow-wrap: anywhere; }
-.s2p-plan-next-when { color: var(--s2p-action); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
+.s2p-plan-next-when { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
 .s2p-plan-all > summary { color: var(--s2p-text-muted); cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .s2p-plan-moment { display: flex; align-items: flex-start; gap: 0.5rem; }
 .s2p-plan-moment-time { flex: 0 0 3rem; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; padding-top: 0.15rem; }
@@ -2132,7 +2141,8 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 /* The hosts changed an event's plan (V91): yellow as something new to read, not an error; the panel's link a full touch target */
 .s2p-plan-host-changes, .s2p-plan-host-new { color: var(--s2p-warning); }
 .s2p-plan-host-changes .btn { min-height: 44px; }
-.s2p-plan-tick[aria-pressed="true"] { background: var(--s2p-action); border-color: var(--s2p-action); color: var(--s2p-bg); }
+/* on the action's fill its ink, as on every filled action (the page's colour is cream on it in the DJ's day theme) */
+.s2p-plan-tick[aria-pressed="true"] { background: var(--s2p-action); border-color: var(--s2p-action); color: var(--s2p-action-ink); }
 .s2p-plan-moment-done { color: var(--s2p-text-muted); }
 .s2p-plan-moment-done b { text-decoration: line-through; }
 /* The plan on paper (event-plan-print.html): black on white, one A4, the times big; the button not printed */

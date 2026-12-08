@@ -13,7 +13,7 @@
     <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
     <!--/* the page loads again after each form: where the DJ was, not at an anchor */-->
-    <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* "Plan imprezy" (V77, DjEventPlanController): one wishes' event's plan — its moments and its two lists, written here or by the
      hosts on the event's own link; the link made and taken away here; "Użyj list na imprezie" puts the event's lists over the party's;

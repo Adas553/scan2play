@@ -120,7 +120,9 @@ document.addEventListener('click', function (e) {
         // --- Toast helper ---
         function showToast(message, success) {
             toastBody.textContent = message;
-            toastEl.className = 'toast text-white border-0 ' + (success ? 'bg-success' : 'bg-danger');
+            // text-bg-*: Bootstrap's white on its green / red in both themes (4.5 : 1) — a text-white the day theme darkens would
+            // be 3.3 : 1 there
+            toastEl.className = 'toast border-0 ' + (success ? 'text-bg-success' : 'text-bg-danger');
             new bootstrap.Toast(toastEl, { delay: 4000 }).show();
         }
 
