@@ -145,7 +145,7 @@ class DjDayThemeCssTest {
         List<String> wrong = new ArrayList<>();
         Matcher outline = Pattern.compile("outline:[^;]*var\\(--s2p-action\\)").matcher(css("static/css/app.css"));
         while (outline.find()) {
-            if (!outline.group().contains("var(--s2p-action-text, var(--s2p-action))")) {   // the action as text, the fill only at night
+            if (!outline.group().contains("var(--s2p-action-text, ")) {   // the action as text, the fill only at night
                 wrong.add(outline.group());
             }
         }
