@@ -295,7 +295,7 @@ sprawa: jeden pierścień `--s2p-cyan` dla `.btn:focus-visible` i `.form-control
 
 ## Poprawki (2026-12-08)
 
-Gałąź `claude/compassionate-albattani-o9j60k`: merge `claude/happy-cray-lt1m3l` (`27e40c7`), poprawki `55df26c` i `998508b`. Każdy nowy
+Gałąź `claude/compassionate-albattani-o9j60k`: merge `claude/happy-cray-lt1m3l` (`27e40c7`), poprawki `55df26c`, `998508b`, `6a27298` i ostatni commit (wyjątek dla etykiety wyłączonej kontrolki). Każdy nowy
 test widziałem najpierw czerwony na kodzie z przeglądu (worktree `10bb8a6`), potem zielony.
 
 | Punkt | Co zmienione | Po poprawce |
@@ -324,8 +324,18 @@ Dokumentacja: `docs/context/06-7-look.md` (motyw dzienny, nowy punkt „Skupieni
 Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`):
 
 - unit: **1742 / 0** (było 1736; 6 nowych testów w `DjDayThemeCssTest`);
-- przeglądarka: WYNIK_PRZEGLADARKI;
-- audyt `check.py audit`: WYNIK_AUDYTU;
-- audyt `check.py audit --day`: WYNIK_AUDYTU_DZIEN.
+- przeglądarka: **577 scenariuszy w 606 s, 575 zielonych**. Czerwony był `kiosk-full-fits-820x1180`, czerwony także na
+  `main`. Drugi był `day-theme-states`: pole, na którym scenariusz sprawdzał pierścień, stoi w zwiniętych ustawieniach panelu, więc
+  `focus()` na nie nie trafiał. Scenariusz bierze teraz pierwsze widoczne pole i sprawdza, że klawiatura na nim jest: na tym kodzie
+  jest zielony, na kodzie z przeglądu czerwony (✓ 2,14, ✕, logo 2,35, „Konto” i pole bez pierścienia). 17 scenariuszy `day-theme-*`
+  po tej poprawce: 17 / 17;
+- audyt `check.py audit`: **175 stron × 3 szerokości, 0 z przewijaniem w bok lub błędem konsoli (699 s)**, te same 5 małych
+  celów co przed zmianą;
+- audyt `check.py audit --day`: **175 × 3 (701 s), 0 z przewijaniem w bok lub błędem konsoli, 0 pól z ramką poniżej 3 : 1**. Zgłosił
+  16 stron `settings*` przy 390 i 1280 px (32 pomiary), na każdej z jednym tekstem poniżej AA: etykieta „Powiadomienia o prośbach”, 3,05 : 1. Przełącznik
+  `#pushToggle` jest `disabled`, dopóki `push.js` nie sprawdzi przeglądarki (w Chrome bez okna zostaje wyłączony), a Bootstrap daje
+  wtedy etykiecie `opacity: .5`. WCAG 1.4.3 nie wymaga kontrastu od nieaktywnej kontrolki, więc audyt i scenariusze pomijają teraz
+  etykietę wyłączonej kontrolki (`label.control.disabled`), tak jak już pomijały samą kontrolkę. Ponownie `--day -p settings`:
+  16 stron × 3, 0 problemów (36 s).
 
 Pozostaje: D7 i obejrzenie motywu w dzień na laptopie i telefonie (`SESSION_HANDOFF.md`), potem PR do `dev`.

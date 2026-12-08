@@ -119,7 +119,8 @@ CONTRAST = r"""
     let bg = [255, 255, 255, 1]; for (let i = stack.length - 1; i >= 0; i--) bg = over(stack[i], bg); return bg; };
   const shown = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
-      && !el.closest('[hidden], .visually-hidden, progress, select, :disabled, [aria-disabled="true"]'); };
+      && !el.closest('[hidden], .visually-hidden, progress, select, :disabled, [aria-disabled="true"]')
+      && !(el.control && el.control.disabled); };  // a disabled control's label: dimmed, and WCAG 1.4.3 asks no contrast of it
   const name = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + Array.from(el.classList).slice(0, 2).join('.') : '');
   const texts = [], edges = [];
   for (const el of document.body.querySelectorAll('*')) {

@@ -111,7 +111,9 @@
     const shown = function (el) {
         const s = getComputedStyle(el), box = el.getBoundingClientRect();
         return box.width > 0 && box.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
-            && !el.closest('[hidden], .visually-hidden, progress, select, :disabled, [aria-disabled="true"]');
+            && !el.closest('[hidden], .visually-hidden, progress, select, :disabled, [aria-disabled="true"]')
+            // a disabled control's label is dimmed by Bootstrap — WCAG 1.4.3 asks no contrast of an inactive control
+            && !(el.control && el.control.disabled);
     };
     const name = function (el) {
         return el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + Array.from(el.classList).slice(0, 3).join('.');
