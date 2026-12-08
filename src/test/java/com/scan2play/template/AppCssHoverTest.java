@@ -24,7 +24,8 @@ class AppCssHoverTest {
 
     @Test
     void theHomeLogo_turnsTheAccentOnHover() throws IOException {
-        assertThat(css()).containsPattern("\\.s2p-home-logo:hover\\s*\\{[^}]*color:\\s*var\\(--s2p-action\\)")
+        // the action's colour as text: var(--s2p-action-text, …) — a deep teal in the DJ's day theme, the action itself otherwise
+        assertThat(css()).containsPattern("\\.s2p-home-logo:hover\\s*\\{[^}]*color:\\s*var\\(--s2p-action-text, var\\(--s2p-action\\)\\)")
                 .containsPattern("\\.s2p-home-logo:hover \\.s2p-logo-mark\\s*\\{[^}]*box-shadow:[^}]*var\\(--s2p-action\\)");
     }
 
