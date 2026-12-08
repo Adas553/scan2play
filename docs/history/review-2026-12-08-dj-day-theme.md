@@ -4,6 +4,9 @@ Zakres: `git diff origin/main...origin/claude/happy-cray-lt1m3l`. Gałąź ma dw
 Zmienionych jest 22 pliki, +547 / −40. PR-a jeszcze nie ma. Numery linii pochodzą z tej gałęzi. **Kod nie był poprawiany.** Punkty
 wybiera właściciel. Zrzuty są w `review-2026-12-08-shots-dj-day-theme/`: noc po lewej, dzień po prawej, chyba że podpis mówi inaczej.
 
+Tego samego dnia właściciel zdecydował: „popraw wszystko”. Poprawki są na `claude/compassionate-albattani-o9j60k` (z wmergowanym
+`claude/happy-cray-lt1m3l`). Opisuje je sekcja „Poprawki” na końcu, a zrzuty „po” mają przedrostek `po-`.
+
 ## Wynik w skrócie
 
 Pomysł jest dobrze pomyślany. Kolory to tokeny, szablony się nie zmieniają, a noc zostaje nietknięta. Sprawdziłem to mechanicznie:
@@ -289,3 +292,40 @@ apply(stored() === 'day'); })`. Przy okazji: zdarzenie `storage` z `key === null
 **D10. Cienie skupienia Bootstrapa są słabe w obu motywach** (`.btn` szary 4 px: dzień 1,92, noc 1,79; `.form-control` niebieski 25 %:
 dzień 1,38, noc 1,24). Problem istniał już wcześniej i nie należy do tej zmiany. Notuję go, bo w dzień P2 i P1 go wzmacniają. Osobna
 sprawa: jeden pierścień `--s2p-cyan` dla `.btn:focus-visible` i `.form-control:focus` w `app.css`.
+
+## Poprawki (2026-12-08)
+
+Gałąź `claude/compassionate-albattani-o9j60k`: merge `claude/happy-cray-lt1m3l` (`27e40c7`), poprawki `55df26c` i `998508b`. Każdy nowy
+test widziałem najpierw czerwony na kodzie z przeglądu (worktree `10bb8a6`), potem zielony.
+
+| Punkt | Co zmienione | Po poprawce |
+|---|---|---|
+| B1 | `dj-head` na `dashboard.html` i `history.html` przeniesiony za `app.css`, jak na pozostałych sześciu stronach; `line-height: 1` usunięte, `min-width: 44px` | ☀️/🌙 h 31 = „Konto” h 31 na 8 stronach przy 1280 px, w dzień i nocą |
+| B2 | `dj-nav.js`: toast `text-bg-success` / `text-bg-danger` (biel Bootstrapa w obu motywach); `#feedbackToast` w `components.html` tak samo; w dzień ✕ zostaje biały (`.btn-close-white:not(.toast …)`) | biały na zieleni 4,52 : 1 w obu motywach (`po-feedback-toast-night-day-390.png`) |
+| B3 | `.s2p-plan-tick[aria-pressed="true"]`: `color: var(--s2p-action-ink)` | dzień 6,07 : 1, noc 7,57 : 1 (`po-plan-tick-night-day-390.png`) |
+| B4 | `dj-day.css`: `.btn-light` na tokenach, odwrotność nocy (tło `--s2p-text`, tekst `--s2p-bg-card`) | wybrane „Pytanie” rgb(43,38,32), 14,41 : 1 wobec karty (`po-polls-tv-picked-night-day-390.png`) |
+| P1 | ramka pól `--s2p-grey` także przy `.border-secondary`; pola `bg-dark`/`bg-black` dostają `--s2p-bg-input` | wszystkie ramki pól ≥ 3 : 1 na 10 stronach × 390 / 1280 px (`po-event-plan-fields-night-day-390.png`) |
+| P2 | pierścienie logo, wgrywania biblioteki i wybranego wiersza (`tr.s2p-chosen`, znaleziony przez nowy test) w `--s2p-cyan` | rgb(6,106,125) 2 px na logo (`po-logo-focus-ring-night-day-1280.png`), przełączniku i polach |
+| P3 | (a) scenariusze `day-theme-reads-*` (11 stron + karty przy 390 px), `day-theme-switch-height`, `day-theme-states`, `day-theme-picked-button`; (b) `page_audit.py --day` / `check.py audit --day`; (c) `everyDjPage_loadsTheDayThemeAfterAppCss`; (d) `onTheActionsFill_theTextIsItsInk`, `aFieldsEdge_isGrey_andSeenOnEveryBackground`, `aFocusRing_isCyanAsText_seenByDay`, `theFeedbacksToast_keepsBootstrapsWhiteOnItsFill` | — |
+| D1 | `title` z `data-title-day` / `data-title-night` w `apply()`; nowy klucz `dashboard.theme.night` („Motyw nocny” / „Night theme”) | — |
+| D2 | `paintBar()`: `meta[name="theme-color"]` = obliczony `--s2p-bg` w dzień, zapisane `data-night` nocą | — |
+| D3 | `text-bg-info` w dzień: `--s2p-action` z `--s2p-action-ink` | — |
+| D4 | dzienne `--s2p-black-50/60/70` (`rgba(43,38,32,0.12–0.16)`), poświata `--s2p-action-20` 0,05 | — |
+| D5 | komentarze „= --s2p-cyan / --s2p-text” przy kanałach; test `bootstrapsLinkChannels_areTheDaysTokens` | — |
+| D6 | `scroll-restore.js:1` mówi „dj-head” | — |
+| D7 | bez zmian: emoji trzeba obejrzeć na Windowsie, Androidzie i iPhonie | do zrobienia na urządzeniach |
+| D8 | miniatura „Klasyczny” przywraca `--s2p-action-text`; `appRoot()` raz przed pętlą | — |
+| D9 | `pageshow` z `persisted` stosuje zapisany motyw; `storage` także przy `key === null` | — |
+| D10 | jeden pierścień w `app.css`: `.btn:focus-visible`, `.form-control:focus`, `.form-select:focus` — `outline: 2px solid var(--s2p-action-text, var(--s2p-action))`, bez cienia Bootstrapa; w dzień teal, nocą cyjan jak dotąd | — |
+
+Dokumentacja: `docs/context/06-7-look.md` (motyw dzienny, nowy punkt „Skupienie z klawiatury”), `CLAUDE.md` (`audit --day`),
+`SESSION_HANDOFF.md`.
+
+Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`):
+
+- unit: **1742 / 0** (było 1736; 6 nowych testów w `DjDayThemeCssTest`);
+- przeglądarka: WYNIK_PRZEGLADARKI;
+- audyt `check.py audit`: WYNIK_AUDYTU;
+- audyt `check.py audit --day`: WYNIK_AUDYTU_DZIEN.
+
+Pozostaje: D7 i obejrzenie motywu w dzień na laptopie i telefonie (`SESSION_HANDOFF.md`), potem PR do `dev`.
