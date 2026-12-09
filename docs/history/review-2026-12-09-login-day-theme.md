@@ -280,4 +280,9 @@ Wszystkie punkty, na `claude/pensive-cori-11oamd` (merge `claude/login-day-theme
 - **D7. Wycofany.** To nie błąd strony, tylko zrzutu: poświata `body::before` ma `position: fixed; inset: 0` (`app.css:118-129`),
   więc zrzut całej strony maluje ją tylko na pierwszej wysokości okna. W przeglądarce warstwa jedzie z ekranem.
 
-Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`): WYNIKI
+Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`):
+
+- unit: **1745 / 0** (dwa nowe testy w `DjDayThemeCssTest`);
+- przeglądarka: **586 scenariuszy, 585 zielonych**; czerwony tylko znany `kiosk-full-fits-820x1180`;
+- `audit`: **176 stron × 3 szerokości** (doszła `join-confirm`), 0 z przewijaniem lub błędem, te same 5 małych celów;
+- `audit --day`: 176 × 3, 0 z przewijaniem, błędem albo kontrastem poniżej progu.
