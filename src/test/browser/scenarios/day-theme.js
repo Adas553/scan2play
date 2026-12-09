@@ -119,21 +119,25 @@
         return el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + Array.from(el.classList).slice(0, 3).join('.');
     };
 
-    async function day() {
+    async function day(t) {
         const toggle = document.getElementById('themeToggle');
         if (toggle) {
             if (root.getAttribute('data-s2p-theme') !== 'day') toggle.click();
         } else {
-            await chosenOnThisDevice();   // a page on the way in has no switch: it follows what the panel chose
+            await chosenOnThisDevice(t);   // a page on the way in has no switch: it follows what the panel chose
         }
         await new Promise(function (resolve) { setTimeout(resolve, 400); });   // Bootstrap's buttons fade their colours (0.15 s)
     }
 
-    /** The day chosen on this device (the panel's "☀️"), and dj-theme.js once more, as on the next page load. */
-    async function chosenOnThisDevice() {
+    /** The day chosen on this device (the panel's "☀️"), and dj-theme.js once more, as on the next page load. A page without
+     *  the script says so as a failed step (not a TypeError of the scenario). */
+    async function chosenOnThisDevice(t) {
         localStorage.setItem('s2p-dj-theme', 'day');
+        const script = document.querySelector('script[src*="dj-theme"]');
+        t.check('the page loads dj-theme.js (components :: dj-theme)', !!script);
+        if (!script) return;
         const again = document.createElement('script');
-        again.src = document.querySelector('script[src*="dj-theme"]').src;
+        again.src = script.src;
         await new Promise(function (resolve) { again.onload = resolve; document.head.appendChild(again); });
     }
 
@@ -174,7 +178,7 @@
      *  from its own lines, so each page is written out). */
     async function reads(t) {
         document.querySelectorAll('details').forEach(function (d) { d.open = true; });
-        await day();
+        await day(t);
         t.step('the day theme', root.getAttribute('data-s2p-theme'), 'day');
         t.step('no text under AA', lowTexts(), []);
         t.step('no field with an edge under 3 : 1', paleFields(), []);
@@ -199,6 +203,7 @@
     S2P.scenario({ name: 'day-theme-reads-account-confirm', page: 'account-confirm', title: READS + 'account-confirm', run: reads });
     S2P.scenario({ name: 'day-theme-reads-account-sent', page: 'account-sent', title: READS + 'account-sent', run: reads });
     S2P.scenario({ name: 'day-theme-reads-no-panel', page: 'no-panel', title: READS + 'no-panel', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-join-confirm', page: 'join-confirm', title: READS + 'the staff\'s invitation', run: reads });
     S2P.scenario({ name: 'day-theme-reads-dashboard-cards', page: 'dashboard-cards', viewport: '390,844', title: READS + 'the queue\'s cards on a phone', run: reads });
 
     S2P.scenario({
@@ -281,9 +286,13 @@
                 && (app.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
             const night = getComputedStyle(document.body).backgroundColor;
 
-            await chosenOnThisDevice();
+            await chosenOnThisDevice(t);
             t.step('the day chosen in the panel: the login is cream', root.getAttribute('data-s2p-theme'), 'day');
             t.check('its page is no longer the night\'s', getComputedStyle(document.body).backgroundColor !== night);
+            // the card lighter than the page, as on the panel (app.css raises it on --s2p-bg-elevated: by day darker than the page)
+            const card = backgroundOf(document.querySelector('.card')), page = backgroundOf(document.body);
+            t.check('the card lighter than the page: ' + card.slice(0, 3) + ' on ' + page.slice(0, 3),
+                card[0] + card[1] + card[2] > page[0] + page[1] + page[2]);
             localStorage.removeItem('s2p-dj-theme');
         }
     });

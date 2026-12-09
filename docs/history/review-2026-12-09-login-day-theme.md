@@ -5,6 +5,9 @@ dzienny z PR Adas553/scan2play#357). Zmienionych jest 14 plików, +97 / −8. PR
 **Kod nie był poprawiany.** Punkty wybiera właściciel. Zrzuty są w `review-2026-12-09-shots-login-day-theme/`: noc po lewej, dzień po
 prawej. Poprzedni przegląd motywu: `review-2026-12-08-dj-day-theme.md`; opis motywu: `docs/context/06-7-look.md`.
 
+Tego samego dnia właściciel zdecydował: „popraw wszystko”. Poprawki są na `claude/pensive-cori-11oamd` (z wmergowanym
+`claude/login-day-theme-1796816854`). Opisuje je sekcja „Poprawki” na końcu, a zrzuty „po” mają przedrostek `po-`.
+
 Zmiana: siedem stron, przez które DJ wchodzi do panelu (`login`, `register`, `password-forgot`, `password-reset`, `account-confirm`,
 `account-notice`, `no-panel`), ładuje nowy fragment `components :: dj-theme` (`dj-theme.js` + `dj-day.css`) zaraz po `app.css`, bez
 przełącznika. `dj-head` woła teraz ten sam fragment (`components.html:11`, `:19-22`). Karta stron konta dostaje w dzień kolor karty
@@ -246,3 +249,35 @@ warto wspomnieć w tym samym miejscu.
 **D7. Pas tła pod kartą na długiej stronie (sprzed tej zmiany).** Przy 390 px poświata `page-guest` kończy się na wysokości okna, a niżej
 tło ma inny odcień — widać to nocą i w dzień (`login-night-day-390.png`, ok. 1690 px). Nie należy do tej zmiany; w dzień jest trochę
 bardziej widoczne.
+
+## Poprawki
+
+Wszystkie punkty, na `claude/pensive-cori-11oamd` (merge `claude/login-day-theme-1796816854`, potem poprawki).
+
+- **B1.** `dj-day.css`, obok `.btn-link`: najechany link kart stron konta i `#pushOffer [data-push-offer-state] a:hover` (panel, błąd
+  sprzed zmiany) mają w dzień kolor `--s2p-text`. Pomiar: **14,4 : 1** (było 2,1; nocą bez zmian 9,2)
+  (`po-login-link-hover-night-day-1280.png`). Test `DjDayThemeCssTest.aLinkPointedAt_keepsTheTextsInk`: każda reguła `app.css` z
+  `color: var(--s2p-action-hover)` ma swoją linię dnia; na stanie sprzed poprawki czerwony, wymienia oba selektory.
+- **P1.** `join.html` ładuje `dj-theme` (`po-join-confirm-night-day-390.png`). `GuestPageRenderTest` zapisuje stronę „Dołączyć?”
+  (`join-confirm.html`) do `target/browser-harness`, więc widzą ją scenariusze i audyt; nowy scenariusz
+  `day-theme-reads-join-confirm`, `join` na liście `theWayIn_followsTheDaysChoice` (oba czerwone przed poprawką). Reguła karty objęła
+  `.page-guest .card` (karta zaproszenia nie ma `page-account`); strony gości `dj-day.css` nie ładują, więc ich to nie dotyczy.
+  `pro`, „Jak to działa” i strony błędu zostają nocne — zapisane w 6.7.
+- **P2.** `chosenOnThisDevice(t)` zapisuje krok „the page loads dj-theme.js (components :: dj-theme)” zamiast `TypeError`
+  (sprawdzone: na stronie bez skryptu scenariusz pada tym krokiem). `day-theme-way-in` sprawdza, że karta jest jaśniejsza od strony —
+  bez reguły karty czerwony („241,233,218 on 245,239,227”).
+- **D1.** `html[data-s2p-theme="day"] .page-guest .card.shadow-lg { box-shadow: 0 1rem 3rem var(--s2p-black-50) !important; }` —
+  ciepła mgła tokenu zamiast czarnej (`po-account-confirm-night-day-390.png`).
+- **D2.** `color-scheme: only light` (`dj-day.css`, blok tokenów, z komentarzem dlaczego); test
+  `aBrowsersOwnDarkMode_leavesTheCreamAlone`. Obliczone w Chromium: `light only`. Na Samsungu nadal niesprawdzone — przy „look on a
+  phone”.
+- **D3.** `.btn-outline-light` w dzień ma ramkę `--s2p-grey` (3,69 : 1 do karty, było 1,8), jak „Konto” i ramki pól. Dotyczy też
+  przycisków obrysowych panelu („+ Dodaj piosenkę”, „Pomiń”; `po-dashboard-night-day-1280.png`); noc bez zmian.
+- **D4.** Test `dj-head` bez kruchego wzorca: wycina fragment i sprawdza, że jest w nim `scroll-restore.js`, a po nim `dj-theme`.
+- **D5.** Nagłówek `dj-day.css` przepisany na pełne zdania (kto ładuje, dlaczego po `app.css`).
+- **D6.** `06-7-look.md`: `join` na liście, strony celowo nocne i dlaczego, link z e-maila w przeglądarce aplikacji pocztowej,
+  karta i `only light`, `day-theme-way-in` i nowe sprawdzenia testu; `06-3`: `join`; komentarz `dj-theme` w `components.html`.
+- **D7. Wycofany.** To nie błąd strony, tylko zrzutu: poświata `body::before` ma `position: fixed; inset: 0` (`app.css:118-129`),
+  więc zrzut całej strony maluje ją tylko na pierwszej wysokości okna. W przeglądarce warstwa jedzie z ekranem.
+
+Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`): WYNIKI

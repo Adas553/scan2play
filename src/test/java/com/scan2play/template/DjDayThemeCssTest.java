@@ -195,18 +195,50 @@ class DjDayThemeCssTest {
 
     @Test
     void theWayIn_followsTheDaysChoice() throws IOException {
-        // the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a cream panel
+        // the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a cream panel;
+        // "Dołącz" (the settings, no-panel) leads to the staff's invitation
         for (String page : List.of("login", "register", "password-forgot", "password-reset", "account-confirm", "account-notice",
-                "no-panel")) {
+                "no-panel", "join")) {
             String html = new ClassPathResource("templates/" + page + ".html").getContentAsString(StandardCharsets.UTF_8);
             int app = html.indexOf("@{/css/app.css}");
             int theme = html.indexOf("components :: dj-theme}");
             assertThat(app).as(page + ": app.css").isPositive();
             assertThat(theme).as(page + ": dj-theme after app.css").isGreaterThan(app);
         }
+        // dj-head: scroll-restore.js, then the same theme (whatever stands between them)
         String fragments = new ClassPathResource("templates/fragments/components.html").getContentAsString(StandardCharsets.UTF_8);
-        assertThat(fragments).as("dj-head brings the same theme").containsPattern(
-                "th:fragment=\"dj-head\">[^<]*<script[^>]*scroll-restore[^>]*></script>\\s*<th:block th:replace=\"~\\{fragments/components :: dj-theme}\">");
+        int start = fragments.indexOf("th:fragment=\"dj-head\"");
+        String head = fragments.substring(start, fragments.indexOf("</th:block>", fragments.indexOf("components :: dj-theme}", start)));
+        assertThat(head).as("dj-head").contains("scroll-restore.js", "components :: dj-theme}");
+        assertThat(head.indexOf("scroll-restore.js")).as("scroll-restore.js first").isLessThan(head.indexOf("components :: dj-theme}"));
+    }
+
+    @Test
+    void aLinkPointedAt_keepsTheTextsInk() throws IOException {
+        // app.css turns a few links --s2p-action-hover when pointed at: a fill's colour, by day pale cyan on the cream (2.1 : 1);
+        // each such rule has its line in dj-day.css
+        String day = css("static/css/dj-day.css").replaceAll("\\s+", " ");
+        List<String> missing = new ArrayList<>();
+        Matcher rule = RULE.matcher(css("static/css/app.css"));
+        while (rule.find()) {
+            if (!"var(--s2p-action-hover)".equals(declarations(rule.group(2)).get("color"))) {
+                continue;
+            }
+            for (String selector : rule.group(1).split(",")) {
+                String wanted = "html[data-s2p-theme=\"day\"] " + selector.trim().replaceAll("\\s+", " ");
+                if (!day.contains(wanted)) {
+                    missing.add(selector.trim());
+                }
+            }
+        }
+        assertThat(missing).as("app.css's links in --s2p-action-hover without their day line").isEmpty();
+    }
+
+    @Test
+    void aBrowsersOwnDarkMode_leavesTheCreamAlone() throws IOException {
+        // the pages say <meta name="color-scheme" content="dark"> (a browser's dark mode would darken them again); by day the CSS
+        // property overrides it — "only light", or Samsung Internet's dark mode may darken the cream
+        assertThat(declarations(tokens(css("static/css/dj-day.css")).group(1))).containsEntry("color-scheme", "only light");
     }
 
     @Test
