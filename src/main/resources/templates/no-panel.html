@@ -8,6 +8,8 @@
     <meta name="color-scheme" content="dark">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here) */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* A logged-in person with no panel at all (V32, the review of 2026-10-10): their access was taken away, or an invitation did not
      work, and they have no party of their own. Before, a DJ's party was made for them without a word. Here: what happened, an

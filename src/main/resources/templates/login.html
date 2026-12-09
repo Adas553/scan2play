@@ -8,6 +8,8 @@
     <meta name="robots" content="noindex">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here) */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The login page (PasswordLoginController): where "Zacznij" and a DJ's page opened without a session lead. Google's button
      first — most DJs have an account there —, then an e-mail address and a password (V72). A wrong address and a wrong password

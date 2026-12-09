@@ -47,13 +47,22 @@ What every page shares, so a new screen looks like the others:
   `table-dark`, …) onto the tokens, so the templates are unchanged and the night untouched: a field's edge `--s2p-grey` (3 : 1 on every
   background, though its `border-secondary` stays faint on the cards), Bootstrap's light button (the picked one of a pair, "Na TV") a
   dark fill, its cyan badge (`text-bg-info`) the day's action. `dj-head` comes after `app.css` on every DJ page. `dj-theme.js` (in
-  `<head>`, `components :: dj-head`) sets the attribute before the first paint from the device's local storage (`s2p-dj-theme`); not
+  `<head>`, `components :: dj-theme`, inside `dj-head`) sets the attribute before the first paint from the device's local storage
+  (`s2p-dj-theme`). The pages on the DJ's way in — login, register, the password's two, `account-confirm`, `account-notice`,
+  `no-panel` and the staff's invitation `join` ("Dołącz" in the settings and on `no-panel` leads there) — load `dj-theme` alone,
+  without a switch: a DJ who chose the day does not log in on a dark page; a device that never chose sees them dark, as the landing
+  page and the guests' pages always are. A link of an e-mail opened on another device, or in a mail app's own browser (its own
+  storage), is dark too. Dark by design, though a DJ reaches them from the panel: `/pro` and "Jak to działa" (the site's pages,
+  everyone's) and the error pages (mostly the guests'). Their cards (`.page-guest .card`) take the card's colour and a warm shadow by
+  day; `color-scheme: only light` keeps a browser's own dark mode off the cream (the pages' `<meta name="color-scheme">` says
+  `dark`, the CSS property overrides it). Not
   the system's light / dark setting — a DJ's laptop may be light, the hall dark; another tab and a page back from the back-forward
   cache follow, the phone's browser bar (`theme-color`) takes the cream; the switch's tooltip names where it goes, its name for a
   screen reader stays "Motyw dzienny" with `aria-pressed`. `DjDayThemeCssTest`: colours only in the tokens block, app.css's tokens only,
-  WCAG AA on the cream, a field's edge and a ring at 3 : 1, the action's ink on its fill, `dj-head` after `app.css`; browser scenarios
+  WCAG AA on the cream, a field's edge and a ring at 3 : 1, the action's ink on its fill, `dj-head` after `app.css`, the way in's pages with `dj-theme`,
+  a link pointed at in the text's ink (not `--s2p-action-hover`), `only light`; browser scenarios
   `day-theme`, `day-theme-phone`, `day-theme-reads-*` (every text and field of a page as it is drawn), `day-theme-states`,
-  `day-theme-switch-height`, `day-theme-picked-button`; `tools/check.py audit --day` every page so. A new colour token of app.css used
+  `day-theme-switch-height`, `day-theme-picked-button`, `day-theme-way-in`; `tools/check.py audit --day` every page so. A new colour token of app.css used
   on a DJ's page: give it its day value there.
 - **The keyboard's focus** on a button or a field: one 2 px ring in the accent as text (`var(--s2p-action-text, var(--s2p-action))`:
   a guests' theme's own, the teal by day); Bootstrap's grey and pale blue glows were under 2 : 1 on the dark and on the cream. Our own

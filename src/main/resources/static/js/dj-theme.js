@@ -2,7 +2,7 @@
 // wedding's afternoon and back to "🌙" for the evening, on the laptop at the booth, whatever the phone of a co-organiser chose.
 // Not the system's light / dark setting: a DJ's laptop is often light by day in the office, and the panel must be dark in the hall.
 //
-// Loaded in <head> without defer (fragments/components :: dj-head), so the theme is set before the first paint — no dark flash of a
+// Loaded in <head> without defer (fragments/components :: dj-theme), so the theme is set before the first paint — no dark flash of a
 // cream page. A file of its own, not an inline script, for the Content-Security-Policy. The button (#themeToggle in dj-nav) is
 // wired on DOMContentLoaded; what it shows (☀️ or 🌙) follows the attribute in CSS, so it is right from the first paint too.
 (function () {

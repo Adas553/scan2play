@@ -10,6 +10,8 @@
     <meta name="referrer" content="no-referrer">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here) */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The confirmation link of the e-mail (V72): the account's password asked, then the person is logged in. The link alone changes
      nothing — a mail filter opens links to check them —, and only who typed the password at the registration can confirm it. */-->

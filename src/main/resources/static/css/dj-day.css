@@ -1,9 +1,10 @@
 /* ==========================================================================
  * Scan2Play — the day theme of the DJ's panel ("☀️", dj-theme.js)
  *
- * Loaded by the DJ's pages only (fragments/components :: dj-head), after app.css (DjDayThemeCssTest) — its rules then win
- * by their place too, not only by html[…]; switched on by <html data-s2p-theme="day">, which
- * dj-theme.js sets before the first paint from what this device chose. For a DJ in daylight (an outdoor party, a wedding's
+ * Loaded only by the DJ's pages and the pages on the DJ's way in (login, the account's and the password's pages, the staff's
+ * invitation, no-panel), through fragments/components :: dj-theme. It comes after app.css (DjDayThemeCssTest), so its rules win
+ * by their place too, not only by html[…]. Switched on by <html data-s2p-theme="day">, which dj-theme.js sets before the first
+ * paint from what this device chose. For a DJ in daylight (an outdoor party, a wedding's
  * afternoon): dark is right in a dark hall, so dark stays the default and the guests' pages, the TV and the kiosk stay dark.
  *
  * A warm cream page, not white (white glares in the sun), and the brand's cyan as the action's fill — half a tone deeper than at
@@ -18,7 +19,10 @@
 
 /* 1. The tokens */
 html[data-s2p-theme="day"] {
-    color-scheme: light;   /* the browser's own parts (a select's list, a date picker, the scroll bar) light too */
+    /* the browser's own parts (a select's list, a date picker, the scroll bar) light too; "only": a browser's own dark mode
+       (Samsung Internet, Chrome's auto-dark) must not darken the cream — the pages' <meta name="color-scheme" content="dark">
+       kept it off them, and this rule overrides that meta */
+    color-scheme: only light;
 
     --s2p-bg:            #f5efe3;   /* the page: cream */
     --s2p-bg-card:       #fffaf0;   /* a card: a tone lighter */
@@ -111,7 +115,7 @@ html[data-s2p-theme="day"] .table-dark {
 
 html[data-s2p-theme="day"] .btn-outline-light {
     --bs-btn-color: var(--s2p-text);
-    --bs-btn-border-color: var(--s2p-border-strong);
+    --bs-btn-border-color: var(--s2p-grey);   /* 3 : 1 on the card, as a field's edge and "Konto" (.btn-outline-secondary) */
     --bs-btn-hover-color: var(--s2p-bg-card);
     --bs-btn-hover-bg: var(--s2p-text);
     --bs-btn-hover-border-color: var(--s2p-text);
@@ -161,6 +165,10 @@ html[data-s2p-theme="day"] .btn-outline-info {
     --bs-btn-hover-border-color: var(--s2p-cyan);
 }
 html[data-s2p-theme="day"] .btn-link { --bs-btn-hover-color: var(--s2p-text); }
+/* app.css's links that turn --s2p-action-hover when pointed at: a fill's colour, by day a pale cyan on the cream (2.1 : 1) — the
+   text's ink instead, as .btn-link (DjDayThemeCssTest: every such rule of app.css has its line here) */
+html[data-s2p-theme="day"] .page-account .card a:not(.btn):not(.s2p-home-logo):hover,
+html[data-s2p-theme="day"] #pushOffer [data-push-offer-state] a:hover { color: var(--s2p-text); }
 /* Bootstrap's .btn-close-white inverts the cross for the dark: dark again on the cream — but on a toast's own green or red fill
    (text-bg-success / -danger, the feedback's) it stays white */
 html[data-s2p-theme="day"] .btn-close-white:not(.toast .btn-close-white) { --bs-btn-close-filter: none; }
@@ -215,6 +223,11 @@ html[data-s2p-theme="day"] .modal-content {
     --bs-modal-header-border-color: var(--s2p-border);
     --bs-modal-footer-border-color: var(--s2p-border);
 }
+/* the way in's cards (login, the account's pages, the staff's invitation — .page-guest; the guests' own pages never load this
+   file): app.css raises them on --s2p-bg-elevated, by day a beige darker than the page; a card is lighter than the page, as on the
+   panel. Bootstrap's shadow-lg is a black haze on the cream: the warm one of the tokens */
+html[data-s2p-theme="day"] .page-guest .card { background: var(--s2p-bg-card); }
+html[data-s2p-theme="day"] .page-guest .card.shadow-lg { box-shadow: 0 1rem 3rem var(--s2p-black-50) !important; }
 html[data-s2p-theme="day"] .dropdown-menu,
 html[data-s2p-theme="day"] .dropdown-menu-dark {
     --bs-dropdown-bg: var(--s2p-bg-card);
