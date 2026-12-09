@@ -286,3 +286,8 @@ Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`):
 - przeglądarka: **586 scenariuszy, 585 zielonych**; czerwony tylko znany `kiosk-full-fits-820x1180`;
 - `audit`: **176 stron × 3 szerokości** (doszła `join-confirm`), 0 z przewijaniem lub błędem, te same 5 małych celów;
 - `audit --day`: 176 × 3, 0 z przewijaniem, błędem albo kontrastem poniżej progu.
+
+Po PR-ach (Adas553/scan2play#359, #360) CI pokazało jeszcze jeden błąd przeglądanej gałęzi: `day-theme-reads-account-sent` bez
+werdyktu, bo `account-sent.html` pisze `PasswordLoginWebTest`, którego nie było na liście testów renderujących w `run.py` (CI
+renderuje tylko nią; `check.py` lokalnie — wszystkimi testami, więc tam było zielono). Test dopisany do listy. `db-tests` jednego
+przebiegu padł na 429 z Maven Central, przed kompilacją — nie ta zmiana.
