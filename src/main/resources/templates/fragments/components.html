@@ -2,12 +2,23 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <!--
-        Per-page scroll memory — include this fragment inside <head>.
-        Hides the page immediately (before first paint), restores scroll on DOMContentLoaded,
-        then reveals the page. Prevents any visible jump when switching between DJ panels.
+        The head of the DJ's pages — include this fragment inside <head>, after app.css.
+        scroll-restore.js: per-page scroll memory. Hides the page immediately (before first paint), restores scroll on
+        DOMContentLoaded, then reveals the page. Prevents any visible jump when switching between DJ panels.
     -->
-    <th:block th:fragment="scroll-restore-script">
+    <th:block th:fragment="dj-head">
         <script src="/js/scroll-restore.js" th:src="@{/js/scroll-restore.js}"></script>
+        <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
+    </th:block>
+    <!--
+        The day theme ("☀️" in dj-nav), set before the first paint from this device's choice — inside <head>, after app.css.
+        In dj-head, and alone on the pages a DJ passes on the way in (login, the account's and the password's pages, no-panel, the staff's invitation):
+        a DJ who chose the day on this device does not log in on a dark page and land on a cream panel. They have no switch: a
+        device that never chose stays at night, as the rest of the site.
+    -->
+    <th:block th:fragment="dj-theme">
+        <script src="/js/dj-theme.js" th:src="@{/js/dj-theme.js}"></script>
+        <link href="/css/dj-day.css" th:href="@{/css/dj-day.css}" rel="stylesheet">
     </th:block>
 </head>
 <body>
@@ -60,6 +71,15 @@
                 <span class="d-none d-sm-inline" th:text="#{dashboard.button.end_party}">End Party</span><span class="d-sm-none" th:text="#{dashboard.button.end_party.short}">End</span>
             </button>
         </form>
+
+        <!--/* the day theme (dj-theme.js, dj-day.css): one tap, not a menu's item — a DJ switches at the wedding's first dance. Shows
+             where it goes: ☀️ at night, 🌙 by day (CSS, so right from the first paint); pressed = the day theme is on. Its name for a
+             screen reader stays "Motyw dzienny" (a toggle's name does not change, aria-pressed says the state); the mouse's tooltip
+             names where it goes (dj-theme.js: data-title-day / -night) */-->
+        <button type="button" id="themeToggle" class="btn btn-sm btn-outline-secondary s2p-theme-toggle" aria-pressed="false"
+                th:attr="aria-label=#{dashboard.theme.day},title=#{dashboard.theme.day},data-title-day=#{dashboard.theme.day},data-title-night=#{dashboard.theme.night}"
+                aria-label="Day theme" title="Day theme" data-title-day="Day theme" data-title-night="Night theme"><span
+                class="s2p-theme-sun" aria-hidden="true">☀️</span><span class="s2p-theme-moon" aria-hidden="true">🌙</span></button>
 
         <div class="dropdown">
             <button type="button" id="accountMenuBtn" class="btn btn-sm btn-outline-secondary dropdown-toggle"
@@ -253,7 +273,7 @@
          Feedback Toast (bottom-right, above everything)
          ================================================================ -->
     <div class="position-fixed bottom-0 end-0 p-3 s2p-z-toast">
-        <div id="feedbackToast" class="toast text-white border-0"
+        <div id="feedbackToast" class="toast text-bg-success border-0"
              role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body fw-semibold" id="feedbackToastBody"></div>

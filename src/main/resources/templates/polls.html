@@ -11,7 +11,7 @@
     <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
     <!--/* the page loads again after each form: where the DJ was, not at an anchor — a button never makes the page jump */-->
-    <th:block th:replace="~{fragments/components :: scroll-restore-script}"></th:block>
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* "Pytanie do gości" (V74, DjPollsController): a new question — asked at once or saved for later —, the one asked now with its
      results live (polls.js), and the party's other questions. Plain forms, a page load each (the page back where it was,

@@ -8,6 +8,8 @@
     <meta name="robots" content="noindex">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here) */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* A new account with a password (V72, PasswordLoginController): the name (the staff see it), the address, the password. Then
      always "Sprawdź skrzynkę" — the e-mail says the rest (a confirmation link; or that the address has an account, or logs in with

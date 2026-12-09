@@ -1,4 +1,4 @@
-// Per-page scroll memory of the DJ pages (fragments/components.html, "scroll-restore-script"): loaded in <head> without defer, so
+// Per-page scroll memory of the DJ pages (fragments/components.html, "dj-head"): loaded in <head> without defer, so
 // it runs before the first paint. Hides the page, restores the scroll on DOMContentLoaded, then shows the page — no visible jump
 // when the DJ switches between the panels. A file of its own, not an inline script, for the Content-Security-Policy (review 5.1).
 

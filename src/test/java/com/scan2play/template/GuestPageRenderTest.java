@@ -108,6 +108,17 @@ class GuestPageRenderTest {
     }
 
     /** For a look in a browser (the page links /css/app.css): target/guest-page/NAME. */
+    /** A page for the browser tests (target/browser-harness/), its assets' versioned paths plain, as WishWebTest.write does. */
+    private static void writeHarness(String name, String html) {
+        try {
+            java.nio.file.Path out = java.nio.file.Path.of("target", "browser-harness", name);
+            java.nio.file.Files.createDirectories(out.getParent());
+            java.nio.file.Files.writeString(out, html.replaceAll("\"/[^/\"]+/(js|css)/", "\"/$1/"), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     private static void writePreview(String name, String html) {
         try {
             java.nio.file.Path out = java.nio.file.Path.of("target", "guest-page", name);
@@ -458,6 +469,7 @@ class GuestPageRenderTest {
                 "joinRole", com.scan2play.model.StaffRole.QUEUE, "joinPermissions", List.copyOf(com.scan2play.model.StaffRole.QUEUE.permissions())));
         String html = engine.process("join", context);
         writePreview("join-confirm.html", html);
+        writeHarness("join-confirm.html", html);   // the browser scenarios (day-theme-reads-join-confirm) and the pages' audit
         assertThat(html).contains(">Zaproszenie do obsługi: Klub Ola<", "action=\"/join/invite\" method=\"post\"", ">Dołącz<",
                         "id=\"joinDecline\"", ">Nie, dziękuję<")
                 .doesNotContain("href=\"/start\"", "zaprasza Cię", "/dj/invitation", "??");

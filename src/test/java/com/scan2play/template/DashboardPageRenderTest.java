@@ -611,6 +611,8 @@ class DashboardPageRenderTest {
         // what came out of the inline scripts: the scroll memory, the DJ navigation (feedback, confirm), the vibe select
         assertThat(html).contains("<script src=\"/js/scroll-restore.js\">", "<script src=\"/js/dj-nav.js\">", "data-auto-submit",
                 "data-confirm=\"");
+        // the day theme: set in <head> before the first paint (not deferred), its switch in the account bar
+        assertThat(html).contains("<script src=\"/js/dj-theme.js\">", "href=\"/css/dj-day.css\"", "id=\"themeToggle\"");
         assertThat(html).doesNotContain("??");   // a message key that no bundle has renders as ??key_pl??
     }
 

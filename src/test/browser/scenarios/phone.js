@@ -184,7 +184,7 @@ S2P.scenario({
 
 S2P.scenario({
     name: 'phone-width-360',
-    title: 'at 360 px (a small Android) the logo is smaller (max-width: 380px): it, "Zakończ" and "Konto" fit in one row',
+    title: 'at 360 px (a small Android) the logo is smaller (max-width: 380px): it, "Zakończ", the day theme\'s switch and "Konto" fit in one row',
     viewport: '360,780',
     run: async function (t) {
         t.step('the page is laid out 360 px wide', window.innerWidth, 360);
@@ -195,7 +195,7 @@ S2P.scenario({
             const box = el.getBoundingClientRect();
             return box.top + box.height / 2;
         });
-        t.step('the logo, "Zakończ" and "Konto" in one row', [middles.length, Math.max.apply(null, middles) - Math.min.apply(null, middles) < 4], [3, true]);
+        t.step('the logo, "Zakończ", "☀️" and "Konto" in one row', [middles.length, Math.max.apply(null, middles) - Math.min.apply(null, middles) < 4], [4, true]);
         t.check('nothing wider than the screen', document.documentElement.scrollWidth <= document.documentElement.clientWidth);
     }
 });

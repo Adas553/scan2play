@@ -11,6 +11,8 @@
     <meta name="referrer" content="no-referrer">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here): "Dołącz" in the settings and on no-panel leads here */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The staff's invitation: by the link (V30, /join/{token}) or by e-mail (V34, /dj/invitation — joinInvitationId). It names the
      party and who invites, and what the person will be able to do (the role the link or the invitation gives, V33 / V34). Logged in:
