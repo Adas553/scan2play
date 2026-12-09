@@ -2,13 +2,21 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <!--
-        The head of the DJ's pages — include this fragment inside <head>.
+        The head of the DJ's pages — include this fragment inside <head>, after app.css.
         scroll-restore.js: per-page scroll memory. Hides the page immediately (before first paint), restores scroll on
         DOMContentLoaded, then reveals the page. Prevents any visible jump when switching between DJ panels.
-        dj-theme.js + dj-day.css: the day theme ("☀️" in dj-nav), set before the first paint from this device's choice.
     -->
     <th:block th:fragment="dj-head">
         <script src="/js/scroll-restore.js" th:src="@{/js/scroll-restore.js}"></script>
+        <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
+    </th:block>
+    <!--
+        The day theme ("☀️" in dj-nav), set before the first paint from this device's choice — inside <head>, after app.css.
+        In dj-head, and alone on the pages a DJ passes on the way in (login, the account's and the password's pages, no-panel):
+        a DJ who chose the day on this device does not log in on a dark page and land on a cream panel. They have no switch: a
+        device that never chose stays at night, as the rest of the site.
+    -->
+    <th:block th:fragment="dj-theme">
         <script src="/js/dj-theme.js" th:src="@{/js/dj-theme.js}"></script>
         <link href="/css/dj-day.css" th:href="@{/css/dj-day.css}" rel="stylesheet">
     </th:block>

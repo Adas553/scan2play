@@ -1,7 +1,8 @@
 /* ==========================================================================
  * Scan2Play — the day theme of the DJ's panel ("☀️", dj-theme.js)
  *
- * Loaded by the DJ's pages only (fragments/components :: dj-head), after app.css (DjDayThemeCssTest) — its rules then win
+ * Loaded by the DJ's pages and the pages on the DJ's way in (login, the account's) only (fragments/components :: dj-theme),
+ * after app.css (DjDayThemeCssTest) — its rules then win
  * by their place too, not only by html[…]; switched on by <html data-s2p-theme="day">, which
  * dj-theme.js sets before the first paint from what this device chose. For a DJ in daylight (an outdoor party, a wedding's
  * afternoon): dark is right in a dark hall, so dark stays the default and the guests' pages, the TV and the kiosk stay dark.
@@ -215,6 +216,9 @@ html[data-s2p-theme="day"] .modal-content {
     --bs-modal-header-border-color: var(--s2p-border);
     --bs-modal-footer-border-color: var(--s2p-border);
 }
+/* the account's pages (login, …): app.css raises their card on --s2p-bg-elevated (.page-guest .card), by day a beige darker than the
+   page; a card is lighter than the page, as on the panel */
+html[data-s2p-theme="day"] .page-account .card { background: var(--s2p-bg-card); }
 html[data-s2p-theme="day"] .dropdown-menu,
 html[data-s2p-theme="day"] .dropdown-menu-dark {
     --bs-dropdown-bg: var(--s2p-bg-card);

@@ -120,8 +120,21 @@
     };
 
     async function day() {
-        if (root.getAttribute('data-s2p-theme') !== 'day') document.getElementById('themeToggle').click();
+        const toggle = document.getElementById('themeToggle');
+        if (toggle) {
+            if (root.getAttribute('data-s2p-theme') !== 'day') toggle.click();
+        } else {
+            await chosenOnThisDevice();   // a page on the way in has no switch: it follows what the panel chose
+        }
         await new Promise(function (resolve) { setTimeout(resolve, 400); });   // Bootstrap's buttons fade their colours (0.15 s)
+    }
+
+    /** The day chosen on this device (the panel's "☀️"), and dj-theme.js once more, as on the next page load. */
+    async function chosenOnThisDevice() {
+        localStorage.setItem('s2p-dj-theme', 'day');
+        const again = document.createElement('script');
+        again.src = document.querySelector('script[src*="dj-theme"]').src;
+        await new Promise(function (resolve) { again.onload = resolve; document.head.appendChild(again); });
     }
 
     /** The texts under AA: "name "text" ratio". */
@@ -178,6 +191,14 @@
     S2P.scenario({ name: 'day-theme-reads-polls', page: 'polls', title: READS + 'polls', run: reads });
     S2P.scenario({ name: 'day-theme-reads-wishes', page: 'wishes', title: READS + 'wishes', run: reads });
     S2P.scenario({ name: 'day-theme-reads-event-plan', page: 'event-plan', title: READS + 'event-plan', run: reads });
+    // the way in (login, the account's pages, no-panel): no switch, the device's choice
+    S2P.scenario({ name: 'day-theme-reads-login', page: 'login', title: READS + 'login', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-register', page: 'register', title: READS + 'register', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-password-forgot', page: 'password-forgot', title: READS + 'password-forgot', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-password-reset', page: 'password-reset', title: READS + 'password-reset', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-account-confirm', page: 'account-confirm', title: READS + 'account-confirm', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-account-sent', page: 'account-sent', title: READS + 'account-sent', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-no-panel', page: 'no-panel', title: READS + 'no-panel', run: reads });
     S2P.scenario({ name: 'day-theme-reads-dashboard-cards', page: 'dashboard-cards', viewport: '390,844', title: READS + 'the queue\'s cards on a phone', run: reads });
 
     S2P.scenario({
@@ -241,6 +262,29 @@
             const fill = ratio(backgroundOf(picked), card);
             t.check('the picked one\'s fill at 3 : 1 on the card: ' + fill, fill >= 3);
             t.check('the other one not filled', backgroundOf(other).join() === card.join());
+        }
+    });
+    S2P.scenario({
+        name: 'day-theme-way-in',
+        page: 'login',
+        viewport: '390,844',
+        title: 'the login page follows the day the DJ chose on this device (the cream before the first paint, no switch of its own); a device that never chose sees it at night, as the rest of the site',
+        run: async function (t) {
+            t.step('a device that never chose: the night', [localStorage.getItem('s2p-dj-theme'), root.getAttribute('data-s2p-theme')],
+                [null, null]);
+            t.step('no switch on the page', document.getElementById('themeToggle'), null);
+            const script = document.querySelector('head > script[src*="dj-theme"]');
+            const sheet = document.querySelector('head > link[href*="dj-day.css"]');
+            const app = document.querySelector('head > link[href*="app.css"]');
+            t.check('dj-theme.js in <head>, without defer: it runs before the first paint', !!script && !script.defer && !script.async);
+            t.check('dj-day.css after app.css', !!sheet && !!app
+                && (app.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+            const night = getComputedStyle(document.body).backgroundColor;
+
+            await chosenOnThisDevice();
+            t.step('the day chosen in the panel: the login is cream', root.getAttribute('data-s2p-theme'), 'day');
+            t.check('its page is no longer the night\'s', getComputedStyle(document.body).backgroundColor !== night);
+            localStorage.removeItem('s2p-dj-theme');
         }
     });
 })();

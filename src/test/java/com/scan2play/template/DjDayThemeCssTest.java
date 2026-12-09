@@ -194,6 +194,22 @@ class DjDayThemeCssTest {
     }
 
     @Test
+    void theWayIn_followsTheDaysChoice() throws IOException {
+        // the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a cream panel
+        for (String page : List.of("login", "register", "password-forgot", "password-reset", "account-confirm", "account-notice",
+                "no-panel")) {
+            String html = new ClassPathResource("templates/" + page + ".html").getContentAsString(StandardCharsets.UTF_8);
+            int app = html.indexOf("@{/css/app.css}");
+            int theme = html.indexOf("components :: dj-theme}");
+            assertThat(app).as(page + ": app.css").isPositive();
+            assertThat(theme).as(page + ": dj-theme after app.css").isGreaterThan(app);
+        }
+        String fragments = new ClassPathResource("templates/fragments/components.html").getContentAsString(StandardCharsets.UTF_8);
+        assertThat(fragments).as("dj-head brings the same theme").containsPattern(
+                "th:fragment=\"dj-head\">[^<]*<script[^>]*scroll-restore[^>]*></script>\\s*<th:block th:replace=\"~\\{fragments/components :: dj-theme}\">");
+    }
+
+    @Test
     void theFeedbacksToast_keepsBootstrapsWhiteOnItsFill() throws IOException {
         // text-white is darkened by day (dark on Bootstrap's green, 3.3 : 1); text-bg-* keeps white on it in both themes
         String js = new ClassPathResource("static/js/dj-nav.js").getContentAsString(StandardCharsets.UTF_8);

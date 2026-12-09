@@ -9,6 +9,8 @@
     <meta name="referrer" content="no-referrer">
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here) */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* What a password's form says after it (V72, PasswordLoginController): "Sprawdź skrzynkę" — the same whether the address has an
      account or not —, or a link of an e-mail that no longer works. */-->
