@@ -204,6 +204,11 @@
     S2P.scenario({ name: 'day-theme-reads-account-sent', page: 'account-sent', title: READS + 'account-sent', run: reads });
     S2P.scenario({ name: 'day-theme-reads-no-panel', page: 'no-panel', title: READS + 'no-panel', run: reads });
     S2P.scenario({ name: 'day-theme-reads-join-confirm', page: 'join-confirm', title: READS + 'the staff\'s invitation', run: reads });
+    // "Jak to działa" and the pricing: the panel's help and account menus open them
+    S2P.scenario({ name: 'day-theme-reads-guide-pl', page: 'guide-pl', title: READS + 'guide-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-guide-en', page: 'guide-en', title: READS + 'guide-en', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-pl', page: 'pro-pl', title: READS + 'pro-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-free-pl', page: 'pro-free-pl', title: READS + 'pro-free-pl', run: reads });
     S2P.scenario({ name: 'day-theme-reads-dashboard-cards', page: 'dashboard-cards', viewport: '390,844', title: READS + 'the queue\'s cards on a phone', run: reads });
 
     S2P.scenario({

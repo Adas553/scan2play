@@ -11,6 +11,8 @@
             : 'Scan2Play jest za darmo: kod QR, prośby gości sprawdzane przez AI, kolejka i podsumowanie wieczoru — bez karty i bez instalowania.')}"></th:block>
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here): "Jak to działa" and the pricing open from the panel */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The pricing page (/pro; /cennik and /pricing lead here): Free "0 zł", Pro in early access with no price — the one action is to
      write to us, as there is no payment. Public (LegalController.pro), one file per language as the guide; while the plans are not
