@@ -777,6 +777,8 @@ th[data-sort].sort-desc::after {
 .page-legal > .container {
     flex: 1;
 }
+/* a name in the text ("?lang=pl", the cookie "lang"): Bootstrap's pink was 3.4 : 1 on the dark card; the monospace says it is code */
+.page-legal code { color: var(--s2p-light); }
 
 /* --- Error page: the same dark card as every other page (it had a purple look of its own) --- */
 .page-error .card {
@@ -1498,6 +1500,9 @@ th[data-sort].sort-desc::after {
 .s2p-guide-row:not(.s2p-guide-text) > :first-child { justify-self: start; pointer-events: none; }
 .s2p-guide-row p { margin: 0; color: var(--s2p-text); max-width: 62ch; }
 .s2p-guide-row p + p { margin-top: 0.6rem; }
+/* a link in the text ("programem DJ-a", "Zagrane samo") in the accent as text, as the pricing's questions' links: Bootstrap's blue
+   (#0d6efd) was 4.0 : 1 on the dark card, 2.8 : 1 pointed at — the page's only blue */
+.s2p-guide-row :is(p, li) a { color: var(--s2p-action-text, var(--s2p-action)); }
 .s2p-guide-text { grid-template-columns: minmax(0, 1fr); }
 .s2p-guide-row ol, .s2p-guide-row ul { margin: 0; padding-left: 1.25rem; color: var(--s2p-text); max-width: 62ch; }
 .s2p-guide-row ol > li + li, .s2p-guide-row ul > li + li { margin-top: 0.35rem; }

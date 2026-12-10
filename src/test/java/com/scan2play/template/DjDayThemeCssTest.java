@@ -194,16 +194,23 @@ class DjDayThemeCssTest {
     }
 
     @Test
-    void theWayIn_followsTheDaysChoice() throws IOException {
-        // the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a cream panel;
-        // "Dołącz" (the settings, no-panel) leads to the staff's invitation
-        for (String page : List.of("login", "register", "password-forgot", "password-reset", "account-confirm", "account-notice",
-                "no-panel", "join")) {
-            String html = new ClassPathResource("templates/" + page + ".html").getContentAsString(StandardCharsets.UTF_8);
-            int app = html.indexOf("@{/css/app.css}");
-            int theme = html.indexOf("components :: dj-theme}");
-            assertThat(app).as(page + ": app.css").isPositive();
-            assertThat(theme).as(page + ": dj-theme after app.css").isGreaterThan(app);
+    void theWayInAndTheSitesPagesThePanelOpens_followTheDaysChoice() throws IOException {
+        // the way in, the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a
+        // cream panel; "Dołącz" (the settings, no-panel) leads to the staff's invitation
+        List<String> wayIn = List.of("login", "register", "password-forgot", "password-reset", "account-confirm", "account-notice",
+                "no-panel", "join");
+        // the site's pages the panel opens: "Jak to działa" and the pricing (its menus), the privacy policy and the terms (its
+        // footer and news, the pricing's "Regulamin, pkt 5") — one template a language
+        List<String> openedFromThePanel = List.of("guide", "guide_pl", "pro", "pro_pl", "privacy", "privacy_pl", "terms", "terms_pl");
+        for (List<String> pages : List.of(wayIn, openedFromThePanel)) {
+            String which = pages == wayIn ? "the way in" : "opened from the panel";
+            for (String page : pages) {
+                String html = new ClassPathResource("templates/" + page + ".html").getContentAsString(StandardCharsets.UTF_8);
+                int app = html.indexOf("@{/css/app.css}");
+                int theme = html.indexOf("components :: dj-theme}");
+                assertThat(app).as(page + " (" + which + "): app.css").isPositive();
+                assertThat(theme).as(page + " (" + which + "): dj-theme after app.css").isGreaterThan(app);
+            }
         }
         // dj-head: scroll-restore.js, then the same theme (whatever stands between them)
         String fragments = new ClassPathResource("templates/fragments/components.html").getContentAsString(StandardCharsets.UTF_8);

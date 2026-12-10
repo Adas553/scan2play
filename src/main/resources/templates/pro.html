@@ -11,6 +11,8 @@
             : 'Scan2Play is free: the QR code, guest requests checked by AI, the queue and the evening summary — no card, nothing to install.')}"></th:block>
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here): "Jak to działa" and the pricing open from the panel */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The pricing page in English: pro_pl.html's twin — keep them alike. */-->
 <body class="page-dj">

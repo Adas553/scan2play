@@ -9,6 +9,9 @@
     <th:block th:replace="~{fragments/components :: seo('/privacy', 'Polityka prywatności - Scan2Play', 'Jakie dane zbiera Scan2Play, po co i jak długo je przechowuje.')}"></th:block>
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here): the panel's footer and news, and the pricing's
+         "Regulamin, pkt 5", lead here */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <body class="page-legal">
 <div class="container py-5 s2p-mw-800">
