@@ -1,8 +1,9 @@
 /* ==========================================================================
  * Scan2Play — the day theme of the DJ's panel ("☀️", dj-theme.js)
  *
- * Loaded only by the DJ's pages and the pages on the DJ's way in (login, the account's and the password's pages, the staff's
- * invitation, no-panel), through fragments/components :: dj-theme. It comes after app.css (DjDayThemeCssTest), so its rules win
+ * Loaded only by the DJ's pages, the pages on the DJ's way in (login, the account's and the password's pages, the staff's
+ * invitation, no-panel) and the site's pages the panel opens (the guide, the pricing, the privacy policy, the terms), through
+ * fragments/components :: dj-theme. It comes after app.css (DjDayThemeCssTest), so its rules win
  * by their place too, not only by html[…]. Switched on by <html data-s2p-theme="day">, which dj-theme.js sets before the first
  * paint from what this device chose. For a DJ in daylight (an outdoor party, a wedding's
  * afternoon): dark is right in a dark hall, so dark stays the default and the guests' pages, the TV and the kiosk stay dark.
@@ -169,6 +170,9 @@ html[data-s2p-theme="day"] .btn-link { --bs-btn-hover-color: var(--s2p-text); }
    text's ink instead, as .btn-link (DjDayThemeCssTest: every such rule of app.css has its line here) */
 html[data-s2p-theme="day"] .page-account .card a:not(.btn):not(.s2p-home-logo):hover,
 html[data-s2p-theme="day"] #pushOffer [data-push-offer-state] a:hover { color: var(--s2p-text); }
+/* the Pro plan's card on /pro: at night its edge (--s2p-action-45 on the dark) is 2.8 : 1 and marks the plan; the same alpha on the
+   cream was 1.5 : 1 and the card hardly stood apart from Free's — the action's own fill, 2.4 : 1 */
+html[data-s2p-theme="day"] .s2p-plan-pro { border-color: var(--s2p-action); }
 /* Bootstrap's .btn-close-white inverts the cross for the dark: dark again on the cream — but on a toast's own green or red fill
    (text-bg-success / -danger, the feedback's) it stays white */
 html[data-s2p-theme="day"] .btn-close-white:not(.toast .btn-close-white) { --bs-btn-close-filter: none; }

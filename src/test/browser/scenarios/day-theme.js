@@ -204,7 +204,52 @@
     S2P.scenario({ name: 'day-theme-reads-account-sent', page: 'account-sent', title: READS + 'account-sent', run: reads });
     S2P.scenario({ name: 'day-theme-reads-no-panel', page: 'no-panel', title: READS + 'no-panel', run: reads });
     S2P.scenario({ name: 'day-theme-reads-join-confirm', page: 'join-confirm', title: READS + 'the staff\'s invitation', run: reads });
+    // "Jak to działa" and the pricing: the panel's help and account menus open them
+    S2P.scenario({ name: 'day-theme-reads-guide-pl', page: 'guide-pl', title: READS + 'guide-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-guide-en', page: 'guide-en', title: READS + 'guide-en', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-pl', page: 'pro-pl', title: READS + 'pro-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-free-pl', page: 'pro-free-pl', title: READS + 'pro-free-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-en', page: 'pro-en', title: READS + 'pro-en', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-pro-free-en', page: 'pro-free-en', title: READS + 'pro-free-en', run: reads });
+    // the privacy policy and the terms: the panel's footer and news, and the pricing's "Regulamin, pkt 5", lead there
+    S2P.scenario({ name: 'day-theme-reads-privacy-pl', page: 'privacy-pl', title: READS + 'privacy-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-privacy-en', page: 'privacy-en', title: READS + 'privacy-en', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-terms-pl', page: 'terms-pl', title: READS + 'terms-pl', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-terms-en', page: 'terms-en', title: READS + 'terms-en', run: reads });
     S2P.scenario({ name: 'day-theme-reads-dashboard-cards', page: 'dashboard-cards', viewport: '390,844', title: READS + 'the queue\'s cards on a phone', run: reads });
+
+    /** The night, as a device that never chose sees the site's pages the panel opens (a visitor, a search engine): every text at
+     *  AA too — the audit measures contrasts by day only. */
+    async function readsAtNight(t) {
+        document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+        t.step('the night', root.getAttribute('data-s2p-theme'), null);
+        t.step('no text under AA', lowTexts(), []);
+    }
+    const READS_AT_NIGHT = 'at night (a device that never chose) every text at WCAG AA on what is under it: ';
+    S2P.scenario({ name: 'night-reads-guide-pl', page: 'guide-pl', title: READS_AT_NIGHT + 'guide-pl', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-guide-en', page: 'guide-en', title: READS_AT_NIGHT + 'guide-en', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-pro-pl', page: 'pro-pl', title: READS_AT_NIGHT + 'pro-pl', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-pro-free-pl', page: 'pro-free-pl', title: READS_AT_NIGHT + 'pro-free-pl', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-privacy-pl', page: 'privacy-pl', title: READS_AT_NIGHT + 'privacy-pl', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-privacy-en', page: 'privacy-en', title: READS_AT_NIGHT + 'privacy-en', run: readsAtNight });
+    S2P.scenario({ name: 'night-reads-terms-pl', page: 'terms-pl', title: READS_AT_NIGHT + 'terms-pl', run: readsAtNight });
+
+    S2P.scenario({
+        name: 'day-theme-pro-card-stands-apart',
+        page: 'pro-pl',
+        title: 'by day the Pro plan\'s card is marked by its edge as at night — not the night\'s cyan veil, 1.5 : 1 on the cream',
+        run: async function (t) {
+            const card = document.querySelector('.s2p-plan-pro');
+            const edge = function () {
+                const around = backgroundOf(card.parentElement);
+                return ratio(over(parse(getComputedStyle(card).borderTopColor), around), around);
+            };
+            t.check('at night its edge at 2 : 1 or more (' + edge() + ')', edge() >= 2);
+            await day(t);
+            t.step('the day theme', root.getAttribute('data-s2p-theme'), 'day');
+            t.check('by day its edge at 2 : 1 or more (' + edge() + ')', edge() >= 2);
+        }
+    });
 
     S2P.scenario({
         name: 'day-theme-switch-height',

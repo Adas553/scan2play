@@ -36,7 +36,7 @@ and `images/icon-192.png`, `apple-touch-icon` (Google Search shows the icon besi
 template; its fragment `tvList`) — every page declares its colour scheme (`<meta name="color-scheme">`: `dark`, the print pages `only light`;
 `HtmlLangDeclarationTest`): Samsung Internet's own dark theme darkened a page without it — the logo's tile went grey, the yellow
 tip button brown (2026-10-08); `fragments/`: `components.html` (`dj-nav`: our logo and the account buttons in one row, the sticky tabs Panel DJ-a / Historia / Ustawienia, the
-feedback modal and the day theme's switch `#themeToggle`; `dj-head` — the DJ pages' `<head>`: `scroll-restore.js` and `dj-theme`; `dj-theme` — `dj-theme.js`, `dj-day.css` (also alone on the DJ's way in: login, register, the password's pages, `account-confirm`, `account-notice`, `no-panel`, `join`); `moment`; `logo` — the mark and "Scan2Play" with a cyan "2", the heading of the
+feedback modal and the day theme's switch `#themeToggle`; `dj-head` — the DJ pages' `<head>`: `scroll-restore.js` and `dj-theme`; `dj-theme` — `dj-theme.js`, `dj-day.css` (also alone on the DJ's way in: login, register, the password's pages, `account-confirm`, `account-notice`, `no-panel`, `join`, and on the site's pages the panel opens: the guide, `/pro`, `/privacy`, `/terms`); `moment`; `logo` — the mark and "Scan2Play" with a cyan "2", the heading of the
 dashboard and the guest page; `footer`), `guest-queue.html`. Texts the scripts need travel in `data-*`
 attributes. **No inline script, no `on…=` handler and no `style="…"`** on any page (`NoInlineCodeInTemplatesTest`).
 
