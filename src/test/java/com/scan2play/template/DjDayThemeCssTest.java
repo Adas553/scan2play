@@ -196,9 +196,9 @@ class DjDayThemeCssTest {
     @Test
     void theWayIn_followsTheDaysChoice() throws IOException {
         // the pages a DJ passes before the panel: a DJ who chose the day does not log in on a dark page and land on a cream panel;
-        // "Dołącz" (the settings, no-panel) leads to the staff's invitation
+        // "Dołącz" (the settings, no-panel) leads to the staff's invitation; "Jak to działa" and the pricing open from the panel
         for (String page : List.of("login", "register", "password-forgot", "password-reset", "account-confirm", "account-notice",
-                "no-panel", "join")) {
+                "no-panel", "join", "guide", "guide_pl", "pro", "pro_pl")) {
             String html = new ClassPathResource("templates/" + page + ".html").getContentAsString(StandardCharsets.UTF_8);
             int app = html.indexOf("@{/css/app.css}");
             int theme = html.indexOf("components :: dj-theme}");

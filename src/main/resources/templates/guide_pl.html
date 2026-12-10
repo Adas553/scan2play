@@ -9,6 +9,8 @@
     <th:block th:replace="~{fragments/components :: seo('/jak-to-dziala', 'Jak działa Scan2Play', 'Instrukcja dla DJ-ów: kod QR, kolejka próśb gości, AI, pytania do gości, życzenia i plan imprezy, historia, obsługa imprezy.')}"></th:block>
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the DJ's day theme, when this device chose it (no switch here): "Jak to działa" and the pricing open from the panel */-->
+    <th:block th:replace="~{fragments/components :: dj-theme}"></th:block>
 </head>
 <!--/* The guide for DJs (the owner, 2026-10-12: the app may not be easy, the new features above all; the text approved on
      https://claude.ai/artifact/SdMaijjMmaECKtNjwH2vjc). Public (LegalController.guide), one file per language as the legal pages.

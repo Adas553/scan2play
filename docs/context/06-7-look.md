@@ -49,11 +49,11 @@ What every page shares, so a new screen looks like the others:
   dark fill, its cyan badge (`text-bg-info`) the day's action. `dj-head` comes after `app.css` on every DJ page. `dj-theme.js` (in
   `<head>`, `components :: dj-theme`, inside `dj-head`) sets the attribute before the first paint from the device's local storage
   (`s2p-dj-theme`). The pages on the DJ's way in — login, register, the password's two, `account-confirm`, `account-notice`,
-  `no-panel` and the staff's invitation `join` ("Dołącz" in the settings and on `no-panel` leads there) — load `dj-theme` alone,
+  `no-panel`, the staff's invitation `join` ("Dołącz" in the settings and on `no-panel` leads there), and "Jak to działa" and
+  `/pro` (the panel's help and account menus open them; a visitor from the landing page, who never chose, sees them dark) — load `dj-theme` alone,
   without a switch: a DJ who chose the day does not log in on a dark page; a device that never chose sees them dark, as the landing
   page and the guests' pages always are. A link of an e-mail opened on another device, or in a mail app's own browser (its own
-  storage), is dark too. Dark by design, though a DJ reaches them from the panel: `/pro` and "Jak to działa" (the site's pages,
-  everyone's) and the error pages (mostly the guests'). Their cards (`.page-guest .card`) take the card's colour and a warm shadow by
+  storage), is dark too. Dark by design: the error pages (mostly the guests'). The way in's cards (`.page-guest .card`) take the card's colour and a warm shadow by
   day; `color-scheme: only light` keeps a browser's own dark mode off the cream (the pages' `<meta name="color-scheme">` says
   `dark`, the CSS property overrides it). Not
   the system's light / dark setting — a DJ's laptop may be light, the hall dark; another tab and a page back from the back-forward
