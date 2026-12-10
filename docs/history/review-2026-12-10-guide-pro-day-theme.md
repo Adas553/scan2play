@@ -7,6 +7,9 @@ dzień po prawej. Poprzednie przeglądy motywu: `review-2026-12-08-dj-day-theme.
 zalecał, żeby `pro` i „Jak to działa” zostały nocne; ta zmiana to odwraca na prośbę właściciela, bo DJ otwiera obie strony z panelu).
 Opis motywu: `docs/context/06-7-look.md`.
 
+Tego samego dnia właściciel zdecydował: „popraw wszystko”. Poprawki są na `claude/modest-hopper-c0aygx` (z wmergowanym
+`claude/pensive-cori-11oamd`). Opisuje je sekcja „Poprawki” na końcu, a zrzuty „po” mają przedrostek `po-`.
+
 Zmiana: cztery szablony — `guide.html:13`, `guide_pl.html:13`, `pro.html:15`, `pro_pl.html:15` — ładują `components :: dj-theme`
 (`dj-theme.js` + `dj-day.css`) zaraz po `app.css`, bez przełącznika, każdy z jednolinijkowym komentarzem „dlaczego”. Dalej: cztery
 strony na liście `DjDayThemeCssTest.theWayIn_followsTheDaysChoice` (`:197-210`), cztery scenariusze `day-theme-reads-*`
@@ -270,3 +273,50 @@ to warunek braku mignięcia; ewentualnie sprawdzić LCP `/pro` i `/jak-to-dziala
 
 **D7. Kontrast ramek kontrolek w dzień nieco niższy niż nocą** — pigułki 1,36 (1,43), przycisk „▸” 1,8 (2,43). Tekst w nich ma
 ≥ 9 : 1, więc WCAG 1.4.11 nie wymaga ramki; ta sama proporcja co w panelu. Do zostawienia, zapisane dla porządku.
+
+## Poprawki
+
+Wszystkie punkty, na `claude/modest-hopper-c0aygx` (merge `claude/pensive-cori-11oamd`, potem poprawki).
+
+- **B1.** `app.css`, przy `.s2p-guide-row`: `.s2p-guide-row :is(p, li) a { color: var(--s2p-action-text, var(--s2p-action)); }` —
+  jak linki pytań na `/pro`. Nocą **9,24 : 1** (było 4,02; najechany 9,24, było 2,81), w dzień teal 6,0 : 1
+  (`po-guide-row-link-night-day-1280.png`). Reguła nie sięga pigułek, kroków „W skrócie” ani obrazków (inne kontenery). Nowe
+  scenariusze `night-reads-guide-pl` / `-en` (każdy tekst nocą na AA — nocny audyt kontrastu nie mierzy): czerwone bez reguły
+  („programem DJ-a” 4,02, „Zagrane samo” 4,02), zielone z nią; `night-reads-pro-pl` / `-pro-free-pl` pilnują cennika (zielone od
+  początku).
+- **Ten sam błąd na `/privacy`, znaleziony przy P1.** `<code>` („?lang=pl”, „?lang=en”, „lang”) miał różowy Bootstrapa: nocą
+  **3,43 : 1**, w dzień 4,33 : 1. `app.css`: `.page-legal code { color: var(--s2p-light); }` — nocą jasny, w dzień ciemny tekst.
+  Scenariusze `night-reads-privacy-pl` / `-en` czerwone bez reguły, zielone z nią; `night-reads-terms-pl` zielony.
+- **P1.** `privacy.html`, `privacy_pl.html`, `terms.html`, `terms_pl.html` ładują `dj-theme` po `app.css`, z komentarzem skąd DJ tu
+  trafia (`po-privacy-pl-night-day-390.png`, `po-terms-pl-night-day-1280.png`). Karta (`card bg-dark text-light border-secondary`)
+  i „Strona główna” (`btn-outline-light`) przechodzą przez istniejące reguły `dj-day.css` — bez nowego CSS-u. Nowy
+  `LegalPageRenderTest` zapisuje `privacy-pl/en.html` i `terms-pl/en.html` do `target/browser-harness` (sprawdza `lang`, nagłówek,
+  `#plans` w regulaminie i oba pliki motywu) i jest na liście `-Dtest=` w `run.py:87` (lekcja z #359) i w `src/test/browser/README.md`.
+  Scenariusze `day-theme-reads-privacy-pl/-en`, `-terms-pl/-en`: na stronach bez fragmentu czerwone krokiem „the page loads
+  dj-theme.js”; z nim zielone (po poprawce `code`).
+- **P2.** Test przemianowany na `theWayInAndTheSitesPagesThePanelOpens_followTheDaysChoice`, z dwiema listami — „the way in” (osiem
+  stron) i „opened from the panel” (przewodnik, cennik, polityka, regulamin, po dwa szablony) — a komunikat asercji mówi, z której
+  listy jest strona. Komentarz `components.html` i nagłówek `dj-day.css` rozróżniają drogę do panelu i strony serwisu otwierane z
+  panelu i wymieniają wszystkie.
+- **D1, D2.** Zgodnie z propozycją bez zmian: beżowe „W skrócie” jest spójne z panelem; dzienne zrzuty przewodnika — dopiero przy
+  następnym `screenshots.py`, jeśli właściciel zechce.
+- **D3.** `dj-day.css`: `html[data-s2p-theme="day"] .s2p-plan-pro { border-color: var(--s2p-action); }` — ramka karty Pro w dzień
+  **2,35 : 1** (było 1,48; nocą bez zmian 2,79) (`po-pro-card-night-day-1280.png`). Odznaki „WCZESNY DOSTĘP” nie ruszałem: ta sama
+  klasa `.s2p-pro` jest w panelu i celowo nie wygląda jak przycisk. Scenariusz `day-theme-pro-card-stands-apart` (ramka ≥ 2 : 1 nocą i
+  w dzień): bez reguły czerwony („1.48”), z nią zielony.
+- **D4.** Zdanie w 6.7: urządzenie z wybranym dniem, ale wylogowane — strona główna ciemna, strony serwisu kremowe, „Cennik” i
+  „← Strona główna” zmieniają kolory; zaakceptowane, bo to urządzenie DJ-a. Tam też: strony „Dla kogo” celowo nocne.
+- **D5.** Scenariusze `day-theme-reads-pro-en` i `-pro-free-en`. Wariant zalogowany przewodnika pominięty, jak proponowano.
+- **D6, D7.** Bez zmian w kodzie (D6: sprawdzić LCP `/pro` i `/jak-to-dziala` w PageSpeed po wdrożeniu).
+- **Dokumentacja.** 6.7: lista stron (droga do panelu i strony otwierane z panelu), karta Pro w dzień, nowe scenariusze; 6.3: lista
+  stron fragmentu.
+
+Testy po poprawkach (kopia repo, `TMPDIR=/tmp/s2p`):
+
+- unit: **1747 / 0** (dwa nowe w `LegalPageRenderTest`);
+- przeglądarka: **604 scenariusze, 603 zielone** (doszło 14 nowych); czerwony tylko znany `kiosk-full-fits-820x1180`;
+- `audit`: **180 stron × 3 szerokości** (doszły `privacy-pl/en`, `terms-pl/en`), 0 z przewijaniem lub błędem, te same 5 małych celów;
+- `audit --day`: 180 × 3, 0 z przewijaniem, błędem albo kontrastem poniżej progu;
+- „czerwone przed poprawką” (reguły CSS tymczasowo zdjęte, fragment zdjęty z wyrenderowanych stron prawnych): `night-reads-guide-pl/-en`,
+  `night-reads-privacy-pl/-en`, `day-theme-reads-privacy-pl/-en`, `-terms-pl/-en`, `day-theme-pro-card-stands-apart` — wszystkie
+  czerwone asercją; po przywróceniu zielone.
