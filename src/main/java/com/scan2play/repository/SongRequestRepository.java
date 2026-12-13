@@ -61,15 +61,19 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     /**
      * The party's songs that played most recently — the ones the AI must not accept again (its duplicate rule). By the moment they
      * played, not when they were asked for: a song asked for early and played just now is one of the last. A song played before
-     * V6 (no {@code played_at}) counts by its request time, as in the history.
+     * V6 (no {@code played_at}) counts by its request time, as in the history. Only those played after {@code since}: a party's code
+     * serves the DJ's next event too, and a song of last Saturday is no repeat tonight.
      *
      * @param partyCode The unique code of the party.
+     * @param since     The oldest moment of play that still counts.
      * @param pageable  How many to read.
      * @return The songs that played, the latest first.
      */
     @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'played' "
+            + "AND COALESCE(s.playedAt, s.requestedAt) > :since "
             + "ORDER BY COALESCE(s.playedAt, s.requestedAt) DESC, s.id DESC")
-    List<SongRequestEntity> findRecentlyPlayed(@Param("partyCode") String partyCode, Pageable pageable);
+    List<SongRequestEntity> findRecentlyPlayed(@Param("partyCode") String partyCode, @Param("since") Instant since,
+                                               Pageable pageable);
 
     /**
      * The party's played and/or rejected requests, the most recent event first — for the DJ history

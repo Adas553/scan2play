@@ -371,12 +371,14 @@ public class SongEvaluationService {
     /**
      * The names of the party's recently PLAYED songs — the ones the AI must not accept again; none when the DJ's duplicate window is
      * 0. A song that still waits is not on the list — a request for it becomes one more vote on it ({@link SongRequestCommandService}).
+     * Only tonight's ({@link DeckSetService#TONIGHT}, as "Już leciało"): the party's earlier events do not count.
      */
     private List<String> recentlyPlayed(String partyCode, int duplicateCheckWindow) {
         if (duplicateCheckWindow <= 0) {
             return List.of();
         }
-        return songRequestRepository.findRecentlyPlayed(partyCode, PageRequest.of(0, duplicateCheckWindow)).stream()
+        return songRequestRepository.findRecentlyPlayed(partyCode, Instant.now().minus(DeckSetService.TONIGHT),
+                        PageRequest.of(0, duplicateCheckWindow)).stream()
                 .map(SongRequestEntity::getSongName)
                 .toList();
     }

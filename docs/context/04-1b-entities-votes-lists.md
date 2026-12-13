@@ -9,7 +9,8 @@ a character, so two parties never share a key: `lockKey`, `RequestsLockKeyTest`)
 20 rounds × 16 guests — red without the lock). A request the AI rejected this time for a song that waits is a vote too, and the
 guest hears the verdict the song was taken with (the AI does not judge a song the same way every time — 2026-10-04, a song accepted
 once, then rejected four times while it waited); any other rejected request is its own row. The AI's duplicate rule lists only
-PLAYED songs, the latest to play first (`findRecentlyPlayed`; a waiting one is a vote). The DJ's "Zagrane" and "Pomiń" are conditional
+PLAYED songs, the latest to play first, only those of the last 12 hours (`findRecentlyPlayed`, `DeckSetService.TONIGHT` as
+"Już leciało": the party's code serves the DJ's next event too; a waiting one is a vote). The DJ's "Zagrane" and "Pomiń" are conditional
 `UPDATE`s (`markPlayed`, `skip`): only a waiting request, so a "Pomiń" right after a "Zagrane" in another window leaves the song played
 (`SongRequestVotesIT`); `SongRequestEntity` is `@DynamicUpdate`, so the entity writes ("↩ Przywróć") touch only the columns they change
 and a vote that commits meanwhile is kept. A request for a party deleted while the AI judged it is not saved: `saveOrVote` asks whether

@@ -658,7 +658,7 @@ class SongEvaluationServiceTest {
         assertThat(prompts).hasSize(2);
         assertThat(prompts.getFirst()).as("the classic comments").doesNotContain("zabawny — żart");
         verify(songRequestRepository, org.mockito.Mockito.atLeastOnce())
-                .findRecentlyPlayed(eq(PARTY_CODE), eq(org.springframework.data.domain.PageRequest.of(0, 15)));
+                .findRecentlyPlayed(eq(PARTY_CODE), any(), eq(org.springframework.data.domain.PageRequest.of(0, 15)));
         assertThat(party.getHostBlocked()).as("kept for when Pro is back").isEqualTo("Akcent");
     }
 
@@ -697,7 +697,7 @@ class SongEvaluationServiceTest {
         PartySettingsEntity party = aParty(5);
         party.setOwnerId("owner");
         ArgumentCaptor<SongRequestEntity> saved = savesWithId();
-        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any()))
+        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), any()))
                 .thenReturn(List.of(SongRequestEntity.builder().songName("Zenek Martyniuk - Przez twe oczy zielone").build()));
         when(messageSource.getMessage(any(String.class), any(), any(Locale.class)))
                 .thenAnswer(call -> "guest.played_lately".equals(call.getArgument(0)) ? "Played a moment ago" : "To the DJ");
@@ -724,7 +724,7 @@ class SongEvaluationServiceTest {
     void theAiDown_aSongPlayedLately_isRefusedToo() {
         aParty(5);
         savesWithId();
-        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any()))
+        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), any()))
                 .thenReturn(List.of(SongRequestEntity.builder().songName("Wilki - Baśka").build()));
         when(messageSource.getMessage(any(String.class), any(), any(Locale.class))).thenReturn("note");
 
@@ -913,7 +913,7 @@ class SongEvaluationServiceTest {
     void aSongTheHostsWant_thatPlayedLately_staysRejected() {
         aParty(5).setHostWanted("Hej sokoły");
         savesWithId();
-        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any()))
+        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), any()))
                 .thenReturn(List.of(SongRequestEntity.builder().songName("Hej Sokoły").build()));
 
         DjResponse response = answering("{\"decision\":\"rejected\",\"comment\":\"Już było\",\"songName\":\"Hej sokoły\","
@@ -928,7 +928,7 @@ class SongEvaluationServiceTest {
         aParty(2);
         savesWithId();
         // a waiting song is not a duplicate: asked for again, it gets one more vote (SongRequestCommandService)
-        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), eq(PageRequest.of(0, 2))))
+        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), eq(PageRequest.of(0, 2))))
                 .thenReturn(List.of(SongRequestEntity.builder().songName("A - One").build(),
                         SongRequestEntity.builder().songName("B - Two").build()));
 
@@ -936,6 +936,21 @@ class SongEvaluationServiceTest {
                 .evaluateAndSaveSong(PARTY_CODE, "C", "ANY");
 
         assertThat(prompts.getFirst()).contains("A - One, B - Two");
+    }
+
+    /** The duplicate rule reads tonight's played songs only: the party's code serves the DJ's next event too. */
+    @Test
+    void theDuplicateRule_readsOnlyTonightsPlayedSongs() {
+        aParty(2);
+        savesWithId();
+        ArgumentCaptor<java.time.Instant> since = ArgumentCaptor.forClass(java.time.Instant.class);
+        java.time.Instant before = java.time.Instant.now();
+
+        answering("{\"decision\":\"rejected\",\"comment\":\"x\",\"songName\":\"C\"}")
+                .evaluateAndSaveSong(PARTY_CODE, "C", "ANY");
+
+        verify(songRequestRepository).findRecentlyPlayed(eq(PARTY_CODE), since.capture(), eq(PageRequest.of(0, 2)));
+        assertThat(since.getValue()).isBetween(before.minus(DeckSetService.TONIGHT), java.time.Instant.now().minus(DeckSetService.TONIGHT));
     }
 
     /** Review item 4.6: the guest's text reaches the prompt as one short line, without the quotes the prompt puts around it. */

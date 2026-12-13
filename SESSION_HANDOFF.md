@@ -23,12 +23,13 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the
   panel, the way in, the guide and `/pro` (#357 … #362; the emoji on Windows and an iPhone); "Włącz" of the push offer on Android and the iPhone app (P9).
-- **deck-agent waits for "Run workflow"** of "Program DJ-a (deck-agent)" from `main`: djay Pro (#347), the 8-character pairing code's
-  hint, the full review's 8-S1, 8-S3, 8-B1, 8-B2, 8-W1 (the old agent works with the new server). Not tried: a Mac, a real Serato,
+- **deck-agent built from `main`** (the owner ran "Program DJ-a (deck-agent)", 2026-12-13): djay Pro (#347), the 8-character pairing
+  code's hint, the full review's 8-S1, 8-S3, 8-B1, 8-B2, 8-W1. Not tried: a Mac, a real Serato,
   in djay TIDAL / local files, decks 3/4, Automix.
 - **The full review 2026-12-05** (`docs/history/review-2026-12-05-full/README.md`): P1, the owner's picks, P2, the browser's and
   deck-agent's points fixed and released (#351 … #354). Left on purpose: 4-B2 / 5-J2, 3-B1, 3-B2, 3-S1 (the prompt, with a measure on
-  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J. Also open: the "already played" list has no time limit (`findRecentlyPlayed`).
+  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J. The "already played" list
+  reads the last 12 h only (`findRecentlyPlayed`, on `claude/quirky-pascal-7ca3cm`, waits for a PR).
 - **Waits for the owner (other):** a registration with a password on production (Brevo must send); on an iPhone Enter ("Idź") on
   `/login`, "⭐" and "Nowy link" in "Obsługa"; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then "Trendy" decide the DJs' card; P6
   (codes on the TV), P14 ("Nowości", landing pages); the three Polish texts with "DJ" and a masculine verb (`ImpersonalPolishTextsTest`).
