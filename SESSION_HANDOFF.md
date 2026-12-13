@@ -28,7 +28,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   in djay TIDAL / local files, decks 3/4, Automix.
 - **The full review 2026-12-05** (`docs/history/review-2026-12-05-full/README.md`): P1, the owner's picks, P2, the browser's and
   deck-agent's points fixed and released (#351 … #354). Left on purpose: 4-B2 / 5-J2, 3-B1, 3-B2, 3-S1 (the prompt, with a measure on
-  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J. Also open: the "already played" list has no time limit (`findRecentlyPlayed`).
+  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J. The "already played" list
+  reads the last 12 h only (`findRecentlyPlayed`, on `claude/quirky-pascal-7ca3cm`, waits for a PR).
 - **Waits for the owner (other):** a registration with a password on production (Brevo must send); on an iPhone Enter ("Idź") on
   `/login`, "⭐" and "Nowy link" in "Obsługa"; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then "Trendy" decide the DJs' card; P6
   (codes on the TV), P14 ("Nowości", landing pages); the three Polish texts with "DJ" and a masculine verb (`ImpersonalPolishTextsTest`).

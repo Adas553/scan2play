@@ -70,10 +70,27 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         save(party, "rejected", "rejected", t.plus(110, ChronoUnit.MINUTES), null);
         save(newPartyCode(), "another party", "played", t, t.plus(115, ChronoUnit.MINUTES));
 
-        assertThat(requests.findRecentlyPlayed(party, PageRequest.of(0, 10))).extracting(SongRequestEntity::getSongName)
+        Instant since = t.minus(1, ChronoUnit.HOURS);
+        assertThat(requests.findRecentlyPlayed(party, since, PageRequest.of(0, 10))).extracting(SongRequestEntity::getSongName)
                 .containsExactly("asked first, played last", "played before V6", "asked later, played early");
-        assertThat(requests.findRecentlyPlayed(party, PageRequest.of(0, 1))).extracting(SongRequestEntity::getSongName)
+        assertThat(requests.findRecentlyPlayed(party, since, PageRequest.of(0, 1))).extracting(SongRequestEntity::getSongName)
                 .containsExactly("asked first, played last");
+    }
+
+    /** The party's earlier event is no repeat: only the songs played after {@code since} count, by when they played. */
+    @Test
+    void theRecentlyPlayedSongs_leaveOutTheEarlierEvents() {
+        String party = newPartyCode();
+        Instant lastWeek = Instant.now().minus(7, ChronoUnit.DAYS);
+        Instant tonight = Instant.now().minus(1, ChronoUnit.HOURS);
+        save(party, "last week's", "played", lastWeek, lastWeek.plus(30, ChronoUnit.MINUTES));
+        save(party, "last week's, before V6", "played", lastWeek, null);
+        save(party, "asked last week, played tonight", "played", lastWeek, tonight.plus(10, ChronoUnit.MINUTES));
+        save(party, "tonight's", "played", tonight, tonight.plus(5, ChronoUnit.MINUTES));
+
+        assertThat(requests.findRecentlyPlayed(party, Instant.now().minus(12, ChronoUnit.HOURS), PageRequest.of(0, 10)))
+                .extracting(SongRequestEntity::getSongName)
+                .containsExactly("asked last week, played tonight", "tonight's");
     }
 
     @Test
