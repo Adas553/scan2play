@@ -71,7 +71,7 @@ never fails it. "Once" is a claim (`UPDATE … WHERE welcome_sent_at IS NULL`): 
 failed send gives the claim back, and the nightly job (4:35) sends the welcomes of the accounts of the last 7 days that failed. The
 accounts of before V64 count as welcomed. **The morning summary** — Pro (`PlanFeature.SUMMARY`), the organiser's switch "Poranne
 podsumowanie" on (`morning_summary`, its card in "Ustawienia imprezy" the last of the group "Ty jako DJ", the organiser's alone, answered in place — browser scenario
-`morning-summary-switch`), an address, and an evening of **at least 5 guests' requests** (the DJ's own additions not counted, the kept
+`morning-summary-switch`), an address, and an evening of **at least 5 guests' requests** (the DJ's own additions not counted, the event's wishes — V92 — counted, the kept
 ones of `evening_song` counted): at **10:00 Polish time** the next day (`MorningSummaryEmailService`, the run at 12:00 sends what failed
 at 10), once an evening (`evening_summary.morning_sent_at`, one upsert claim). The evening's title (or "Podsumowanie wieczoru") and day,
 three numbers (the guests' requests — the DJ's additions not counted, as for the threshold —, played, the guests' votes, each label

@@ -5,6 +5,9 @@ import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -17,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The party's QR code (review 6.2): the PNG that the dashboard and the print page show must read back as the guest link, at the size
  * asked for; a text that does not fit gives an empty string (the page shows no image) instead of an error page.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class QrCodeServiceTest {
 
     private final QrCodeService service = new QrCodeService();
@@ -52,6 +56,17 @@ class QrCodeServiceTest {
         int m = com.google.zxing.qrcode.encoder.Encoder.encode(link, com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M).getVersion().getVersionNumber();
         int l = com.google.zxing.qrcode.encoder.Encoder.encode(link, com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.L).getVersion().getVersionNumber();
         assertThat(m).isEqualTo(l).isEqualTo(3);
+    }
+
+    /** The invitation's code is the event's secret link, the kiosk's the kiosk's: who reads the log must not get in by it. */
+    @Test
+    void theText_neverGoesToTheLog(CapturedOutput output) {
+        String link = "https://www.scan2play.com.pl/w/SecretOfTheEvent";
+
+        assertThat(service.generateQrCodeBase64(link, 300, 300)).isNotEmpty();
+        assertThat(service.generateQrCodeBase64(link + "x".repeat(5000), 300, 300)).isEmpty();
+
+        assertThat(output).contains("QR code").doesNotContain("SecretOfTheEvent", "/w/");
     }
 
     @Test

@@ -90,6 +90,7 @@ more, is a 404 (`summary-shared-page`, `summary-hosts-panel-phone`). The DJ's lo
 printed): the evening (300 px on a computer), the version, "Drukuj / PDF", and under "⋯" the CSV, the way back and the hint — one compact
 row on a computer, three on a phone (`summary-phone-compact`, `summary-wide-one-row`, `summary-copy-library`). `/dj/summary/csv`: the same evening as a CSV
 file (`scan2play-<day>.csv`; BOM and ";" for Excel, the DJ's language, every value quoted, and one that starts with `= + - @` or a tab
-gets an apostrophe — a guest's text is never a formula); a row a request, after the columns of before how long a played one waited, its
+gets an apostrophe — a guest's text is never a formula); a row a request, after the columns of before how long a played one waited (a wish
+of V92 has none: its moment is the DJ's click), its
 artist and title apart, the count of its dedications and why the AI rejected it (V62), then "W bibliotece" with a library.
 

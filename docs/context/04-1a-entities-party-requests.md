@@ -100,7 +100,8 @@ summary counts them). Index `idx_party_decision_time (party_code, decision, requ
 truncates the long fields. **Retention: 30 days from `requestedAt`** — `SongRequestRetentionService` deletes nightly at 04:45 Polish time (`@Scheduled(zone = Times.SCHEDULE_ZONE)` — without it the hours were the JVM's, UTC on Railway) in
 batches of 1000, at most 200 batches a night; and with the account. **A request waits at most a day:** at 04:40 (Polish time) the same service clears from every queue what has waited
 more than 24 h (`clearOldWaitingRequests` → `clearWaitingRequestedBefore`: rejected with `cleared_at`, as "Wyczyść kolejkę" — the history
-shows it cleared). The queue is the party's 300 oldest waiting requests and a DJ keeps one code for every event, so last week's requests
+shows it cleared; a row someone is writing at that moment is left for the next run, `SKIP LOCKED`: waiting for it was a deadlock with
+"Dodaj zaznaczone", `WishQueueIT`). The queue is the party's 300 oldest waiting requests and a DJ keeps one code for every event, so last week's requests
 stood above tonight's and, past 300, hid them (review 2026-10-14 W10, decided for the owner: "zrób jak uważasz"). Within a day the
 party's own limit is 300, so no "more than 300" note is needed. Both also run after every start (`atStart`, `ApplicationReadyEvent`;
 a failure is logged and never stops the start), so a night the app was down skips nothing. Each run writes its INFO line also when

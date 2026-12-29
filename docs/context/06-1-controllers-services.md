@@ -24,7 +24,7 @@
 | `DjEventPlanController` / `EventPlanForm` | "Plan imprezy" (V77, Pro, WISHES): `/dj/wishes/{id}/plan` — an event's plan, its hosts' link, "Użyj list na imprezie" (HOST_LISTS too), the print; `EventPlanForm` the form's rows, shared with the hosts' page |
 | `DjDeviceController` | "Program na komputerze" (V78): the panel's side — a pairing code, the party's computers, "Odłącz" (`/dj/devices`, JSON) |
 | `DeviceApiController` | the DJ's program (V78, `deck-agent/`): `/api/device/pair`, `/api/device/plays` and `/api/device/unpair` (its own "Odłącz"), by its own token — no login, no CSRF; the only way the songs played come in ("Zagrane samo") |
-| `WishController` | "Życzenia przed imprezą" (V68, Pro): the guests' page `/w/{token}` of an event — the songs they want, five a guest, without an account |
+| `WishController` | "Życzenia przed imprezą" (V68, Pro): the guests' page `/w/{token}` of an event — the songs they want, as many a guest as its DJ lets (V93), without an account |
 | `DjWishesController` | "Życzenia przed imprezą" (V68, Pro, WISHES): `/dj/wishes` — the events and their links, the wishes counted and marked by the library, "⭐ Do „Koniecznie zagrać”", the CSV |
 | `DjWishQueueController` | "Dodaj życzenia do kolejki" (V92, Pro, WISHES and QUEUE): `/dj/wishes/{id}/queue` — tonight's event's wishes to pick from, each as it stands against the queue (`WishQueue`), and the ticked ones put into it; fragments for the panel's card (`05-1i-wishes.md`) |
 | `GuestPollController`, `PollView` | "Pytanie do gości" (V74, Pro): the card of the DJ's question on the guest's page (`/p/{code}/poll`), a guest's answer; `PollView` puts the question, its results and the guest's answer in the model of the guest's pages and the TV (Section 5.1, `05-1j-polls.md`) |

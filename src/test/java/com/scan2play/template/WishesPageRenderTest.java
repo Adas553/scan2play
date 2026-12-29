@@ -53,6 +53,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -81,7 +82,7 @@ class WishesPageRenderTest {
     private final PartySettingsCommandService commands = mock(PartySettingsCommandService.class);
     private PartySettingsEntity party;
     private final WishService.Event event = new WishService.Event(7L, PARTY, "Wish_tok3n-AbCdEfGhIjKl", "Wesele Ani i Kuby",
-            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC);
+            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
 
     @BeforeAll
     static void setUpEngine() {
@@ -103,7 +104,7 @@ class WishesPageRenderTest {
     void setUp() {
         party = PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).hostWanted("Akcent").build();
         WishService.Event closed = new WishService.Event(8L, PARTY, "Wish_tok3n-Zzzzzzzzzzzz", "Osiemnastka Oli",
-                WishService.today().plusDays(9), true, 4, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC);
+                WishService.today().plusDays(9), true, 4, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
         when(wishes.eventsOf(PARTY)).thenReturn(List.of(closed, event));
         when(wishes.openEvents(PARTY)).thenReturn(1);
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(event));
@@ -204,6 +205,34 @@ class WishesPageRenderTest {
                 + "Małomiasteczkowy (a long name that wraps on a phone, to see it does)?\"");
         DashboardPageRenderTest.assertNothingInline(html);
         write("wishes.html", html);
+    }
+
+    /** "Piosenek na gościa" (V93): five picked for a new event, the event's own number on its card, changed there from 1 to 10. */
+    @Test
+    void theSongsPerGuest_arePickedWhenMade_andChangedOnTheEvent() throws IOException {
+        when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
+                false, 23, event.createdAt(), event.theme(), 3)));
+        String html = render(Plans.off(), 7L, Map.of());
+        assertThat(options(html, "wishPerGuest")).containsExactly("1", "2", "3", "4", "5*", "6", "7", "8", "9", "10");
+        assertThat(options(html, "wishPerGuestSelect")).containsExactly("1", "2", "3*", "4", "5", "6", "7", "8", "9", "10");
+        assertThat(html).contains("action=\"/dj/wishes/7/per-guest\"", ">Piosenek na gościa<", "każdy tyle, na ile pozwolisz");
+
+        when(wishes.setPerGuest(PARTY, 7L, 8)).thenReturn(true);
+        RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+        assertThat(controller(Plans.off()).perGuest(7L, PARTY, 8, user("owner"), new MockHttpSession(), answer))
+                .isEqualTo("redirect:/dj/wishes?party=WISH1&event=7");
+        verify(wishes).setPerGuest(PARTY, 7L, 8);
+        assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("per_guest");
+        assertThat(render(Plans.off(), 7L, Map.of(ViewAttributes.WISH_DONE, "per_guest", ViewAttributes.WISH_DONE_ARG, new String[]{"8"})))
+                .contains("Limit zmieniony — piosenek na gościa: 8. Wpisane życzenia zostają.");
+    }
+
+    /** The options of the select of that id, the picked one with a "*". */
+    private static List<String> options(String html, String select) {
+        String from = html.substring(html.indexOf("<select id=\"" + select + "\""));
+        return java.util.regex.Pattern.compile("<option value=\"(\\d+)\"( selected=\"selected\")?>\\1</option>")
+                .matcher(from.substring(0, from.indexOf("</select>"))).results()
+                .map(option -> option.group(1) + (option.group(2) == null ? "" : "*")).toList();
     }
 
     /**
@@ -319,10 +348,10 @@ class WishesPageRenderTest {
         assertThat(html).contains("data-pro-offer", "Życzenia gości przed imprezą — w planie Pro.")
                 .doesNotContain("id=\"wishNewForm\"", "id=\"wishLinkInput\"", ">⭐ Do „Koniecznie zagrać”<");
         assertThat(html).as("an event made before may be deleted").contains(">Usuń wydarzenie<");
-        assertThatThrownBy(() -> controller(Plans.enforced()).create(PARTY, "Wesele", WishService.today().toString(), null, user("owner"),
+        assertThatThrownBy(() -> controller(Plans.enforced()).create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"),
                 new MockHttpSession(), new RedirectAttributesModelMap())).isInstanceOf(PlanRequiredException.class)
                 .extracting("feature").isEqualTo(PlanFeature.WISHES);
-        verify(wishes, never()).create(anyString(), anyString(), any(), any());
+        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt());
     }
 
     @Test
@@ -342,15 +371,15 @@ class WishesPageRenderTest {
     void create_needsANameAndADayAhead() {
         DjWishesController controller = controller(Plans.off());
         RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
-        assertThat(controller.create(PARTY, "  ", WishService.today().toString(), null, user("owner"), new MockHttpSession(), answer))
+        assertThat(controller.create(PARTY, "  ", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer))
                 .isEqualTo("redirect:/dj/wishes?party=WISH1");
         assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("invalid");
-        controller.create(PARTY, "Wesele", WishService.today().minusDays(1).toString(), null, user("owner"), new MockHttpSession(), answer);
-        controller.create(PARTY, "Wesele", "14.06.2027", null, user("owner"), new MockHttpSession(), answer);
-        verify(wishes, never()).create(anyString(), anyString(), any(), any());
+        controller.create(PARTY, "Wesele", WishService.today().minusDays(1).toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer);
+        controller.create(PARTY, "Wesele", "14.06.2027", null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer);
+        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt());
 
-        when(wishes.create(PARTY, "Wesele Ani i Kuby", WishService.today().plusDays(3), com.scan2play.model.GuestTheme.WEDDING)).thenReturn(Optional.of(event));
-        assertThat(controller.create(PARTY, "  Wesele\tAni  i Kuby ", WishService.today().plusDays(3).toString(), "WEDDING", user("owner"),
+        when(wishes.create(PARTY, "Wesele Ani i Kuby", WishService.today().plusDays(3), com.scan2play.model.GuestTheme.WEDDING, 3)).thenReturn(Optional.of(event));
+        assertThat(controller.create(PARTY, "  Wesele\tAni  i Kuby ", WishService.today().plusDays(3).toString(), "WEDDING", 3, user("owner"),
                 new MockHttpSession(), answer)).isEqualTo("redirect:/dj/wishes?party=WISH1&event=7");
     }
 
@@ -363,7 +392,7 @@ class WishesPageRenderTest {
         List<WishService.Event> twenty = new java.util.ArrayList<>();
         for (int i = 0; i < WishService.MAX_EVENTS; i++) {
             twenty.add(new WishService.Event(100 + i, PARTY, "Wish_tok3n-" + i, "Impreza " + i, WishService.today().plusDays(i), true, 0,
-                    Instant.now(), com.scan2play.model.GuestTheme.CLASSIC));
+                    Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST));
         }
         when(wishes.eventsOf(PARTY)).thenReturn(twenty);
         String html = render(Plans.off(), null, Map.of());
@@ -372,12 +401,12 @@ class WishesPageRenderTest {
 
         DjWishesController controller = controller(Plans.off());
         RedirectAttributesModelMap created = new RedirectAttributesModelMap();
-        when(wishes.create(anyString(), anyString(), any(), any())).thenReturn(Optional.empty());
+        when(wishes.create(anyString(), anyString(), any(), any(), anyInt())).thenReturn(Optional.empty());
         when(wishes.events(PARTY)).thenReturn(WishService.MAX_EVENTS);
-        controller.create(PARTY, "Wesele", WishService.today().toString(), null, user("owner"), new MockHttpSession(), created);
+        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), created);
         assertThat(created.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("too_many_kept");
         when(wishes.events(PARTY)).thenReturn(WishService.MAX_OPEN_EVENTS);
-        controller.create(PARTY, "Wesele", WishService.today().toString(), null, user("owner"), new MockHttpSession(), created);
+        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), created);
         assertThat(created.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("too_many");
 
         RedirectAttributesModelMap reopened = new RedirectAttributesModelMap();

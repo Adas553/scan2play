@@ -241,12 +241,16 @@ public class DjService {
      * AI's comment kept, and shows in the history's rejected requests as cleared by the DJ — in the page's language (V25; the fixed
      * English note "Cleared by the DJ 🧹" it wrote over the AI's comment before is gone, as the skips' notes went with V23). Unlike a
      * skip, the song may be asked for again at once. Songs that played stay played; the one playing now has been confirmed played already.
+     * <p>
+     * Under the party's lock of the guests' requests: this and "Dodaj życzenia do kolejki" write the same rows, each in an order of its
+     * own, and without the lock the two at once were a deadlock that failed one of them.
      *
      * @param ownerPartyCode the partyCode of the authenticated DJ (from the session) — only their own queue
      * @return number of requests taken out of the queue
      */
     @Transactional
     public int clearQueue(String ownerPartyCode) {
+        songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
         int cleared = songRequestRepository.rejectWaiting(ownerPartyCode, Instant.now());
         evictDashboardQueueAfterCommit(ownerPartyCode);
         log.info("Party [{}]: the DJ cleared the queue — {} waiting request(s) rejected", ownerPartyCode, cleared);

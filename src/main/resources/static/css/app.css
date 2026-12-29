@@ -176,6 +176,7 @@ body::before {
    day theme). Bootstrap's own glows (a grey 50 % shadow on a button, a pale blue 25 % one round a field) were under 2 : 1 on the
    dark page and on the cream; WCAG 2.4.11 wants the focus seen. A field shows it while typed in, a button only from the keyboard. */
 .btn:focus-visible,
+.form-check-input:focus-visible,
 .form-control:focus,
 .form-select:focus { outline: 2px solid var(--s2p-action-text, var(--s2p-action)); outline-offset: 2px; box-shadow: none; }
 /* The action rises a little under the pointer (the owner, 2026-10-24) — only with a pointer that hovers: on a phone a tap would
@@ -199,6 +200,9 @@ body::before {
 .btn { --bs-btn-border-radius: var(--s2p-radius); --bs-btn-border-radius-sm: var(--s2p-radius); }
 .form-control,
 .form-select { border-radius: var(--s2p-radius); }
+/* A select's arrow, light on the dark fields (Bootstrap's own dark one was 1.8 : 1 there; the day theme takes it back, dj-day.css). A
+   picture: no variable reaches its colour */
+.form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23dee2e6' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
 .btn-success {
     --bs-btn-color: var(--s2p-green-ink);
     --bs-btn-bg: var(--s2p-green);
@@ -1934,6 +1938,16 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
    as wide as its longest name — in a row of buttons a phone of 390 px squeezed it to its arrow */
 .s2p-wish-link { flex: 1 1 16rem; min-width: 0; }
 .s2p-wish-theme { flex: 0 1 12rem; min-width: 10rem; }
+.s2p-wish-per-guest { flex: 0 0 5rem; }
+/* a new event's four fields: one under another on a phone, two and two on a tablet, on one line on a computer, the name taking the room
+   the others leave — a wrapping row left the last field alone on a line */
+.s2p-wish-fields { display: grid; gap: 0.5rem; }
+@media (min-width: 576px) {
+    .s2p-wish-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 992px) {
+    .s2p-wish-fields { grid-template-columns: minmax(14rem, 1fr) repeat(3, auto); }
+}
 /* "Pokaż więcej" / "Pokaż mniej" under a long list of wishes (wishes.html, wishes-list.js): a finger's size */
 .s2p-wish-more-row .btn { min-height: 44px; }
 /* a row past the shown ones is hidden — its d-flex (display: flex !important, Bootstrap) would draw it anyway */

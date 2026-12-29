@@ -138,5 +138,6 @@ menu over the sticky tab bar). What a DJ sets before a party is on the page **"U
 Wi-Fi login page) counts as failed and leaves the queue as it was. A poll that says the page must load again (403, the login page,
 the access changed) loads it once in a run of such answers (`sessionStorage` `s2p-poll-reloaded`; a good answer starts over) — then
 the notice says "Nie udało się wczytać…" instead of reloading every 3 s (review 2026-10-14, M14). The notice has that second text
-(`[data-refused-text="load"]`, `common.js` `showRefused('load')`) for a History tab, filter or "Pokaż więcej" that did not load too.
+(`[data-refused-text="load"]`, `common.js` `showRefused('load')`) for a History tab, filter or "Pokaż więcej" that did not load too, and a
+third (`'again'`: "Spróbuj jeszcze raz…") where nothing is typed and the ticks stay (the wishes, 5.1 `05-1i-wishes.md`).
 

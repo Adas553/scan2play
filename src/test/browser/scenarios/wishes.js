@@ -113,6 +113,74 @@
         run: themeSelectReadable
     });
 
+    /** "Piosenek na gościa" (V93): a new event's five picked, the opened event's own select and its button on one line. */
+    const perGuest = async function (t) {
+        t.step('a new event starts with five', document.getElementById('wishPerGuest').value, '5');
+        const select = document.getElementById('wishPerGuestSelect');
+        t.step('one to ten to pick', [select.options.length, select.options[0].text, select.options[9].text], [10, '1', '10']);
+        t.check('labelled on the page', document.querySelector('label[for="wishPerGuestSelect"]').checkVisibility()
+            && document.querySelector('label[for="wishPerGuest"]').checkVisibility());
+        const box = select.getBoundingClientRect();
+        const button = document.getElementById('wishPerGuestBtn').getBoundingClientRect();
+        t.check('its button beside it, not under it', button.left >= box.right && Math.abs(button.top - box.top) <= 4);
+        const style = getComputedStyle(select);
+        t.check('room for "10" beside the arrow',
+            select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) >= parseFloat(style.fontSize) * 1.2);
+        const name = document.getElementById('wishName').getBoundingClientRect();
+        t.check('the new event\'s name keeps room to read it (' + Math.round(name.width) + ' px)', name.width >= 200);
+        const under = document.getElementById('wishName').parentElement.getBoundingClientRect().bottom - name.bottom;
+        t.check('no hole under the name (' + Math.round(under) + ' px)', under <= 8);
+        // one under another on a phone, else in even lines: the last field alone under the others looks forgotten there
+        const lines = new Map();
+        ['wishName', 'wishDate', 'wishTheme', 'wishPerGuest'].forEach(function (id) {
+            const top = Math.round(document.getElementById(id).getBoundingClientRect().top);
+            lines.set(top, (lines.get(top) || 0) + 1);
+        });
+        const inLines = Array.from(lines.values());
+        t.check('no field alone on its line (' + inLines.join(' + ') + ')', new Set(inLines).size === 1);
+        t.check('nothing sideways', fits());
+    };
+
+    S2P.scenario({
+        name: 'wishes-per-guest-320',
+        title: 'the DJ\'s page of wishes (320 × 640): how many songs a guest may write, picked and readable',
+        page: 'wishes',
+        viewport: '320,640',
+        run: perGuest
+    });
+
+    S2P.scenario({
+        name: 'wishes-per-guest-390',
+        title: 'the DJ\'s page of wishes (390 × 844): how many songs a guest may write, picked and readable',
+        page: 'wishes',
+        viewport: '390,844',
+        run: perGuest
+    });
+
+    S2P.scenario({
+        name: 'wishes-per-guest-600',
+        title: 'the DJ\'s page of wishes (600 × 900): how many songs a guest may write, picked and readable',
+        page: 'wishes',
+        viewport: '600,900',
+        run: perGuest
+    });
+
+    S2P.scenario({
+        name: 'wishes-per-guest-820',
+        title: 'the DJ\'s page of wishes on a tablet (820 × 1180): how many songs a guest may write, picked and readable',
+        page: 'wishes',
+        viewport: '820,1180',
+        run: perGuest
+    });
+
+    S2P.scenario({
+        name: 'wishes-per-guest-1280',
+        title: 'the DJ\'s page of wishes (1280 × 900): how many songs a guest may write, picked and readable',
+        page: 'wishes',
+        viewport: '1280,900',
+        run: perGuest
+    });
+
     S2P.scenario({
         name: 'wishes-answer-in-place',
         title: 'the DJ\'s page of wishes after a form: the page where it was (scroll-restore.js, no anchor), what was done said at the '

@@ -6,10 +6,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,6 +27,7 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
 
     @Autowired SongRequestRepository requests;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
 
     @Test
     void theHistoryIsOrderedByWhenTheEventHappened() {
@@ -265,6 +272,39 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
                         "skipped a week ago rejected false", "tonight accepted false", "no time accepted false");
         assertThat(requests.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(party, List.of("accepted")))
                 .extracting(SongRequestEntity::getSongName).containsExactlyInAnyOrder("tonight", "no time");
+    }
+
+    /**
+     * A row that someone is writing is left for the next night: the clearing waits for nobody, so it can be no part of a deadlock with a
+     * DJ's own writes of several rows — it would hold some of them and wait for the others.
+     */
+    @Test
+    void theNightsClearing_waitsForNobody_andTakesTheRowHeldTheNextTime() throws Exception {
+        String party = newPartyCode();
+        Instant lastWeek = Instant.now().minus(7, ChronoUnit.DAYS);
+        save(party, "first", "accepted", lastWeek, null);
+        Long held = save(party, "held", "accepted", lastWeek.plusSeconds(1), null).getId();
+        save(party, "last", "accepted", lastWeek.plusSeconds(2), null);
+        Instant now = Instant.now();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.update("UPDATE song_requests SET votes = 5 WHERE id = ?", held);
+                Future<Integer> night = pool.submit(() -> requests.clearWaitingRequestedBefore(now.minus(24, ChronoUnit.HOURS), now));
+                assertThat(night).as("not waiting for the row held").succeedsWithin(Duration.ofSeconds(10));
+            });
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(waiting(party)).containsExactly("held");
+
+        requests.clearWaitingRequestedBefore(now.minus(24, ChronoUnit.HOURS), now);
+        assertThat(waiting(party)).isEmpty();
+    }
+
+    private List<String> waiting(String party) {
+        return jdbc.queryForList("SELECT song_name FROM song_requests WHERE party_code = ? AND decision = 'accepted' ORDER BY id",
+                String.class, party);
     }
 
     /**

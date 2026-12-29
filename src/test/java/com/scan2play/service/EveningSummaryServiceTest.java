@@ -533,6 +533,25 @@ class EveningSummaryServiceTest {
         assertThat(lines).hasSize(3);
     }
 
+    /** A wish (V92) has waited since the DJ's click, which is no guest's wait: no minutes, as the page's average leaves it out. */
+    @Test
+    void theCsv_saysNoWaitOfAWish() {
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+        SongRequestEntity wish = request("Wilki - Baśka", "played", "20:00", "23:30", 12);
+        wish.setAddedByDj(true);
+        wish.setFromWishes(true);
+
+        String[] lines = EveningSummaryService.toCsv(List.of(wish, request("Kult - Arahja", "played", "21:00", "21:30", 1)), messages,
+                Locale.forLanguageTag("pl")).split("\r\n");
+
+        int wait = List.of(lines[0].split(";", -1)).indexOf("Czekała (min)");
+        assertThat(lines[1].split(";", -1)[wait]).isEmpty();
+        assertThat(lines[2].split(";", -1)[wait]).isEqualTo("30");
+    }
+
     /** "Kopiuj listę": the library's gaps one a line, as asked for. */
     @Test
     void theListToCopy_isASongALine() {

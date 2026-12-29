@@ -272,6 +272,57 @@
         }
     });
 
+    /** The selects whose arrow is under 3 : 1 on the field: its colour is in Bootstrap's picture, no colour of the page reaches it. */
+    function paleArrows() {
+        const pale = [];
+        document.querySelectorAll('select.form-select').forEach(function (select) {
+            const stroke = getComputedStyle(select).backgroundImage.match(/stroke='%23([0-9a-f]{6})'/i);
+            const colour = stroke && [0, 2, 4].map(function (i) { return parseInt(stroke[1].slice(i, i + 2), 16); });
+            const r = colour ? ratio(colour, backgroundOf(select)) : 0;
+            if (r < 3) pale.push(name(select) + ' ' + r);
+        });
+        return pale;
+    }
+    /** At night, and on the DJ's pages by day too (a guest's page has no day theme). */
+    async function arrowsSeen(t) {
+        t.check('a select on the page', !!document.querySelector('select.form-select'));
+        t.step('at night no arrow under 3 : 1', paleArrows(), []);
+        if (document.body.classList.contains('page-dj')) {
+            await day(t);
+            t.step('by day neither', paleArrows(), []);
+        }
+    }
+    const ARROWS = 'a select\'s arrow at 3 : 1 on its field, at night and by day: ';
+    S2P.scenario({ name: 'select-arrows-wishes', page: 'wishes', title: ARROWS + 'wishes', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-settings', page: 'settings-library', title: ARROWS + 'settings-library', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-dashboard', page: 'dashboard', title: ARROWS + 'dashboard', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-polls', page: 'polls-edit', title: ARROWS + 'polls-edit', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-plan', page: 'event-plan-empty', title: ARROWS + 'event-plan-empty', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-guest-bingo', page: 'guest-bingo', title: ARROWS + 'guest-bingo', run: arrowsSeen });
+
+    S2P.scenario({
+        name: 'checkbox-focus-ring',
+        page: 'dashboard-wishes',
+        title: 'the keyboard on a box to tick (the wishes): the focus ring of the buttons and fields, at 3 : 1, at night and by day',
+        run: async function (t) {
+            document.querySelector('[data-wishes-open]').click();
+            await t.waitFor(function () { return !!document.querySelector('[data-wishes-add]'); }, 'the wishes', 3000);
+            const ring = function (box) {
+                box.focus();
+                const s = getComputedStyle(box);
+                return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 ? ratio(parse(s.outlineColor), backgroundOf(box.parentElement)) : 0;
+            };
+            const boxes = Array.from(document.querySelectorAll('[data-wish-free] input'));
+            const ticked = boxes.find(function (b) { return b.checked; });
+            const empty = boxes.find(function (b) { return !b.checked && !b.disabled; });
+            for (const theme of ['night', 'day']) {
+                if (theme === 'day') await day(t);
+                const rings = [ring(ticked), ring(empty)];
+                t.check(theme + ': the ring of a ticked and of an empty box ' + rings.join(' and '), rings.every(function (r) { return r >= 3; }));
+            }
+        }
+    });
+
     S2P.scenario({
         name: 'day-theme-states',
         page: 'dashboard-plan',

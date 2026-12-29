@@ -99,6 +99,26 @@ class AdminReportIT extends PostgresIntegrationTest {
                 .startsWith("  prośby 3 · zagrane 0 · AI odrzuciło 0 · przed AI 0").endsWith("dodane przez DJ-a 2");
     }
 
+    /** The event's wishes put into the queue (V92): a DJ's click added them, but the guests asked for them, as in the summary. */
+    @Test
+    void theWishes_areTheGuestsRequests_notTheDjsAdditions() {
+        String code = organiser("wishes-" + System.nanoTime() + "@example.com");
+        LocalDate evening = EVENING.plusDays(10);
+        Instant nine = evening.atTime(21, 0).atZone(Times.DISPLAY_ZONE).toInstant();
+        guestsAsk(code, 1, nine, false);
+        guestsAsk(code, 2, nine.plusSeconds(3600), true);
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, requested_at, added_by_dj, from_wishes)"
+                + " SELECT ?, 'Wish ' || i || ' - Song', 'accepted', ?, true, true FROM generate_series(1, 4) i", code, java.sql.Timestamp.from(nine));
+
+        Instant morningAfter = evening.plusDays(1).atTime(9, 10).atZone(Times.DISPLAY_ZONE).toInstant();
+        String text = service(morningAfter).build(morningAfter, new LogTally().peek()).text();
+
+        assertThat(text.lines().dropWhile(line -> !line.startsWith(code)).skip(1).findFirst().orElseThrow())
+                .startsWith("  prośby 5 · ").endsWith("dodane przez DJ-a 2");
+        assertThat(evenings.guestRequestsSince(java.util.List.of(code), nine.minusSeconds(60)).getFirst()[1]).as("a new organiser's too")
+                .isEqualTo(5L);
+    }
+
     @Test
     void aNewOrganiser_isListedWithTheGuestsRequestsSinceTheirAccount() {
         String address = "new-" + System.nanoTime() + "@example.com";

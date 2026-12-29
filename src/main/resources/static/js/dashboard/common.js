@@ -47,9 +47,10 @@ export function showPartyActive(active, pollSentAt) {
 }
 
 /**
- * The page's notice that something the DJ asked for did not happen (fragments/components :: formRefused), in one of its two texts:
+ * The page's notice that something the DJ asked for did not happen (fragments/components :: formRefused), in one of its texts:
  * 'save' — a form the server refused or that never reached it (forms.js): not saved, copy what you typed and reload; 'load' — a list
- * that did not come (the History tab, its filter, a poll refused for good): reload. The page is not reloaded by itself.
+ * that did not come (the History tab, its filter, a poll refused for good): reload; 'again' — nothing typed, only ticked, and the ticks
+ * are still there (wishes-card.js): send it again. The page is not reloaded by itself.
  */
 export function showRefused(kind) {
     const notice = document.querySelector('[data-form-refused]');

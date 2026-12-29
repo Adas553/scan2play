@@ -29,7 +29,7 @@
     <div>
         <h1 class="h3 text-white mb-2"><span th:text="#{wishes.title}">Wishes before the party</span><th:block
                 th:if="${plan.pro('WISHES')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
-        <p class="s2p-card-help mb-0" th:text="#{wishes.help(${wishLeft})}">Guests write songs before the party…</p>
+        <p class="s2p-card-help mb-0" th:text="#{wishes.help}">Guests write songs before the party…</p>
     </div>
 
     <!--/* what the last form did: at the bottom of the screen, over the page — seen wherever the page was left, and moving nothing;
@@ -51,8 +51,8 @@
         <h2 class="s2p-card-title" th:text="#{wishes.new.title}">New event</h2>
         <form th:if="${wishOpen < wishMaxOpen and !wishKeptFull}" th:action="@{/dj/wishes/create}" method="POST" class="m-0" id="wishNewForm">
             <input type="hidden" name="partyCode" th:value="${partyCode}">
-            <div class="d-flex flex-column flex-sm-row gap-2">
-                <div class="flex-grow-1">
+            <div class="s2p-wish-fields">
+                <div>
                     <label for="wishName" class="form-label small text-secondary mb-1" th:text="#{wishes.new.name}">Name (the guests see it)</label>
                     <input type="text" id="wishName" name="name" required th:attr="maxlength=${wishNameMax}" autocomplete="off"
                            class="form-control bg-black text-light border-secondary" th:placeholder="#{wishes.new.name.placeholder}">
@@ -68,6 +68,13 @@
                     <select id="wishTheme" name="theme" class="form-select bg-black text-light border-secondary">
                         <option th:each="t : ${guestThemes}" th:value="${t.name()}" th:selected="${t.name() == 'CLASSIC'}"
                                 th:text="#{${t.messageKey()}}">Classic</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="wishPerGuest" class="form-label small text-secondary mb-1" th:text="#{wishes.per_guest}">Songs per guest</label>
+                    <select id="wishPerGuest" name="perGuest" class="form-select bg-black text-light border-secondary"
+                            th:with="usual=${T(com.scan2play.service.WishService).PER_GUEST}">
+                        <th:block th:replace="~{wishes :: perGuestOptions(${usual})}"></th:block>
                     </select>
                 </div>
             </div>
@@ -149,6 +156,17 @@
                         th:text="${wishEvent.closed()} ? #{wishes.reopen} : #{wishes.close}">Stop collecting</button>
             </form>
         </div>
+        <!--/* how many songs one guest may write to this event (V93); a line of its own, labelled, as the look below */-->
+        <form th:action="@{/dj/wishes/{id}/per-guest(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishPerGuestForm">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <label for="wishPerGuestSelect" class="form-label small text-secondary mb-1" th:text="#{wishes.per_guest}">Songs per guest</label>
+            <div class="d-flex flex-wrap gap-2">
+                <select id="wishPerGuestSelect" name="perGuest" class="form-select form-select-sm bg-dark text-light border-secondary s2p-wish-per-guest">
+                    <th:block th:replace="~{wishes :: perGuestOptions(${wishEvent.perGuest()})}"></th:block>
+                </select>
+                <button type="submit" id="wishPerGuestBtn" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.per_guest.save}">Change the limit</button>
+            </div>
+        </form>
         <!--/* the look of this event's guests' page (V69): its own — the party's "Motyw dla gości" changed during a party leaves it; a
              line of its own, labelled: in the row of buttons a phone squeezed the select to its arrow */-->
         <form th:action="@{/dj/wishes/{id}/theme(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishThemeForm">
@@ -257,6 +275,9 @@
     </form>
     </span>
 </li>
+<!--/* the numbers of songs a guest may be let write, the event's own one picked */-->
+<th:block th:fragment="perGuestOptions(picked)"><option th:each="n : ${#numbers.sequence(1, T(com.scan2play.service.WishService).MAX_PER_GUEST)}"
+        th:value="${n}" th:selected="${n == picked}" th:text="${n}">5</option></th:block>
 <!--/* "Pokaż więcej" and "Pokaż mniej" under a long list (wishes-list.js): the next STEP shown, how many are left beside it; back to the first
      SHOWN. Rendered only when the list has more; the script says how many are left and hides what does nothing. */-->
 <div th:fragment="moreButtons(more)" th:if="${more}" class="d-flex flex-wrap gap-2 mb-2 s2p-wish-more-row">

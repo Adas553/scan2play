@@ -34,14 +34,15 @@ final class WishControllers {
     static WishService wishes(String partyCode) {
         WishService wishes = mock(WishService.class);
         WishService.Event event = new WishService.Event(EVENT, partyCode, "wish-token", "Wesele Ani i Kuby",
-                WishService.today().plusDays(30), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC);
+                WishService.today().plusDays(30), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
         when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(event));
         when(wishes.eventsOf(partyCode)).thenReturn(List.of(event));
-        when(wishes.create(anyString(), anyString(), any(), any())).thenReturn(Optional.of(event));
+        when(wishes.create(anyString(), anyString(), any(), any(), anyInt())).thenReturn(Optional.of(event));
         when(wishes.close(partyCode, EVENT)).thenReturn(true);
         when(wishes.reopen(partyCode, EVENT)).thenReturn(WishService.Reopened.REOPENED);
         when(wishes.newLink(partyCode, EVENT)).thenReturn(true);
         when(wishes.setTheme(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), any())).thenReturn(true);
+        when(wishes.setPerGuest(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
         when(wishes.delete(partyCode, EVENT)).thenReturn(true);
         when(wishes.wishes(anyLong())).thenReturn(List.of());
         when(wishes.wishes(anyLong(), anyInt())).thenReturn(List.of());
@@ -70,7 +71,7 @@ final class WishControllers {
         WishService wishes = mock(WishService.class);
         when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(new WishService.Event(EVENT, partyCode, "wish-token", "Sylwester",
                 com.scan2play.service.EveningSummaryService.eveningOf(Instant.now()), true, 3, Instant.now(),
-                com.scan2play.model.GuestTheme.CLASSIC)));
+                com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
         com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
         return djQueue(wishes, helper, plans, commands);
     }

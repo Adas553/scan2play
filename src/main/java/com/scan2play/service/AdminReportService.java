@@ -393,9 +393,11 @@ public class AdminReportService {
             EveningSummaryService.Summary summary = eveningSummaryService.summarize(code, evening);
             int refused = eveningSummaryService.refusals(code, evening).values().stream().mapToInt(Integer::intValue).sum();
             String title = eveningSummaryService.evening(code, evening).map(EveningSummaryEntity::getTitle).orElse(null);
+            // the event's wishes, which a DJ's click adds, are the guests' requests, as in the summary and the morning e-mail
+            int byTheDj = summary.addedByDj() - summary.fromWishes();
             return new PartyLine(code, party.getOwnerEmail(), planService.planOf(party).name(), title,
-                    summary.requests() - summary.addedByDj(), summary.played(), summary.rejectedByAi(), refused, summary.viaKiosk(),
-                    summary.tips(), summary.addedByDj());
+                    summary.requests() - byTheDj, summary.played(), summary.rejectedByAi(), refused, summary.viaKiosk(),
+                    summary.tips(), byTheDj);
         });
     }
 
