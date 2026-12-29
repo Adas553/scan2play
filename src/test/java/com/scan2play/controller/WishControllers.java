@@ -45,6 +45,7 @@ final class WishControllers {
         when(wishes.delete(partyCode, EVENT)).thenReturn(true);
         when(wishes.wishes(anyLong())).thenReturn(List.of());
         when(wishes.wishes(anyLong(), anyInt())).thenReturn(List.of());
+        when(wishes.namedWishes(anyLong())).thenReturn(List.of());
         return wishes;
     }
 
@@ -62,6 +63,26 @@ final class WishControllers {
         DjEventPlanController controller = new DjEventPlanController(wishes, eventPlans, helper, plans, settings, messages);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080");
         return controller;
+    }
+
+    /** "Dodaj życzenia do kolejki" (V92): the real {@link DjWishQueueController} over an event of this evening. */
+    static DjWishQueueController djQueue(String partyCode, DjSessionHelper helper, PlanService plans) {
+        WishService wishes = mock(WishService.class);
+        when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(new WishService.Event(EVENT, partyCode, "wish-token", "Sylwester",
+                com.scan2play.service.EveningSummaryService.eveningOf(Instant.now()), true, 3, Instant.now(),
+                com.scan2play.model.GuestTheme.CLASSIC)));
+        com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
+        return djQueue(wishes, helper, plans, commands);
+    }
+
+    static DjWishQueueController djQueue(WishService wishes, DjSessionHelper helper, PlanService plans,
+                                         com.scan2play.service.SongRequestCommandService commands) {
+        when(commands.wishQueue(anyString(), any())).thenReturn(new com.scan2play.service.WishQueue(List.of()));
+        when(commands.addWishes(anyString(), any(), any())).thenReturn(
+                new com.scan2play.service.SongRequestCommandService.WishesAdded(0, 0, 0, 0));
+        com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
+        return new DjWishQueueController(wishes, helper, plans, commands, mock(com.scan2play.service.DeckSetService.class), eventPlans);
     }
 
     static DjWishesController djWishes(WishService wishes, DjSessionHelper helper, PlanService plans,

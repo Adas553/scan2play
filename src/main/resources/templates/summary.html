@@ -153,7 +153,8 @@
         <span th:if="${summary.cleared > 0}" id="clearedCount" th:text="#{summary.count.cleared(${summary.cleared})}">cleared with the queue: 2</span>
         <span th:if="${summary.waiting > 0}" id="waitingCount" th:text="#{summary.count.waiting(${summary.waiting})}">still waiting: 2</span>
         <span th:if="${summary.viaKiosk > 0}" id="viaKioskStat" th:text="#{summary.count.kiosk(${summary.viaKiosk})}">from the kiosk: 3</span>
-        <span th:if="${summary.addedByDj > 0}" id="addedByDjStat" th:text="#{summary.count.added_by_dj(${summary.addedByDj})}">added by you: 2</span>
+        <span th:if="${summary.addedByDj > summary.fromWishes}" id="addedByDjStat" th:text="#{summary.count.added_by_dj(${summary.addedByDj - summary.fromWishes})}">added by you: 2</span>
+        <span th:if="${summary.fromWishes > 0}" id="fromWishesStat" th:text="#{summary.count.from_wishes(${summary.fromWishes})}">from the wishes: 20</span>
         <span th:if="${summary.tips > 0}" id="tipsStat" th:text="#{summary.count.tips(${summary.tips})}">💸 tips: 4</span>
         <span th:if="${summary.dedications > 0}" id="dedicationsStat" th:text="#{summary.count.dedications(${summary.dedications})}">💌 dedications: 12</span>
     </p>

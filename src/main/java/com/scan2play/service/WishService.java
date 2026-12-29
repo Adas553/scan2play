@@ -58,6 +58,8 @@ public class WishService {
      * can be closed or deleted, and a party's rows stay bounded however often events are closed and made again.
      */
     public static final int MAX_EVENTS = 20;
+    /** The most events of one evening the panel shows the wishes of. */
+    static final int MAX_TONIGHT = 5;
 
     /**
      * One event: its guests' link's secret, its name and date, whether the DJ closed it, how many wishes it took, and the look of its
@@ -122,6 +124,21 @@ public class WishService {
     public Optional<Event> event(String partyCode, long id) {
         return jdbc.query("SELECT " + EVENT_COLUMNS + " FROM wish_event WHERE party_code = ? AND id = ?", EVENT, partyCode, id)
                 .stream().findFirst();
+    }
+
+    /** An event of tonight as the panel offers its wishes for the queue (V92): how many songs {@link #namedWishes} has to pick from. */
+    public record Tonight(long eventId, String name, int songs) {
+    }
+
+    /**
+     * The party's events of this evening (6:00 to 6:00, as the summary counts it) that have songs named "Artist - Title" — closed or
+     * not: the collecting usually ends before the party. The first made first, at most {@value #MAX_TONIGHT}.
+     */
+    public List<Tonight> tonight(String partyCode, Instant now) {
+        return jdbc.query("SELECT e.id, e.name, LEAST(count(*), " + LIST_MAX + ") FROM wish_event e JOIN guest_wish w ON w.event_id = e.id"
+                        + " WHERE e.party_code = ? AND e.event_date = ? AND left(w.wish_key, 1) <> ? GROUP BY e.id, e.name ORDER BY e.id LIMIT ?",
+                (row, n) -> new Tonight(row.getLong(1), row.getString(2), row.getInt(3)), partyCode,
+                Date.valueOf(EveningSummaryService.eveningOf(now)), UNNAMED, MAX_TONIGHT);
     }
 
     /** The event whose guests' link this is. */
@@ -233,6 +250,13 @@ public class WishService {
     /** The event's songs, the most wished first (the earliest first among equal ones), at most {@value #LIST_MAX}. */
     public List<Wish> wishes(long eventId) {
         return wishes(eventId, LIST_MAX);
+    }
+
+    /** The event's songs named "Artist - Title", as {@link #wishes} orders them, at most {@value #LIST_MAX}: the ones for the queue. */
+    public List<Wish> namedWishes(long eventId) {
+        return jdbc.query("SELECT song_name, wishes FROM guest_wish WHERE event_id = ? AND left(wish_key, 1) <> ?"
+                        + " ORDER BY wishes DESC, first_at, wish_key LIMIT ?",
+                (row, n) -> new Wish(row.getString(1), row.getInt(2), true), eventId, UNNAMED, LIST_MAX);
     }
 
     /** {@link #wishes} up to {@code limit} — the CSV takes every one ({@value #MAX_WISHES} at most). */

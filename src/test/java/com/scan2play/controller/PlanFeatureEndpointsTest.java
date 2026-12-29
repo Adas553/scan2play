@@ -109,6 +109,7 @@ class PlanFeatureEndpointsTest {
                         new PartyLogoController(mock(com.scan2play.service.PartyLogoService.class), query, helper, plans, codesAsTexts()),
                         WishControllers.djWishes(wishes, helper, plans, settings, codesAsTexts()),
                         WishControllers.djPlan(wishes, helper, plans, settings, codesAsTexts()),
+                        WishControllers.djQueue(PUB, helper, plans),
                         new DjPollsController(polls, helper, plans, codesAsTexts()),
                         new DjBingoController(bingo, helper, plans),
                         new DjDeviceController(devices(), deckWatch(), helper, plans, deckSet, settings))
@@ -211,6 +212,9 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka")),
                 Arguments.of(PlanFeature.WISHES, true, get("/dj/qr-print").param("party", PUB).param("wish", "1")),
+                // "Dodaj życzenia do kolejki" (V92): the list, and what is ticked
+                Arguments.of(PlanFeature.WISHES, true, get("/dj/wishes/1/queue").param("partyCode", PUB)),
+                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/queue").param("partyCode", PUB).param("song", "Wilki - Baśka")),
                 // "Plan imprezy" (V77): a save, a template, the hosts' link, the event's lists put over the party's
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan").param("partyCode", PUB).param("label", "Tort")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/template").param("partyCode", PUB).param("template", "wedding")),

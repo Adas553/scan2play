@@ -13,8 +13,10 @@
  * On a computer a click on a request chooses it too (its buttons included: "Kopiuj" chooses what it copied); on a phone a tap is the
  * card's fold (cards.js), no frame.
  *
- * Only while the Queue's list is shown, never while typing (the search box, a form's field), with Alt or with a window open; with
- * Ctrl / ⌘ only the two above. Enter on a focused button or link is that control's. A request sent with Enter / S is sent once:
+ * Only while the Queue's list is shown, never while typing (the search box, a form's field), nor on the card of the guests' wishes
+ * while its list is unfolded (wishes-card.js: ↓ scrolls it, and S or Enter there would act on a request the DJ is not looking at; its
+ * button that unfolds it and a click on its words are the card too), with Alt or with a window open; with Ctrl / ⌘ only the two above.
+ * Enter on a focused button or link is that control's. A request sent with Enter / S is sent once:
  * a second press before the poll takes it away does nothing — unless the server refused it or it never got there (forms.js ✗,
  * FORM_REFUSED): the request is still in the queue, and a poll answering 304 leaves the same row, so Enter / S sends it again. The chosen request is remembered by its id when the poll replaces the
  * rows (keepChosen, polling.js); once it has left (played, skipped) the request now in its place is chosen — the next one.
@@ -29,6 +31,12 @@ const WIDE = '(min-width: 768px)';
 
 let chosenId = null;
 let chosenIndex = 0;
+
+/** Whether the DJ is at the guests' wishes: on their card, its list unfolded (the card takes the focus of a click on its words). */
+function atTheWishes(target) {
+    const card = target.closest('[data-wishes-card]');
+    return !!card && !!card.querySelector('[data-wishes-form]');
+}
 
 /** The words a DJ software's search looks for: "Wilki - Baśka" → "Wilki Baśka". */
 export function searchText(songName) {
@@ -174,7 +182,7 @@ function withCtrl(e, key) {
 
 document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || e.isComposing || e.altKey) return;
-    if (e.target.closest && e.target.closest(TYPING)) return;
+    if (e.target.closest && (e.target.closest(TYPING) || atTheWishes(e.target))) return;
     if (document.querySelector('.modal.show, dialog[open]')) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (e.ctrlKey || e.metaKey) {

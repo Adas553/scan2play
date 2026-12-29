@@ -240,6 +240,9 @@ public class DjDashboardController {
         boolean plans = planService.allows(settings, PlanFeature.WISHES) && access.may(StaffPermission.WISHES);
         EventPlanService.Tonight tonight = plans ? eventPlanService.tonight(partyCode, Instant.now()).orElse(null) : null;
         model.addAttribute(PLAN_TONIGHT, tonight);
+        // tonight's event's wishes, to put into the queue (V92, DjWishQueueController): whoever may see them and work the queue
+        model.addAttribute(WISHES_TONIGHT, plans && access.may(StaffPermission.QUEUE)
+                ? wishService.tonight(partyCode, Instant.now()) : List.of());
         model.addAttribute(PLAN_SONGS, plans ? SongList.of(eventPlanService.tonightSongs(partyCode, Instant.now())) : null);
         model.addAttribute(PLAN_LISTS_OFF, tonight != null && listsOff(tonight, settings, access));
         model.addAttribute(PLAN_TONIGHT_VERSION, plans ? planVersion(tonight) : null);

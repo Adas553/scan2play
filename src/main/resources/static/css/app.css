@@ -1171,14 +1171,15 @@ th[data-sort].sort-desc::after {
         min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) :is(.guest-text, td[data-sort-value="song"] a.btn, td.s2p-number-cell, td.s2p-comment-cell) {
         display: none !important; }
-    /* "⚠ Sprawdź" and "🎧 Dodana przez DJ-a" as their sign alone, "↩ Przywróć" as its arrow alone (the words stay for a screen reader,
-       the title says them; unfolded they come back) — the owner's screenshot, 2026-10-28: the whole badge cut the song to "sanah …".
-       "⚠" keeps its yellow (a state to look at); "🎧" is a plain sign, as ▶ / ✖ beside it — boxed in cyan it looked heavy. */
-    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) :is(.s2p-check-song, .s2p-added-by-dj, form[action$="/restore"] .btn) { font-size: 0; flex: none; }
+    /* "⚠ Sprawdź", "🎧 Dodana przez DJ-a" and "📝 Życzenie" as their sign alone, "↩ Przywróć" as its arrow alone (the words stay for a
+       screen reader, the title says them; unfolded they come back) — the owner's screenshot, 2026-10-28: the whole badge cut the song to "sanah …".
+       "⚠" keeps its yellow (a state to look at); "🎧" and "📝" are plain signs, as ▶ / ✖ beside it — boxed in cyan it looked heavy. */
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) :is(.s2p-check-song, .s2p-added-by-dj, .s2p-from-wishes, form[action$="/restore"] .btn) { font-size: 0; flex: none; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-check-song { padding: 3px 5px; }
-    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-added-by-dj { padding: 0; border: 0 !important; background: none !important; }
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) :is(.s2p-added-by-dj, .s2p-from-wishes) { padding: 0; border: 0 !important; background: none !important; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-check-song::before { content: "\26A0"; font-size: 0.8rem; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-added-by-dj::before { content: "\1F3A7"; font-size: 1rem; }
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-from-wishes::before { content: "\1F4DD"; font-size: 1rem; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn { width: 44px; padding: 0; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn::before { content: "\21A9"; font-size: 1.1rem; }
     /* the decision, "↩" and "▾" in three fixed columns, "↩"'s empty where there is none: the votes and the signs stand one under
@@ -1383,6 +1384,12 @@ th[data-sort].sort-desc::after {
 /* the panel's heading row: our logo beside "Zakończ" and "Konto" — smaller on a narrow phone, so the three fit in one row */
 @media (max-width: 380px) {
     .s2p-account-bar .s2p-logo { font-size: 1.15rem; }
+}
+/* narrower still the four do not fit ("Scan2Play" ran under "Zakończ"): the mark alone, the link's name says the rest */
+@media (max-width: 359.98px) {
+    .s2p-account-bar .s2p-logo > span { display: none; }
+    .s2p-account-bar .s2p-home-logo { min-width: 44px; }
+    .s2p-account-bar .s2p-logo { font-size: 1.5rem; }
 }
 /* the page "Ustawienia imprezy": the jumps to its cards, wrapped onto a second line on a phone (cut off at the edge, "Lim…" read as broken) */
 .s2p-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -2132,6 +2139,13 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-plan-next { font-size: 1.05rem; color: var(--s2p-white); overflow-wrap: anywhere; }
 .s2p-plan-next-when { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
 .s2p-plan-all > summary { color: var(--s2p-text-muted); cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+/* the event's wishes to pick into the queue (wishes-card.js): a box of its own, the button under it always in reach */
+.s2p-wishes-open, .s2p-wishes-add { min-height: 44px; }
+.s2p-wishes-list { max-height: min(24rem, 55vh); overflow-y: auto; border: 1px solid var(--s2p-border); border-radius: 0.5rem; }
+.s2p-wishes-full:not(:empty) { margin-bottom: 0.5rem; }
+.s2p-wishes-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.3rem 0.6rem; cursor: pointer; }
+.s2p-wishes-row .form-check-input { flex: 0 0 auto; margin: 0; width: 1.25rem; height: 1.25rem; }
+.s2p-wishes-row-off { color: var(--s2p-text-muted); cursor: default; }
 .s2p-plan-moment { display: flex; align-items: flex-start; gap: 0.5rem; }
 .s2p-plan-moment-time { flex: 0 0 3rem; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; padding-top: 0.15rem; }
 .s2p-plan-tick { min-width: 44px; min-height: 44px; flex: 0 0 auto; }

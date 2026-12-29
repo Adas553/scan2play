@@ -15,6 +15,7 @@
  *   welcome.js         a new organiser's welcome above the queue, "Pierwszy raz? Napisz do nas", closed on the server
  *   push-offer.js      "Powiadomienia o prośbach" above the queue: the notifications switched on for this device, until "Nie, dziękuję"
  *   plan-card.js       "Plan wieczoru" above the queue (V77): tonight's plan, the next moment counted down, ✓ for each
+ *   wishes-card.js     "Dodaj życzenia do kolejki" on the event's evening (V92): the guests' wishes picked into the queue
  *   play-history.js    "Zagrane samo": the card that pairs the DJ's program on the computer, which marks the queue's songs played
  *
  * "Zainstaluj aplikację" (install.js) and the notifications' switch (push.js) are on the page "Ustawienia imprezy" since 2026-10-10
@@ -37,4 +38,5 @@ import './welcome.js';
 import './news.js';
 import './push-offer.js';
 import './plan-card.js';
+import './wishes-card.js';
 import './play-history.js';

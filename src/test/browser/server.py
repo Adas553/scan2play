@@ -151,6 +151,7 @@ def default_state():
         # The status a POST path answers with instead of its usual answer, e.g. {'/dj/dashboard/host-lists': 403}: the server
         # refused it (the session ran out — CSRF —, the plan, the access); null = the usual answer again
         'postStatus': {},
+        'wishQueueStatus': None,       # e.g. 403: GET /dj/wishes/<id>/queue (the wishes to pick from, V92) fails
         # What GET /p/ABC12/queue ("↻ Odśwież" of the guest page) answers instead of the list (the vote's answer file), e.g. 500
         'guestQueueStatus': None,
         # What GET /p/ABC12/tv/list (the screen for a TV, tv.js) answers: the rendered list of that name, or the status instead
@@ -350,6 +351,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(stand.state)
         self._note('GET', path, self._fields(query, b'', ''))
         state = stand.state
+        if re.match(r'/dj/wishes/\d+/queue$', path):   # tonight's wishes to pick from (V92, wishes-card.js)
+            if state['wishQueueStatus']:
+                return self._send(state['wishQueueStatus'])
+            with open(os.path.join(stand.rendered, 'wishes-queue-list.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path == '/dj/devices':                      # the party's computers paired with it (V78), "Ostrzeż po" (V81)
             if state['devicesStatus']:
                 return self._send(state['devicesStatus'])
@@ -480,6 +486,12 @@ class Handler(BaseHTTPRequestHandler):
             stand.event(name).set()
             return self._json({})
         fields = self._fields(query, body, self.headers.get('Content-Type'))
+        # as Tomcat: a multipart form of more than 50 parts, or of more than max-http-form-post-size (application.properties) in its
+        # names and values, is refused whole
+        parts = re.findall(rb'form-data; name="([^"]*)"\r\n\r\n(.*?)\r\n--', body, re.S)
+        if len(parts) > 50 or sum(len(name) + len(value) + 2 for name, value in parts) > 32 * 1024:
+            self._note('POST', path, fields)
+            return self._send(413)
         if path in ('/dj/library', '/dj/library/delete', '/dj/logo', '/dj/logo/delete', '/dj/qr-print/settings',
                     '/dj/dashboard/welcome-dismiss', '/dj/dashboard/news-dismiss'):   # a fetch() with the CSRF token in its header
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
@@ -497,6 +509,9 @@ class Handler(BaseHTTPRequestHandler):
                     '/dj/library/hints', '/dj/dashboard/news-emails'):   # by fetch (V55, V59, V64, V58, V80)
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
+        if re.match(r'/dj/wishes/\d+/queue$', path):   # by fetch; the songs ticked are many fields of one name: their number
+            fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
+            fields['songs'] = str(body.count(b'name="song"'))
         self._note('POST', path, fields)
         state = stand.state
         refused = state['postStatus'].get(path)
@@ -553,6 +568,11 @@ class Handler(BaseHTTPRequestHandler):
                 taken = [int(r['id']) for r in state['queue'] + state.get('skipped', [])]
                 state['queue'].append({'id': max(taken + [900]) + 1, 'name': fields.get('song', ''), 'url': ''})
             return self._send(302, headers={'Location': '/dj/dashboard'})
+        if re.match(r'/dj/wishes/\d+/queue$', path):   # the ticked wishes into the queue (V92): what it did, one of them waiting now
+            with stand.lock:
+                state['queue'].append({'id': 950, 'name': 'Artysta 1 - Piosenka 1', 'url': ''})
+            with open(os.path.join(stand.rendered, 'wishes-queue-done.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path == '/dj/dashboard/clear-queue':       # every waiting request leaves the queue (as rejected, on the real server)
             with stand.lock:
                 state['queue'] = []

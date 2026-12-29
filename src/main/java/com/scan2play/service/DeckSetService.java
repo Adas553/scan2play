@@ -250,6 +250,13 @@ public class DeckSetService {
                 partyCode, Timestamp.from(from), Timestamp.from(to));
     }
 
+    /** The songs of the set since {@code from}, each once, by their keys, at most {@value #EVENING_MAX} (the wishes' card, V92). */
+    public List<LibraryKey> playedSince(String partyCode, Instant from) {
+        return jdbc.query("SELECT DISTINCT title_key, artists_key FROM (SELECT title_key, artists_key FROM deck_play WHERE party_code = ?"
+                        + " AND started_at >= ? ORDER BY started_at DESC LIMIT " + EVENING_MAX + ") s",
+                (row, n) -> new LibraryKey(row.getString(1), row.getString(2)), partyCode, Timestamp.from(from));
+    }
+
     /** How many songs the evening from {@code from} to {@code to} has, counted up to {@value #EVENING_MAX} (the morning e-mail). */
     public int countEvening(String partyCode, Instant from, Instant to) {
         Integer n = jdbc.queryForObject("SELECT count(*) FROM (SELECT 1 FROM deck_play WHERE party_code = ? AND started_at >= ?"

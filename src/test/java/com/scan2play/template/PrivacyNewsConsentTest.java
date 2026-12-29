@@ -11,7 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The privacy policy's words about the news e-mail (V80), PL and EN: the address never used for any other advertising, the consent the
  * owner's own (said without a masculine "sam"), and section 3 has the anchor the consent's link in the panel and in "Ustawienia imprezy"
- * leads to ({@code /privacy#dataUse}).
+ * leads to ({@code /privacy#dataUse}). And about the wishes before the party: only the DJ sees them until the DJ puts them into the
+ * queue (V92), where the guests and the TV do.
  */
 class PrivacyNewsConsentTest {
 
@@ -28,6 +29,14 @@ class PrivacyNewsConsentTest {
         assertThat(pl).contains("tylko gdy właściciel to włączy (pkt 3); nigdy w innych celach reklamowych;",
                         "wysyłany tylko wtedy, gdy właściciel włączy „Nowości mailem”", "<h3 id=\"dataUse\">3. ")
                 .doesNotContain("innych firm", "gdy sam ");
+    }
+
+    @Test
+    void aWishPutIntoTheQueue_isSaidToBeSeenByTheGuests() throws IOException {
+        assertThat(source("privacy_pl")).contains("W dniu imprezy DJ może dodać wybrane życzenia do kolejki", "widzą ją goście i ekran TV",
+                "Życzenia, które DJ dodał do kolejki, są przechowywane jak zamówienia piosenek");
+        assertThat(source("privacy")).contains("the DJ may add wishes they pick to the", "the guests and the TV",
+                "The wishes the DJ added to the queue are kept as the song requests are");
     }
 
     @Test

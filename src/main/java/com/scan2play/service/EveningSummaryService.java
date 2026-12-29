@@ -146,12 +146,15 @@ public class EveningSummaryService {
      * counted in {@code requests} too. {@code firstWanted}: the earliest request the AI let through; {@code artists}: the artists of
      * two songs or more. {@code rejectedAsPlayed} / {@code rejectedOffVibe}: the AI's rejections by why (V62; the ones of before are
      * neither); {@code rejected}: the songs it rejected that have a name (a kept one has none), the most asked first.
+     * {@code fromWishes}: how many of {@code addedByDj} came from the event's wishes (V92) — their votes are all the guests', but the
+     * moment they were added is the DJ's click: not in the half-hours, the waits or {@code firstWanted}.
      */
     public record Summary(LocalDate evening, int requests, int songs, int played, int waiting, int skipped, int cleared,
                           int rejectedByAi, int votes, int tips, int dedications, Instant first, Instant last, List<Song> top,
                           List<Song> missed, List<ArtistCount> artists, List<SongRequestEntity> setlist, List<TimeSlot> slots,
                           Long averageWaitMinutes, Long longestWaitMinutes, boolean truncated, int addedByDj, int viaKiosk,
-                          SongRequestEntity firstWanted, int rejectedAsPlayed, int rejectedOffVibe, List<RejectedSong> rejected) {
+                          SongRequestEntity firstWanted, int rejectedAsPlayed, int rejectedOffVibe, List<RejectedSong> rejected,
+                          int fromWishes) {
 
         /** The most requests of one half-hour. */
         public long busiestSlotRequests() {
@@ -286,6 +289,7 @@ public class EveningSummaryService {
                 .addedByDj(Boolean.TRUE.equals(row[8]))
                 .viaKiosk(Boolean.TRUE.equals(row[9]))
                 .rejectReason(row.length > 10 && row[10] != null ? RejectReason.valueOf((String) row[10]) : null)
+                .fromWishes(row.length > 11 && Boolean.TRUE.equals(row[11]))
                 .build();
     }
 
@@ -384,6 +388,7 @@ public class EveningSummaryService {
         int rejectedOffVibe = 0;
         List<SongRequestEntity> rejectedRows = new ArrayList<>();
         int addedByDj = 0;
+        int fromWishes = 0;
         int viaKiosk = 0;
         List<SongRequestEntity> letThrough = new ArrayList<>();
         List<SongRequestEntity> setlist = new ArrayList<>();
@@ -399,7 +404,7 @@ public class EveningSummaryService {
                 case PLAYED -> {
                     played++;
                     setlist.add(request);
-                    if (request.getRequestedAt() != null && request.getPlayedAt() != null
+                    if (!request.isFromWishes() && request.getRequestedAt() != null && request.getPlayedAt() != null
                             && !request.getPlayedAt().isBefore(request.getRequestedAt())) {
                         waits.add(Duration.between(request.getRequestedAt(), request.getPlayedAt()).toMinutes());
                     }
@@ -419,22 +424,25 @@ public class EveningSummaryService {
             }
             if (status != Status.REJECTED_BY_AI) {
                 letThrough.add(request);
-                // a song the DJ added (V44): its first vote is the DJ's; the guests' 👍 on it count
-                votes += request.isAddedByDj() ? request.getVotes() - 1 : request.getVotes();
+                // a song the DJ added (V44): its first vote is the DJ's; the guests' 👍 on it count; from the wishes (V92) the first is a guest's
+                votes += request.isAddedByDj() && !request.isFromWishes() ? request.getVotes() - 1 : request.getVotes();
                 tips += request.getTips();
                 dedications += request.getDedications();
-                if (firstWanted == null || isEarlier(request, firstWanted)) {
+                if (!request.isFromWishes() && (firstWanted == null || isEarlier(request, firstWanted))) {
                     firstWanted = request;
                 }
             }
             if (request.isAddedByDj()) {
                 addedByDj++;
             }
+            if (request.isFromWishes()) {
+                fromWishes++;
+            }
             if (request.isViaKiosk()) {
                 viaKiosk++;
             }
             Instant at = request.getRequestedAt();
-            if (at != null) {
+            if (at != null && !request.isFromWishes()) {
                 perSlot[slotOf(at, eveningStart, perSlot.length)]++;
                 first = first == null || at.isBefore(first) ? at : first;
             }
@@ -452,7 +460,7 @@ public class EveningSummaryService {
                 waits.isEmpty() ? null : Math.round(waits.stream().mapToLong(Long::longValue).average().orElse(0)),
                 waits.isEmpty() ? null : waits.stream().mapToLong(Long::longValue).max().orElse(0),
                 requests.size() >= MAX_REQUESTS, addedByDj, viaKiosk, firstWanted, rejectedAsPlayed, rejectedOffVibe,
-                rejectedSongs(rejectedRows));
+                rejectedSongs(rejectedRows), fromWishes);
     }
 
     /**
@@ -602,7 +610,7 @@ public class EveningSummaryService {
     }
 
     /** When an evening starts: {@link #EVENING_STARTS} on its day, Polish time. */
-    static Instant startOf(LocalDate evening) {
+    public static Instant startOf(LocalDate evening) {
         return evening.atTime(EVENING_STARTS).atZone(Times.DISPLAY_ZONE).toInstant();
     }
 
@@ -764,7 +772,8 @@ public class EveningSummaryService {
                     String.valueOf(request.getTips()),
                     cell(status),
                     cell(request.getDjComment()),
-                    request.isAddedByDj() ? cell(messages.getMessage("summary.csv.added_by_dj.yes", null, locale)) : "",
+                    request.isAddedByDj() ? cell(messages.getMessage(request.isFromWishes() ? "summary.csv.added_by_dj.wishes"
+                            : "summary.csv.added_by_dj.yes", null, locale)) : "",
                     request.isViaKiosk() ? cell(messages.getMessage("summary.csv.kiosk.yes", null, locale)) : "",
                     waitedMinutes(request),
                     cell(artistOf(request.getSongName())),

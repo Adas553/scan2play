@@ -19,6 +19,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   (#361); every PR up to #362 merged, the only open one is #259 (the guide's videos, old). The deploy: 2026-12-10 16:33 UTC
   SUCCESS, Flyway at v91, started in 8.7 s, 0 WARN, 0 × 5xx in 48 h. Every release #321 … #362 and the old "Start here":
   `docs/history/session-handoff-2026-12-12.md`. Next: the owner's pick (below, `docs/ideas.md`).
+- **2026-12-29 — "Dodaj życzenia do kolejki"** (V92, `claude/wishes-into-the-queue`, a PR to `dev` and one to `main`): on the
+  event's evening the DJ picks the guests' wishes into the queue with their votes (`05-1i-wishes.md`). Reviewed twice and fixed. Waits:
+  the owner's look at the diff and on a phone, the merge; the deploy when no party is on (V92 gives each connection of the old version
+  one 500), not on New Year's Eve (a restart also clears what waits over 24 h).
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

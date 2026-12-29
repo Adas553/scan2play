@@ -44,7 +44,7 @@ column or an index needs none).
 | `spring.task.scheduling.pool.size` | `2`: the job of every minute that opens and closes the parties (V55) never waits for a night's job (`PartyScheduleIT`) |
 | `server.forward-headers-strategy` | `FRAMEWORK` |
 | `server.compression.*` | gzip for HTML / CSS / JS / JSON from 2 KB |
-| `server.tomcat.max-http-form-post-size` | 10 KB |
+| `server.tomcat.max-http-form-post-size` | 32 KB: 50 wishes put into the queue at once, 150 characters each (`SongsWithACommaWebTest`) |
 | `server.shutdown` | graceful, 30 s |
 | `spring.task.execution.pool.*` | 16 core / 32 max threads, queue 50 (env `ASYNC_POOL_*`) — the guests' requests (`Callable`) |
 | `spring.datasource.hikari.*` | 15 max, 5 idle, 5 s connect timeout |

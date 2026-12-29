@@ -255,6 +255,20 @@ class AutomaticEmailsTest {
         verify(morning.evenings(), never()).releaseMorning(anyString(), any());
     }
 
+    /** The event's wishes put into the queue (V92) are the guests' requests as their votes are the guests' votes: one of them counts both. */
+    @Test
+    void theMorningSummary_countsTheWishesAmongTheGuestsRequests() {
+        Morning morning = morning(organiser("pl"), Plan.PRO);
+        SongRequestEntity wish = addedByTheDj(2, "Ich Troje - Zawsze z Tobą");
+        wish.setFromWishes(true);
+        wish.setVotes(12);
+        when(morning.summaries().summarize("ABC12", EVENING)).thenReturn(EveningSummaryService.summarize(EVENING, List.of(
+                request(1, "Queen - Don't Stop Me Now", 9, false), wish, addedByTheDj(3, "Golec uOrkiestra - Ściernisko"))));
+
+        assertThat(morning.service().send(MORNING)).isEqualTo(1);
+        assertThat(sent.getFirst().html()).contains(">2<", ">prośby gości<", ">21<", ">głosów gości<");
+    }
+
     /** The whole set of the DJ's program (V83): one line with its count, in its Polish form; the list is on the summary's page. */
     @Test
     void theMorningSummary_saysTheWholeSetsSize() {

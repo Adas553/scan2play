@@ -49,6 +49,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -98,6 +99,9 @@ class DashboardPageRenderTest {
     /** Tonight's party plan as the dashboard asks for it (V77): none, unless a test sets one (and puts this one back). */
     private static com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
 
+    /** Tonight's events' wishes as the dashboard asks for them (V92): none, unless a test sets them (and puts this back). */
+    private static com.scan2play.service.WishService wishEvents = mock(com.scan2play.service.WishService.class);
+
     /** What the controller does for a DJ with these settings, rendered like the view resolver would. */
     private static String renderDashboard(PartySettingsEntity settings, List<SongRequestEntity> queue, Locale locale) {
         return renderDashboard(settings, queue, locale, new GuestRequestLimiter(30, 10, 300, ""));
@@ -140,7 +144,7 @@ class DashboardPageRenderTest {
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
-                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, push, staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
+                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, push, staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, wishEvents, org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         controller.init();
 
@@ -320,6 +324,157 @@ class DashboardPageRenderTest {
 
         assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no plan tonight: no card, no mark")
                 .doesNotContain("id=\"planCard\"", "z planu<");
+    }
+
+    /**
+     * "Dodaj życzenia do kolejki" (V92): the card on the event's evening for whoever has WISHES and QUEUE, "📝 Życzenie" on a song that
+     * came from it, and the card's fragments through the real controller: the 20 most wished ticked, not one the hosts do not want, one
+     * the DJ's program has played or one a single guest wrote, nor one that waits with its votes or has been. {@code dashboard-wishes.html}, {@code wishes-queue-list.html} and
+     * {@code wishes-queue-done.html} for {@code scenarios/wishes-card.js}.
+     */
+    @Test
+    void tonightsWishes_haveACardAboveTheQueue_andItsListKnowsTheQueue() throws IOException {
+        SongRequestEntity fromWishes = song(1, "Ich Troje - Zawsze z Tobą");
+        fromWishes.setAddedByDj(true);
+        fromWishes.setFromWishes(true);
+        com.scan2play.service.WishService tonight = mock(com.scan2play.service.WishService.class);
+        when(tonight.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(
+                List.of(new com.scan2play.service.WishService.Tonight(5L, "Sylwester 2026", 64)));
+        String html;
+        String bartender;
+        String guestbook;
+        try {
+            wishEvents = tonight;
+            html = renderDashboard(party(), List.of(fromWishes, song(2, "sanah - Szampan")), PL);
+            bartender = renderDashboard(party(), List.of(fromWishes), PL, new GuestRequestLimiter(30, 10, 300, ""),
+                    ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
+                    new PartyStaffService.Access(party(), false, java.util.EnumSet.of(StaffPermission.QUEUE)), null);
+            guestbook = renderDashboard(party(), List.of(fromWishes), PL, new GuestRequestLimiter(30, 10, 300, ""),
+                    ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
+                    new PartyStaffService.Access(party(), false, java.util.EnumSet.of(StaffPermission.WISHES)), null);
+        } finally {
+            wishEvents = mock(com.scan2play.service.WishService.class);
+        }
+        assertWhatTheScriptsNeed(html);
+        assertThat(html).doesNotContain("??").contains("id=\"wishesCard5\"", "data-wishes-url=\"/dj/wishes/5/queue\"", ">📝 Życzenia<",
+                "· Sylwester 2026", ">Piosenki od gości: 64<", ">Dodaj do kolejki…<", ">📝 Życzenie<")
+                .doesNotContain("s2p-added-by-dj");
+        assertThat(html.indexOf("id=\"wishesCard5\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
+        assertThat(bartender).as("no WISHES: no card").doesNotContain("data-wishes-card");
+        assertThat(guestbook).as("no QUEUE: no card either").doesNotContain("data-wishes-card").contains("id=\"queueList\"");
+        assertThat(html).as("only what was done is read out, not the whole list")
+                .contains("data-wishes-body></div>", "<div role=\"status\" data-wishes-result></div>");
+        assertThat(renderDashboard(party(), List.of(), PL)).as("no event tonight").doesNotContain("data-wishes-card");
+        write("dashboard-wishes.html", html);
+
+        List<com.scan2play.service.WishService.Wish> wishes = new java.util.ArrayList<>(List.of(
+                new com.scan2play.service.WishService.Wish("Ich Troje - Zawsze z Tobą", 99, true),
+                new com.scan2play.service.WishService.Wish("Enej - Skrzydlate ręce", 98, true),
+                new com.scan2play.service.WishService.Wish("Akcent - Gwiazda", 97, true),
+                new com.scan2play.service.WishService.Wish("Boys - Wolność", 96, true),
+                new com.scan2play.service.WishService.Wish("Dżem - Whisky", 95, true)));
+        for (int i = 1; i <= 60; i++) {
+            wishes.add(new com.scan2play.service.WishService.Wish("Artysta " + i + " - Piosenka " + i, 61 - i, true));
+        }
+        com.scan2play.service.WishService service = mock(com.scan2play.service.WishService.class);
+        java.time.LocalDate evening = com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now());
+        when(service.event(PARTY, 5L)).thenReturn(java.util.Optional.of(new com.scan2play.service.WishService.Event(5L, PARTY, "t",
+                "Sylwester 2026", evening, true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC)));
+        when(service.event(PARTY, 6L)).thenReturn(java.util.Optional.of(new com.scan2play.service.WishService.Event(6L, PARTY, "t",
+                "Jutro", evening.plusDays(1), true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC)));
+        when(service.namedWishes(5L)).thenReturn(wishes);
+        com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
+        when(commands.wishQueue(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(new com.scan2play.service.WishQueue(List.of(
+                new com.scan2play.service.WishQueue.Song(1, "Ich Troje - Zawsze z Tobą", 99, com.scan2play.service.WishQueue.Place.WAITING),
+                new com.scan2play.service.WishQueue.Song(2, "ENEJ – Skrzydlate ręce", 1, com.scan2play.service.WishQueue.Place.WAITING),
+                new com.scan2play.service.WishQueue.Song(3, "Akcent - Gwiazda", 1, com.scan2play.service.WishQueue.Place.OVER),
+                new com.scan2play.service.WishQueue.Song(4, "Artysta 1 - Piosenka 1", 60, com.scan2play.service.WishQueue.Place.CLEARED))));
+        com.scan2play.service.DeckSetService deck = mock(com.scan2play.service.DeckSetService.class);
+        when(deck.playedSince(PARTY, com.scan2play.service.EveningSummaryService.startOf(evening)))
+                .thenReturn(List.of(com.scan2play.util.LibraryKey.of("Dżem - Whisky (Remastered)")));
+        when(commands.addWishes(org.mockito.ArgumentMatchers.eq(PARTY), any(), any()))
+                .thenReturn(new com.scan2play.service.SongRequestCommandService.WishesAdded(19, 1, 0, 0));
+        PartySettingsEntity party = party();
+        party.setHostBlocked("Boys");
+        com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        when(eventPlans.plan(5L)).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), "Artysta 2", null, null, "HOSTS"));
+        DjSessionHelper helper = mock(DjSessionHelper.class);
+        when(helper.require(org.mockito.ArgumentMatchers.eq(PARTY), any(), any(), any())).thenReturn(party);
+        com.scan2play.controller.DjWishQueueController controller = new com.scan2play.controller.DjWishQueueController(service, helper,
+                com.scan2play.service.Plans.off(), commands, deck, eventPlans);
+
+        ConcurrentModel model = new ConcurrentModel();
+        assertThat(controller.list(5L, PARTY, model, ownerToken(), new MockHttpSession())).isEqualTo("fragments/wishes-queue :: list");
+        String list = engine.process("fragments/wishes-queue", java.util.Set.of("list"),
+                new org.thymeleaf.context.Context(PL, model.asMap()));
+        assertThat(list).doesNotContain("??", "Every wish").contains("Dodane piosenki zobaczą goście na telefonach i na TV.",
+                "data-text=\"Zaznaczone 50, więcej naraz się nie da.");
+        assertThat(list.split("checked=\"checked\"", -1)).as("the 20 most wished that can be added").hasSize(21);
+        assertThat(wishRow(list, "Ich Troje")).contains("data-wish-state=\"WAITING\"", "disabled=\"disabled\"", ">już w kolejce<");
+        assertThat(wishRow(list, "Enej")).contains("data-wish-state=\"FEWER_VOTES\"", "checked=\"checked\"");
+        assertThat(wishRow(list, "Akcent")).contains("data-wish-state=\"OVER\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Boys")).contains("data-wish-state=\"NEW\"", ">🚫 Gospodarze: nie grać<")
+                .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Artysta 2 -")).as("on the event's own list, which the party does not use yet")
+                .contains(">🚫 Gospodarze: nie grać<").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Whisky")).as("played by the DJ's program: the DJ may add it all the same")
+                .contains("data-wish-state=\"PLAYED_BY_DECK\"", "data-wish-free=\"true\"", ">dziś już grane z programu DJ-a<")
+                .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Artysta 1 -")).as("cleared with the queue: to be added again")
+                .contains("data-wish-state=\"NEW\"", "checked=\"checked\"");
+        write("wishes-queue-list.html", list);
+
+        ConcurrentModel answer = new ConcurrentModel();
+        controller.add(5L, PARTY, ticked("Enej - Skrzydlate ręce", "A text the event never had"), answer, ownerToken(),
+                new MockHttpSession());
+        org.mockito.Mockito.verify(commands).addWishes(org.mockito.ArgumentMatchers.eq(PARTY),
+                org.mockito.ArgumentMatchers.eq(List.of(wishes.get(1))), any());
+        String done = engine.process("fragments/wishes-queue", java.util.Set.of("done"),
+                new org.thymeleaf.context.Context(PL, answer.asMap()));
+        assertThat(done).contains("Dodane do kolejki: 19.", "Więcej głosów dla czekających: 1.", "Zostało do wyboru: 63.")
+                .doesNotContain("Nie zmieściło się", "Już w kolejce");
+        write("wishes-queue-done.html", done);
+
+        // one song under two names: one line with the votes of both, and added with them
+        when(service.namedWishes(5L)).thenReturn(List.of(new com.scan2play.service.WishService.Wish("Kygo - It Ain't Me", 6, true),
+                new com.scan2play.service.WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 4, true)));
+        ConcurrentModel duet = new ConcurrentModel();
+        controller.list(5L, PARTY, duet, ownerToken(), new MockHttpSession());
+        assertThat(engine.process("fragments/wishes-queue", java.util.Set.of("list"), new org.thymeleaf.context.Context(PL, duet.asMap()))
+                .split("<li", -1)).hasSize(2);
+        controller.add(5L, PARTY, ticked("Kygo - It Ain't Me"), new ConcurrentModel(), ownerToken(), new MockHttpSession());
+        org.mockito.Mockito.verify(commands).addWishes(org.mockito.ArgumentMatchers.eq(PARTY), org.mockito.ArgumentMatchers.eq(
+                List.of(new com.scan2play.service.WishService.Wish("Kygo - It Ain't Me", 10, true))), any());
+
+        // wishes of one guest each, and a queue without room for them all
+        when(service.namedWishes(5L)).thenReturn(List.of(new com.scan2play.service.WishService.Wish("Kult - Arahja", 1, true)));
+        ConcurrentModel single = new ConcurrentModel();
+        controller.list(5L, PARTY, single, ownerToken(), new MockHttpSession());
+        assertThat(wishRow(engine.process("fragments/wishes-queue", java.util.Set.of("list"),
+                new org.thymeleaf.context.Context(PL, single.asMap())), "Arahja")).as("one guest's words: the DJ ticks them")
+                .contains("data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        when(commands.addWishes(org.mockito.ArgumentMatchers.eq(PARTY), any(), any()))
+                .thenReturn(new com.scan2play.service.SongRequestCommandService.WishesAdded(3, 0, 2, 45));
+        ConcurrentModel full = new ConcurrentModel();
+        controller.add(5L, PARTY, ticked("Kult - Arahja"), full, ownerToken(), new MockHttpSession());
+        assertThat(engine.process("fragments/wishes-queue", java.util.Set.of("done"), new org.thymeleaf.context.Context(PL, full.asMap())))
+                .contains("Dodane do kolejki: 3.", "Już w kolejce albo dziś zagrane: 2.", "Nie zmieściło się: 45 — kolejka jest pełna (400).");
+
+        assertThatThrownBy(() -> controller.list(6L, PARTY, new ConcurrentModel(), ownerToken(), new MockHttpSession()))
+                .as("another evening's event").hasMessageContaining("404");
+        assertThatThrownBy(() -> controller.list(7L, PARTY, new ConcurrentModel(), ownerToken(), new MockHttpSession()))
+                .as("not the party's").hasMessageContaining("404");
+    }
+
+    /** The card's form: a field {@code song} for each ticked wish. */
+    private static org.springframework.util.MultiValueMap<String, String> ticked(String... songs) {
+        return new org.springframework.util.LinkedMultiValueMap<>(Map.of("song", List.of(songs)));
+    }
+
+    /** One wish of the card's list: its whole {@code <li>}. */
+    private static String wishRow(String html, String song) {
+        int at = html.indexOf(song);
+        return html.substring(html.lastIndexOf("<li", at), html.indexOf("</li>", at));
     }
 
     /**
@@ -997,8 +1152,11 @@ class DashboardPageRenderTest {
         // and one the DJ added (V44) with a long title: on a phone's folded line "🎧" alone, so the song keeps its room
         HistoryEntry added = new HistoryEntry(11L, historyAt(1), "sanah - Najlepszy dzień w moim życiu",
                 "https://www.youtube.com/results?search_query=sanah", "Pop", "played", null, null, 1, null, null, 9, 0, true);
+        // and one from the wishes (V92): "📝" alone there too
+        HistoryEntry wished = new HistoryEntry(12L, historyAt(1), "Ich Troje - Zawsze z Tobą", "https://www.youtube.com/results?search_query=troje",
+                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true);
         when(history.getHistory(PARTY, 50, HistoryFilter.ALL)).thenReturn(new PlayHistoryService.Page(List.of(
-                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added), true));
+                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished), true));
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         PartyStaffService.Access owner = new PartyStaffService.Access(party(), true, StaffPermission.all());
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
@@ -1019,7 +1177,7 @@ class DashboardPageRenderTest {
         String html = engine.process("history", context);
 
         assertThat(html).contains("id=\"partyCode\"", "value=\"" + PARTY + "\"", "data-history-more", "data-list-filter=\"played\"",
-                        "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<")
+                        "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<", ">📝 Życzenie<")
                 .doesNotContain("??");
         assertNothingInline(html);
         write("history-page.html", html);
