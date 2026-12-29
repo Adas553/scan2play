@@ -790,9 +790,9 @@ public class EveningSummaryService {
         return csv.toString();
     }
 
-    /** A played request's minutes from the request to "played"; empty for any other. */
+    /** A played request's minutes from the request to "played"; empty for any other, and for a wish: its moment is the DJ's click. */
     private static String waitedMinutes(SongRequestEntity request) {
-        if (statusOf(request) != Status.PLAYED || request.getRequestedAt() == null || request.getPlayedAt() == null
+        if (statusOf(request) != Status.PLAYED || request.isFromWishes() || request.getRequestedAt() == null || request.getPlayedAt() == null
                 || request.getPlayedAt().isBefore(request.getRequestedAt())) {
             return "";
         }

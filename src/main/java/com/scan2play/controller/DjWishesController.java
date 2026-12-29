@@ -126,7 +126,6 @@ public class DjWishesController {
         model.addAttribute(WISH_NAME_MAX, WishService.NAME_MAX);
         model.addAttribute(WISH_DATE_MIN, WishService.today().toString());
         model.addAttribute(WISH_DATE_MAX, WishService.today().plusDays(WishService.MAX_DAYS_AHEAD).toString());
-        model.addAttribute(WISH_LEFT, WishController.PER_GUEST);
         if (event != null) {
             wishService.event(partyCode, event).ifPresent(opened -> addEvent(model, settings, opened));
         }
@@ -172,10 +171,11 @@ public class DjWishesController {
         return djLibraryService.matches(partyCode, wishes.stream().filter(WishService.Wish::named).map(WishService.Wish::libraryKey).toList());
     }
 
-    /** "Utwórz": a new event with its guests' link — its name and day as the guests read them. */
+    /** "Utwórz": a new event with its guests' link — its name and day as the guests read them, and how many songs each may write. */
     @PostMapping("/create")
     public String create(@RequestParam String partyCode, @RequestParam(required = false) String name,
                          @RequestParam(required = false) String date, @RequestParam(required = false) String theme,
+                         @RequestParam(defaultValue = "" + WishService.PER_GUEST) int perGuest,
                          OAuth2AuthenticationToken authentication, HttpSession session,
                          RedirectAttributes redirectAttributes) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
@@ -185,7 +185,7 @@ public class DjWishesController {
             done(redirectAttributes, "invalid");
             return back(partyCode, null);
         }
-        return wishService.create(partyCode, kept, day, GuestTheme.of(theme)).map(made -> {
+        return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest).map(made -> {
             done(redirectAttributes, "created", made.name());
             return back(partyCode, made.id());
         }).orElseGet(() -> {
@@ -245,6 +245,18 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         found(wishService.setTheme(partyCode, id, GuestTheme.of(theme)));
         done(redirectAttributes, "theme");
+        return back(partyCode, id);
+    }
+
+    /**
+     * "Piosenek na gościa" (V93): how many songs one guest may write, from now on — the wishes written stay. Pro, as making the event.
+     */
+    @PostMapping("/{id}/per-guest")
+    public String perGuest(@PathVariable long id, @RequestParam String partyCode, @RequestParam int perGuest,
+                           OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        found(wishService.setPerGuest(partyCode, id, perGuest));
+        done(redirectAttributes, "per_guest", String.valueOf(WishService.allowedPerGuest(perGuest)));
         return back(partyCode, id);
     }
 

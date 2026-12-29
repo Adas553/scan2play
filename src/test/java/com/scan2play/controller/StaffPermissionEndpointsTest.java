@@ -149,6 +149,7 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/closed").param("partyCode", PUB).param("closed", "false")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/link").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/per-guest").param("partyCode", PUB).param("perGuest", "3")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/delete").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, get("/dj/wishes/1/csv").param("party", PUB)),
                 Arguments.of(StaffPermission.WISHES, get("/dj/qr-print").param("party", PUB).param("wish", "1")),

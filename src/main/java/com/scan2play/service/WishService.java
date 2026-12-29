@@ -43,6 +43,16 @@ public class WishService {
     public static final int MAX_OPEN_EVENTS = 5;
     /** Wishes of one event: a ball of 300 guests writing five each, with room; a link that leaked to the internet stops there. */
     public static final int MAX_WISHES = 2_000;
+    /**
+     * The songs one guest writes to an event unless its DJ picks another number: enough for their favourites, few enough that the
+     * count means something.
+     */
+    public static final int PER_GUEST = 5;
+    /**
+     * The most songs one guest may be let write, as the CHECK of {@code wish_event.per_guest}: past it a few guests writing whole
+     * playlists would outweigh everyone else's favourites — and fill the event ({@value #MAX_WISHES}).
+     */
+    public static final int MAX_PER_GUEST = 10;
     /** The event's name as the guests read it ("Wesele Ani i Kuby"), as the column {@code wish_event.name}. */
     public static final int NAME_MAX = 80;
     /** A song as a guest typed it, as the column {@code guest_wish.song_name}: the party page's field is 150 too. */
@@ -62,11 +72,12 @@ public class WishService {
     static final int MAX_TONIGHT = 5;
 
     /**
-     * One event: its guests' link's secret, its name and date, whether the DJ closed it, how many wishes it took, and the look of its
-     * guests' page — its own, not the party's ("Motyw dla gości" changed during a party leaves an invitation to a wedding as it was).
+     * One event: its guests' link's secret, its name and date, whether the DJ closed it, how many wishes it took, the look of its
+     * guests' page — its own, not the party's ("Motyw dla gości" changed during a party leaves an invitation to a wedding as it was) —
+     * and how many songs one guest may write.
      */
     public record Event(long id, String partyCode, String token, String name, LocalDate date, boolean closed, int wishCount,
-                        Instant createdAt, GuestTheme theme) {
+                        Instant createdAt, GuestTheme theme, int perGuest) {
 
         /** Whether the guests may write now: not closed by the DJ, and its day has not passed (Polish time). */
         public boolean open(LocalDate today) {
@@ -99,9 +110,11 @@ public class WishService {
 
     private static final RowMapper<Event> EVENT = (row, n) -> new Event(row.getLong("id"), row.getString("party_code"),
             row.getString("token"), row.getString("name"), row.getDate("event_date").toLocalDate(), row.getBoolean("closed"),
-            row.getInt("wish_count"), row.getTimestamp("created_at").toInstant(), GuestTheme.of(row.getString("guest_theme")));
+            row.getInt("wish_count"), row.getTimestamp("created_at").toInstant(), GuestTheme.of(row.getString("guest_theme")),
+            row.getInt("per_guest"));
 
-    private static final String EVENT_COLUMNS = "id, party_code, token, name, event_date, closed, wish_count, created_at, guest_theme";
+    private static final String EVENT_COLUMNS =
+            "id, party_code, token, name, event_date, closed, wish_count, created_at, guest_theme, per_guest";
 
     private final JdbcTemplate jdbc;
 
@@ -163,15 +176,17 @@ public class WishService {
      * @param name a name {@link #tidyName} kept
      * @param date today or later, within {@value #MAX_DAYS_AHEAD} days
      * @param theme the look of its guests' page
+     * @param perGuest how many songs one guest may write, kept as {@link #allowedPerGuest} says
      */
     @Transactional
-    public Optional<Event> create(String partyCode, String name, LocalDate date, GuestTheme theme) {
+    public Optional<Event> create(String partyCode, String name, LocalDate date, GuestTheme theme, int perGuest) {
         lockParty(partyCode);
         if (openEvents(partyCode) >= MAX_OPEN_EVENTS || events(partyCode) >= MAX_EVENTS) {
             return Optional.empty();
         }
-        Long id = jdbc.queryForObject("INSERT INTO wish_event (party_code, token, name, event_date, guest_theme) VALUES (?, ?, ?, ?, ?)"
-                + " RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date), theme.name());
+        Long id = jdbc.queryForObject("INSERT INTO wish_event (party_code, token, name, event_date, guest_theme, per_guest)"
+                + " VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date),
+                theme.name(), allowedPerGuest(perGuest));
         log.info("Party [{}]: wishes event {} made for {}", partyCode, id, date);
         return event(partyCode, id);
     }
@@ -214,6 +229,20 @@ public class WishService {
     /** The look of the event's guests' page: its own, whatever the party's "Motyw dla gości" is. */
     public boolean setTheme(String partyCode, long id, GuestTheme theme) {
         return jdbc.update("UPDATE wish_event SET guest_theme = ? WHERE party_code = ? AND id = ?", theme.name(), partyCode, id) == 1;
+    }
+
+    /**
+     * How many songs one guest may write to the event from now on ({@link #allowedPerGuest}). The wishes written stay: a guest who wrote
+     * more than a lower number writes no more.
+     */
+    public boolean setPerGuest(String partyCode, long id, int perGuest) {
+        return jdbc.update("UPDATE wish_event SET per_guest = ? WHERE party_code = ? AND id = ?", allowedPerGuest(perGuest), partyCode,
+                id) == 1;
+    }
+
+    /** A number of songs a guest may be let write: 1 to {@value #MAX_PER_GUEST}, the nearest one for any other. */
+    public static int allowedPerGuest(int asked) {
+        return Math.clamp(asked, 1, MAX_PER_GUEST);
     }
 
     /** "Nowy link": a new secret — the old link (on a photo of an invitation online, say) opens nothing now. The wishes stay. */

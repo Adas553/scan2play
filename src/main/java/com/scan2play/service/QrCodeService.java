@@ -30,7 +30,8 @@ public class QrCodeService {
 
     /**
      * Generates a QR code image as a Base64 encoded string.
-     * The result is cached to avoid re-generating the same QR code.
+     * The result is cached to avoid re-generating the same QR code. The text never goes to the log: the wishes', the kiosk's and the
+     * hosts' links are secrets, and whoever has one gets in.
      *
      * @param text   The content of the QR code (e.g., URL).
      * @param width  The width of the QR code image.
@@ -39,7 +40,7 @@ public class QrCodeService {
      */
     @Cacheable(QR_CODE_CACHE)
     public String generateQrCodeBase64(String text, int width, int height) {
-        log.info("Generating QR code for text: {}", text);
+        log.info("Generating a QR code of {} characters, {} x {} px", text.length(), width, height);
         try {
             QRCodeWriter qrCodeWriter = new QRCodeWriter();
             BitMatrix bitMatrix = qrCodeWriter.encode(text, BarcodeFormat.QR_CODE, width, height, HINTS);
@@ -51,7 +52,7 @@ public class QrCodeService {
             return Base64.getEncoder().encodeToString(qrCodeBytes);
 
         } catch (WriterException | IOException e) {
-            log.error("Error generating QR code for text: {}", text, e);
+            log.error("Error generating a QR code of {} characters", text.length(), e);
             return "";
         }
     }

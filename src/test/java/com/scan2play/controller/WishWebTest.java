@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -77,7 +78,7 @@ class WishWebTest {
 
     static WishService.Event event(boolean closed) {
         return new WishService.Event(EVENTS.incrementAndGet(), "WSH01", TOKEN, "Wesele Ani i Kuby", java.time.LocalDate.of(2099, 6, 14),
-                closed, 12, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC);
+                closed, 12, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
     }
 
     static String csrf(String html) {
@@ -119,24 +120,115 @@ class WishWebTest {
     void aWish_goesToTheService_andThePageSaysSo_fiveAtMost() throws Exception {
         MockHttpSession session = new MockHttpSession();
         String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
-        for (int i = 1; i <= WishController.PER_GUEST; i++) {
-            mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Wilki – Baśka"))
-                    .andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_ADDED, "Wilki - Baśka"));
+        List<String> songs = List.of("Wilki – Baśka", "Kult - Arahja", "Dżem - Whisky", "Akcent - Gwiazda", "coś od Zenka");
+        assertThat(songs).hasSize(WishService.PER_GUEST);
+        for (String song : songs) {
+            mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", song))
+                    .andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_ADDED, WishService.tidySong(song)));
         }
         mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "ABBA - Dancing Queen"))
                 .andExpect(redirectedUrl(PAGE)).andExpect(flash().attributeExists(ViewAttributes.WISH_NOTE));
-        verify(wishService, times(WishController.PER_GUEST)).add(TOKEN, "Wilki – Baśka");
+        for (String song : songs) {
+            verify(wishService).add(TOKEN, song);
+        }
         verify(wishService, never()).add(TOKEN, "ABBA - Dancing Queen");
 
         // the sixth's note, and no field any more
         String all = html(mockMvc.perform(get(PAGE).session(session)).andExpect(status().isOk()).andReturn());
-        assertThat(all).contains("Masz już 5 życzeń — tyle wystarczy.", "id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
+        assertThat(all).contains("Wpisane życzenia: 5 — tyle wystarczy.", "id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
         // as the page after the fifth said it
         String last = html(mockMvc.perform(get(PAGE).session(session).flashAttr(ViewAttributes.WISH_ADDED, "Wilki - Baśka"))
                 .andExpect(status().isOk()).andReturn());
         assertThat(last).contains("✓ Zapisane: Wilki - Baśka", "To było Twoje ostatnie życzenie.")
                 .doesNotContain("id=\"wishForm\"", "id=\"wishAllWritten\"");
         write("wish-last.html", last);
+    }
+
+    /** The event as its DJ set it: how many songs one guest may write (V93). */
+    private void letWrite(int perGuest) {
+        event = new WishService.Event(event.id(), "WSH01", TOKEN, event.name(), event.date(), false, 12, event.createdAt(), event.theme(),
+                perGuest);
+    }
+
+    /**
+     * "Piosenek na gościa" (V93): the page counts down from the event's number and refuses past it; changed meanwhile, it holds at the
+     * guest's next look — lowered below what they wrote, the note says what they wrote, raised, the field is back.
+     */
+    @Test
+    void aGuest_writesAsManySongsAsTheEventLets_alsoWhenTheDjChangesIt() throws Exception {
+        letWrite(2);
+        MockHttpSession session = new MockHttpSession();
+        String first = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
+        assertThat(first).contains("Do wpisania zostało: 2.");
+        String token = csrf(first);
+        for (String song : List.of("Wilki - Baśka", "Kult - Arahja")) {
+            mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", song))
+                    .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+        }
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "ABBA - Dancing Queen"))
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane życzenia: 2 ")));
+
+        letWrite(1);
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "ABBA - Dancing Queen"))
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane życzenia: 2 ")));
+        verify(wishService, never()).add(TOKEN, "ABBA - Dancing Queen");
+
+        letWrite(10);
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("id=\"wishForm\"", "Do wpisania zostało: 8.");
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "ABBA - Dancing Queen"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+    }
+
+    /**
+     * One guest is one vote for a song: the DJ reads the number as so many guests, and ticks from two on. The same song again, typed
+     * another way or with the duet's other artist too, is said, not counted, and takes none of the guest's songs.
+     */
+    @Test
+    void theSameSongAgain_isSaid_andCountsOnce() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Kygo - It Ain't Me"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+        for (String again : List.of("Kygo - It Ain't Me", "kygo – it ain’t me", "Kygo & Selena Gomez - It Ain't Me (Radio Edit)")) {
+            mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", again)).andExpect(redirectedUrl(PAGE))
+                    .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "Ta piosenka jest już wśród Twoich życzeń. Wpisz inną."))
+                    .andExpect(flash().attributeCount(1));
+        }
+        verify(wishService, times(1)).add(eq(TOKEN), anyString());
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("Do wpisania zostało: 4.");
+
+        // another song of that artist, and the same song from another guest, count
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Kygo - Firestone"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+        MockHttpSession other = new MockHttpSession();
+        String othersToken = csrf(html(mockMvc.perform(get(PAGE).session(other)).andReturn()));
+        mockMvc.perform(post(PAGE).session(other).param("_csrf", othersToken).param("song", "Kygo - It Ain't Me"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+    }
+
+    /** A wish the event did not take (it was full) is not the guest's: once there is room, the same song may be sent again. */
+    @Test
+    void aSongNotTaken_mayBeSentAgain() throws Exception {
+        when(wishService.add(eq(TOKEN), anyString())).thenReturn(WishService.Added.FULL, WishService.Added.ADDED);
+        MockHttpSession session = new MockHttpSession();
+        String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Wilki - Baśka"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_NOTE));
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Wilki - Baśka"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+    }
+
+    /** A guest in the middle of writing during a deploy: the session of the version before knows only how many songs they wrote. */
+    @Test
+    void aSessionOfTheVersionBefore_keepsItsNumber() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(WishController.SESSION_PREFIX + event.id(), 2);
+        String page = html(mockMvc.perform(get(PAGE).session(session)).andReturn());
+        assertThat(page).contains("Do wpisania zostało: 3.");
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", csrf(page)).param("song", "Wilki - Baśka"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("Do wpisania zostało: 2.");
     }
 
     @Test
@@ -168,7 +260,7 @@ class WishWebTest {
         when(partySettingsRepository.findByPartyCode("WSH01")).thenReturn(Optional.of(PartySettingsEntity.builder().partyCode("WSH01")
                 .ownerId("owner").guestTheme(com.scan2play.model.GuestTheme.SCARY).build()));
         event = new WishService.Event(EVENTS.incrementAndGet(), "WSH01", TOKEN, "Wesele Ani i Kuby", java.time.LocalDate.of(2099, 6, 14),
-                false, 0, Instant.now(), com.scan2play.model.GuestTheme.WEDDING);
+                false, 0, Instant.now(), com.scan2play.model.GuestTheme.WEDDING, WishService.PER_GUEST);
         String html = html(mockMvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn());
         assertThat(html).contains("data-guest-theme=\"WEDDING\"").doesNotContain("SCARY");
     }

@@ -1,0 +1,72 @@
+package com.scan2play.controller;
+
+import com.scan2play.entity.PartySettingsEntity;
+import com.scan2play.service.EveningSummaryService;
+import com.scan2play.service.Plans;
+import com.scan2play.service.SongRequestCommandService;
+import com.scan2play.service.WishService;
+import com.scan2play.service.WishService.Wish;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.ui.ConcurrentModel;
+import org.springframework.util.LinkedMultiValueMap;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * "Dodaj zaznaczone" (V92) takes the wishes as they are at the click, and the guests may have written more since the DJ's list was
+ * drawn: a song of two names ("Kygo - …", "Kygo & Selena Gomez - …") goes by the one more of them wrote, which that may change.
+ */
+class DjWishQueueControllerTest {
+
+    private static final String PARTY = "PUB01";
+
+    /** What goes into the queue when the event has these {@code wishes} at the click and the DJ ticked {@code songs}. */
+    @SuppressWarnings("unchecked")
+    private static List<Wish> added(List<Wish> wishes, String... songs) {
+        WishService service = mock(WishService.class);
+        when(service.event(PARTY, WishControllers.EVENT)).thenReturn(Optional.of(new WishService.Event(WishControllers.EVENT, PARTY, "t",
+                "Sylwester", EveningSummaryService.eveningOf(Instant.now()), true, 7, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC,
+                WishService.PER_GUEST)));
+        when(service.namedWishes(WishControllers.EVENT)).thenReturn(wishes);
+        DjSessionHelper helper = mock(DjSessionHelper.class);
+        when(helper.require(eq(PARTY), any(), any(), any()))
+                .thenReturn(PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).build());
+        SongRequestCommandService commands = mock(SongRequestCommandService.class);
+
+        WishControllers.djQueue(service, helper, Plans.off(), commands).add(WishControllers.EVENT, PARTY,
+                new LinkedMultiValueMap<>(Map.of("song", List.of(songs))), new ConcurrentModel(), null, new MockHttpSession());
+
+        ArgumentCaptor<List<Wish>> picked = ArgumentCaptor.forClass(List.class);
+        verify(commands).addWishes(eq(PARTY), picked.capture(), any());
+        return picked.getValue();
+    }
+
+    @Test
+    void aSongThatTookItsOtherName_sinceTheListWasDrawn_isStillAdded_withAllItsVotes() {
+        assertThat(added(List.of(new Wish("Kygo & Selena Gomez - It Ain't Me", 8, true), new Wish("Kygo - It Ain't Me", 6, true),
+                new Wish("Kult - Arahja", 5, true)), "Kygo - It Ain't Me"))
+                .containsExactly(new Wish("Kygo & Selena Gomez - It Ain't Me", 14, true));
+    }
+
+    /** The other way round: both artists ticked, and by now two songs of that title, one of each — one box is one song. */
+    @Test
+    void oneTickedSong_isNeverTwo_andTwoNamesOfOne_areOne() {
+        List<Wish> wishes = List.of(new Wish("Kygo - Lost", 9, true), new Wish("Selena Gomez - Lost", 7, true));
+        assertThat(added(wishes, "Kygo & Selena Gomez - Lost")).containsExactly(wishes.get(0));
+        assertThat(added(wishes, "Kygo - Lost", "Kygo - Lost (Live)")).containsExactly(wishes.get(0));
+        assertThat(added(wishes, "Selena Gomez - Lost", "Kygo - Lost")).as("the most wished first, whatever the form's order").isEqualTo(wishes);
+        assertThat(added(wishes, "Metallica - One")).as("only the event's own wishes").isEmpty();
+    }
+}

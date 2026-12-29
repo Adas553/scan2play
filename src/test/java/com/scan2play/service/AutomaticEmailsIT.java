@@ -224,6 +224,27 @@ class AutomaticEmailsIT extends PostgresIntegrationTest {
         assertThat(email.html()).contains("/dj/summary?evening=2101-06-04&amp;party=" + busy, "sobota, 4 czerwca 2101");
     }
 
+    /** An evening played from the event's wishes (V92) is a busy one: they are the guests' requests, before and after the history is cleared. */
+    @Test
+    void anEveningOfWishes_getsItsMorningSummary() {
+        LocalDate evening = EVENING.plusDays(14);
+        Instant nine = evening.atTime(21, 0).atZone(Times.DISPLAY_ZONE).toInstant();
+        Instant from = EveningSummaryService.startOf(evening);
+        Instant to = EveningSummaryService.startOf(evening.plusDays(1));
+        String address = "wishes-" + System.nanoTime() + "@example.com";
+        String code = newOrganiser(address);
+        guestsAsk(code, 1, evening, false);
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, requested_at, played_at, added_by_dj, from_wishes)"
+                + " SELECT ?, 'Wish ' || i || ' - Song', 'played', ?, ?, true, true FROM generate_series(1, 4) i", code, Timestamp.from(nine),
+                Timestamp.from(nine));
+        assertThat(evenings.busyParties(from, to, MorningSummaryEmailService.MIN_REQUESTS, 10)).containsExactly(code);
+
+        assertThat(requests.deleteHistory(code, Instant.now())).isEqualTo(4);
+        assertThat(evenings.busyParties(from, to, MorningSummaryEmailService.MIN_REQUESTS, 10)).as("the history cleared").containsExactly(code);
+        assertThat(morning().send(evening.plusDays(1).atTime(10, 0).atZone(Times.DISPLAY_ZONE).toInstant())).isEqualTo(1);
+        assertThat(sentTo(address)).isEqualTo(1);
+    }
+
     @Test
     void aFailedMorningSummary_isGivenBack_andTheNoonRunSendsIt() {
         LocalDate evening = EVENING.plusDays(7);

@@ -151,7 +151,7 @@ def default_state():
         # The status a POST path answers with instead of its usual answer, e.g. {'/dj/dashboard/host-lists': 403}: the server
         # refused it (the session ran out — CSRF —, the plan, the access); null = the usual answer again
         'postStatus': {},
-        'wishQueueStatus': None,       # e.g. 403: GET /dj/wishes/<id>/queue (the wishes to pick from, V92) fails
+        'wishQueueStatus': None,       # e.g. 403: GET /dj/wishes/<id>/queue (the wishes to pick from, V92) fails; 302: to the login page
         # What GET /p/ABC12/queue ("↻ Odśwież" of the guest page) answers instead of the list (the vote's answer file), e.g. 500
         'guestQueueStatus': None,
         # What GET /p/ABC12/tv/list (the screen for a TV, tv.js) answers: the rendered list of that name, or the status instead
@@ -283,6 +283,10 @@ class Handler(BaseHTTPRequestHandler):
         if not no_body:
             self.wfile.write(body)
 
+    def _refuse(self, status):
+        """The refusal a scenario asked for; 302 as Spring Security answers without a login: to the login page, itself a 200."""
+        self._send(status, headers={'Location': '/login'} if status == 302 else None)
+
     def _json(self, value, status=200, headers=None):
         self._send(status, json.dumps(value), headers=headers)
 
@@ -353,8 +357,11 @@ class Handler(BaseHTTPRequestHandler):
         state = stand.state
         if re.match(r'/dj/wishes/\d+/queue$', path):   # tonight's wishes to pick from (V92, wishes-card.js)
             if state['wishQueueStatus']:
-                return self._send(state['wishQueueStatus'])
+                return self._refuse(state['wishQueueStatus'])
             with open(os.path.join(stand.rendered, 'wishes-queue-list.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path == '/login':
+            with open(os.path.join(stand.rendered, 'login.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path == '/dj/devices':                      # the party's computers paired with it (V78), "Ostrzeż po" (V81)
             if state['devicesStatus']:
@@ -516,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
         state = stand.state
         refused = state['postStatus'].get(path)
         if refused:
-            return self._send(refused)
+            return self._refuse(refused)
         if path.startswith('/p/') and '/poll/' in path:   # an answer to the DJ's question (V74): the card with the results
             with open(os.path.join(stand.rendered, state['pollAnswer'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')

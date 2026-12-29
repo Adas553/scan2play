@@ -120,25 +120,26 @@ public interface EveningSummaryRepository extends JpaRepository<EveningSummaryEn
 
     /**
      * The parties with at least {@code minimum} guests' requests between {@code from} and {@code to} — the ones still there and the
-     * ones kept of the requests gone (a request is in one of them), the DJ's own additions not counted —, at most {@code limit}.
+     * ones kept of the requests gone (a request is in one of them), the DJ's own additions not counted but the event's wishes (V92)
+     * are: the guests wrote them —, at most {@code limit}.
      * {@code idx_song_requests_requested_at} and {@code idx_evening_song_time} find the day's rows.
      */
     @Query(value = "SELECT party_code FROM ("
-            + " SELECT party_code FROM song_requests WHERE requested_at >= :from AND requested_at < :to AND NOT added_by_dj"
+            + " SELECT party_code FROM song_requests WHERE requested_at >= :from AND requested_at < :to AND (NOT added_by_dj OR from_wishes)"
             + " UNION ALL"
-            + " SELECT party_code FROM evening_song WHERE requested_at >= :from AND requested_at < :to AND NOT added_by_dj"
+            + " SELECT party_code FROM evening_song WHERE requested_at >= :from AND requested_at < :to AND (NOT added_by_dj OR from_wishes)"
             + ") guests GROUP BY party_code HAVING count(*) >= :minimum ORDER BY party_code LIMIT :limit", nativeQuery = true)
     List<String> busyParties(@Param("from") Instant from, @Param("to") Instant to, @Param("minimum") int minimum,
                              @Param("limit") int limit);
 
     /**
-     * The guests' requests of each of {@code partyCodes} since {@code from} (the ones still there and the ones kept), a row
+     * The guests' requests of each of {@code partyCodes} since {@code from} (counted as {@link #busyParties} counts them), a row
      * {@code [party_code, count]} — the owner's report: whether a new organiser has had a party yet. A party with none has no row.
      */
     @Query(value = "SELECT party_code, count(*) FROM ("
-            + " SELECT party_code FROM song_requests WHERE party_code IN (:partyCodes) AND requested_at >= :from AND NOT added_by_dj"
+            + " SELECT party_code FROM song_requests WHERE party_code IN (:partyCodes) AND requested_at >= :from AND (NOT added_by_dj OR from_wishes)"
             + " UNION ALL"
-            + " SELECT party_code FROM evening_song WHERE party_code IN (:partyCodes) AND requested_at >= :from AND NOT added_by_dj"
+            + " SELECT party_code FROM evening_song WHERE party_code IN (:partyCodes) AND requested_at >= :from AND (NOT added_by_dj OR from_wishes)"
             + ") guests GROUP BY party_code", nativeQuery = true)
     List<Object[]> guestRequestsSince(@Param("partyCodes") java.util.Collection<String> partyCodes, @Param("from") Instant from);
 }

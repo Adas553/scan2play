@@ -175,23 +175,56 @@
         }
     });
 
+    const notice = function () { return document.querySelector('[data-form-refused]'); };
+    /** The page's notice as it reads now: one of its texts. */
+    const said = function () {
+        return Array.from(notice().querySelectorAll('[data-refused-text]')).filter(function (e) { return e.checkVisibility(); })
+            .map(function (e) { return e.textContent; }).join(' | ');
+    };
+
     S2P.scenario({
         name: 'wishes-card-refused',
         title: 'the wishes the server refuses (the session ran out): the page\'s notice, the ticks kept',
         page: 'dashboard-wishes',
         setup: { queue: QUEUE, postStatus: { '/dj/wishes/5/queue': 403 } },
         run: async function (t) {
-            const notice = function () { return document.querySelector('[data-form-refused]'); };
             await unfold(t);
             add().click();
             await t.waitFor(function () { return !notice().hidden; }, 'the notice', 3000);
             t.step('the list as it was, to send again', [add().textContent, add().disabled], ['Dodaj zaznaczone (20)', false]);
+            t.check('it says to try again, not to copy a text — nothing is typed here: "' + said() + '"',
+                /jeszcze raz/.test(said()) && !/skopiuj/.test(said()));
+            await t.stand.config({ postStatus: { '/dj/wishes/5/queue': null } });
+            add().click();
+            await t.waitFor(function () { return !!card().querySelector('[data-wishes-done]'); }, 'what it did', 3000);
+            t.step('sent again: the notice gone', notice().hidden, true);
+            await unfold(t);
             open().click();
             await t.stand.config({ wishQueueStatus: 403 });
             notice().hidden = true;
             open().click();
             await t.waitFor(function () { return !notice().hidden; }, 'the notice for a list that did not come', 3000);
             t.step('the card stays folded', open().getAttribute('aria-expanded'), 'false');
+        }
+    });
+
+    S2P.scenario({
+        name: 'wishes-card-session-over',
+        title: 'the session ran out: the login page the server leads to is not taken for its answer — the notice, never a login in the card',
+        page: 'dashboard-wishes',
+        setup: { queue: QUEUE, wishQueueStatus: 302, postStatus: { '/dj/wishes/5/queue': 302 } },
+        run: async function (t) {
+            const login = function () { return !!card().querySelector('form[action*="login"], input[type="password"], a[href*="oauth2"]'); };
+            open().click();
+            await t.waitFor(function () { return !notice().hidden; }, 'the notice for the list', 3000);
+            t.step('the card folded, no login in it', [open().getAttribute('aria-expanded'), login()], ['false', false]);
+            await t.stand.config({ wishQueueStatus: null });
+            await unfold(t);
+            t.step('the list came after all: the notice gone', notice().hidden, true);
+            add().click();
+            await t.waitFor(function () { return !notice().hidden || !add(); }, 'the notice for the wishes sent', 3000);
+            t.step('not said to be added, the list as it was, no login in the card', [notice().hidden, !!add() && add().textContent, login(),
+                !!card().querySelector('[data-wishes-result]').textContent.trim()], [false, 'Dodaj zaznaczone (20)', false, false]);
         }
     });
 })();
