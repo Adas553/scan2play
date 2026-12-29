@@ -89,7 +89,7 @@ class EventPlanHostWebTest {
         when(eventPlanService.byHostToken(anyString())).thenReturn(Optional.empty());
         when(eventPlanService.byHostToken(TOKEN)).thenReturn(Optional.of(new EventPlanService.HostEvent(EVENT, "PLN01")));
         when(wishService.event("PLN01", EVENT)).thenReturn(Optional.of(new WishService.Event(EVENT, "PLN01", "wish-token",
-                "Wesele Ani i Kuby", java.time.LocalDate.of(2099, 6, 14), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC)));
+                "Wesele Ani i Kuby", java.time.LocalDate.of(2099, 6, 14), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
         when(eventPlanService.saveByHosts(eq(TOKEN), any(), any(), any(), any())).thenReturn(EventPlanService.Saved.SAVED);
     }
 

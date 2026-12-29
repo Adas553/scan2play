@@ -363,7 +363,7 @@ class WishQueueIT extends PostgresIntegrationTest {
     @Test
     void theNamedWishes_areTheMostWished_andTheCardCountsAsMany() {
         String party = newParty();
-        WishService.Event event = wishes.create(party, "Bal", WishService.today(), GuestTheme.CLASSIC).orElseThrow();
+        WishService.Event event = wishes.create(party, "Bal", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", Date.valueOf(EveningSummaryService.eveningOf(Instant.now())), event.id());
         jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name, wishes) SELECT ?, 'title' || i || '|artist' || i,"
                 + " 'Artist ' || i || ' - Title ' || i, 700 - i FROM generate_series(1, 600) i", event.id());
@@ -378,9 +378,9 @@ class WishQueueIT extends PostgresIntegrationTest {
     void tonight_isTheEventOfThisEvening_closedToo_withItsNamedSongs() {
         String party = newParty();
         Instant now = Instant.now();
-        WishService.Event event = wishes.create(party, "Sylwester", WishService.today(), GuestTheme.CLASSIC).orElseThrow();
-        WishService.Event later = wishes.create(party, "Wesele", WishService.today().plusDays(5), GuestTheme.CLASSIC).orElseThrow();
-        WishService.Event empty = wishes.create(party, "Pusta", WishService.today(), GuestTheme.CLASSIC).orElseThrow();
+        WishService.Event event = wishes.create(party, "Sylwester", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event later = wishes.create(party, "Wesele", WishService.today().plusDays(5), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event empty = wishes.create(party, "Pusta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
         for (String song : List.of("Wilki - Baśka", "Kult - Arahja", "wilki – baśka", "coś od zenka")) {
             wishes.add(event.token(), song);
             wishes.add(later.token(), song);

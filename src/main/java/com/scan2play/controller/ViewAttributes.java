@@ -300,7 +300,7 @@ public final class ViewAttributes {
     public static final String WISH_OPEN = "wishOpen";
     /** Flash: the song a guest's wish was kept as. */
     public static final String WISH_ADDED = "wishAdded";
-    /** How many more songs this guest may write to the event (of {@code WishController.PER_GUEST}). */
+    /** How many more songs this guest may write to the event (of its {@code WishService.Event.perGuest}). */
     public static final String WISH_LEFT = "wishLeft";
     /** Flash: why a guest's wish was not kept, as the page says it. */
     public static final String WISH_NOTE = "wishNote";

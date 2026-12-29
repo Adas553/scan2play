@@ -56,6 +56,23 @@ class GuestRequestLimiterTest {
     }
 
     /**
+     * An event whose DJ lets a guest write more songs (V93) lets an address write more, so six guests on one Wi-Fi still write all
+     * theirs; one that lets fewer leaves the address's limit as it was.
+     */
+    @Test
+    void theWishesOfAnAddress_growWithTheEventsNumberOfSongs() {
+        GuestRequestLimiter limiter = limiter();
+        for (int i = 0; i < 6 * 10; i++) {
+            assertThat(limiter.tryAcquireWish(IP, "ten-each", 10)).as("wish " + (i + 1)).isEmpty();
+        }
+        assertThat(limiter.tryAcquireWish(IP, "ten-each", 10)).isPresent();
+        for (int i = 0; i < GuestRequestLimiter.WISHES_PER_ADDRESS; i++) {
+            assertThat(limiter.tryAcquireWish(IP, "one-each", 1)).as("wish " + (i + 1)).isEmpty();
+        }
+        assertThat(limiter.tryAcquireWish(IP, "one-each", 1)).isPresent();
+    }
+
+    /**
      * "Życzenia przed imprezą" (V68): {@value GuestRequestLimiter#WISHES_PER_ADDRESS} wishes an address and an event in the address's
      * window — not the party's day nor its requests; another event or another address has its own.
      */
@@ -63,17 +80,17 @@ class GuestRequestLimiterTest {
     void theWishes_haveTheirOwnLimit_anAddressAtAnEvent() {
         GuestRequestLimiter limiter = limiter();
         for (int i = 0; i < GuestRequestLimiter.WISHES_PER_ADDRESS; i++) {
-            assertThat(limiter.tryAcquireWish(IP, "event-a")).isEmpty();
+            assertThat(limiter.tryAcquireWish(IP, "event-a", 5)).isEmpty();
         }
         clock.advance(Duration.ofMinutes(4));
-        assertThat(limiter.tryAcquireWish(IP, "event-a")).contains(360L);
-        assertThat(limiter.tryAcquireWish(IP, "event-b")).as("another event").isEmpty();
-        assertThat(limiter.tryAcquireWish("198.51.100.1", "event-a")).as("another address").isEmpty();
+        assertThat(limiter.tryAcquireWish(IP, "event-a", 5)).contains(360L);
+        assertThat(limiter.tryAcquireWish(IP, "event-b", 5)).as("another event").isEmpty();
+        assertThat(limiter.tryAcquireWish("198.51.100.1", "event-a", 5)).as("another address").isEmpty();
         assertThat(limiter.tryAcquire(IP, PARTY)).as("the requests: untouched").isEmpty();
         assertThat(limiter.partyRequestsUsed(PARTY)).isEqualTo(1);
 
         clock.advance(Duration.ofMinutes(7));
-        assertThat(limiter.tryAcquireWish(IP, "event-a")).as("the window passed").isEmpty();
+        assertThat(limiter.tryAcquireWish(IP, "event-a", 5)).as("the window passed").isEmpty();
     }
 
     /**
@@ -410,7 +427,7 @@ class GuestRequestLimiterTest {
         limiter.tryAcquireVote(IP, PARTY);
         limiter.tryAcquireVote(IP, PARTY);
         for (int i = 0; i <= GuestRequestLimiter.WISHES_PER_ADDRESS; i++) {
-            limiter.tryAcquireWish(IP, token);
+            limiter.tryAcquireWish(IP, token, 5);
         }
 
         assertThat(output.getOut()).contains("Guest request limit of 1 per PT10M reached for 'one address @ " + PARTY + "'")

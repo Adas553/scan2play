@@ -33,21 +33,19 @@ import static com.scan2play.controller.ViewAttributes.*;
 
 /**
  * The guests' page of "Życzenia przed imprezą" (V68, Pro): before an event a guest opens its link ({@code /w/{token}}, on the
- * invitation, in an e-mail or a chat) and writes the songs they want to hear — up to {@value #PER_GUEST}; the DJ sees them counted
+ * invitation, in an e-mail or a chat) and writes the songs they want to hear — as many as the event's DJ lets; the DJ sees them counted
  * ({@link DjWishesController}). Without a login and without anything of the guest kept: the song and how many wrote it. Nobody sees
  * another guest's wishes here — they are not checked by the AI, so they are the DJ's alone.
  * <p>
- * Against one person writing in a loop: {@value #PER_GUEST} wishes a session, {@value GuestRequestLimiter#WISHES_PER_ADDRESS} an
- * address in its window, {@value WishService#MAX_WISHES} an event. An unknown or old secret, or a party without Pro, is a 404.
+ * Against one person writing in a loop: the event's number a session ({@link WishService.Event#perGuest}), at least
+ * {@value GuestRequestLimiter#WISHES_PER_ADDRESS} an address in its window, {@value WishService#MAX_WISHES} an event. An unknown or
+ * old secret, or a party without Pro, is a 404.
  */
 @Controller
 @RequestMapping("/w")
 @RequiredArgsConstructor
 @Slf4j
 public class WishController {
-
-    /** The songs one guest writes to one event: enough for their favourites, few enough that the count means something. */
-    public static final int PER_GUEST = 5;
 
     /** This session's wishes to the event of that id, by {@link #SESSION_PREFIX} + id. */
     static final String SESSION_PREFIX = "s2p.wishes.";
@@ -68,7 +66,7 @@ public class WishController {
         model.addAttribute(WISH_EVENT, event);
         model.addAttribute(WISH_DATE, dateText(event.date(), locale));
         model.addAttribute(WISH_OPEN, event.open(WishService.today()) && !event.full());
-        model.addAttribute(WISH_LEFT, PER_GUEST - written(session, event.id()));
+        model.addAttribute(WISH_LEFT, event.perGuest() - written(session, event.id()));
         PartySettingsEntity planned = planService.asPlanned(party);
         model.addAttribute(DJ_NAME, party.getDjName());
         model.addAttribute(DJ_LOGO, planned.logoPath());
@@ -85,18 +83,20 @@ public class WishController {
         party(event);
         Locale locale = LocaleContextHolder.getLocale();
         String back = "redirect:/w/" + token;
-        // the guest's own five, not a guard: two posts at once read the session as it was before either (Spring Session loads it
+        // the guest's own number, not a guard: two posts at once read the session as it was before either (Spring Session loads it
         // per request) — the address's limit and the event's ceiling below are what hold
-        if (written(session, event.id()) >= PER_GUEST) {
+        int written = written(session, event.id());
+        if (written >= event.perGuest()) {
+            // what the guest wrote, not the event's number: the DJ may have lowered it since
             redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.per_guest",
-                    new Object[]{PER_GUEST}, locale));
+                    new Object[]{written}, locale));
             return back;
         }
         if (WishService.tidySong(song).isEmpty()) {
             redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.empty", null, locale));
             return back;
         }
-        Optional<Long> wait = guestRequestLimiter.tryAcquireWish(guestRequestLimiter.clientIp(request), token);
+        Optional<Long> wait = guestRequestLimiter.tryAcquireWish(guestRequestLimiter.clientIp(request), token, event.perGuest());
         if (wait.isPresent()) {
             redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.too_many",
                     new Object[]{GuestRequestService.waitText(wait.get())}, locale));
@@ -105,7 +105,7 @@ public class WishController {
         WishService.Added added = wishService.add(token, song);
         switch (added) {
             case ADDED -> {
-                session.setAttribute(SESSION_PREFIX + event.id(), written(session, event.id()) + 1);
+                session.setAttribute(SESSION_PREFIX + event.id(), written + 1);
                 redirectAttributes.addFlashAttribute(WISH_ADDED, WishService.tidySong(song));
                 log.info("Wishes event {}: a guest's wish", event.id());
             }

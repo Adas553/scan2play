@@ -76,7 +76,7 @@ class EventPlanPageRenderTest {
     private final PartySettingsCommandService commands = mock(PartySettingsCommandService.class);
     private PartySettingsEntity party;
     private final WishService.Event event = new WishService.Event(7L, PARTY, "Wish_tok3n-AbCdEfGhIjKl", "Wesele Ani i Kuby",
-            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC);
+            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
     private final EventPlanService.Plan plan = new EventPlanService.Plan(List.of(
             new Moment("Wejście pary", LocalTime.of(17, 30), "Przykładowy Wykonawca - Tytuł Wejścia", "wolno, dopiero gdy wszyscy wstaną"),
             new Moment("Podziękowania dla rodziców", LocalTime.of(21, 0), null, "imiona: Ewa i Marek, Jola i Piotr"),

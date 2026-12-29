@@ -66,10 +66,12 @@ public class GuestRequestLimiter {
     public static final int KIOSK_VOTES = 20;
     /**
      * "Życzenia przed imprezą" (V68): the wishes one address may write to one event in the address's window — an office's Wi-Fi is
-     * one address for a company party's guests, five songs each; the event's own ceiling ({@code WishService.MAX_WISHES}) holds the
-     * rest.
+     * one address for a company party's guests; the event's own ceiling ({@code WishService.MAX_WISHES}) holds the rest. An event
+     * that lets a guest write more songs lets an address write more too: always {@value #WISHING_GUESTS_PER_ADDRESS} guests' worth
+     * ({@link #wishesPerAddress}).
      */
     public static final int WISHES_PER_ADDRESS = 30;
+    static final int WISHING_GUESTS_PER_ADDRESS = 6;
     /** Parties with open windows at once (only known parties count requests: GuestController reads the party first). */
     private static final int MAX_PARTIES = 10_000;
     /** Address windows of one party at once: a venue has hundreds; a flood beyond it drops that party's own oldest. */
@@ -224,10 +226,17 @@ public class GuestRequestLimiter {
      * Counts one wish written before an event (V68) against the address's limit at that event's link — not the party's day: the
      * wishes are no requests and ask no AI.
      *
+     * @param perGuest how many songs the event lets one guest write
      * @return empty if the wish may go on (it has been counted), otherwise the seconds to wait
      */
-    public Optional<Long> tryAcquireWish(String clientIp, String eventToken) {
-        return acquire(windowsOf(wishWindowsByEvent, eventToken), clientIp, WISHES_PER_ADDRESS, clientWindow, "one address @ a wishes' link");
+    public Optional<Long> tryAcquireWish(String clientIp, String eventToken, int perGuest) {
+        return acquire(windowsOf(wishWindowsByEvent, eventToken), clientIp, wishesPerAddress(perGuest), clientWindow,
+                "one address @ a wishes' link");
+    }
+
+    /** The wishes one address may write in its window to an event that lets one guest write {@code perGuest} songs. */
+    static int wishesPerAddress(int perGuest) {
+        return Math.max(WISHES_PER_ADDRESS, WISHING_GUESTS_PER_ADDRESS * perGuest);
     }
 
     /**

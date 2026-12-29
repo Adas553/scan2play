@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -46,10 +47,10 @@ class WishControllerTest {
     void setUp() {
         messages.setUseCodeAsDefaultMessage(true);
         when(wishes.byToken(TOKEN)).thenReturn(Optional.of(new WishService.Event(1, "WSH01", TOKEN, "Wesele", WishService.today().plusDays(9),
-                false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC)));
+                false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
         when(parties.findByPartyCode("WSH01")).thenReturn(Optional.of(PartySettingsEntity.builder().partyCode("WSH01").ownerId(OWNER).build()));
         when(limiter.clientIp(org.mockito.ArgumentMatchers.any())).thenReturn("203.0.113.7");
-        when(limiter.tryAcquireWish(anyString(), anyString())).thenReturn(Optional.empty());
+        when(limiter.tryAcquireWish(anyString(), anyString(), anyInt())).thenReturn(Optional.empty());
         when(wishes.add(anyString(), anyString())).thenReturn(WishService.Added.ADDED);
     }
 
@@ -66,14 +67,14 @@ class WishControllerTest {
                 new RedirectAttributesModelMap()))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(wishes, never()).add(anyString(), anyString());
-        verify(limiter, never()).tryAcquireWish(anyString(), anyString());
+        verify(limiter, never()).tryAcquireWish(anyString(), anyString(), anyInt());
 
         assertThat(controller(Plans.enforced(OWNER)).page(TOKEN, new ExtendedModelMap(), new MockHttpSession())).as("with Pro").isEqualTo("wish");
     }
 
     @Test
     void aWishOverTheAddressesLimit_isSaid_andNotKept() {
-        when(limiter.tryAcquireWish("203.0.113.7", TOKEN)).thenReturn(Optional.of(360L));
+        when(limiter.tryAcquireWish("203.0.113.7", TOKEN, WishService.PER_GUEST)).thenReturn(Optional.of(360L));
         RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
         MockHttpSession session = new MockHttpSession();
 

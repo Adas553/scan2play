@@ -8,7 +8,9 @@ ones to play to the hosts' "⭐ Koniecznie zagrać" (V29). Nothing of the guest 
 a name the guests read (≤ 80, `WishService.tidyName`) and the party's date (today … `MAX_DAYS_AHEAD` = 2 × 366 days ahead), its guests'
 link `/w/{token}` (128 bits, as the hosts' — "Nowy link" makes the old one dead, the wishes stay), `closed` ("Zakończ zbieranie" /
 "Wznów zbieranie", the latter Pro), `wish_count`, `guest_theme` (V69: the look of its guests' page — its own, picked when it is
-made, Klasyczny first, and changed on its card, Pro; never the party's "Motyw dla gości", which a DJ changes during a party). A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
+made, Klasyczny first, and changed on its card, Pro; never the party's "Motyw dla gości", which a DJ changes during a party),
+`per_guest` (V93: how many songs one guest writes, 1 … `MAX_PER_GUEST` = 10; `PER_GUEST` = 5 picked first and for every event made
+before; changed on its card, Pro). A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
 later; counted under the party row's lock, by "Utwórz" and by "Wznów zbieranie" alike — `WishService.reopen`) and keeps at most
 `MAX_EVENTS` = 20, open, closed or past — every one on its page, where it can be closed or deleted. An event takes wishes while it is open (its day ends at midnight Polish time) and below
 `MAX_WISHES` = 2 000 — raised in the `UPDATE … WHERE … wish_count < ? RETURNING` that takes the wish, so guests writing at once never
@@ -25,17 +27,19 @@ V79 — leaves the keys saved before: a wish written before it and the same afte
 the DJ's logo or ours, "🎧 Gra: …", the event's name and day ("14 czerwca 2027", `WishController.dateText`), "Jaką piosenkę chcesz
 usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `song-autocomplete.js`; no "✓ DJ ma"), "Wyślij życzenie",
 and after a wish "✓ Zapisane: …" and how many are left. No list of the others' wishes: they are not checked by the AI, the DJ alone
-reads them (the hosts see what the DJ moves to "⭐"). Limits: `WishController.PER_GUEST` = 5 a session, `GuestRequestLimiter
-.WISHES_PER_ADDRESS` = 30 an address and an event in the address window (10 min; an office's Wi-Fi is one address), 2 000 an event;
+reads them (the hosts see what the DJ moves to "⭐"). Limits: the event's `per_guest` a session
+(lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), an address and
+an event in the address window (10 min; an office's Wi-Fi is one address) `GuestRequestLimiter.WISHES_PER_ADDRESS` = 30 or six
+guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 2 000 an event;
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
 (`GuestFormExpiredHandler`). Closed, past or full: no field, a farewell. The log has the event's id, never the song.
 
 **The DJ's page** (`DjWishesController`, `wishes.html`, `/dj/wishes?party=&event=`; the row "Życzenia przed imprezą" on "Ustawienia
 imprezy" leads to it, its state the events collecting now; without Pro the offer, and an event made before can still be deleted):
-"Nowe wydarzenie" (name, date, "Utwórz link dla gości"; "Otwarte: 2 z 5"; at 20 kept no form, "usuń któreś"), "Twoje wydarzenia" ("Zobacz życzenia" goes to the event it opens, `#wishEvent` — drawn under the whole list, off a phone's screen; the opened one's button "Zwiń życzenia", as "Zwiń" in its heading — the page without it; the ones ahead first, the nearest first,
+"Nowe wydarzenie" (name, date, the look, "Piosenek na gościa", "Utwórz link dla gości"; "Otwarte: 2 z 5"; at 20 kept no form, "usuń któreś"), "Twoje wydarzenia" ("Zobacz życzenia" goes to the event it opens, `#wishEvent` — drawn under the whole list, off a phone's screen; the opened one's button "Zwiń życzenia", as "Zwiń" in its heading — the page without it; the ones ahead first, the nearest first,
 then the past ones still kept; each its date, "życzeń: N" and "zbiera" / "zakończone" / "po imprezie"), and the event opened: its link
-to copy and open with "Nowy link" (asks first) beside it, "Drukuj zaproszenia", "Zakończ zbieranie", the look of its guests' page on a
-line of its own ("Wygląd strony dla gości", the select and "Zmień wygląd"), "życzeń: N · piosenek: M · nie masz w
+to copy and open with "Nowy link" (asks first) beside it, "Drukuj zaproszenia", "Zakończ zbieranie", "Piosenek na gościa" (1 … 10) with "Zmień limit"
+(`POST …/per-guest`) and the look of its guests' page, each on a line of its own ("Wygląd strony dla gości", the select and "Zmień wygląd"), "życzeń: N · piosenek: M · nie masz w
 bibliotece: K", the songs the most wished first (at most `LIST_MAX` = 500; the CSV has every one; the first `DjWishesController.SHOWN` = 10
 shown, "Pokaż więcej (N)" 10 more each time, "Pokaż mniej" back to 10 — `js/wishes-list.js`, how many shown remembered across a page
 load, each list by its name; the page grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "⭐" loads the page again); the same for
