@@ -484,7 +484,7 @@ public class SongEvaluationService {
     /**
      * What the guest typed, as it goes into the prompt (review item 4.6): one line, at most {@value #GUEST_TEXT_MAX} characters,
      * without the double quotes the prompt puts around it — a song name needs no more, and a longer text is only a way to steer
-     * the AI (or to pay for its tokens). The form allows up to 10 KB. Every kind of dash is "-": the AI copied a "–" back as a
+     * the AI (or to pay for its tokens). The form allows up to 32 KB. Every kind of dash is "-": the AI copied a "–" back as a
      * control character ({@link SongNames#tidy}).
      */
     static String forPrompt(String guestText) {

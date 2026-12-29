@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -149,11 +150,12 @@ public class GuestController {
      * the answer a list of as many true / false, in their order (song-autocomplete.js puts those first, "✓ DJ ma"). 404 when the party
      * has none to tell — ended, no library, no plan, switched off — or is no party; at most {@value LibraryHintService#MOST_SONGS}
      * songs are looked at; a 429 past {@value LibraryHintService#ASKS_A_MINUTE} asks a minute of the address (the suggestions are then
-     * shown unmarked). No session is made: it is asked as the guest types.
+     * shown unmarked). No session is made: it is asked as the guest types. The songs are read from the whole query: Spring splits a
+     * single value of a {@code List<String>} at its commas, and one suggestion would get two answers.
      */
     @GetMapping("/{partyCode}/library/has")
     @ResponseBody
-    public List<Boolean> libraryHas(@PathVariable String partyCode, @RequestParam(name = "song", required = false) List<String> songs,
+    public List<Boolean> libraryHas(@PathVariable String partyCode, @RequestParam MultiValueMap<String, String> query,
                                     HttpServletRequest request) {
         PartySettingsEntity settings;
         try {
@@ -167,7 +169,7 @@ public class GuestController {
         if (!libraryHintService.mayAsk(partyCode, guestRequestLimiter.clientIp(request))) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
-        return libraryHintService.have(partyCode, songs == null ? List.of() : songs);
+        return libraryHintService.have(partyCode, query.getOrDefault("song", List.of()));
     }
 
     /**

@@ -95,6 +95,7 @@ class StaffPermissionEndpointsTest {
                                 mock(PartySettingsCommandService.class), codesAsTexts()),
                         WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(),
                                 mock(PartySettingsCommandService.class), codesAsTexts()),
+                        WishControllers.djQueue(PUB, helper, com.scan2play.service.Plans.off()),
                         new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
@@ -217,6 +218,20 @@ class StaffPermissionEndpointsTest {
 
         kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.HOST_LISTS));
         assertThat(perform(star)).as("let through, and answered").isLessThan(400);
+    }
+
+    /** "Dodaj życzenia do kolejki" (V92): who sees the wishes and works the queue — both, for the list and for the click. */
+    @org.junit.jupiter.api.Test
+    void theWishesIntoTheQueue_needBothPermissions() throws Exception {
+        for (MockHttpServletRequestBuilder request : List.of(get("/dj/wishes/1/queue").param("partyCode", PUB),
+                post("/dj/wishes/1/queue").param("partyCode", PUB).param("song", "Wilki - Baśka"))) {
+            for (StaffPermission one : List.of(StaffPermission.WISHES, StaffPermission.QUEUE)) {
+                kasiaMay(EnumSet.of(one));
+                assertThatThrownBy(() -> perform(request)).hasRootCauseInstanceOf(AccessDeniedException.class);
+            }
+            kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.QUEUE));
+            assertThat(perform(request)).as("let through, and answered").isLessThan(400);
+        }
     }
 
     /** "Dodaj piosenkę" (V44): the song goes to the party the page names, the person's; nothing typed is a 400, nothing added. */

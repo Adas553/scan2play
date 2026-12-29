@@ -24,17 +24,18 @@ import java.time.Instant;
  * @param tips        how many tips the DJ counted for it (V28, "💸")
  * @param addedByDj   whether the DJ or the staff added it in the panel (V44): no guest's words, no AI's verdict
  * @param viaKiosk    whether a guest sent it at the venue's kiosk (V56): marked as in the queue
+ * @param fromWishes  whether it came from the event's wishes (V92): marked as in the queue, instead of {@code addedByDj}
  */
 public record HistoryEntry(Long id, Instant at, String title, String trackUrl, String style, String decision, String djComment,
                            String guestText, Integer votes, Instant skippedAt, Instant clearedAt,
-                           Integer requestNumber, int tips, boolean addedByDj, boolean viaKiosk) {
+                           Integer requestNumber, int tips, boolean addedByDj, boolean viaKiosk, boolean fromWishes) {
 
-    /** An entry not from the kiosk. */
+    /** An entry neither from the kiosk nor from the wishes. */
     public HistoryEntry(Long id, Instant at, String title, String trackUrl, String style, String decision, String djComment,
                         String guestText, Integer votes, Instant skippedAt, Instant clearedAt, Integer requestNumber, int tips,
                         boolean addedByDj) {
         this(id, at, title, trackUrl, style, decision, djComment, guestText, votes, skippedAt, clearedAt, requestNumber, tips, addedByDj,
-                false);
+                false, false);
     }
 
     /** An entry a guest asked for (not one the DJ added). */

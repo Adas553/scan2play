@@ -389,17 +389,22 @@ class WishesPageRenderTest {
                 new String[]{"5"}))).contains("Otwartych wydarzeń jest już 5 — zakończ zbieranie w jednym, żeby wznowić to.");
     }
 
+    /** The form's songs, a field {@code song} each. */
+    private static org.springframework.util.MultiValueMap<String, String> songs(String... names) {
+        return new org.springframework.util.LinkedMultiValueMap<>(Map.of("song", List.of(names)));
+    }
+
     @Test
     void mustPlay_addsTheEventsSongs_neverAnotherText_andSaysWhatDidNotFit() {
         DjWishesController controller = controller(Plans.off());
         RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
-        controller.mustPlay(7L, PARTY, List.of("Wilki - Baśka", "Some text the event never had", "Akcent - Przekorny los"),
+        controller.mustPlay(7L, PARTY, songs("Wilki - Baśka", "Some text the event never had", "Akcent - Przekorny los"),
                 user("owner"), new MockHttpSession(), answer);
         assertThat(party.getHostWanted()).isEqualTo("Akcent\nWilki - Baśka");
         assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("must_play");
         assertThat((String[]) answer.getFlashAttributes().get(ViewAttributes.WISH_DONE_ARG)).containsExactly("1", "0");
 
-        controller.mustPlay(7L, PARTY, List.of("Wilki - Baśka", "Sanah - Szampan", "Akcent - Przekorny los",
+        controller.mustPlay(7L, PARTY, songs("Wilki - Baśka", "Sanah - Szampan", "Akcent - Przekorny los",
                 "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)"), user("owner"), new MockHttpSession(), answer);
         assertThat(party.getHostWanted().split("\n")).containsExactly("Akcent", "Wilki - Baśka", "Sanah - Szampan",
                 "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)");
@@ -411,7 +416,7 @@ class WishesPageRenderTest {
         }
         party.setHostWanted(full.toString().strip());
         RedirectAttributesModelMap later = new RedirectAttributesModelMap();
-        controller.mustPlay(7L, PARTY, List.of("Wilki - Baśka", "Sanah - Szampan", "Akcent - Przekorny los",
+        controller.mustPlay(7L, PARTY, songs("Wilki - Baśka", "Sanah - Szampan", "Akcent - Przekorny los",
                 "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)"), user("owner"), new MockHttpSession(), later);
         assertThat(party.getHostWanted().split("\n")).hasSize(100);
         assertThat(later.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("must_play_full");

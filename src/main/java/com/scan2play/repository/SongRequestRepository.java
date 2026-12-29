@@ -24,9 +24,9 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * own CTE: PostgreSQL runs it whether the final SELECT reads it or not.
      */
     String KEEP_FOR_THE_SUMMARY = ", kept AS (INSERT INTO evening_song (song_request_id, party_code, song_name, requested_at,"
-            + " played_at, status, votes, tips, dedications, added_by_dj, via_kiosk, reject_reason)"
+            + " played_at, status, votes, tips, dedications, added_by_dj, via_kiosk, from_wishes, reject_reason)"
             + " SELECT g.id, g.party_code, CASE WHEN g.status = 'REJECTED_BY_AI' THEN NULL ELSE g.song_name END, g.requested_at,"
-            + " g.played_at, g.status, g.votes, g.tips, g.dedications, g.added_by_dj, g.via_kiosk,"
+            + " g.played_at, g.status, g.votes, g.tips, g.dedications, g.added_by_dj, g.via_kiosk, g.from_wishes,"
             + " CASE WHEN g.status = 'REJECTED_BY_AI' THEN g.reject_reason END FROM (SELECT gone.*, CASE"
             + " WHEN gone.decision = 'played' THEN 'PLAYED'"
             + " WHEN gone.decision = 'rejected' AND gone.skipped_at IS NOT NULL THEN 'SKIPPED'"
@@ -99,18 +99,20 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * the day in Polish time, moved back by {@code EveningSummaryService.EVENING_STARTS} (6 hours), so a request at 01:30 belongs to
      * the evening before. Its requests and the songs kept of the ones gone ({@code evening_song}, V61; a request is in one of them,
      * never in both). The votes as the summary counts them: of the songs the AI let through (a skipped or cleared one too, not one it
-     * rejected), without the DJ's own first vote of a song they added (V44); an evening of rejections alone is there with 0. A row
+     * rejected), without the DJ's own first vote of a song they added (V44; the first vote of one from the wishes is a guest's, V92 —
+     * and its moment is the DJ's click, not the first or the last request, unless the evening has no other); an evening of rejections alone is there with 0. A row
      * is {@code [day as text, votes, played, rejected by the AI, first request, last request]}. Bounded by {@code limit}; a party's rows are what 30 days of requests (≤ 300 a day) and
      * 13 months of kept songs are, found by {@code idx_party_decision_time} and {@code idx_evening_song_party_time}.
      */
     @Query(value = "SELECT to_char(CAST((r.requested_at AT TIME ZONE 'Europe/Warsaw') - INTERVAL '6 hours' AS date), 'YYYY-MM-DD'),"
-            + " COALESCE(SUM(r.votes - CASE WHEN r.added_by_dj THEN 1 ELSE 0 END) FILTER (WHERE r.status <> 'REJECTED_BY_AI'), 0),"
+            + " COALESCE(SUM(r.votes - CASE WHEN r.added_by_dj AND NOT r.from_wishes THEN 1 ELSE 0 END) FILTER (WHERE r.status <> 'REJECTED_BY_AI'), 0),"
             + " COUNT(*) FILTER (WHERE r.status = 'PLAYED'), COUNT(*) FILTER (WHERE r.status = 'REJECTED_BY_AI'),"
-            + " MIN(r.requested_at), MAX(r.requested_at)"
-            + " FROM (SELECT requested_at, votes, added_by_dj, CASE WHEN decision = 'played' THEN 'PLAYED'"
+            + " COALESCE(MIN(r.requested_at) FILTER (WHERE NOT r.from_wishes), MIN(r.requested_at)),"
+            + " COALESCE(MAX(r.requested_at) FILTER (WHERE NOT r.from_wishes), MAX(r.requested_at))"
+            + " FROM (SELECT requested_at, votes, added_by_dj, from_wishes, CASE WHEN decision = 'played' THEN 'PLAYED'"
             + " WHEN decision = 'rejected' AND skipped_at IS NULL AND cleared_at IS NULL THEN 'REJECTED_BY_AI' ELSE 'OTHER' END AS status"
             + " FROM song_requests WHERE party_code = :partyCode AND requested_at IS NOT NULL"
-            + " UNION ALL SELECT requested_at, votes, added_by_dj, status FROM evening_song"
+            + " UNION ALL SELECT requested_at, votes, added_by_dj, from_wishes, status FROM evening_song"
             + " WHERE party_code = :partyCode) r GROUP BY 1 ORDER BY 1 DESC LIMIT :limit",
             nativeQuery = true)
     List<Object[]> findEvenings(@Param("partyCode") String partyCode, @Param("limit") int limit);
@@ -192,6 +194,70 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SongRequestEntity s SET s.votes = s.votes + 1 WHERE s.id = :id AND s.decision = 'accepted'")
     int addVote(@Param("id") Long id);
+
+    /**
+     * A waiting song has at least as many votes as guests wished for it before the party (V92): raised to that number, never lowered
+     * and never added to — the same wishes sent twice count once. Only while it still waits, as {@link #addVote}.
+     *
+     * @return 1 when the votes went up, 0 when it has as many already or no longer waits
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.votes = :votes WHERE s.id = :id AND s.decision = 'accepted' AND s.votes < :votes")
+    int raiseVotes(@Param("id") Long id, @Param("votes") int votes);
+
+    /**
+     * What the event's wishes are compared with ({@code WishQueue}, V92), a row {@code [id, song name, votes, place]}: {@code WAITING}
+     * — as {@link #findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc} reads them, at most {@code queueLimit}; {@code OVER} —
+     * played or skipped since {@code from}, the evening's start, whenever it was asked for; {@code CLEARED} — a wish put into the queue
+     * since then and cleared with it: one of the evening before is that evening's, whose summary it would leave with its votes. One
+     * statement, so one snapshot: read apart, a song played between the two reads was in neither and came back to the queue.
+     * {@code idx_party_decision_time} finds the party's rows.
+     */
+    @Query(value = "(SELECT id, song_name, votes, 'WAITING' FROM song_requests WHERE party_code = :partyCode AND decision = 'accepted'"
+            + " ORDER BY requested_at LIMIT :queueLimit)"
+            + " UNION ALL"
+            + " (SELECT id, song_name, votes, CASE WHEN decision = 'played' OR skipped_at IS NOT NULL THEN 'OVER' ELSE 'CLEARED' END"
+            + " FROM song_requests WHERE party_code = :partyCode AND (decision = 'played' AND played_at >= :from"
+            + " OR decision = 'rejected' AND (skipped_at >= :from OR from_wishes AND cleared_at IS NOT NULL AND requested_at >= :from))"
+            + " ORDER BY id DESC LIMIT :overLimit)", nativeQuery = true)
+    List<Object[]> findForWishes(@Param("partyCode") String partyCode, @Param("from") Instant from,
+                                 @Param("queueLimit") int queueLimit, @Param("overLimit") int overLimit);
+
+    /**
+     * A wish cleared with the queue waits again (V92): the same row, asked for {@code at}, with the votes it had or {@code votes},
+     * whichever is more. Only while it is cleared.
+     *
+     * @return 1 when it waits again, 0 when it is gone or no longer cleared
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.decision = 'accepted', s.clearedAt = NULL, s.requestedAt = :at, "
+            + "s.votes = CASE WHEN s.votes < :votes THEN :votes ELSE s.votes END "
+            + "WHERE s.id = :id AND s.decision = 'rejected' AND s.clearedAt IS NOT NULL AND s.skippedAt IS NULL")
+    int takeBackCleared(@Param("id") Long id, @Param("votes") int votes, @Param("at") Instant at);
+
+    /**
+     * The wishes put into the queue as the new rows {@code ids} which the evening's summary keeps as cleared since {@code from} (the
+     * queue cleared, then the history; V92): the kept ones go, else the summary counts the same guests' votes twice.
+     * {@code idx_evening_song_party_time} finds them.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = "DELETE FROM evening_song e USING song_requests s WHERE s.id IN (:ids) AND e.party_code = s.party_code"
+            + " AND e.song_name = s.song_name AND e.requested_at >= :from AND e.from_wishes AND e.status = 'CLEARED'", nativeQuery = true)
+    int forgetClearedWishes(@Param("ids") Collection<Long> ids, @Param("from") Instant from);
+
+    /**
+     * As {@link #forgetClearedWishes}, for the ones kept as played or skipped: they stay, the song did play, without the votes the new
+     * rows bring again — what is left are the votes of tonight's guests.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = "UPDATE evening_song e SET votes = GREATEST(e.votes - s.votes, 0) FROM song_requests s WHERE s.id IN (:ids)"
+            + " AND e.party_code = s.party_code AND e.song_name = s.song_name AND e.requested_at >= :from AND e.from_wishes"
+            + " AND e.status IN ('PLAYED', 'SKIPPED')", nativeQuery = true)
+    int takeTheirVotesFromTheKept(@Param("ids") Collection<Long> ids, @Param("from") Instant from);
 
     /**
      * The AI judged a request for this song after all (V39): a request that went to the DJ unchecked, with the guest's own words, got

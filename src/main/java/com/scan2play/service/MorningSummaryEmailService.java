@@ -109,8 +109,8 @@ public class MorningSummaryEmailService {
         List<EveningSummaryService.Song> top = summary.top().stream().limit(TOP).toList();
         String stopUrl = mailer.stopUrl(settings.getEmailToken(), locale);
 
-        // the guests' requests, as the threshold of MIN_REQUESTS counts them: the DJ's own additions are no guest's
-        int requests = summary.requests() - summary.addedByDj();
+        // the guests' requests: the DJ's own additions are no guest's, the event's wishes are — their votes are in the guests' votes too
+        int requests = summary.requests() - summary.addedByDj() + summary.fromWishes();
         Map<String, Object> variables = new HashMap<>();
         variables.put("title", title);
         variables.put("day", day);

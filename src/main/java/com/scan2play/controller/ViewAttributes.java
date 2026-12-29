@@ -371,6 +371,14 @@ public final class ViewAttributes {
     public static final String PLAN_TONIGHT = "planTonight";
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
     public static final String PLAN_SONGS = "planSongs";
+    /** The panel: tonight's events' wishes to put into the queue ({@code WishService.Tonight}, V92); empty for none. */
+    public static final String WISHES_TONIGHT = "wishesTonight";
+    /** The wishes unfolded on that card ({@code DjWishQueueController.Row}), and what the last "Dodaj zaznaczone" did. */
+    public static final String WISH_QUEUE_ROWS = "wishQueueRows";
+    public static final String WISH_QUEUE_MAX = "wishQueueMax";
+    public static final String WISH_QUEUE_LEFT = "wishQueueLeft";
+    public static final String WISH_QUEUE_SIZE = "wishQueueSize";
+    public static final String WISH_QUEUE_ADDED = "wishQueueAdded";
     /**
      * The panel: the events other than tonight's whose plan the hosts changed since the DJ's side last opened it
      * ({@code EventPlanService.HostChange}, the latest first, at most {@code EventPlanService.MAX_HOST_CHANGES}); empty for none,

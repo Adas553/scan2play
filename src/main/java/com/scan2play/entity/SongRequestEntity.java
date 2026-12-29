@@ -107,6 +107,14 @@ public class SongRequestEntity {
     @Builder.Default
     private boolean viaKiosk = false;
 
+    /**
+     * Whether it came from the wishes of the evening's event (V92, {@code SongRequestCommandService.addWishes}); always with
+     * {@link #addedByDj}. Its votes are the guests' from the first one — unlike those of a song the DJ typed.
+     */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean fromWishes = false;
+
     private String style;
     private String decision;
 

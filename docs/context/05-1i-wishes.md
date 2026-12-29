@@ -122,3 +122,39 @@ the page: every answer of the poll, 304 too, carries tonight's plan's version (`
 not a reload by itself, the DJ may be typing (scenario `plan-card-changed-notice`). A request for a song of tonight's plan is marked "📋 z planu" in the
 queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's ETag carries the songs' hash, so a plan
 saved during the party marks the queue as it was (`DjDashboardControllerQueueCacheTest`). Scenario `plan-card-next-and-ticks`.
+
+**"Dodaj życzenia do kolejki" in the panel** (V92, Pro, whoever has WISHES and QUEUE; `DjWishQueueController`,
+`fragments/wishes-queue.html`, `js/dashboard/wishes-card.js`): on the evening of an event with songs named "Artist - Title" — closed or
+not, with a plan or not (`WishService.tonight`, dated `EveningSummaryService.eveningOf(now)`) — a card above the queue: its name, how
+many songs (at most `LIST_MAX` = 500, as many as the list shows), "Dodaj do kolejki…". The list comes when the DJ unfolds it (GET), as it
+stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo - …" and "Kygo & Selena Gomez - …" are one, with the votes of
+both, so the list may be a little shorter than the card's number), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
+person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
+as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" — the party's list or the event's own, used on the party or not —, or played this evening by the DJ's program without a
+request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. The wishes "Do sprawdzenia" are left
+out (`WishService.namedWishes`). No "add all" without the list: no AI judged the wishes, and the queue is on the guests' phones and the TV —
+the card says so above its button.
+
+"Dodaj zaznaczone" (POST, at most `WISHES_AT_ONCE` = 50, said when reached; only the event's own wishes, with the votes the server counted) →
+`SongRequestCommandService.addWishes`: under the party's requests' lock, each a row with `added_by_dj` and `from_wishes`, the party's next
+number and as many votes as wishes, a microsecond apart; a song that waits gets its votes raised to that number, never added to — a second
+click changes nothing. The answer counts every ticked song: added, raised, there already, without room (the queue reads its 400 oldest). The
+form's traps: the server takes 50 parts of a multipart form, so `partyCode` goes in the address, and 32 KB of its names and values
+(`server.tomcat.max-http-form-post-size`: 50 names of 150 characters, in any alphabet); Spring splits a single value of a
+`List<String>` at its commas ("Earth, Wind & Fire - September"), so `song` is read from the whole form — in "⭐ must play" and
+`/p/{code}/library/has` too (`SongsWithACommaWebTest`).
+
+What the wishes are compared with is one object, `WishQueue`: the songs that wait, were played or skipped since 6:00 — by that moment, not by
+when they were asked for —, or are wishes put into the queue since then and cleared with it (one of the evening before stays that evening's), kept by name and by title. The same song is the same name (`SongNames`) or
+the same title with an artist in common (`LibraryKey`: "(Radio Edit)", "feat."). It is read by one statement (`findForWishes`): read apart, a
+song played in between was in neither part and came back. A map, not every wish against every request: that took 6 s at 500 wishes and 2400
+songs, under the lock the guests' requests wait for (0.2 s now). A cleared wish added again takes its old row back (`takeBackCleared`), and
+what the summary keeps after a cleared history gives the votes back: a cleared wish is forgotten there (`forgetClearedWishes`), a played
+or skipped one stays without them (`takeTheirVotesFromTheKept`): the same guests' votes count once.
+
+The queue and the history mark it "📝 Życzenie" (💌 is a dedication). The summary counts all its votes, says "z życzeń przed imprezą: N", and
+leaves the click out of the half-hours, the waits and the first request; the morning e-mail counts it among the guests' requests. The nightly
+clearing of what waits over 24 h counts from the click. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
+words too), Enter on a box sends nothing, and the button that sends only says it waits (`aria-disabled`): disabled it lost the focus, and
+a second Enter was the queue's "Zagrane". Only the line of what was done is read out. `WishQueueIT` (two clicks and guests at once, "Zagrane" in the middle, 6:00, a full queue, cleared and added again),
+`WishQueueTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.

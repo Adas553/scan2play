@@ -16,7 +16,7 @@ UPDATE CASCADE`), `evening` (a date; UNIQUE with the party), `title` (≤ 60, th
 it when the DJ never named the evening); written by upserts (`EveningSummaryRepository.saveTitle`, `saveShare`, `claimMorning`). **`evening_song`**
 (V61, no entity — native SQL only): what "Podsumowanie wieczoru" keeps of a deleted request — `song_request_id` (PK), `party_code` (FK,
 cascades as above), `song_name` (null for one the AI rejected), `requested_at`, `played_at`, `status` (PLAYED / WAITING / SKIPPED / CLEARED
-/ REJECTED_BY_AI), `votes`, `tips`, `dedications`, `added_by_dj`, `via_kiosk`; indexes `(party_code, requested_at)` and `(requested_at)`
+/ REJECTED_BY_AI), `votes`, `tips`, `dedications`, `added_by_dj`, `via_kiosk`, `from_wishes` (V92); indexes `(party_code, requested_at)` and `(requested_at)`
 (the purge). Both kept 13 months (Section 5.1).
 
 **`FeedbackEntity` → `feedback`** — the DJ's bug reports and ideas (`message` ≤ 2000).
