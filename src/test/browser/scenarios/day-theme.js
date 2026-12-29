@@ -186,6 +186,15 @@
     const READS = 'by day every text at WCAG AA on what is under it, every field\'s edge at 3 : 1: ';
     S2P.scenario({ name: 'day-theme-reads-dashboard', page: 'dashboard', title: READS + 'dashboard', run: reads });
     S2P.scenario({ name: 'day-theme-reads-dashboard-plan', page: 'dashboard-plan', title: READS + 'dashboard-plan', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-wishes', page: 'dashboard-wishes', title: READS + 'dashboard-wishes', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-wishes-list', page: 'dashboard-wishes', title: READS + 'the wishes unfolded, 50 ticked',
+        run: async function (t) {
+            document.querySelector('[data-wishes-open]').click();
+            await t.waitFor(function () { return !!document.querySelector('[data-wishes-add]'); }, 'the wishes', 3000);
+            document.querySelectorAll('[data-wish-free] input').forEach(function (box) { if (!box.disabled && !box.checked) box.click(); });
+            await reads(t);
+        }
+    });
     S2P.scenario({ name: 'day-theme-reads-dashboard-library', page: 'dashboard-library', title: READS + 'dashboard-library', run: reads });
     S2P.scenario({ name: 'day-theme-reads-settings', page: 'settings', title: READS + 'settings', run: reads });
     S2P.scenario({ name: 'day-theme-reads-settings-account', page: 'settings-account', title: READS + 'settings-account', run: reads });

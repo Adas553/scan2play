@@ -29,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -263,10 +264,11 @@ public class DjWishesController {
      * lets a guest's request for one through, the queue marks it. "Dodaj 10" sends the songs its question named, not "the ten most
      * wished" counted again here: guests writing meanwhile would make them others than the DJ said yes to. The list keeps
      * {@value SongList#MAX_LINES}: what does not fit is said, not dropped in silence. The permission HOST_LISTS too, as for "Użyj na
-     * imprezie" of the event's plan: it is the party's list the AI reads tonight that changes.
+     * imprezie" of the event's plan: it is the party's list the AI reads tonight that changes. The songs are read from the whole form:
+     * Spring splits a single value of a {@code List<String>} at its commas ("Earth, Wind & Fire - September").
      */
     @PostMapping("/{id}/must-play")
-    public String mustPlay(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) List<String> song,
+    public String mustPlay(@PathVariable long id, @RequestParam String partyCode, @RequestParam MultiValueMap<String, String> form,
                            OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
         PartySettingsEntity party = sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
         sessionHelper.require(partyCode, StaffPermission.HOST_LISTS, authentication, session);
@@ -277,7 +279,7 @@ public class DjWishesController {
         // hosts' list
         List<String> eventSongs = wishService.wishes(event.id()).stream().filter(WishService.Wish::named).map(WishService.Wish::songName)
                 .toList();
-        List<String> chosen = song == null ? List.of() : song.stream().filter(eventSongs::contains).distinct().toList();
+        List<String> chosen = form.getOrDefault("song", List.of()).stream().filter(eventSongs::contains).distinct().toList();
         int[] counts = new int[2];   // added, did not fit
         partySettingsCommandService.updateSettings(partyCode, s -> {
             String before = s.getHostWanted();

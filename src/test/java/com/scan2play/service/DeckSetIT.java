@@ -58,6 +58,18 @@ class DeckSetIT extends PostgresIntegrationTest {
         return n == null ? 0 : n;
     }
 
+    /** The keys of the evening's set, for the wishes' card (V92): each song once, none from before the evening, none of another party. */
+    @Test
+    void theSongsPlayedSince_areTheirKeys_eachOnce() {
+        String party = party();
+        sets.keep(1, party, List.of(song("Wilki", "Baśka", Duration.ofMinutes(50)), song("Wilki", "Baśka (Live)", Duration.ofMinutes(5)),
+                song("Sanah", "Szampan", Duration.ofMinutes(20)), song("Kult", "Arahja", Duration.ofHours(3))), NOW);
+
+        assertThat(sets.playedSince(party, NOW.minus(Duration.ofHours(1)))).containsExactlyInAnyOrder(LibraryKey.of("Wilki - Baśka"),
+                LibraryKey.of("Sanah - Szampan"));
+        assertThat(sets.playedSince(newPartyCode('S'), NOW.minus(Duration.ofHours(1)))).isEmpty();
+    }
+
     @Test
     void theSongsOfACall_areKeptOnce_aSongSentAgainIsNot_andTheSameSongLaterIs() {
         String party = party();

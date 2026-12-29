@@ -144,7 +144,9 @@
                         <span class="d-flex flex-column s2p-history-song">
                             <span class="fw-bold text-break" th:text="${req.title}">Song</span>
                             <!--/* added in the panel (V44): a guest asked at the booth — no guest's words, no AI's verdict */-->
-                            <span th:if="${req.addedByDj}" class="badge text-bg-dark border border-info text-info align-self-start s2p-added-by-dj"
+                            <span th:if="${req.fromWishes}" class="badge text-bg-dark border border-info text-info align-self-start s2p-from-wishes"
+                                  th:title="#{dashboard.from_wishes.title}" th:text="#{dashboard.from_wishes}">📝 Wish</span>
+                            <span th:if="${req.addedByDj and !req.fromWishes}" class="badge text-bg-dark border border-info text-info align-self-start s2p-added-by-dj"
                                   th:title="#{dashboard.added_by_dj.title}" th:text="#{dashboard.added_by_dj}">🎧 Added by the DJ</span>
                             <!--/* sent at the venue's kiosk (V56), as the queue marks it */-->
                             <span th:if="${req.viaKiosk}" class="badge text-bg-dark border border-secondary text-light align-self-start s2p-via-kiosk"

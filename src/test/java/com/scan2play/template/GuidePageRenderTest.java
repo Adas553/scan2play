@@ -116,7 +116,7 @@ class GuidePageRenderTest {
                 "Motyw dla gości", "Poranne podsumowanie");
         String before = section(html, "before");
         assertThat(before).as("before the party: the guests' wishes (V68) and the party plan (V77)").contains(">Przed imprezą</h2>",
-                "id=\"guideWishes\"", ">Drukuj zaproszenia<", "„Utwórz link dla gości”", "do 5 piosenek", "„⭐ Koniecznie zagrać”",
+                "id=\"guideWishes\"", ">Drukuj zaproszenia<", "„Utwórz link dla gości”", "do 5 piosenek", "„⭐ Koniecznie zagrać”", "karta „📝 Życzenia” nad kolejką",
                 "„Do sprawdzenia”", "id=\"guidePlan\"", ">📋 Plan imprezy<", "Użyj list na imprezie", "„📋 z planu”");
         String polls = html.substring(html.indexOf("id=\"guidePolls\""), html.indexOf("id=\"guideHours\""));
         assertThat(html.indexOf("id=\"guidePolls\"")).as("the question for the guests (V74–V76), in the party's section")

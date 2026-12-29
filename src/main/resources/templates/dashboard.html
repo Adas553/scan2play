@@ -379,6 +379,25 @@
         </details>
     </section>
 
+    <!--/* "Dodaj życzenia do kolejki" on the event's evening (V92, Pro, WISHES and QUEUE): what the guests wished for before the party,
+         picked by the DJ and put into the queue with its votes. The list comes when the card is unfolded (wishes-card.js). tabindex: a
+         click on its words puts the focus here, not on the page, where the queue's keys act (queue-keys.js). */-->
+    <section th:each="w : ${wishesTonight}" class="s2p-plan-card mb-3" data-wishes-card tabindex="-1"
+             th:id="${'wishesCard' + w.eventId()}" th:attr="data-wishes-url=@{/dj/wishes/{id}/queue(id=${w.eventId()})},aria-labelledby=${'wishesCardTitle' + w.eventId()}">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="s2p-min-w-0">
+                <h2 th:id="${'wishesCardTitle' + w.eventId()}" class="s2p-plan-card-title"><span th:text="#{wishes.queue.title}">📝 Wishes</span> <span
+                        class="text-secondary fw-normal text-break" th:text="'· ' + ${w.name()}">· Wesele Ani i Kuby</span></h2>
+                <span class="small text-secondary" th:text="#{wishes.queue.songs(${w.songs()})}">Songs from the guests: 37</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-light s2p-wishes-open" data-wishes-open aria-expanded="false"
+                    th:attr="aria-controls=${'wishesBody' + w.eventId()},data-text-close=#{wishes.queue.close}" th:text="#{wishes.queue.open}">Add to the queue…</button>
+        </div>
+        <div th:id="${'wishesBody' + w.eventId()}" data-wishes-body></div>
+        <!--/* what "Dodaj zaznaczone" did, read out — the list itself is not: a few hundred songs in one go */-->
+        <div role="status" data-wishes-result></div>
+    </section>
+
     <!--/* The active queue: a heading with the number of songs and a search box, and a list of fixed height with its own
          scrollbar (.list-scroll) and a header that stays in view — with many songs the DJ no longer scrolls the whole
          page. list-tools.js (applyListFilters) does the searching; the polled <tbody> below is replaced every 3 s, so
@@ -619,7 +638,9 @@
                         <span class="d-flex flex-column">
                             <span class="fw-bold song-title" th:text="${req.songName}">Song</span>
                             <!--/* added in the panel (V44): a guest asked at the booth — no guest's words, no AI's comment */-->
-                            <span th:if="${req.addedByDj}" class="badge text-bg-dark border border-info text-info align-self-start s2p-added-by-dj"
+                            <span th:if="${req.fromWishes}" class="badge text-bg-dark border border-info text-info align-self-start s2p-from-wishes"
+                                  th:title="#{dashboard.from_wishes.title}" th:text="#{dashboard.from_wishes}">📝 Wish</span>
+                            <span th:if="${req.addedByDj and !req.fromWishes}" class="badge text-bg-dark border border-info text-info align-self-start s2p-added-by-dj"
                                   th:title="#{dashboard.added_by_dj.title}" th:text="#{dashboard.added_by_dj}">🎧 Added by the DJ</span>
                             <!--/* sent at the venue's kiosk (V56): a guest without a phone, at the tablet */-->
                             <span th:if="${req.viaKiosk}" class="badge text-bg-dark border border-secondary text-light align-self-start s2p-via-kiosk"

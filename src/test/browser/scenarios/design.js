@@ -556,6 +556,44 @@
         }
     });
 
+    S2P.scenario({
+        name: 'history-from-wishes-phone',
+        title: 'the history on a phone: a song from the wishes shows "📝" alone on its folded line, the song keeps its room; unfolded the badge says it',
+        page: 'history-page',
+        viewport: '320,640',
+        run: async function (t) {
+            const badge = document.querySelector('[data-list] tbody tr[data-decision] .s2p-from-wishes');
+            const row = badge.closest('tr');
+            const title = row.querySelector('td[data-sort-value="song"] .fw-bold');
+            const songCell = row.querySelector('td[data-sort-value="song"]').getBoundingClientRect();
+            t.step('folded: the badge a small sign, the song most of its cell',
+                [badge.getBoundingClientRect().width <= 40, title.getBoundingClientRect().width >= songCell.width - 60], [true, true]);
+            t.step('the words still for a screen reader and in the title', [badge.textContent.trim(), badge.title], ['📝 Życzenie', 'Z życzeń gości przed imprezą']);
+            title.click();
+            await t.sleep(200);
+            t.step('unfolded: the badge says it', badge.getBoundingClientRect().width > 60, true);
+        }
+    });
+
+    // On the narrowest phones "Scan2Play" ran under "Zakończ" (28 px at 320, still 4 px at 344).
+    async function headingRowFits(t) {
+        const bar = document.querySelector('.s2p-account-bar');
+        const logo = bar.querySelector('.s2p-home-logo');
+        const all = [logo].concat(Array.from(bar.querySelectorAll('a, button')).filter(function (e) {
+            return e !== logo && e.getBoundingClientRect().width > 0 && !e.closest('.dropdown-menu'); }));
+        const boxes = all.map(function (e) { return e.getBoundingClientRect(); });
+        t.check('the logo and at least two buttons show', boxes.length >= 3 && boxes[0].width > 0);
+        t.check('none over the next', boxes.every(function (b, i) { return i === 0 || boxes[i - 1].right <= b.left; }));
+        t.check('nothing of the logo out of its link', logo.scrollWidth <= Math.ceil(boxes[0].width));
+        t.check('a thumb\'s target', boxes[0].width >= 44 && boxes[0].height >= 44);
+        t.check('the link still says where it leads', !!logo.getAttribute('aria-label'));
+    }
+
+    const FITS = 'the panel\'s heading row on a narrow phone: the logo and the buttons beside one another, 44 px to tap — ';
+    S2P.scenario({ name: 'panel-header-320', title: FITS + '320 px', page: 'dashboard', viewport: '320,640', run: headingRowFits });
+    S2P.scenario({ name: 'panel-header-320-en', title: FITS + '320 px, English', page: 'dashboard-en', viewport: '320,640', run: headingRowFits });
+    S2P.scenario({ name: 'panel-header-344', title: FITS + '344 px', page: 'dashboard', viewport: '344,882', run: headingRowFits });
+
     // The owner's screenshot (2026-10-28): the folded lines looked untidy — the votes and the signs moved with each "↩", "🎧" / "⚠"
     // stuck to the title, "⚠" higher than the line. The votes, the decision, "↩" and "▾" stand in columns; a sign keeps a gap.
     S2P.scenario({
@@ -570,7 +608,7 @@
                 const box = r.querySelector(sel).getBoundingClientRect(); return Math.round((box.left + box.right) / 2); })).size; };
             t.step('one column each: the votes, the decision, "▾"',
                 [columns('td[data-sort-value="votes"] .badge'), columns('.s2p-decision-icon'), columns('.s2p-card-toggle')], [1, 1, 1]);
-            const signs = Array.from(document.querySelectorAll('[data-list] tbody tr[data-decision] :is(.s2p-added-by-dj, .s2p-check-song)'));
+            const signs = Array.from(document.querySelectorAll('[data-list] tbody tr[data-decision] :is(.s2p-added-by-dj, .s2p-from-wishes, .s2p-check-song)'));
             t.check('the rows have signs', signs.length >= 2);
             t.step('each sign a gap from its title, centred on the line', signs.filter(function (sign) {
                 const title = sign.closest('td').querySelector('.fw-bold').getBoundingClientRect();

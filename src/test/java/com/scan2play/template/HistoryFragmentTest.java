@@ -125,7 +125,7 @@ class HistoryFragmentTest {
     @DisplayName("V56: a request sent at the venue's kiosk is marked 🖥, as in the queue")
     void shouldMarkARequestFromTheKiosk() {
         HistoryEntry kiosk = new HistoryEntry(1L, Instant.parse("2026-09-29T18:00:00Z"), "Kult - Arahja", null, "Pop", "played", null,
-                "kult arahja", 1, null, null, 3, 0, false, true);
+                "kult arahja", 1, null, null, 3, 0, false, true, false);
 
         String html = render(List.of(kiosk, guest(2, "Alpha", "played")), false, PL);
         assertThat(html).containsOnlyOnce("s2p-via-kiosk").contains(">🖥 kiosk<", "title=\"Wysłana z kiosku\"").doesNotContain("??");

@@ -215,12 +215,16 @@ class GuestNoSessionWebTest {
                 .andExpect(status().isOk()).andReturn();
         noSession(answer);
         assertThat(answer.getResponse().getContentAsString()).isEqualTo("[true,false]");
+        // one suggestion with a comma in its name is one song, not a list
+        doReturn(java.util.List.of(true)).when(libraryHintService).have("OPEN1", java.util.List.of("Earth, Wind & Fire - September"));
+        assertThat(mockMvc.perform(get("/p/OPEN1/library/has").param("song", "Earth, Wind & Fire - September"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).isEqualTo("[true]");
 
         // the address asked too often this minute: a 429, the library not looked at — the suggestions go unmarked
         doReturn(false).when(libraryHintService).mayAsk(org.mockito.ArgumentMatchers.eq("OPEN1"), org.mockito.ArgumentMatchers.any());
         noSession(mockMvc.perform(get("/p/OPEN1/library/has").param("song", "Wilki - Baśka")).andExpect(status().isTooManyRequests())
                 .andReturn());
-        org.mockito.Mockito.verify(libraryHintService, org.mockito.Mockito.times(1)).have(org.mockito.ArgumentMatchers.eq("OPEN1"),
+        org.mockito.Mockito.verify(libraryHintService, org.mockito.Mockito.times(2)).have(org.mockito.ArgumentMatchers.eq("OPEN1"),
                 org.mockito.ArgumentMatchers.any());
     }
 }

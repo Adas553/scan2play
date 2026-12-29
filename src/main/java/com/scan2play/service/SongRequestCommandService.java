@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -75,6 +77,12 @@ public class SongRequestCommandService {
 
     /** The longest song the DJ adds in the panel: as long as a guest's words may be. */
     public static final int DJ_SONG_MAX = 150;
+
+    /** The most wishes put into the queue at once (V92): more would bury the requests of the guests in the room. */
+    public static final int WISHES_AT_ONCE = 50;
+
+    /** The most requests that wait: as many as the queue reads ({@code findTop400…}) — a song past them would find no match. */
+    public static final int QUEUE_READ = 400;
 
     /** The most of the DJ's skips a request is compared with (a bounded read; two hours have far fewer). */
     private static final int SKIPS_READ = 100;
@@ -157,6 +165,103 @@ public class SongRequestCommandService {
         Saved saved = save(request, Set.of(), true);
         log.info("Party [{}]: the DJ added '{}' ({})", partyCode, saved.request().getSongName(), saved.outcome());
         return saved;
+    }
+
+    /**
+     * What {@link #addWishes} did with each of the songs it was given: {@code added} to the queue; {@code raised} the votes of one that
+     * waits; {@code unchanged} — it waits with as many votes already, or was played or skipped this evening; {@code noRoom} — the queue
+     * is full.
+     */
+    public record WishesAdded(int added, int raised, int unchanged, int noRoom) {
+    }
+
+    /**
+     * The wishes the DJ picked on the event's evening (V92) put into the queue, the most wished first, at most
+     * {@value #WISHES_AT_ONCE}: each a row the DJ added, with as many votes as guests wished for it. One that waits already gets its
+     * votes raised to that number ({@code raiseVotes} — the same pick sent twice changes nothing), one played or skipped this evening
+     * is left out. A wish cleared with the queue this evening comes back as the row it was: a second row would count the same guests'
+     * votes twice in the summary. All under one lock with the guests' requests: a guest asking for the same song meanwhile is a vote
+     * on it.
+     *
+     * @throws IllegalArgumentException when the party is gone
+     */
+    @Transactional
+    public WishesAdded addWishes(String partyCode, List<WishService.Wish> picked, Instant now) {
+        songRequestRepository.lockRequests(lockKey(partyCode));
+        if (!partySettingsRepository.existsByPartyCode(partyCode)) {
+            throw new IllegalArgumentException("Party not found: " + partyCode);
+        }
+        WishQueue queue = wishQueue(partyCode, now);
+        List<Long> newRows = new ArrayList<>();
+        int added = 0;
+        int raised = 0;
+        int unchanged = 0;
+        int noRoom = 0;
+        for (WishService.Wish wish : picked.stream().limit(WISHES_AT_ONCE).toList()) {
+            WishQueue.Song song = queue.find(wish.songName()).orElse(null);
+            if (song != null && song.place() != WishQueue.Place.CLEARED) {
+                // nothing is raised of a song that waited when it was read and has been played since: it does not come back
+                int votesUp = song.place() == WishQueue.Place.WAITING ? songRequestRepository.raiseVotes(song.id(), wish.wishes()) : 0;
+                raised += votesUp;
+                unchanged += 1 - votesUp;
+                continue;
+            }
+            if (queue.waiting() >= QUEUE_READ) {
+                noRoom++;
+                continue;
+            }
+            // a microsecond apart: the queue is read by this moment, and the most wished stay first
+            Instant at = now.truncatedTo(ChronoUnit.MICROS).plus(added, ChronoUnit.MICROS);
+            long id;
+            if (song != null && songRequestRepository.takeBackCleared(song.id(), wish.wishes(), at) > 0) {
+                id = song.id();
+            } else {
+                id = addWish(partyCode, wish, at);
+                newRows.add(id);
+            }
+            queue.add(new WishQueue.Song(id, wish.songName(), wish.wishes(), WishQueue.Place.WAITING));
+            added++;
+        }
+        if (!newRows.isEmpty()) {
+            // the history cleared this evening: what it had is kept for the summary, and the new rows bring the same guests' votes again
+            songRequestRepository.forgetClearedWishes(newRows, eveningStart(now));
+            songRequestRepository.takeTheirVotesFromTheKept(newRows, eveningStart(now));
+        }
+        djService.refreshQueue(partyCode);
+        log.info("Party [{}]: {} wish(es) put into the queue, {} waiting song(s) got more votes, {} unchanged, {} did not fit", partyCode,
+                added, raised, unchanged, noRoom);
+        return new WishesAdded(added, raised, unchanged, noRoom);
+    }
+
+    /** A wish as a new row of the queue, with the party's next number; its id. */
+    private long addWish(String partyCode, WishService.Wish wish, Instant at) {
+        Integer number = songRequestRepository.nextRequestNumber(partyCode);
+        return songRequestRepository.save(SongRequestEntity.builder()
+                .partyCode(partyCode)
+                .songName(wish.songName())
+                .decision(DECISION_ACCEPTED)
+                .trackUrl(YouTubeSearchLinks.forQuery(wish.songName()))
+                .addedByDj(true)
+                .fromWishes(true)
+                .votes(wish.wishes())
+                .requestNumber(number != null ? number : songRequestRepository.maxRequestNumber(partyCode) + 1)
+                .requestedAt(at)
+                .build()).getId();
+    }
+
+    /** The party's songs the wishes are compared with, as they are now: one query, so a song is in one place ({@link WishQueue}). */
+    @Transactional(readOnly = true)
+    public WishQueue wishQueue(String partyCode, Instant now) {
+        return new WishQueue(songRequestRepository.findForWishes(partyCode, eveningStart(now), QUEUE_READ,
+                        EveningSummaryService.MAX_REQUESTS).stream()
+                .map(row -> new WishQueue.Song(((Number) row[0]).longValue(), (String) row[1], ((Number) row[2]).intValue(),
+                        WishQueue.Place.valueOf((String) row[3])))
+                .toList());
+    }
+
+    /** When the evening of {@code now} began: 6:00 ({@link EveningSummaryService#eveningOf}). */
+    private static Instant eveningStart(Instant now) {
+        return EveningSummaryService.startOf(EveningSummaryService.eveningOf(now));
     }
 
     private Saved save(SongRequestEntity request, Set<Long> guestsOwnIds) {
