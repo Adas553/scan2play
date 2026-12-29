@@ -134,10 +134,13 @@ saved during the party marks the queue as it was (`DjDashboardControllerQueueCac
 not, with a plan or not (`WishService.tonight`, dated `EveningSummaryService.eveningOf(now)`) — a card above the queue: its name, how
 many songs (at most `LIST_MAX` = 500, as many as the list shows), "Dodaj do kolejki…". The list comes when the DJ unfolds it (GET), as it
 stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo - …" and "Kygo & Selena Gomez - …" are one, with the votes of
-both, so the list may be a little shorter than the card's number), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
+both; the card's number, counted with the page, becomes the list's when it is unfolded), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
 person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
 as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" — the party's list or the event's own, used on the party or not —, or played this evening by the DJ's program without a
-request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. The wishes "Do sprawdzenia" are left
+request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
+first, up to 50) and Shift + click (every song from the one clicked last, ticked or unticked as the one clicked; said beside the buttons
+where there is a mouse) leave those two kinds to their own box too (`Row.goesWithTheRest`), and "Zaznacz wszystkie" says how many it
+left; "Odznacz wszystkie" unticks every one. The wishes "Do sprawdzenia" are left
 out (`WishService.namedWishes`). No "add all" without the list: no AI judged the wishes, and the queue is on the guests' phones and the TV —
 the card says so above its button.
 

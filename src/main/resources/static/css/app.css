@@ -2154,7 +2154,12 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-plan-next-when { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
 .s2p-plan-all > summary { color: var(--s2p-text-muted); cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 /* the event's wishes to pick into the queue (wishes-card.js): a box of its own, the button under it always in reach */
-.s2p-wishes-open, .s2p-wishes-add { min-height: 44px; }
+.s2p-wishes-open, .s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
+.s2p-wishes-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.s2p-wishes-shift { display: none; }
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
+    .s2p-wishes-shift { display: inline; }
+}
 .s2p-wishes-list { max-height: min(24rem, 55vh); overflow-y: auto; border: 1px solid var(--s2p-border); border-radius: 0.5rem; }
 .s2p-wishes-full:not(:empty) { margin-bottom: 0.5rem; }
 .s2p-wishes-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.3rem 0.6rem; cursor: pointer; }

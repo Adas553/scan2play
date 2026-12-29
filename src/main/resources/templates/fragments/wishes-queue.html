@@ -4,11 +4,17 @@
 <!--/* The card "Życzenia" of the panel (V92, DjWishQueueController), as wishes-card.js puts it into #wishesCard…: the wishes to tick. A
      box that scrolls: a few hundred wishes in the page would push the queue out of reach, and "Dodaj zaznaczone" stays under it. */-->
 <form th:fragment="list" method="post" class="m-0 mt-2" data-wishes-form
-      th:attr="data-wishes-max=${wishQueueMax}">
+      th:attr="data-wishes-max=${wishQueueMax},data-text-songs=#{wishes.queue.songs(${#lists.size(wishQueueRows)})}">
     <p th:if="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}" class="text-secondary mb-2" data-wishes-none
        th:text="#{wishes.queue.none}">Every wish is in the queue or has been.</p>
+    <!--/* a song marked "nie grać" or played already is left to its own box (data-wish-with-rest): wishes-card.js says how many */-->
+    <div class="s2p-wishes-pick mb-2" th:unless="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-wishes-tick="all" th:text="#{wishes.queue.tick.all}">Tick all</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-wishes-tick="none" th:text="#{wishes.queue.tick.none}">Untick all</button>
+        <span class="small text-secondary s2p-wishes-shift" data-wishes-shift th:text="#{wishes.queue.tick.shift}">Shift + click ticks several in a row.</span>
+    </div>
     <div class="s2p-wishes-list mb-2" tabindex="0" role="group" th:attr="aria-label=#{wishes.queue.list}"><ul class="list-unstyled mb-0">
-        <li th:each="row : ${wishQueueRows}" th:attr="data-wish-state=${row.state().name()},data-wish-free=${row.canBeAdded()} ? 'true' : null">
+        <li th:each="row : ${wishQueueRows}" th:attr="data-wish-state=${row.state().name()},data-wish-free=${row.canBeAdded()} ? 'true' : null,data-wish-with-rest=${row.goesWithTheRest()} ? 'true' : null">
             <label class="s2p-wishes-row" th:classappend="${row.canBeAdded()} ? '' : 's2p-wishes-row-off'">
                 <input type="checkbox" class="form-check-input" name="song" th:value="${row.songName()}"
                        th:checked="${row.ticked()}" th:disabled="${!row.canBeAdded()}">
@@ -21,8 +27,9 @@
             </label>
         </li>
     </ul></div>
-    <!--/* wishes-card.js says here why no more boxes can be ticked */-->
-    <div class="small text-warning s2p-wishes-full" role="status" data-wishes-full th:attr="data-text=#{wishes.queue.full(${wishQueueMax})}"></div>
+    <!--/* wishes-card.js says here why no more boxes can be ticked, or how many "Zaznacz wszystkie" left out */-->
+    <div class="small text-warning s2p-wishes-full" role="status" data-wishes-full
+         th:attr="data-text=#{wishes.queue.full(${wishQueueMax})},data-text-left-out=#{wishes.queue.tick.left_out}"></div>
     <!--/* the guests' own words, judged by no AI, on every phone and the TV: the DJ is the one who reads them before that */-->
     <p class="small text-secondary mb-2" data-wishes-public th:unless="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}"
        th:text="#{wishes.queue.public}">The guests and the TV will see the songs you add.</p>

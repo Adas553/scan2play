@@ -422,6 +422,13 @@ class DashboardPageRenderTest {
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 1 -")).as("cleared with the queue: to be added again")
                 .contains("data-wish-state=\"NEW\"", "checked=\"checked\"");
+        assertThat(list).contains("data-text-songs=\"Piosenki od gości: 65\"", ">Zaznacz wszystkie<", ">Odznacz wszystkie<",
+                "data-text-left-out=\"Niezaznaczone: {0} — ");
+        assertThat(list.split("data-wish-with-rest=\"true\"", -1)).as("ticked with the others: not the two the hosts do not want, the one"
+                + " played, nor the two that cannot be added").hasSize(wishes.size() - 5 + 1);
+        for (String apart : List.of("Boys", "Artysta 2 -", "Whisky", "Ich Troje", "Akcent")) {
+            assertThat(wishRow(list, apart)).doesNotContain("data-wish-with-rest");
+        }
         write("wishes-queue-list.html", list);
 
         ConcurrentModel answer = new ConcurrentModel();
