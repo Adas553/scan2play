@@ -169,18 +169,19 @@ public class GuestRequestLimiter {
     }
 
     /**
-     * The address a request came from: the configured proxy header if it is present, the remote address otherwise.
-     * Read it on the request thread — not inside the {@code Callable} of an async request.
+     * The address a request came from, as every limit by address counts it: the configured proxy header if it is present, the remote
+     * address otherwise — an IPv6 one by its /64 ({@link LoginLimiter#clientKey}): one connection has all of its addresses, and a new one
+     * for each request would pass every limit. Read it on the request thread — not inside the {@code Callable} of an async request.
      */
     public String clientIp(HttpServletRequest request) {
         if (!clientIpHeader.isEmpty()) {
             String value = request.getHeader(clientIpHeader);
             if (value != null && !value.isBlank()) {
                 // CF-Connecting-IP holds one address; take the first one in case a header holds a list
-                return value.split(",", 2)[0].strip();
+                return LoginLimiter.clientKey(value.split(",", 2)[0].strip());
             }
         }
-        return request.getRemoteAddr();
+        return LoginLimiter.clientKey(request.getRemoteAddr());
     }
 
     /**

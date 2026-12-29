@@ -51,8 +51,8 @@
         <h2 class="s2p-card-title" th:text="#{wishes.new.title}">New event</h2>
         <form th:if="${wishOpen < wishMaxOpen and !wishKeptFull}" th:action="@{/dj/wishes/create}" method="POST" class="m-0" id="wishNewForm">
             <input type="hidden" name="partyCode" th:value="${partyCode}">
-            <div class="d-flex flex-column flex-sm-row flex-sm-wrap gap-2">
-                <div class="s2p-wish-name">
+            <div class="s2p-wish-fields">
+                <div>
                     <label for="wishName" class="form-label small text-secondary mb-1" th:text="#{wishes.new.name}">Name (the guests see it)</label>
                     <input type="text" id="wishName" name="name" required th:attr="maxlength=${wishNameMax}" autocomplete="off"
                            class="form-control bg-black text-light border-secondary" th:placeholder="#{wishes.new.name.placeholder}">

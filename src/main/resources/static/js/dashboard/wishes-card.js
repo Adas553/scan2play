@@ -100,7 +100,7 @@ function initCard(card) {
             emit(EVENTS.GUEST_QUEUE_CHANGED);
         }).catch(function (err) {
             console.error('[Dashboard] Wishes error:', err);
-            showRefused();
+            showRefused('again');
         }).finally(function () {
             waiting = false;
             if (body.querySelector('[data-wishes-form]')) count();

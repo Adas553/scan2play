@@ -376,6 +376,28 @@ class GuestRequestLimiterTest {
         assertThat(limiter.clientIp(request)).isEqualTo("198.51.100.1");
     }
 
+    /**
+     * One IPv6 connection has a whole /64 of addresses and may send each request from another one: they are one address here, as at the
+     * login ({@link LoginLimiter#clientKey}), so its limits hold.
+     */
+    @Test
+    void ipv6Addresses_ofOneNetwork_areOneAddress() {
+        GuestRequestLimiter limiter = new GuestRequestLimiter(3, 10, 50, "CF-Connecting-IP", clock);
+        for (int i = 1; i <= 3; i++) {
+            assertThat(limiter.tryAcquire(limiter.clientIp(from("2001:db8:1:2:aaaa::" + i)), PARTY)).isEmpty();
+        }
+        assertThat(limiter.tryAcquire(limiter.clientIp(from("2001:db8:1:2:bbbb:cccc:dddd:eeee")), PARTY)).as("the same /64")
+                .map(Refusal::scope).contains(Scope.CLIENT);
+        assertThat(limiter.tryAcquire(limiter.clientIp(from("2001:db8:1:3::1")), PARTY)).as("another network").isEmpty();
+        assertThat(limiter.clientIp(from("not an address"))).as("a header gone wrong: as it is").isEqualTo("not an address");
+    }
+
+    private static MockHttpServletRequest from(String address) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("CF-Connecting-IP", address);
+        return request;
+    }
+
     /** A party whose organiser has Pro has a larger day; the panel is told that party's own limit. */
     @Test
     void aPartyWithPro_hasItsOwnLargerDay() {

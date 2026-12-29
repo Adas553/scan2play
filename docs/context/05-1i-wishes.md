@@ -28,7 +28,9 @@ the DJ's logo or ours, "🎧 Gra: …", the event's name and day ("14 czerwca 20
 usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `song-autocomplete.js`; no "✓ DJ ma"), "Wyślij życzenie",
 and after a wish "✓ Zapisane: …" and how many are left. No list of the others' wishes: they are not checked by the AI, the DJ alone
 reads them (the hosts see what the DJ moves to "⭐"). Limits: the event's `per_guest` a session
-(lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), an address and
+(lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), each song once —
+the same one again, typed another way or with the duet's other artist too (`WishQueue.isAmong`), is said, not counted, and takes none of
+their songs: the DJ reads the number as so many guests; the session holds the songs written, nothing else does —, an address and
 an event in the address window (10 min; an office's Wi-Fi is one address) `GuestRequestLimiter.WISHES_PER_ADDRESS` = 30 or six
 guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 2 000 an event;
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
@@ -139,10 +141,12 @@ request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is n
 out (`WishService.namedWishes`). No "add all" without the list: no AI judged the wishes, and the queue is on the guests' phones and the TV —
 the card says so above its button.
 
-"Dodaj zaznaczone" (POST, at most `WISHES_AT_ONCE` = 50, said when reached; only the event's own wishes, with the votes the server counted) →
+"Dodaj zaznaczone" (POST, at most `WISHES_AT_ONCE` = 50, said when reached; only the event's own wishes, with the votes the server counted,
+found by the song — `WishQueue.named`: guests writing meanwhile may have given a song of two names its other one) →
 `SongRequestCommandService.addWishes`: under the party's requests' lock, each a row with `added_by_dj` and `from_wishes`, the party's next
 number and as many votes as wishes, a microsecond apart; a song that waits gets its votes raised to that number, never added to — a second
-click changes nothing. The answer counts every ticked song: added, raised, there already, without room (the queue reads its 400 oldest). The
+click changes nothing. "Wyczyść kolejkę" takes the same lock (`DjService.clearQueue`): both write the waiting rows, and the two at once were
+a deadlock. Refused or cut off, the page's notice says to send again — the ticks stay (`showRefused('again')`). The answer counts every ticked song: added, raised, there already, without room (the queue reads its 400 oldest). The
 form's traps: the server takes 50 parts of a multipart form, so `partyCode` goes in the address, and 32 KB of its names and values
 (`server.tomcat.max-http-form-post-size`: 50 names of 150 characters, in any alphabet); Spring splits a single value of a
 `List<String>` at its commas ("Earth, Wind & Fire - September"), so `song` is read from the whole form — in "⭐ must play" and
@@ -157,8 +161,9 @@ what the summary keeps after a cleared history gives the votes back: a cleared w
 or skipped one stays without them (`takeTheirVotesFromTheKept`): the same guests' votes count once.
 
 The queue and the history mark it "📝 Życzenie" (💌 is a dedication). The summary counts all its votes, says "z życzeń przed imprezą: N", and
-leaves the click out of the half-hours, the waits and the first request; the morning e-mail counts it among the guests' requests. The nightly
+leaves the click out of the half-hours, the waits (the CSV's too) and the first request; the morning e-mail, its threshold of 5 and the
+owner's report count it among the guests' requests. The nightly
 clearing of what waits over 24 h counts from the click. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
 words too), Enter on a box sends nothing, and the button that sends only says it waits (`aria-disabled`): disabled it lost the focus, and
-a second Enter was the queue's "Zagrane". Only the line of what was done is read out. `WishQueueIT` (two clicks and guests at once, "Zagrane" in the middle, 6:00, a full queue, cleared and added again),
-`WishQueueTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.
+a second Enter was the queue's "Zagrane". Only the line of what was done is read out. `WishQueueIT` (two clicks and guests at once, "Zagrane"
+or "Wyczyść kolejkę" in the middle, 6:00, a full queue, cleared and added again), `WishQueueTest`, `DjWishQueueControllerTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.

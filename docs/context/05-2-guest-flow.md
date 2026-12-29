@@ -80,7 +80,8 @@ for the rate-limit rule in Cloudflare for `/p/*` (the owner's setting, in place 
 party's and a flood of made-up addresses at one party cannot push another's out — review 2026-10-14); "Zmień kod imprezy" moves 2 and 3
 to the new code (`moveParty`: a new code is no new day); 0 switches a limit off. The guests' 👍 have their own per-network limit
 there (`guest.limit.votes-per-ip-party`, 300 per the same window, `tryAcquireVote`): no AI call, so a vote never uses up a request. The address is `getRemoteAddr()` or the header named
-by `guest.client-ip-header` (`CF-Connecting-IP` — set on Railway). The DJ sees the use of 2 and 3 on "Ustawienia imprezy"
+by `guest.client-ip-header` (`CF-Connecting-IP` — set on Railway), an IPv6 one counted by its /64 (`GuestRequestLimiter.clientIp`: one
+connection has the whole /64, and a new address for each request passed every limit; a venue's Wi-Fi is then one address, as with IPv4). The DJ sees the use of 2 and 3 on "Ustawienia imprezy"
 in one line under the limits form (badges: grey, yellow from 80 %, red; what they are unfolded); the panel says it only near a limit —
 the row "Limity gości" in yellow from 80 % ("Impreza 250/300", "Sieć 26/30"), above the queue "Impreza: 250 z 300 próśb na dobę" from
 80 % of the party's limit and "⚠ Limit 300 próśb na dobę wyczerpany — goście nie mogą teraz wysyłać." while it stops guest songs (both

@@ -6,6 +6,7 @@ import com.scan2play.repository.PartySettingsRepository;
 import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.GuestRequestService;
 import com.scan2play.service.PlanService;
+import com.scan2play.service.WishQueue;
 import com.scan2play.service.WishService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -26,6 +27,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -47,8 +50,10 @@ import static com.scan2play.controller.ViewAttributes.*;
 @Slf4j
 public class WishController {
 
-    /** This session's wishes to the event of that id, by {@link #SESSION_PREFIX} + id. */
+    /** How many wishes this session wrote to the event of that id, by {@link #SESSION_PREFIX} + id. */
     static final String SESSION_PREFIX = "s2p.wishes.";
+    /** Which songs they are, by this + id: one guest is one vote for a song. Only in the session, gone with it. */
+    private static final String SONGS_PREFIX = "s2p.wishes.songs.";
 
     private final WishService wishService;
     private final PartySettingsRepository partySettingsRepository;
@@ -96,6 +101,12 @@ public class WishController {
             redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.empty", null, locale));
             return back;
         }
+        List<String> songs = songs(session, event.id());
+        if (WishQueue.isAmong(songs, song)) {
+            // counted again it would be one more guest to the DJ, who reads the number as so many, and a tick in the panel's list
+            redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.repeated", null, locale));
+            return back;
+        }
         Optional<Long> wait = guestRequestLimiter.tryAcquireWish(guestRequestLimiter.clientIp(request), token, event.perGuest());
         if (wait.isPresent()) {
             redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.too_many",
@@ -106,6 +117,8 @@ public class WishController {
         switch (added) {
             case ADDED -> {
                 session.setAttribute(SESSION_PREFIX + event.id(), written + 1);
+                songs.add(WishService.tidySong(song));
+                session.setAttribute(SONGS_PREFIX + event.id(), songs);
                 redirectAttributes.addFlashAttribute(WISH_ADDED, WishService.tidySong(song));
                 log.info("Wishes event {}: a guest's wish", event.id());
             }
@@ -119,6 +132,13 @@ public class WishController {
     /** How many wishes this session wrote to the event. */
     private static int written(HttpSession session, long eventId) {
         return session.getAttribute(SESSION_PREFIX + eventId) instanceof Integer count ? count : 0;
+    }
+
+    /** The songs this session wrote to the event, a list of its own to add to. */
+    @SuppressWarnings("unchecked")
+    private static ArrayList<String> songs(HttpSession session, long eventId) {
+        List<String> kept = (List<String>) session.getAttribute(SONGS_PREFIX + eventId);
+        return kept == null ? new ArrayList<>() : new ArrayList<>(kept);
     }
 
     /** "14 czerwca 2027" / "14 June 2027": the day as the page's language writes it. */

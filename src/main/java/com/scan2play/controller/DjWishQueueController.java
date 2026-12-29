@@ -30,7 +30,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -96,8 +95,7 @@ public class DjWishQueueController {
         Instant now = Instant.now();
         List<WishService.Wish> wishes = wishesOf(party, id, now);
         // only the event's own wishes, with the votes it counted: the form cannot write anything else into the queue
-        Set<String> ticked = Set.copyOf(form.getOrDefault("song", List.of()));
-        List<WishService.Wish> picked = wishes.stream().filter(wish -> ticked.contains(wish.songName())).toList();
+        List<WishService.Wish> picked = WishQueue.named(wishes, form.getOrDefault("song", List.of()));
         model.addAttribute(WISH_QUEUE_ADDED, songRequestCommandService.addWishes(party.getPartyCode(), picked, now));
         model.addAttribute(WISH_QUEUE_SIZE, SongRequestCommandService.QUEUE_READ);
         model.addAttribute(WISH_QUEUE_LEFT, rows(party, id, wishes, now).stream().filter(Row::canBeAdded).count());

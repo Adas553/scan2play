@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +37,7 @@ class WishQueueIT extends PostgresIntegrationTest {
     @Autowired WishService wishes;
     @Autowired EveningSummaryService summaries;
     @Autowired DjService dj;
+    @Autowired SongRequestRetentionService retention;
     @Autowired JdbcTemplate jdbc;
 
     private String newParty() {
@@ -177,6 +179,70 @@ class WishQueueIT extends PostgresIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    /**
+     * "Wyczyść kolejkę" and "Dodaj zaznaczone" at the same moment, both writing the songs that wait: one after the other, neither fails.
+     * Without the party's lock in both they take those rows in two orders, and PostgreSQL ends one of them as a deadlock.
+     */
+    @Test
+    void theQueueClearedWhileTheWishesAreAdded_failsNeither() throws Exception {
+        whileTheWishesAreAdded("0 days", party -> dj.clearQueue(party));
+    }
+
+    /**
+     * The same with the night's clearing (04:40, and after every start) of songs that have waited more than a day: it is over every party's
+     * rows, under no party's lock, so it takes only the ones nobody is writing.
+     */
+    @Test
+    void theNightsClearingWhileTheWishesAreAdded_failsNeither() throws Exception {
+        whileTheWishesAreAdded("2 days", party -> retention.clearOldWaitingRequests());
+    }
+
+    /** {@value #ROUNDS} times: 300 songs waiting for {@code age}, the votes of 50 raised by "Dodaj zaznaczone", and {@code clearing} amid it. */
+    private void whileTheWishesAreAdded(String age, Consumer<String> clearing) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < ROUNDS; round++) {
+                String party = newParty();
+                jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, requested_at) SELECT ?, 'Guest ' || i || ' - Song '"
+                        + " || i, 'accepted', now() - ?::interval FROM generate_series(1, 300) i", party, age);
+                // the votes of the last rows raised first, while the clearing goes from the first row on
+                List<Wish> picked = IntStream.rangeClosed(1, 50).mapToObj(i -> wish("Guest " + (301 - i) + " - Song " + (301 - i), 5)).toList();
+                CountDownLatch start = new CountDownLatch(1);
+                int later = round % 10;
+                Future<?> adding = pool.submit(() -> {
+                    start.await();
+                    return commands.addWishes(party, picked, Instant.now());
+                });
+                Future<?> cleared = pool.submit(() -> {
+                    start.await();
+                    Thread.sleep(3L * later);   // into the middle of the adding, wherever that is on this machine
+                    clearing.accept(party);
+                    return null;
+                });
+                start.countDown();
+                adding.get(30, TimeUnit.SECONDS);
+                cleared.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** The panel's queue is kept in memory between its polls: the wishes added, and the votes raised, are in the next one. */
+    @Test
+    void theWishesAdded_areInThePanelsQueueAtOnce() {
+        String party = newParty();
+        commands.saveOrVote(asked(party, "Akcent - Gwiazda"), Set.of());
+        assertThat(dj.getDashboardQueue(party)).hasSize(1);
+
+        commands.addWishes(party, List.of(wish("Akcent - Gwiazda", 9), wish("Kult - Arahja", 7)), Instant.now());
+        assertThat(dj.getDashboardQueue(party)).extracting(song -> song.getSongName() + " " + song.getVotes())
+                .containsExactly("Akcent - Gwiazda 9", "Kult - Arahja 7");
+
+        commands.addWishes(party, List.of(wish("Akcent - Gwiazda", 12)), Instant.now());
+        assertThat(dj.getDashboardQueue(party).getFirst().getVotes()).as("only votes raised, no song added").isEqualTo(12);
     }
 
     /** Tried in the afternoon, the queue cleared, added again for the party: the same guests' votes once, also with the history cleared. */

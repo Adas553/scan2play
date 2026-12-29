@@ -11,7 +11,7 @@ tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-12-12.m
 code typed by hand, "Twoje konto", djay Pro, the AI's prompt, the full review's fixes, the hosts' plan changes V91, the DJ's day
 theme) and every deploy since 11-28; before it `-2026-11-29.md` (#319 / #320, "Teraz leci"), `-2026-11-27.md` (#272 … #318).
 Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. Reviews: `docs/history/review-*.md` (the latest
-`review-2026-12-10-guide-pro-day-theme.md`).
+`review-2026-12-29-wishes-queue-per-guest.md`).
 
 ## Start here
 
@@ -21,8 +21,11 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   `docs/history/session-handoff-2026-12-12.md`. Next: the owner's pick (below, `docs/ideas.md`).
 - **2026-12-29 — "Dodaj życzenia do kolejki"** (V92, #367 to `dev`, #368 to `main`, both merged): on the event's evening the DJ picks
   the guests' wishes into the queue with their votes (`05-1i-wishes.md`). Its deploy not looked at yet; waits for a look on a phone.
-- **2026-12-29 — "Piosenek na gościa"** (V93, `claude/songs-per-guest`, a PR to `dev`): how many songs one guest writes to an event, 1–10, its
-  DJ's choice (five before). Waits: the owner's look at the diff and the merge, then a PR to `main`. Not deployed on New Year's Eve (a restart also clears what waits over 24 h).
+- **2026-12-29 — "Piosenek na gościa"** (V93, `claude/songs-per-guest`, #369 to `dev` and one to `main`): how many songs one guest writes to an event, 1–10, its
+  DJ's choice (five before). Waits: the owner's look and the merges, `dev` first. Not deployed on New Year's Eve (a restart also clears what waits over 24 h).
+- **2026-12-29 — the review of V92 and V93** (`docs/history/review-2026-12-29-wishes-queue-per-guest.md`): its eleven points fixed on
+  `claude/songs-per-guest`, in the same PRs. On production until they are merged (V68, V92): a deadlock of "Wyczyść kolejkę" or the nightly
+  clearing with the wishes added, one guest's repeated song counted each time, the wishes' secret link in the log.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

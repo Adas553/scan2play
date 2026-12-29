@@ -355,18 +355,22 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     int rejectWaiting(@Param("partyCode") String partyCode, @Param("clearedAt") Instant clearedAt);
 
     /**
-     * The night's clearing of the queues (review 2026-10-14 W10): every party's requests that have waited since before
-     * {@code cutoff} leave the queue as {@link #rejectWaiting} takes them — rejected, with {@code cleared_at}, shown in the history as
-     * cleared. The queue is the 400 oldest waiting requests and a DJ keeps one code for every event, so last week's requests hid
-     * tonight's. A plain conditional {@code UPDATE}, once a night: the waiting rows are few, and the retention keeps the table to 30
-     * days of requests.
+     * The night's clearing of the queues: every party's requests that have waited since before {@code cutoff} leave the queue as
+     * {@link #rejectWaiting} takes them — rejected, with {@code cleared_at}, shown in the history as cleared. The queue is the 400 oldest
+     * waiting requests and a DJ keeps one code for every event, so last week's requests hid tonight's. One statement, once a night: the
+     * waiting rows are few, and the retention keeps the table to 30 days of requests.
+     * <p>
+     * Over every party's rows at once, it takes no party's lock ({@link #lockRequests}); a row someone is writing is skipped until the next
+     * run instead. Waiting for it while holding others was a deadlock with a DJ's own write of several rows, which failed one of the two.
+     * The rows are picked in a CTE for the reason at {@code PartySettingsRepository.applyDueSchedule}.
      *
      * @return how many were cleared
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SongRequestEntity s SET s.decision = 'rejected', s.clearedAt = :clearedAt "
-            + "WHERE s.decision = 'accepted' AND s.requestedAt < :cutoff")
+    @Query(value = "WITH old AS MATERIALIZED (SELECT id FROM song_requests"
+            + "     WHERE decision = 'accepted' AND requested_at < :cutoff FOR UPDATE SKIP LOCKED)"
+            + " UPDATE song_requests s SET decision = 'rejected', cleared_at = :clearedAt FROM old WHERE s.id = old.id", nativeQuery = true)
     int clearWaitingRequestedBefore(@Param("cutoff") Instant cutoff, @Param("clearedAt") Instant clearedAt);
 
     /**

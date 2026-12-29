@@ -181,7 +181,7 @@ class DjServiceTest {
     }
 
     @Test
-    void clearQueue_rejectsTheOwnPartysWaitingRequests_markedClearedNow_andRefreshesTheQueue() {
+    void clearQueue_rejectsTheOwnPartysWaitingRequests_underTheLock_markedClearedNow_andRefreshesTheQueue() {
         java.time.Instant before = java.time.Instant.now();
         when(songRequestRepository.rejectWaiting(eq(PARTY_CODE), any())).thenReturn(3);
         Cache queue = mock(Cache.class);
@@ -189,7 +189,9 @@ class DjServiceTest {
 
         assertThat(djService.clearQueue(PARTY_CODE)).isEqualTo(3);
 
-        verify(songRequestRepository).rejectWaiting(eq(PARTY_CODE),
+        InOrder order = inOrder(songRequestRepository);
+        order.verify(songRequestRepository).lockRequests(SongRequestCommandService.lockKey(PARTY_CODE));
+        order.verify(songRequestRepository).rejectWaiting(eq(PARTY_CODE),
                 argThat(clearedAt -> !clearedAt.isBefore(before) && !clearedAt.isAfter(java.time.Instant.now())));
         verify(queue).evict(PARTY_CODE);
     }

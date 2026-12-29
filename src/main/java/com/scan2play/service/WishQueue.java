@@ -5,6 +5,7 @@ import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -96,6 +97,28 @@ public final class WishQueue {
         }
         songs.sort(Comparator.comparingInt(WishService.Wish::wishes).reversed());
         return songs;
+    }
+
+    /**
+     * The {@code wishes} (each song once, {@link #oneOfEachSong}) that these names are, in the wishes' order, each at most once. By the
+     * song, not by its name alone: a song of two names goes by the one more guests wrote, and a wish written since the DJ's list was
+     * drawn may have changed which one that is. A name that is none of them is left out.
+     */
+    public static List<WishService.Wish> named(List<WishService.Wish> wishes, Collection<String> names) {
+        Index songs = new Index();
+        for (int i = 0; i < wishes.size(); i++) {
+            WishService.Wish wish = wishes.get(i);
+            songs.add(new Song(i, wish.songName(), wish.wishes(), Place.WAITING), Key.of(wish.songName()));   // the id: its place in wishes
+        }
+        return names.stream().map(name -> songs.find(Key.of(name))).flatMap(Optional::stream).mapToInt(song -> (int) song.id())
+                .distinct().sorted().mapToObj(wishes::get).toList();
+    }
+
+    /** Whether {@code song} is one of {@code names} already: a guest's own wishes, each of which counts once. */
+    public static boolean isAmong(Collection<String> names, String song) {
+        Index songs = new Index();
+        names.forEach(name -> songs.add(new Song(0, name, 0, Place.WAITING), Key.of(name)));
+        return songs.find(Key.of(song)).isPresent();
     }
 
     /** One more song: a wish put into the queue just now, which the next ones are compared with too. */
