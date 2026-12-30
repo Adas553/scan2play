@@ -23,6 +23,9 @@ finds "Shik Shak Shok", never Shakira; `podsia` finds nothing. A word after anot
   so, then the rest of the artist's — what iTunes found for the word is never pushed out of the list. The rest of its answer is the
   hits it pads a half word with (`zene` → "All I Want for Christmas Is You") and is left out. A word the list does not know works
   exactly as it did without the list.
+- **The songs iTunes's search hides** (marked explicit) are looked for among their artist's own (`missingSongs`). Whose they are is
+  read from iTunes's answers first; when none of them is by an artist whose whole name was typed, from this list: `taco hemingway
+  deszcz na betonie`, for which the search has nothing at all. An artist on neither: the song has to be typed.
 - Not completed: a word that already is a whole word of an artist on the list (`queen`, `kombi`, `dawid` — iTunes finds those
   itself; the typed side of an alias is the exception, below), words of "the", "band", "orkiestra", "dj" and the like
   (`ARTIST_SKIPPED`).

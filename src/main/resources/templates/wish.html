@@ -48,7 +48,8 @@
                 <div class="song-autocomplete-wrapper">
                     <!--/* the suggestions of the party page (song-autocomplete.js): "Artist – Title", which the DJ's page counts as one song */-->
                     <input type="text" id="songInput" name="song" class="form-control form-control-lg" required maxlength="150"
-                           th:value="${wishTyped}" data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off">
+                           th:value="${wishTyped}" data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off"
+                           th:data-suggestions-hint="#{suggestions.hint}">
                 </div>
                 <div id="songInputHelp" class="form-text text-secondary mt-2" th:text="#{wish.help(${wishLeft})}">Pick it from the suggestions…</div>
             </div>

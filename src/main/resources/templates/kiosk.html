@@ -78,6 +78,7 @@
                              has none to tell (no library, no Pro, switched off) */-->
                         <input type="text" id="songInput" name="songName" class="form-control form-control-lg" required autocomplete="off"
                                data-autocomplete="songs" th:value="${lastRequest}" th:placeholder="#{home.form.input.placeholder}"
+                               th:data-suggestions-hint="#{suggestions.hint}"
                                th:data-library-url="${libraryHints == true} ? @{/p/{c}/library/has(c=${partyCode})} : null"
                                th:data-library-label="${libraryHints == true} ? #{guest.suggestions.dj_has} : null">
                     </div>

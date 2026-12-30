@@ -290,6 +290,7 @@
                 <div class="song-autocomplete-wrapper flex-grow-1">
                     <input type="text" id="wishCorrectInput" name="corrected" required maxlength="150"
                            autocomplete="off" data-autocomplete="songs" pattern=".*\S\s+[\-–—]\s+\S.*" th:title="#{wishes.done.correct_not_named}"
+                           th:data-suggestions-hint="#{suggestions.hint}"
                            class="form-control form-control-sm bg-black text-light border-secondary">
                 </div>
                 <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.check.correct.save}">Save</button>
