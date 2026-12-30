@@ -42,7 +42,8 @@ hash with the songs written and voted for, by the song's id — not its name, wh
 their own song under its new name, and when two songs are joined (`WishService.joined`) a guest who chose both is counted once, as its
 author. A song voted for and then hidden is not taken as a wish too ("już głosujesz"). Always true (`WishServiceIT.assertEachNumberIsGuests`):
 `wishes` / `votes` of a song are its rows in the table — but for what was counted before V95. A song the DJ removes keeps its row without a song:
-the guest's place stays used. The cookie cleared, or another browser: a new guest. "Nowy link" changes nothing in it. The locks, in this order: the event, the song, the choices.
+the guest's place stays used. The cookie cleared, or another browser: a new guest. "Nowy link" changes nothing in it. The locks, in this order: the event (`FOR NO KEY UPDATE`; a vote's is `FOR KEY SHARE`, so the two never
+wait for each other there — with `FOR UPDATE` they deadlocked), the song or both that are joined, the choices.
 
 A song typed goes, in this order (`GuestWishService.write`, on `WishController`'s own threads, `wish-N`: a room full of guests must not take
 those of a live party's requests): closed or past → said; the guest's number; their own again → said; blocked → said; on the list already →

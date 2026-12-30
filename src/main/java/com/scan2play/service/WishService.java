@@ -422,6 +422,8 @@ public class WishService {
 
     /** The song {@code from} joined to {@code to}, a guest who chose both counted once; the name both have now. */
     private String joined(long eventId, long from, long to, WishVisibility visibility) {
+        // the songs before their choices, as a vote takes them: it shares the event with us, only its song makes it wait
+        jdbc.queryForList("SELECT id FROM guest_wish WHERE id IN (?, ?) ORDER BY id FOR UPDATE", Long.class, from, to);
         WishChoices.Twice twice = choices.join(from, to);
         if (twice.wishes() > 0) {
             jdbc.update("UPDATE wish_event SET wish_count = greatest(0, wish_count - ?) WHERE id = ?", twice.wishes(), eventId);
@@ -458,10 +460,13 @@ public class WishService {
 
     /**
      * The party's event held until the transaction ends: a guest's {@link #add} takes the event's row before the song's, and so must
-     * whoever changes the songs — the other way round the two wait for each other. False for no such event.
+     * whoever changes the songs — the other way round the two wait for each other. NO KEY, which leaves the row to the voters' KEY
+     * SHARE: one who waits for a FOR UPDATE on a row a wish has just changed holds its old version, the other its new one, and neither
+     * goes on. False for no such event.
      */
     private boolean locked(String partyCode, long id) {
-        return !jdbc.queryForList("SELECT id FROM wish_event WHERE party_code = ? AND id = ? FOR UPDATE", Long.class, partyCode, id).isEmpty();
+        return !jdbc.queryForList("SELECT id FROM wish_event WHERE party_code = ? AND id = ? FOR NO KEY UPDATE", Long.class, partyCode, id)
+                .isEmpty();
     }
 
     /**
@@ -486,8 +491,7 @@ public class WishService {
      */
     @Transactional
     public Vote vote(long eventId, long id, boolean on, String guest) {
-        // the event before the song, shared by the voters: the choice's row needs it (the foreign key), and whoever renames a song holds
-        // it while waiting for the song
+        // the event before the song, as deleting the event takes them: the choice's row needs it (the foreign key)
         boolean takesVotes = !jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? AND guests_vote AND NOT closed AND event_date >= ?"
                 + " FOR KEY SHARE", Long.class, eventId, Date.valueOf(today())).isEmpty();
         if (!takesVotes || jdbc.queryForList("SELECT id FROM guest_wish WHERE event_id = ? AND id = ? AND visibility = 'SHOWN'"
@@ -547,7 +551,7 @@ public class WishService {
     /** The AI is not to be asked about the event's waiting wishes for so many seconds: its checks of the day are used. */
     @Transactional
     public void askLater(long eventId, long seconds) {
-        jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", Long.class, eventId);   // before the songs: as locked()
+        jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR NO KEY UPDATE", Long.class, eventId);   // before the songs: as locked()
         jdbc.update("UPDATE guest_wish SET ai_after = now() + make_interval(secs => ?) WHERE event_id = ? AND visibility = 'WAITING'",
                 (double) seconds, eventId);
     }
@@ -558,7 +562,7 @@ public class WishService {
      */
     @Transactional
     public void settle(Waiting wish, String named, WishVisibility visibility) {
-        jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", Long.class, wish.eventId());   // before the song: as locked()
+        jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR NO KEY UPDATE", Long.class, wish.eventId());   // before the song: as locked()
         String key = keyOf(wish.songName());
         int settled = jdbc.update("UPDATE guest_wish SET visibility = ? WHERE event_id = ? AND wish_key = ? AND visibility = 'WAITING'",
                 visibility.name(), wish.eventId(), key);

@@ -335,6 +335,35 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertEachNumberIsGuests(event);
     }
 
+    /** Guests who vote for a song, take it back and write its title too, while "Popraw" joins the two: no deadlock, each guest once. */
+    @Test
+    void aGuestOfBothSongs_whileTheyAreJoined_isStillCountedOnce() throws Exception {
+        String party = party();
+        WishService.Event event = event(party);
+        add(event.token(), "Wilki - Baśka", WishVisibility.SHOWN);
+        long id = idOf(event, "Wilki - Baśka");
+        java.util.concurrent.atomic.AtomicInteger thread = new java.util.concurrent.atomic.AtomicInteger();
+        atOnce(12, () -> {
+            boolean dj = thread.getAndIncrement() % 4 == 0;
+            for (int i = 0; i < 60; i++) {
+                if (dj) {
+                    wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
+                    continue;
+                }
+                String guest = someone();
+                wishes.vote(event.id(), id, true, guest);
+                wishes.add(event.token(), "baśka", WishVisibility.DJ_ONLY, guest);
+                wishes.vote(event.id(), id, false, guest);
+                wishes.vote(event.id(), id, true, guest);
+            }
+            return true;
+        });
+        wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
+        assertThat(wishes.wishes(event.id())).as("nine guests' threads, sixty each, and the first").containsExactly(
+                new WishService.Wish("Wilki - Baśka", 541, true));
+        assertEachNumberIsGuests(event);
+    }
+
     /** One 👍 a song and a guest, however many taps come at once and however often it is taken back; none on a song of their own. */
     @Test
     void aGuest_isOneVoteForASong_howeverTheyTap() throws Exception {
