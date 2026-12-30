@@ -1,5 +1,6 @@
 package com.scan2play.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
 import com.google.genai.types.GenerateContentConfig;
@@ -317,6 +318,15 @@ public class SongEvaluationService {
                 savedRequest.getVotes(), saved.outcome() == SongRequestCommandService.Outcome.ALREADY_YOURS).withDedication(dedicationOk);
     }
 
+    /**
+     * What song the guest's words are, asked for a wish before a party ({@link WishCheck}): the question of the party's requests with
+     * nothing of tonight in it — any genre, no DJ's notes, no played songs —, so that every song passes and only what is no song (an
+     * insult, a joke, a mood) is refused. Nothing is saved. Null when the AI could not be asked.
+     */
+    DjResponse askWhatSong(String guestText, Locale locale) {
+        return evaluateWithAi(forPrompt(guestText), null, null, null, CommentStyle.CLASSIC, null, locale);
+    }
+
     /** The guest's dedication as it is kept and given to the AI: one line, at most 100 characters; null for none. */
     public static String asDedication(String dedication) {
         String line = Texts.oneLine(dedication, SongRequestDedicationEntity.TEXT_MAX);
@@ -410,8 +420,13 @@ public class SongEvaluationService {
                 answer = answer.withSongName(SongNames.tidy(answer.songName()));
             }
             return withKnownDecision(answer);
+        } catch (JsonProcessingException e) {
+            // not the exception: it quotes the answer, which may repeat the guest's words — a wish's are not to be in the log (the
+            // privacy policy)
+            log.error("AI evaluation failed: the answer is no JSON ({})", e.getClass().getSimpleName());
+            return null;
         } catch (Exception e) {
-            log.error("AI evaluation failed for song: '{}'", songName, e);
+            log.error("AI evaluation failed", e);
             return null;
         }
     }

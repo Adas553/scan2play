@@ -199,7 +199,7 @@
 
     S2P.scenario({
         name: 'wishes-card-all',
-        title: '"Zaznacz wszystkie" ticks the most wished up to 50, "Odznacz wszystkie" none; what the hosts do not want only by its own box',
+        title: '"Zaznacz wszystkie" ticks the most wished up to 50, "Odznacz wszystkie" none; what the hosts do not want, or the DJ hid from the guests, only by its own box',
         page: 'dashboard-wishes',
         viewport: '320,700',
         setup: { queue: QUEUE },
@@ -215,23 +215,23 @@
             t.step('the 50 most wished, and why no more', [ticked(), add().textContent, /^Zaznaczone 50, /.test(full())],
                 [50, 'Dodaj zaznaczone (50)', true]);
             t.check('and that some were left out — not to tick them now, their boxes are locked too: ' + full(),
-                / Niezaznaczone: 3 /.test(full()) && !/ręcznie/.test(full()));
+                / Niezaznaczone: 4 — ukryte, /.test(full()) && !/ręcznie/.test(full()));
             t.check('the two buttons beside each other', Math.abs(all.getBoundingClientRect().top - none.getBoundingClientRect().top) < 1);
             t.check('their names whole', [all, none].every(function (b) { return b.scrollWidth <= b.clientWidth; }));
             none.click();
             t.step('none, said, and nothing locked', [ticked(), add().disabled, full(), free().some(function (b) { return b.disabled; })],
                 [0, true, 'Zaznaczone: 0.', false]);
 
-            // a short list: ten songs that can be added, three of them the hosts do not want or the program has played
+            // a short list: ten songs that can be added, four of them hidden, not wanted by the hosts or played by the program
             Array.from(card().querySelectorAll('[data-wish-free]')).slice(10).forEach(function (li) { li.remove(); });
             all.click();
-            t.step('not the three: said, and theirs to tick', [ticked(), /^Zaznaczone: 7\. Niezaznaczone: 3 .* ręcznie\.$/.test(full())], [7, true]);
+            t.step('not the four: said, and theirs to tick', [ticked(), /^Zaznaczone: 6\. Niezaznaczone: 4 .* ręcznie\.$/.test(full())], [6, true]);
             t.check('read out', card().querySelector('[data-wishes-full]').getAttribute('role') === 'status');
             t.check('nothing sideways with it', fits());
             t.check('they are the marked ones', free().filter(function (b) { return !b.checked; }).every(function (b) {
-                return /nie grać|już grane/.test(b.closest('li').textContent) && !b.disabled; }));
-            free()[1].click();
-            t.step('its own box ticks one', [ticked(), full()], [8, '']);
+                return /nie grać|już grane|Ukryta przed gośćmi/.test(b.closest('li').textContent) && !b.disabled; }));
+            free().find(function (b) { return /Ukryta przed gośćmi/.test(b.closest('li').textContent); }).click();
+            t.step('its own box ticks one, the hidden one too', [ticked(), full()], [7, '']);
             t.step('nothing sent by any of it', await t.stand.count('POST /dj/wishes/5/queue'), 0);
         }
     });

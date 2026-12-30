@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* The songs the guests of an event wrote (V94, GuestWishService.Songs in the model as wishList), under the field of their page: the
+     most wanted first, the first ten shown, the rest folded, each with its votes and a 👍 — as the requests of a party
+     (guest-queue.html), and with the same script (guest-party.js: the 👍 in the background, "↻ Odśwież", the search), which finds its
+     way by the ids and classes both have. Nobody's name, only songs and numbers. GET /w/{token}/songs renders this fragment alone. */-->
+<div th:fragment="songs" class="w-100 guest-queue" th:if="${wishList != null}">
+    <th:block th:unless="${#lists.isEmpty(wishList.shown())}">
+    <div class="d-flex justify-content-end mb-2">
+        <button type="button" class="btn btn-sm btn-link text-secondary text-decoration-none" data-guest-queue-refresh
+                th:text="#{home.queue.refresh}">↻ Refresh</button>
+    </div>
+    <h6 class="queue-title text-center" th:text="#{wish.songs.title}">What the guests picked</h6>
+    <p th:if="${wishList.votable()}" id="voteHint" class="small text-secondary text-center mb-2" th:text="#{wish.songs.hint}">Tap 👍 on the songs you want to hear too</p>
+    <ul class="list-group shadow-sm" id="guestSongs">
+        <th:block th:each="song : ${wishList.shown()}"><li th:replace="~{fragments/wish-songs :: songRow(${song})}"></li></th:block>
+    </ul>
+    <!--/* the rest: fetched when it is unfolded (moreSongs) — hundreds of songs with every look at the page are too much */-->
+    <details th:unless="${#lists.isEmpty(wishList.more())}" id="moreRequests" class="mt-2"
+             th:attr="data-url=@{/w/{token}/songs/more(token=${wishToken})}">
+        <summary class="btn btn-sm btn-outline-light w-100" th:text="#{wish.songs.more(${#lists.size(wishList.more())})}">Show the other songs (7)</summary>
+        <input type="search" class="form-control form-control-sm mt-2" id="requestSearch" autocomplete="off"
+               th:placeholder="#{wish.songs.search}" th:attr="aria-label=#{wish.songs.search}" placeholder="Search the songs"/>
+        <div class="s2p-more-list" aria-live="polite"></div>
+        <p id="requestSearchNone" class="small text-secondary text-center mt-2 mb-0 d-none" th:text="#{wish.songs.search.none}">No such song.</p>
+    </details>
+    </th:block>
+    <p th:if="${#lists.isEmpty(wishList.shown())}" id="noSongsYet" class="text-secondary text-center mb-0" th:text="#{wish.songs.none}">Yours will be the first</p>
+</div>
+
+<!--/* The folded rest (GET /w/{token}/songs/more) */-->
+<ul th:fragment="moreSongs" th:if="${wishList != null}" class="list-group shadow-sm mt-2">
+    <th:block th:each="song : ${wishList.more()}"><li th:replace="~{fragments/wish-songs :: songRow(${song})}"></li></th:block>
+</ul>
+
+<!--/* The answer to a 👍 sent in the background (POST /w/{token}/vote): the song's row with its new votes — none when it left the list —
+     and a note when the 👍 did not count */-->
+<div th:fragment="voteAnswer">
+    <ul class="d-none" th:if="${voteSong != null}">
+        <li th:replace="~{fragments/wish-songs :: songRow(${voteSong})}"></li>
+    </ul>
+    <div th:if="${voteNote != null}" id="voteNote" class="alert alert-warning text-center py-2 mb-0 shadow s2p-vote-note" role="status"
+         th:text="${voteNote}">That song is not on the list any more.</div>
+</div>
+
+<!--/* One song (GuestWishService.Row): the guest's own is marked, its vote theirs already */-->
+<li th:fragment="songRow(song)" class="list-group-item d-flex justify-content-between align-items-center gap-2"
+    th:attr="data-song-id=${song.id}" th:with="voteUrl=@{/w/{token}/vote(token=${wishToken})}">
+    <span class="me-auto text-break s2p-song-text"><span class="fw-bold s2p-song-name" th:text="${song.songName}">Wilki - Baśka</span>
+        <span th:if="${song.mine}" class="badge rounded-pill s2p-badge-mine align-middle ms-1" th:text="#{home.queue.yours}">Yours</span></span>
+    <span th:replace="~{fragments/guest-queue :: voteControl(${song}, ${song.mine}, ${song.voted}, ${voteUrl}, #{wish.songs.yours.title})}"></span>
+</li>
+</body>
+</html>

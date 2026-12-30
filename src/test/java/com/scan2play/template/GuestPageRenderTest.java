@@ -652,6 +652,9 @@ class GuestPageRenderTest {
         assertThat(row.apply("Voted")).contains("name=\"on\" value=\"false\"", "btn-warning", "aria-pressed=\"true\"",
                 "title=\"Twój głos — dotknij, aby go cofnąć\"", ">👍 3<").doesNotContain("btn-outline-warning");
         assertThat(html).contains("id=\"voteHint\"").doesNotContain("??", "id=\"moreRequests\"");
+        // a screen reader going from button to button: which song, not "👍 1" for each
+        assertThat(row.apply("Other")).contains("aria-label=\"👍 1 — Other\"");
+        assertThat(row.apply("Voted")).contains("aria-label=\"👍 3 — Voted\"");
     }
 
     /** A fragment of guest-queue.html alone, as the server renders it for the page's script. */

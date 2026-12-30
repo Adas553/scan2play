@@ -40,7 +40,7 @@ class DjWishQueueControllerTest {
     /** The party's event, so many days from this evening. */
     private static WishService.Event event(int days) {
         return new WishService.Event(WishControllers.EVENT, PARTY, "t", "Sylwester", EveningSummaryService.eveningOf(Instant.now()).plusDays(days),
-                true, 7, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
+                true, 7, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
     }
 
     private static DjSessionHelper helper() {

@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
  * Tests for {@link SongEvaluationService}: the prompt, what the "🔍 Podejrzyj" link searches for and the whole pipeline with a test
  * answering instead of Gemini.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, org.springframework.boot.test.system.OutputCaptureExtension.class})
 class SongEvaluationServiceTest {
 
     private static final String PARTY_CODE = "EVL01";
@@ -591,6 +591,15 @@ class SongEvaluationServiceTest {
         assertThat(saved.getValue().getSongName()).isEqualTo("sanah");
         assertThat(saved.getValue().getDjComment()).isEqualTo("Sent to the DJ");
         assertThat(saved.getValue().getTrackUrl()).isEqualTo("https://www.youtube.com/results?search_query=sanah");
+    }
+
+    /** An answer that is no JSON may repeat the guest's words, and a wish's are not to be in the log: only that it was one is said. */
+    @Test
+    void anAnswerThatIsNoJson_isAnOutage_andNoneOfItIsInTheLog(org.springframework.boot.test.system.CapturedOutput output) {
+        for (String answer : List.of("Kowalska to nie piosenka", "{\"decision\": Kowalska}", "[\"Kowalska\"]", "")) {
+            assertThat(answering(answer).askWhatSong("Kowalska", java.util.Locale.forLanguageTag("pl"))).as(answer).isNull();
+        }
+        assertThat(output).contains("AI evaluation failed: the answer is no JSON").doesNotContain("Kowalska");
     }
 
     /** AiHealthMonitor counts what the AI answered and what went to the DJ unchecked — the log's "AI check" line. */
@@ -1216,6 +1225,21 @@ class SongEvaluationServiceTest {
         verify(dedications).save(any());
         assertThat(aiHealth.takeSummary()).as("the AI's health: nothing to count").isNull();
         verify(deckSet, never()).playedLately(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any());
+    }
+
+    /** A wish before a party (V94): the same question with nothing of tonight in it, nothing saved; null when the AI cannot be asked. */
+    @Test
+    void askingWhatSongAWishIs_judgesNoStyle_andSavesNothing() {
+        java.util.Locale pl = java.util.Locale.of("pl");
+        DjResponse answer = answering("{\"decision\":\"accepted\",\"comment\":\"Hej!\",\"songName\":\"Król Lew - Hakuna Matata\",\"requestKind\":\"title\"}")
+                .askWhatSong("hakuna \"matata\"", pl);
+
+        assertThat(answer.songName()).isEqualTo("Król Lew - Hakuna Matata");
+        assertThat(prompts).hasSize(1);
+        assertThat(prompts.getFirst()).contains("hakuna 'matata'").doesNotContain("%s", "Wskazówki DJ-a", "Styl komentarza", "null");
+        assertThat(answering(null).askWhatSong("hakuna matata", pl)).as("the AI down").isNull();
+        verify(songRequestRepository, never()).save(any());
+        assertThat(aiHealth.takeSummary()).as("WishCheck counts it, not here").isNull();
     }
 
     /**

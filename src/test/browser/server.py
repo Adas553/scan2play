@@ -19,6 +19,8 @@ the REAL static js and css of the repo, and answers the few endpoints the dashbo
   GET  /p/ABC12/queue/more           the REAL folded rest of the guest's list (guest-queue-more.html, GuestPageRenderTest)
   GET  /p/ABC12/tv/list              the REAL list of the screen for a TV (state 'tvList': tv-list.html, tv-list-next.html,
                                      tv-list-empty.html, tv-list-ended.html — TvScreenWebTest), or the status 'tvListStatus'
+  GET  /w/<token>/songs[/more]       the REAL list of the guests' songs of an event and its folded rest (wish-vote-*.html, WishWebTest)
+  POST /w/<token>/vote               a 👍 on one of them: the REAL answer, that song's row (state 'wishVoteAnswer')
   POST /p/ABC12/vote                 a guest's 👍 (guest-party.js): the REAL answer, that song's row (state 'voteAnswer':
                                      guest-vote-answer.html, or guest-vote-gone.html — GuestPageRenderTest); the X-Requested-With
                                      header is logged with the form's fields
@@ -170,6 +172,7 @@ def default_state():
         # … and what POST /p/ABC12/bingo/swap answers ("⇄ Wymień", V90): the card with the swapped field (GuestBingoWebTest)
         'bingoSwap': 'guest-bingo-card-swapped',
         'bingoLive': 'bingo-live',
+        'wishVoteAnswer': 'wish-vote-answer',   # what POST /w/<token>/vote answers
         'voteAnswer': 'guest-vote-answer',   # what POST /p/ABC12/vote answers ('guest-vote-gone': the song was played meanwhile)
         'requests': [],
     }
@@ -376,6 +379,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(state['guestPlayedStatus'])
             with open(os.path.join(stand.rendered, state['guestPlayed'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/w/') and path.endswith(('/songs', '/songs/more')):   # the guests' songs of an event (V94)
+            name = 'wish-vote-more.html' if path.endswith('/more') else 'wish-vote-songs.html'
+            with open(os.path.join(stand.rendered, name), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/p/') and path.endswith('/queue/more'):   # the folded rest of the guest's list, as the real server renders it
             with open(os.path.join(stand.rendered, 'guest-queue-more.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
@@ -504,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
         if path.startswith('/p/') and (path.endswith('/vote') or '/poll/' in path or path.endswith('/bingo/swap')):   # a 👍, an answer (V74), a bingo swap (V90)
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
-        if path.startswith('/k/') and path.endswith('/vote'):   # a 👍 at the kiosk (V56), sent by fetch
+        if path.startswith(('/k/', '/w/')) and path.endswith('/vote'):   # a 👍 at the kiosk (V56) or on a wish (V94), sent by fetch
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
         if path == '/dj/dashboard/host-link':         # the hosts' link: sent by fetch (cards-in-place.js) or as a page load
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
@@ -529,6 +536,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/p/') and path.endswith('/bingo/swap'):   # "⇄ Wymień" of a bingo field (V90): the card back, unfolded
             with open(os.path.join(stand.rendered, state['bingoSwap'] + '.html'), encoding='utf-8') as f:
+                return self._send(200, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/w/') and path.endswith('/vote'):   # a 👍 on another guest's wish (V94)
+            with open(os.path.join(stand.rendered, state['wishVoteAnswer'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path.startswith('/p/') and path.endswith('/vote'):   # a guest's 👍: the list as the real server renders it after the vote
             with open(os.path.join(stand.rendered, state['voteAnswer'] + '.html'), encoding='utf-8') as f:
