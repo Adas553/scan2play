@@ -1,5 +1,6 @@
 package com.scan2play.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
 import com.google.genai.types.GenerateContentConfig;
@@ -419,8 +420,12 @@ public class SongEvaluationService {
                 answer = answer.withSongName(SongNames.tidy(answer.songName()));
             }
             return withKnownDecision(answer);
+        } catch (JsonProcessingException e) {
+            // not the exception: it quotes the answer, which may repeat the guest's words — a wish's are not to be in the log (the
+            // privacy policy)
+            log.error("AI evaluation failed: the answer is no JSON ({})", e.getClass().getSimpleName());
+            return null;
         } catch (Exception e) {
-            // without the guest's words: a wish's are not to be in the log (the privacy policy), a request's are there already
             log.error("AI evaluation failed", e);
             return null;
         }

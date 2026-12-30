@@ -312,6 +312,8 @@ public final class ViewAttributes {
     public static final String WISH_TYPED = "wishTyped";
     /** The guests' songs with their 👍 ({@code GuestWishService.Songs}); null when the event's guests do not vote. */
     public static final String WISH_LIST = "wishList";
+    /** Whether the event's guests have that list now: the DJ's page has "Ukryj" and "Pokaż gościom" then. */
+    public static final String WISH_GUESTS_SEE = "wishGuestsSee";
     /** The party's events on the DJ's page ({@code WishService.Event}). */
     public static final String WISH_EVENTS = "wishEvents";
     /** Whether the party keeps as many events as it may ({@code WishService.MAX_EVENTS}): no new one until one is deleted. */

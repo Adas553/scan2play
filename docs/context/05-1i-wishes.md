@@ -2,8 +2,8 @@
 
 **"Życzenia przed imprezą"** (V68, Pro, the permission WISHES; for any event, not only weddings): before an event the guests open its own link — on the invitation, in an
 e-mail from HR, in a chat — and write the songs they want to hear; the DJ sees them counted, marked by the library, and moves the
-ones to play to the hosts' "⭐ Koniecznie zagrać" (V29). The guests may see each other's songs and vote (V94, below). Nothing of the
-guest is kept: the song, how many wrote it and how many gave it a 👍.
+ones to play to the hosts' "⭐ Koniecznie zagrać" (V29). The guests may see each other's songs and vote (V94, below). Of the guest
+nothing is kept but a random number's hash with the songs they chose (V95, "Who a guest is" below).
 
 **An event** (`wish_event`, `WishService.Event`): a party has one code for every event, so the wishes belong to an event of their own —
 a name the guests read (≤ 80, `WishService.tidyName`) and the party's date (today … `MAX_DAYS_AHEAD` = 2 × 366 days ahead), its guests'
@@ -29,20 +29,33 @@ how many gave it a 👍 (every number the DJ reads is the two together; `wish_co
 
 **The guests' list and 👍** (V94, `GuestWishService`, `fragments/wish-songs.html`, `guest-party.js`): while the event's guests vote and it
 collects, under the field are the others' songs — the most wanted first, the newest first among equal ones, `SHOWN` = 10 and the rest
-folded with a search —, songs and numbers only. A 👍 is one a song and a guest (`SessionVotes`, shared with the party's `GuestVoteService`:
-memory and the session), taken back with a second tap, none on the guest's own song, and takes none of their songs; an address has the
-party's votes' limit at each event. Who sees a song (`WishVisibility`): `DJ_ONLY` (written while nobody voted, or the AI knew no artist or
+folded with a search —, songs and numbers only. A 👍 is one a song and a guest, taken back with a second tap, none on the guest's own
+song, and takes none of their songs; an address has the party's votes' limit at each event. Who sees a song (`WishVisibility`): `DJ_ONLY` (written while nobody voted, or the AI knew no artist or
 refused it), `WAITING` for the AI, `SHOWN`, `HIDDEN` by the DJ ("Ukryj" / "Pokaż gościom" on its row; written again it stays hidden, and
 its guest is not told). A song on the event's own "Nie grać" list (`EventPlanService.blockedSongs`) is neither shown nor taken: "Gospodarze
 poprosili DJ-a, żeby tej piosenki nie grać".
 
-A song typed then goes, in this order (`GuestWishService.write`, off the request's thread): the guest's number; their own again → said;
-blocked → said; on the list already → their 👍 on it, no AI asked; the AI (`WishCheck`, `SongEvaluationService.askWhatSong` — the party's
+**Who a guest is** (V95, `WishGuest`, `WishChoices`, `guest_wish_choice`): an event collects for weeks and a session ends after half an hour, so with
+the first wish or 👍 the browser gets the cookie `S2P_WISHES_<event id>` (path `/w`, HttpOnly, until the event's day ends): 128 random
+bits, another number for each event; the first one is made of the session's id, so two taps at once are one guest's. The table holds its
+hash with the songs written and voted for, by the song's id — not its name, which "Popraw" and the AI change: a guest cannot vote on
+their own song under its new name, and when two songs are joined (`WishService.joined`) a guest who chose both is counted once, as its
+author. A song voted for and then hidden is not taken as a wish too ("już głosujesz"). Always true (`WishServiceIT.assertEachNumberIsGuests`):
+`wishes` / `votes` of a song are its rows in the table — but for what was counted before V95. A song the DJ removes keeps its row without a song:
+the guest's place stays used. The cookie cleared, or another browser: a new guest. "Nowy link" changes nothing in it. The locks, in this order: the event, the song, the choices.
+
+A song typed goes, in this order (`GuestWishService.write`, on `WishController`'s own threads, `wish-N`: a room full of guests must not take
+those of a live party's requests): closed or past → said; the guest's number; their own again → said; blocked → said; on the list already →
+their 👍 on it, no AI asked; the event full → said; the AI (`WishCheck`, `SongEvaluationService.askWhatSong` — the party's
 prompt with any genre and no notes, so every real song passes) → no song (an insult, a joke, a mood) is not kept and comes back in the
 field; else the AI's name of it ("hakuna matata" gets its artist) — unless that is a guess: no artist, none of the guest's words, or lyrics —
-is looked up again the same way and kept. One at a time a guest (`sending`): each request has its own copy of the session, and two at once would
-both be the first. The AI out of reach, or past `GuestRequestLimiter.WISH_CHECKS_A_DAY` = 500 questions an event a day: kept as `WAITING`,
-the guest told the others will see it later, asked again every 5 minutes, ten at a time (`WishCheck.checkWaiting`; no song then → `HIDDEN`).
+is looked up again the same way and kept — without an artist for the DJ alone, and the guest is told so (`wish.added.dj`). One at a time a guest
+(`sending`): each would cost a question to the AI; how many songs and each once is held by the table, under the event's lock. The AI out of
+reach, `WishCheck.AT_ONCE` = 20 asked about at this moment, or past `GuestRequestLimiter.WISH_CHECKS_A_DAY` = 500 questions an event a day:
+kept as `WAITING`, the guest told the others will see it later. Those are asked about every 2 minutes, ten at a time
+(`WishCheck.checkWaiting`; no song then → `HIDDEN`), as the event's checks of the day too: past them its wishes wait for the next day
+(`askLater`). One the AI does not answer about goes behind the others and is asked about after 5, 10, 20 … minutes, ten times in all, then it
+is the DJ's (`DJ_ONLY`; `guest_wish.ai_tries`, `ai_after`); two unanswered in a row end the run — the AI is down.
 Songs written before the switch are never sent to the AI: "Piosenki, które widzisz tylko Ty: N — Pokaż je gościom" shows them all (asks
 first), or their row does. "Popraw" of a line to check shows the song: the words are the DJ's.
 
@@ -57,12 +70,12 @@ way round they deadlock (`WishServiceIT`). A line that is gone (another tab) is 
 the DJ's logo or ours, "🎧 Gra: …", the event's name and day ("14 czerwca 2027", `WishController.dateText`), "Jaką piosenkę chcesz
 usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `song-autocomplete.js`; no "✓ DJ ma"), "Wyślij życzenie",
 and after a wish "✓ Zapisane: …" and how many are left; the guests' list under it when they vote (above). Who reads the wishes is said
-under the button (`wish.privacy`, `wish.privacy.vote`). Limits: the event's `per_guest` a session
+under the button (`wish.privacy`, `wish.privacy.vote`). Limits: the event's `per_guest` a guest
 (lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), each song once —
 the same one again, typed another way, another version of it (live, a remix: `LibraryKey`) or with the duet's other artist too
 (`WishQueue.sameAmong`), is said with the guest's own wish it is, not counted, and takes none of their songs: the DJ reads the number as so
 many guests. One artist of a duet and then the other are one song once another guest wrote both; before that nothing says so, and they are
-two rows of the DJ's list. The session holds the songs written, nothing else does —, an address and
+two rows of the DJ's list —, an address and
 an event in the address window (10 min; an office's Wi-Fi is one address) `GuestRequestLimiter.WISHES_PER_ADDRESS` = 30 or six
 guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 2 000 an event;
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
@@ -82,7 +95,7 @@ load, each list by its name; the page grows, no box scrolls on its own (a scroll
 Piosenka", the library's mark and
 tempo as the queue shows them (Pro, a library uploaded), "⭐ Na liście" when the hosts' wish list names it already (`SongList.matches`:
 "Akcent" names every song of Akcent), else "⭐ Do „Koniecznie zagrać”" — and "⭐ Dodaj 10 najczęstszych" (asks first, naming the songs it adds — the guests wrote them and the list lets them
-past the AI —, and sends those songs, not "the ten" counted again at the click; gone when the list has them all), "Do sprawdzenia", "Pobierz
+past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the guests or on the event's "Nie grać"; gone when the list has them all), "Do sprawdzenia", "Pobierz
 CSV" (`Piosenka;Ile osób;W bibliotece`), "Usuń wydarzenie" (asks first). "⭐" adds only the event's named songs, never another text, to
 `party_settings.host_wanted` as the hosts' list keeps it (`SongList.tidy`, 100 lines): what did not fit is said ("Nie zmieściło się:
 N"). The wish list is one for every event of the party: the page says to clear it before the next one. Plain forms, a page load each,
@@ -170,9 +183,9 @@ stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo 
 both; the card's number, counted with the page, becomes the list's when it is unfolded), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
 person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
 as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" — the party's list or the event's own, used on the party or not —, or played this evening by the DJ's program without a
-request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
+request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), or hidden by the DJ from the event's guests ("🙈 Ukryta przed gośćmi"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
 first, up to 50) and Shift + click (every song from the one clicked last, ticked or unticked as the one clicked; said beside the buttons
-where there is a mouse; in a row up to the 50, never the far one past a gap) leave those two kinds to their own box too
+where there is a mouse; in a row up to the 50, never the far one past a gap) leave those three kinds to their own box too
 (`Row.goesWithTheRest`); "Odznacz wszystkie" unticks every one. Under the list the card says, and a screen reader reads, how many are
 ticked after each of the three and how many were left out. While they are sent the ticks stay as they were. The wishes "Do sprawdzenia" are left
 out (`WishService.namedWishes`). No "add all" without the list: the AI looked at most at whether a wish is a song, and the queue is on the guests' phones and the TV —

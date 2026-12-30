@@ -25,8 +25,9 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **"Do sprawdzenia": "Popraw" and "Usuń"** — `claude/wishes-to-check`, #373 to `dev` and #374 to `main`: wait for the merges, `dev`
   first. No deploy on New Year's Eve (a restart also clears what waits over 24 h).
 - **The guests see each other's wishes and vote 👍** (V94, `05-1i-wishes.md`) — `claude/wishes-votes`, on top of the branch
-  above, a PR to `dev` and one to `main`: wait for the merges, after #373 and #374. New events have it on, the ones made before keep it off (their DJ's switch). Not tried: a
-  real phone, the real AI (a stand-in answered).
+  above, #375 to `dev` and #376 to `main`: wait for the merges, after #373 and #374. New events have it on, older ones off. The review of
+  2026-12-30: its ten points fixed on the same branch, in both PRs (V95: a guest known until the event's day; hidden songs on the
+  evening's card; the wishes' own threads). Not tried: a real phone, the real AI (a stand-in answered).
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

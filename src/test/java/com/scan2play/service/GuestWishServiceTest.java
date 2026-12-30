@@ -7,7 +7,6 @@ import com.scan2play.service.GuestWishService.Written;
 import com.scan2play.util.SongList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockHttpSession;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,12 +21,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,7 +40,9 @@ class GuestWishServiceTest {
     private final WishService wishes = mock(WishService.class);
     private final WishCheck check = mock(WishCheck.class);
     private final EventPlanService plans = mock(EventPlanService.class);
-    private final MockHttpSession session = new MockHttpSession();
+    private static final String GUEST = "one-guest";
+    private static final String OTHER = "another-guest";
+
     private GuestWishService service;
 
     @BeforeEach
@@ -50,15 +50,14 @@ class GuestWishServiceTest {
         // 3 votes an address in its window
         service = new GuestWishService(wishes, check, plans, new GuestRequestLimiter(60, 10, 500, "", 3, java.time.Clock.systemUTC()));
         when(plans.blockedSongs(EVENT)).thenReturn(SongList.of("Akcent"));
-        when(wishes.shown(EVENT)).thenReturn(List.of(new WishService.Shown(1, WishService.keyOf("Wilki - Baśka"), "Wilki - Baśka", 4),
-                new WishService.Shown(2, WishService.keyOf("Kygo & Selena Gomez - It Ain't Me"), "Kygo & Selena Gomez - It Ain't Me", 2),
-                new WishService.Shown(3, WishService.keyOf("Akcent - Gwiazda"), "Akcent - Gwiazda", 1)));
-        when(wishes.shown(EVENT, 1)).thenReturn(Optional.of(new WishService.Shown(1, WishService.keyOf("Wilki - Baśka"), "Wilki - Baśka", 4)));
-        when(wishes.shown(EVENT, 2)).thenReturn(Optional.of(new WishService.Shown(2, "k", "Kygo & Selena Gomez - It Ain't Me", 2)));
-        when(wishes.shown(EVENT, 3)).thenReturn(Optional.of(new WishService.Shown(3, "a", "Akcent - Gwiazda", 1)));
-        when(wishes.vote(anyLong(), anyLong(), anyBoolean())).thenReturn(true);
-        when(wishes.add(anyString(), anyString(), any())).thenReturn(WishService.Added.ADDED);
-        when(wishes.add(anyString(), anyString())).thenReturn(WishService.Added.ADDED);
+        when(wishes.shown(EVENT)).thenReturn(List.of(new WishService.Shown(1, "Wilki - Baśka", 4),
+                new WishService.Shown(2, "Kygo & Selena Gomez - It Ain't Me", 2),
+                new WishService.Shown(3, "Akcent - Gwiazda", 1)));
+        when(wishes.shown(EVENT, 1)).thenReturn(Optional.of(new WishService.Shown(1, "Wilki - Baśka", 4)));
+        when(wishes.shown(EVENT, 2)).thenReturn(Optional.of(new WishService.Shown(2, "Kygo & Selena Gomez - It Ain't Me", 2)));
+        when(wishes.shown(EVENT, 3)).thenReturn(Optional.of(new WishService.Shown(3, "Akcent - Gwiazda", 1)));
+        when(wishes.byToken(TOKEN)).thenReturn(Optional.of(event(3, true)));
+        RememberedChoices.of(wishes);
     }
 
     private static WishService.Event event(int perGuest, boolean guestsVote) {
@@ -67,7 +66,7 @@ class GuestWishServiceTest {
     }
 
     private Written write(String typed) {
-        return service.write(event(3, true), typed, session, IP, PL);
+        return service.write(event(3, true), typed, GUEST, IP, PL);
     }
 
     private void aiSays(String typed, String named, WishVisibility visibility) {
@@ -86,31 +85,29 @@ class GuestWishServiceTest {
     void aNewSong_isKeptUnderTheAisName_andIsTheGuestsOwn() {
         aiSays("hakuna matata", "Król Lew - Hakuna Matata", WishVisibility.SHOWN);
         assertThat(write(" hakuna matata ")).isEqualTo(new Written.Kept("Król Lew - Hakuna Matata", WishVisibility.SHOWN));
-        verify(wishes).add(TOKEN, "Król Lew - Hakuna Matata", WishVisibility.SHOWN);
-        assertThat(service.left(event(3, true), session)).isEqualTo(2);
+        verify(wishes).add(TOKEN, "Król Lew - Hakuna Matata", WishVisibility.SHOWN, GUEST);
+        assertThat(service.left(event(3, true), GUEST)).isEqualTo(2);
 
         assertRefused(write("Król Lew – hakuna matata"), "wish.note.repeated", "Król Lew - Hakuna Matata");
         aiSays("hakuna matata król lew", "Król Lew - Hakuna Matata", WishVisibility.SHOWN);
         assertRefused(write("hakuna matata król lew"), "wish.note.repeated", "Król Lew - Hakuna Matata");
-        assertThat(service.left(event(3, true), session)).as("a repeated song takes none").isEqualTo(2);
+        assertThat(service.left(event(3, true), GUEST)).as("a repeated song takes none").isEqualTo(2);
     }
 
     @Test
     void aSongOnTheList_getsTheGuestsVote_withoutTheAi_andTakesNoneOfTheirSongs() {
         assertThat(write("Wilki – baska (Live)")).isEqualTo(new Written.Voted("Wilki - Baśka"));
-        verify(wishes).vote(EVENT, 1, true);
+        verify(wishes).vote(EVENT, 1, true, GUEST);
         verify(check, never()).check(EVENT, "Wilki - baska (Live)", PL);
-        assertThat(service.left(event(3, true), session)).isEqualTo(3);
+        assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
         assertRefused(write("Wilki - Baśka"), "wish.note.voted", "Wilki - Baśka");
         assertThat(write("Kygo - It Ain't Me")).as("one artist of a duet").isEqualTo(new Written.Voted("Kygo & Selena Gomez - It Ain't Me"));
 
         // under the name the AI gave it
-        MockHttpSession other = new MockHttpSession();
-        assertThat(service.write(event(3, true), "wilki baska", other, IP, PL)).as("typed without the dash").isEqualTo(new Written.Voted("Wilki - Baśka"));
-        other = new MockHttpSession();
+        assertThat(service.write(event(3, true), "wilki baska", OTHER, IP, PL)).as("typed without the dash").isEqualTo(new Written.Voted("Wilki - Baśka"));
         aiSays("baśka", "Wilki - Baśka", WishVisibility.SHOWN);
-        assertThat(service.write(event(3, true), "baśka", other, IP, PL)).isEqualTo(new Written.Voted("Wilki - Baśka"));
-        verify(wishes, never()).add(anyString(), anyString(), any());
+        assertThat(service.write(event(3, true), "baśka", "a third one", IP, PL)).isEqualTo(new Written.Voted("Wilki - Baśka"));
+        verify(wishes, never()).add(anyString(), anyString(), any(), any());
     }
 
     @Test
@@ -119,37 +116,69 @@ class GuestWishServiceTest {
         verify(check, never()).check(anyLong(), anyString(), any());
         aiSays("przekorny los", "Akcent - Przekorny los", WishVisibility.SHOWN);
         assertRefused(write("przekorny los"), "wish.note.blocked");
-        verify(wishes, never()).add(anyString(), anyString(), any());
+        verify(wishes, never()).add(anyString(), anyString(), any(), any());
     }
 
     @Test
     void noSong_isNotKept_andGivesTheGuestsWordsBack() {
         when(check.check(EVENT, "dj jest słaby", PL)).thenReturn(Optional.empty());
         assertThat(write("dj jest słaby")).isEqualTo(new Written.NotASong("dj jest słaby"));
-        verify(wishes, never()).add(anyString(), anyString(), any());
-        assertThat(service.left(event(3, true), session)).isEqualTo(3);
+        verify(wishes, never()).add(anyString(), anyString(), any(), any());
+        assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
     }
 
     @Test
     void theEventsGuestsNotVoting_theWishGoesToTheDjAlone_andTheAiIsNotAsked() {
-        assertThat(service.write(event(1, false), "Wilki - Baśka", session, IP, PL))
+        assertThat(service.write(event(1, false), "Wilki - Baśka", GUEST, IP, PL))
                 .isEqualTo(new Written.Kept("Wilki - Baśka", WishVisibility.DJ_ONLY));
-        verify(wishes).add(TOKEN, "Wilki - Baśka");
+        verify(wishes).add(TOKEN, "Wilki - Baśka", WishVisibility.DJ_ONLY, GUEST);
         verify(check, never()).check(anyLong(), anyString(), any());
-        assertRefused(service.write(event(1, false), "Kult - Arahja", session, IP, PL), "wish.note.per_guest", 1);
+        assertRefused(service.write(event(1, false), "Kult - Arahja", GUEST, IP, PL), "wish.note.per_guest", 1);
     }
 
     @Test
     void whatTheEventDoesNotTake_isSaid_andTakesNoneOfTheGuestsSongs() {
         aiSays("Kult - Arahja", "Kult - Arahja", WishVisibility.SHOWN);
-        when(wishes.add(TOKEN, "Kult - Arahja", WishVisibility.SHOWN)).thenReturn(WishService.Added.FULL, WishService.Added.CLOSED);
+        doReturn(WishService.Added.FULL, WishService.Added.CLOSED, WishService.Added.REPEATED, WishService.Added.ENOUGH)
+                .when(wishes).add(TOKEN, "Kult - Arahja", WishVisibility.SHOWN, GUEST);
         assertRefused(write("Kult - Arahja"), "wish.note.full");
         assertThat(write("Kult - Arahja")).isEqualTo(new Written.Closed());
+        assertRefused(write("Kult - Arahja"), "wish.note.repeated", "Kult - Arahja");
+        assertRefused(write("Kult - Arahja"), "wish.note.per_guest", 3);
         assertRefused(write(" "), "wish.note.empty");
-        assertThat(service.left(event(3, true), session)).isEqualTo(3);
+        assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
     }
 
-    /** Each request has its own copy of the session: two songs at once would both be the guest's first. */
+    /** Nothing is asked about a wish the event will not take: the collecting has ended, its day has passed, it is full. */
+    @Test
+    void aWishTheEventCannotTake_costsNoQuestionToTheAi() {
+        WishService.Event open = event(3, true);
+        assertThat(service.write(new WishService.Event(EVENT, "ABC12", TOKEN, "Wesele", open.date(), true, 7, Instant.now(), GuestTheme.CLASSIC, 3,
+                true), "Kult - Arahja", GUEST, IP, PL)).as("closed").isEqualTo(new Written.Closed());
+        assertThat(service.write(new WishService.Event(EVENT, "ABC12", TOKEN, "Wesele", WishService.today().minusDays(1), false, 7, Instant.now(),
+                GuestTheme.CLASSIC, 3, true), "Kult - Arahja", GUEST, IP, PL)).as("the day after").isEqualTo(new Written.Closed());
+        WishService.Event full = new WishService.Event(EVENT, "ABC12", TOKEN, "Wesele", open.date(), false, WishService.MAX_WISHES, Instant.now(),
+                GuestTheme.CLASSIC, 3, true);
+        assertRefused(service.write(full, "Kult - Arahja", GUEST, IP, PL), "wish.note.full");
+        assertThat(service.write(full, "Wilki - Baśka", GUEST, IP, PL)).as("a vote needs no room").isEqualTo(new Written.Voted("Wilki - Baśka"));
+        verify(check, never()).check(anyLong(), anyString(), any());
+        verify(wishes, never()).add(anyString(), anyString(), any(), any());
+    }
+
+    /** A guest gave a song their 👍, the DJ hid it: written now, it would count the guest twice — and nothing says it is hidden. */
+    @Test
+    void aSongTheGuestVotedFor_hiddenSince_isNotTakenAsTheirWishToo() {
+        service.vote(event(3, true), 1, true, GUEST, IP);
+        when(wishes.shown(EVENT)).thenReturn(List.of());
+        assertRefused(write("wilki – baska"), "wish.note.voted", "Wilki - Baśka");
+        aiSays("baśka", "Wilki - Baśka", WishVisibility.SHOWN);
+        assertRefused(write("baśka"), "wish.note.voted", "Wilki - Baśka");
+        verify(wishes, never()).add(anyString(), anyString(), any(), any());
+        aiSays("Wilki - Baśka", "Wilki - Baśka", WishVisibility.SHOWN);
+        assertThat(service.write(event(3, true), "Wilki - Baśka", OTHER, IP, PL)).as("another guest").isInstanceOf(Written.Kept.class);
+    }
+
+    /** Each song sent at once would cost a check, however few of them the guest may write. */
     @Test
     void aSecondSong_whileTheAiLooksAtTheFirst_isRefused() throws Exception {
         CountDownLatch asked = new CountDownLatch(1);
@@ -184,15 +213,15 @@ class GuestWishServiceTest {
     void theList_isTheEventsSongs_withoutTheBlocked_theGuestsOwnAndVotedMarked() {
         aiSays("wilki", "Wilki - Baśka 2", WishVisibility.SHOWN);
         write("wilki");
-        service.vote(event(3, true), 1, true, session, IP);
+        service.vote(event(3, true), 1, true, GUEST, IP);
         List<WishService.Shown> shown = new ArrayList<>(wishes.shown(EVENT));
-        shown.add(new WishService.Shown(9, WishService.keyOf("Wilki - Baśka 2"), "Wilki - Baśka 2", 1));
+        shown.add(new WishService.Shown(9, "Wilki - Baśka 2", 1));
         for (int i = 10; i < 20; i++) {
-            shown.add(new WishService.Shown(i, "a" + i, "Artysta - Piosenka " + i, 1));
+            shown.add(new WishService.Shown(i, "Artysta - Piosenka " + i, 1));
         }
         when(wishes.shown(EVENT)).thenReturn(shown);
 
-        GuestWishService.Songs songs = service.songsOf(event(3, true), session);
+        GuestWishService.Songs songs = service.songsOf(event(3, true), GUEST);
         assertThat(songs.shown()).hasSize(GuestWishService.SHOWN).startsWith(new GuestWishService.Row(1, "Wilki - Baśka", 4, false, true),
                 new GuestWishService.Row(2, "Kygo & Selena Gomez - It Ain't Me", 2, false, false),
                 new GuestWishService.Row(9, "Wilki - Baśka 2", 1, true, false));
@@ -202,29 +231,32 @@ class GuestWishServiceTest {
         assertThat(songs.votable()).isTrue();
 
         GuestWishService.Songs visitors = service.songsOf(event(3, true), null);
-        assertThat(visitors.shown()).as("a visitor without a session").noneMatch(row -> row.mine() || row.voted()).hasSize(10);
-        when(wishes.shown(EVENT)).thenReturn(List.of(new WishService.Shown(9, WishService.keyOf("Wilki - Baśka 2"), "Wilki - Baśka 2", 1)));
-        assertThat(service.songsOf(event(3, true), session).votable()).as("only their own").isFalse();
+        assertThat(visitors.shown()).as("a visitor nobody knows").noneMatch(row -> row.mine() || row.voted()).hasSize(10);
+        when(wishes.shown(EVENT)).thenReturn(List.of(new WishService.Shown(9, "Wilki - Baśka 2", 1)));
+        assertThat(service.songsOf(event(3, true), GUEST).votable()).as("only their own").isFalse();
     }
 
     @Test
     void aVote_countsOnce_isTakenBack_andNeverGoesToTheGuestsOwnSong() {
         WishService.Event event = event(3, true);
-        assertThat(service.vote(event, 1, true, session, IP)).isEqualTo(Voted.COUNTED);
-        assertThat(service.vote(event, 1, true, session, IP)).as("a second tap").isEqualTo(Voted.COUNTED);
-        verify(wishes, times(1)).vote(EVENT, 1, true);
-        assertThat(service.vote(event, 1, false, session, IP)).isEqualTo(Voted.COUNTED);
-        verify(wishes, times(1)).vote(EVENT, 1, false);
-        assertThat(service.vote(event, 1, true, session, IP)).as("the address's limit").isEqualTo(Voted.TOO_MANY);
+        assertThat(service.vote(event, 1, true, GUEST, IP)).isEqualTo(Voted.COUNTED);
+        assertThat(service.songsOf(event, GUEST).song(1).orElseThrow().voted()).isTrue();
+        assertThat(service.vote(event, 1, false, GUEST, IP)).isEqualTo(Voted.COUNTED);
+        assertThat(service.songsOf(event, GUEST).song(1).orElseThrow().voted()).isFalse();
+        assertThat(service.vote(event, 1, true, GUEST, IP)).isEqualTo(Voted.COUNTED);
+        assertThat(service.vote(event, 1, true, GUEST, IP)).as("the address's limit").isEqualTo(Voted.TOO_MANY);
 
         String elsewhere = "198.51.100.1";
-        assertThat(service.vote(event, 3, true, session, elsewhere)).as("the hosts do not want it").isEqualTo(Voted.GONE);
-        assertThat(service.vote(event, 99, true, session, elsewhere)).as("no such song").isEqualTo(Voted.GONE);
+        assertThat(service.vote(event, 3, true, GUEST, elsewhere)).as("the hosts do not want it").isEqualTo(Voted.GONE);
+        assertThat(service.vote(event, 99, true, GUEST, elsewhere)).as("no such song").isEqualTo(Voted.GONE);
         aiSays("it aint me", "Kygo - It Ain't Me 2", WishVisibility.SHOWN);
         when(wishes.shown(EVENT)).thenReturn(List.of());
         aiSays("Kygo - It Ain't Me", "Kygo - It Ain't Me", WishVisibility.SHOWN);
         assertThat(write("Kygo - It Ain't Me")).isInstanceOf(Written.Kept.class);
-        assertThat(service.vote(event, 2, true, session, elsewhere)).as("their own, listed as the duet").isEqualTo(Voted.OWN);
-        verify(wishes, never()).vote(EVENT, 2, true);
+        assertThat(service.vote(event, 2, true, GUEST, elsewhere)).as("their own, listed as the duet").isEqualTo(Voted.OWN);
+        verify(wishes, never()).vote(EVENT, 2, true, GUEST);
+        doReturn(WishService.Vote.OWN, WishService.Vote.GONE).when(wishes).vote(EVENT, 2, true, OTHER);
+        assertThat(service.vote(event, 2, true, OTHER, "198.51.100.2")).as("their own, under another name by now").isEqualTo(Voted.OWN);
+        assertThat(service.vote(event, 2, true, OTHER, "198.51.100.2")).as("hidden this very moment").isEqualTo(Voted.GONE);
     }
 }

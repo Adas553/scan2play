@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
  * Tests for {@link SongEvaluationService}: the prompt, what the "🔍 Podejrzyj" link searches for and the whole pipeline with a test
  * answering instead of Gemini.
  */
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, org.springframework.boot.test.system.OutputCaptureExtension.class})
 class SongEvaluationServiceTest {
 
     private static final String PARTY_CODE = "EVL01";
@@ -591,6 +591,15 @@ class SongEvaluationServiceTest {
         assertThat(saved.getValue().getSongName()).isEqualTo("sanah");
         assertThat(saved.getValue().getDjComment()).isEqualTo("Sent to the DJ");
         assertThat(saved.getValue().getTrackUrl()).isEqualTo("https://www.youtube.com/results?search_query=sanah");
+    }
+
+    /** An answer that is no JSON may repeat the guest's words, and a wish's are not to be in the log: only that it was one is said. */
+    @Test
+    void anAnswerThatIsNoJson_isAnOutage_andNoneOfItIsInTheLog(org.springframework.boot.test.system.CapturedOutput output) {
+        for (String answer : List.of("Kowalska to nie piosenka", "{\"decision\": Kowalska}", "[\"Kowalska\"]", "")) {
+            assertThat(answering(answer).askWhatSong("Kowalska", java.util.Locale.forLanguageTag("pl"))).as(answer).isNull();
+        }
+        assertThat(output).contains("AI evaluation failed: the answer is no JSON").doesNotContain("Kowalska");
     }
 
     /** AiHealthMonitor counts what the AI answered and what went to the DJ unchecked — the log's "AI check" line. */

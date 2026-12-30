@@ -67,7 +67,7 @@ GuestQueueService          → DjService
 | GET | `/k/{token}` | the venue's kiosk (V56, Pro): the request form and the most wanted with 👍, or — closed — when it opens; a session (the guest's turn, the forms' CSRF token); the kiosk's cookie `S2P_KIOSK`; 404 for an unknown token or a party without Pro; `noindex` |
 | GET | `/k` | the same kiosk by its cookie (the address kiosk.js shows: the secret out of the address bar); 404 without it or with a token made new since |
 | GET | `/w/{token}` | "Życzenia przed imprezą" (V68, Pro): the event's guests' page — its name and day, the field, or a farewell when it is closed, past or full, and the guests' songs when they vote (V94); 404 for an unknown token or a party without Pro |
-| POST | `/w/{token}` | `song`: a guest's wish (the event's `per_guest` a session, 30 or six guests' worth an address in 10 min, 2 000 an event), back to the page saying what became of it; asynchronous (the AI, when the guests vote) |
+| POST | `/w/{token}` | `song`: a guest's wish (the event's `per_guest` a guest — the cookie `S2P_WISHES_<event id>`, made here and by a 👍 —, 30 or six guests' worth an address in 10 min, 2 000 an event), back to the page saying what became of it; asynchronous (the AI, when the guests vote) |
 | GET | `/w/{token}/songs`, `/w/{token}/songs/more` | the guests' songs of the event alone (V94): the first ten, and the folded rest — fragments for `guest-party.js`; empty when its guests do not vote or it does not collect |
 | POST | `/w/{token}/vote` | `id`, `on`: a guest's 👍 on another's song, or taken back; the song's row back for the script (`X-Requested-With: fetch`), else to the page |
 | GET | `/k/{token}/list` | the kiosk's list alone (`kiosk :: kioskList`), fetched by `kiosk.js` every 10 s |

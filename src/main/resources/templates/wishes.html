@@ -314,9 +314,9 @@
         <span th:if="${row.bpm() != null or row.tonality() != null}" class="small text-secondary"
               th:text="${row.bpm() == null} ? ${row.tonality()} : (${row.tonality() == null} ? #{dashboard.library.bpm(${row.bpm()})}
                        : #{dashboard.library.bpm(${row.bpm()})} + ' · ' + ${row.tonality()})">128 BPM · 5A</span>
-        <!--/* only while the guests have a list (V94): why they do not see this one */-->
-        <th:block th:if="${row.visibility() != null and row.visibility().name() != 'SHOWN' or row.blocked()}"><br><span class="small text-secondary" data-guests-see="no"
-              th:text="${row.blocked()} ? #{wishes.row.blocked} : (${row.visibility().name() == 'WAITING'} ? #{wishes.row.waiting} : #{wishes.row.unseen})">Guests do not see it</span></th:block>
+        <!--/* why it is not for the guests (V94; DjWishesController.noteOf) */-->
+        <th:block th:if="${row.note() != null}"><br><span class="small text-secondary" data-guests-see="no"
+              th:text="#{${row.note()}}">Guests do not see it</span></th:block>
     </span>
     <span th:if="${row.wanted()}" class="small text-warning text-nowrap" th:text="#{wishes.row.wanted}">⭐ On "Must play"</span>
     <form th:unless="${row.wanted() or plan.pro('WISHES') or wishMustPlay != true}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}" method="POST" class="m-0">
@@ -324,7 +324,7 @@
         <input type="hidden" name="song" th:value="${row.songName()}">
         <button type="submit" class="btn btn-sm btn-outline-warning s2p-wish-star" th:text="#{wishes.row.to_wanted}">⭐ To "Must play"</button>
     </form>
-    <form th:if="${row.visibility() != null and !row.blocked()}" th:unless="${plan.pro('WISHES')}" th:with="seen=${row.visibility().name() == 'SHOWN'}"
+    <form th:if="${wishGuestsSee and row.visibility() != null and !row.blocked()}" th:unless="${plan.pro('WISHES')}" th:with="seen=${row.visibility().name() == 'SHOWN'}"
           th:action="@{/dj/wishes/{id}/visibility(id=${wishEvent.id()})}" method="POST" class="m-0">
         <input type="hidden" name="partyCode" th:value="${partyCode}">
         <input type="hidden" name="song" th:value="${row.songName()}">

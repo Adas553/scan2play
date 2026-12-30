@@ -383,6 +383,8 @@ class DashboardPageRenderTest {
         when(service.event(PARTY, 6L)).thenReturn(java.util.Optional.of(new com.scan2play.service.WishService.Event(6L, PARTY, "t",
                 "Jutro", evening.plusDays(1), true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, com.scan2play.service.WishService.PER_GUEST, false)));
         when(service.namedWishes(5L)).thenReturn(wishes);
+        when(service.visibilities(5L)).thenReturn(Map.of("Artysta 3 - Piosenka 3", com.scan2play.model.WishVisibility.HIDDEN,
+                "Artysta 4 - Piosenka 4", com.scan2play.model.WishVisibility.WAITING));
         com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
         when(commands.wishQueue(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(new com.scan2play.service.WishQueue(List.of(
                 new com.scan2play.service.WishQueue.Song(1, "Ich Troje - Zawsze z Tobą", 99, com.scan2play.service.WishQueue.Place.WAITING),
@@ -417,6 +419,9 @@ class DashboardPageRenderTest {
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 2 -")).as("on the event's own list, which the party does not use yet")
                 .contains(">🚫 Gospodarze: nie grać<").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Artysta 3 -")).as("the DJ hid it from the guests")
+                .contains(">🙈 Ukryta przed gośćmi<", "data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+        assertThat(wishRow(list, "Artysta 4 -")).as("only waits for the AI").contains("checked=\"checked\"").doesNotContain("Ukryta");
         assertThat(wishRow(list, "Whisky")).as("played by the DJ's program: the DJ may add it all the same")
                 .contains("data-wish-state=\"PLAYED_BY_DECK\"", "data-wish-free=\"true\"", ">dziś już grane z programu DJ-a<")
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
@@ -425,8 +430,8 @@ class DashboardPageRenderTest {
         assertThat(list).contains("data-text-songs=\"Piosenki od gości: 65\"", ">Zaznacz wszystkie<", ">Odznacz wszystkie<",
                 "data-text-left-out=\"Niezaznaczone: {0} — ");
         assertThat(list.split("data-wish-with-rest=\"true\"", -1)).as("ticked with the others: not the two the hosts do not want, the one"
-                + " played, nor the two that cannot be added").hasSize(wishes.size() - 5 + 1);
-        for (String apart : List.of("Boys", "Artysta 2 -", "Whisky", "Ich Troje", "Akcent")) {
+                + " hidden, the one played, nor the two that cannot be added").hasSize(wishes.size() - 6 + 1);
+        for (String apart : List.of("Boys", "Artysta 2 -", "Artysta 3 -", "Whisky", "Ich Troje", "Akcent")) {
             assertThat(wishRow(list, apart)).doesNotContain("data-wish-with-rest");
         }
         write("wishes-queue-list.html", list);

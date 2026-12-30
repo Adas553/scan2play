@@ -76,7 +76,8 @@
             const token = document.getElementById('guestQueueBox').dataset.url.split('/')[2];
             const row = function () { return document.querySelector('#guestQueueBox li[data-song-id="2"]'); };
             const before = row().querySelector('.s2p-vote-btn');
-            t.step('not given yet', [before.getAttribute('aria-pressed'), before.textContent.trim()], ['false', '👍 11']);
+            t.step('not given yet, named with its song for a screen reader', [before.getAttribute('aria-pressed'), before.textContent.trim(),
+                before.getAttribute('aria-label')], ['false', '👍 11', '👍 11 — ABBA - Dancing Queen']);
             const top = row().getBoundingClientRect().top;
             before.focus({ preventScroll: true });
             before.click();
@@ -86,7 +87,8 @@
             t.step('one vote sent, for that song', sent.map(function (r) { return [r.q.id, r.q.on, r.q['X-Requested-With']]; }), [['2', 'true', 'fetch']]);
             const after = row().querySelector('.s2p-vote-btn');
             t.step('given, the new count, the focus on it, nothing moved', [after.getAttribute('aria-pressed'), after.textContent.trim(),
-                document.activeElement === after, Math.round(row().getBoundingClientRect().top - top)], ['true', '👍 12', true, 0]);
+                after.getAttribute('aria-label'), document.activeElement === after, Math.round(row().getBoundingClientRect().top - top)],
+                ['true', '👍 12', '👍 12 — ABBA - Dancing Queen', true, 0]);
 
             document.querySelector('#moreRequests summary').click();
             await t.waitFor(function () { return document.querySelectorAll('#guestQueueBox li[data-song-id]').length === 12; }, 'the rest', 5000);

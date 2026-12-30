@@ -52,10 +52,12 @@
             <li>A dedication with a request, when you add one (up to 100 characters) — only the DJ of the party sees it, by the song, not the
                 other guests; the AI (Google Gemini) checks it with the request; deleted with the request</li>
             <li>A wish before the party, when the DJ shares the link for wishes of their event (with the invitation, say): the song you write
-                (up to 150 characters) and how many people wrote the same or gave it a 👍 — no name, no e-mail address, no IP address. The DJ
-                sees it (and the people of their staff they allow); the hosts see only the songs the DJ moves to their list “⭐ Must play”. If
+                (up to 150 characters) and how many people wrote the same or gave it a 👍 — no name, no e-mail address, no IP address. So that
+                each person counts once, we keep, with the songs you write or give a 👍, a hash (SHA-256) of a random number from this event’s
+                cookie; neither the DJ nor the guests see it. The DJ
+                sees the wishes (and the people of their staff they allow); the hosts see only the songs the DJ moves to their list “⭐ Must play”. If
                 the DJ lets the guests vote, the other guests with the link see the songs and how many votes they have too, and the AI (Google
-                Gemini) checks what you write first — the page for wishes says that others see the songs. Without the voting only the DJ sees
+                Gemini) checks what you write first — the page for wishes says both. Without the voting only the DJ sees
                 them and they do not go to the AI. What you write never goes to the server’s logs. On the day of the party the DJ may add wishes they pick to the
                 queue: the song’s name and the number of wishes are then a request of that party like any other — the guests and the TV
                 screen see it, still without anything that tells who wrote it</li>
@@ -68,7 +70,7 @@
                 artists of the DJ’s list, the moment of each swap and how many swaps were made are stored), and when you win, a code of
                 three characters, the time of the win and whether the DJ handed the prize over. No name, no e-mail address, no IP address; the
                 DJ and the TV screen see only the codes. It goes neither to the AI nor to the server’s logs</li>
-            <li>A session identifier (a cookie) — for the limits of requests and of wishes before the party, and to recognise your earlier requests, your wishes, your 👍 and your answer to the DJ’s question at the party (marked “Yours”, a vote counted once); no personal data</li>
+            <li>A session identifier (a cookie) — for the limits of requests, and to recognise your earlier requests, your 👍 and your answer to the DJ’s question at the party (marked “Yours”, a vote counted once); no personal data</li>
             <li>IP address — Cloudflare and the hosting provider (section 6), which every connection to the site passes through, see it. The application itself keeps it in the server’s memory only, for the limits of requests, of wishes before the party and of 👍 from one network (against abuse); it never stores it in the database or in its own logs</li>
         </ul>
 
@@ -108,6 +110,9 @@
             <li>The evening summary: when a request is deleted (after 30 days, or when the DJ clears the history), only what the summary counts is kept of it — the song’s name, the times, the number of votes, tips and dedications, why the AI rejected it (played already / off the vibe) — and only the number of requests stopped before the AI (on the hosts’ list, skipped lately, not a song) — without the guest’s words, the dedications’ text, the AI’s comment or anything that tells who asked (of a request the AI rejected not even the name); with it the evening’s title the DJ typed and the hosts’ link (it works 30 days). Deleted 13 months after the evening, or with the DJ’s account</li>
             <li>Sessions (the DJ’s login, a guest’s session identifier): stored in the database and deleted after 30 minutes without activity. A DJ’s login with “Keep me logged in on this device” ticked: deleted after 14 days without activity, at logging out (“Log out other devices” too), when a new password is set, or with the account; its cookie (only the session’s identifier) then stays in the browser after it is closed too — browsers keep it about 400 days at most —, but once the session has ended it opens nothing</li>
             <li>The page’s language you picked: when you pick it by an address with <code>?lang=pl</code> or <code>?lang=en</code>, the cookie <code>lang</code>, holding only the language’s code, keeps it in your browser for a year, so the next pages are in that language; nothing goes to the database</li>
+            <li>Wishes before the party: when you write a song or give a 👍, the cookie <code>S2P_WISHES_…</code> with a random number, another one
+                for each event, stays in your browser until the end of the party’s day — with it you see your songs and your 👍 when you come
+                back, and your vote counts once; the database holds only its hash, deleted with the wishes</li>
             <li>A guest’s IP address: in the server’s memory only, forgotten 10 minutes after the last request, 👍, wish or answer to a question from that network</li>
             <li>The login with a password: the number of wrong passwords of an e-mail address and of an IP address, the number of e-mails sent about the account and of accounts made from an IP address — only in the server’s memory, forgotten after 15 minutes (wrong passwords), an hour (new accounts) or a day (e-mails); the link that confirms the address works for 48 hours, the new password’s link for an hour</li>
             <li>DJ account data: stored until the DJ deletes their account</li>

@@ -7,12 +7,15 @@ import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.GuestWishService;
 import com.scan2play.service.GuestWishService.Written;
 import com.scan2play.service.PlanService;
+import com.scan2play.service.WishCheck;
 import com.scan2play.service.WishService;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.task.support.TaskExecutorAdapter;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,13 +25,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.context.request.async.WebAsyncTask;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import java.util.concurrent.Callable;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -36,8 +42,8 @@ import static com.scan2play.controller.ViewAttributes.*;
  * The guests' page of "Życzenia przed imprezą" (V68, Pro): before an event a guest opens its link ({@code /w/{token}}, on the
  * invitation, in an e-mail or a chat) and writes the songs they want to hear — as many as the event's DJ lets; the DJ sees them counted
  * ({@link DjWishesController}). When the event's guests vote (V94), under the field are the others' songs, each with a 👍, as the
- * requests at a party. Without a login and without anything of the guest kept: {@link GuestWishService}. An unknown or old secret, or a
- * party without Pro, is a 404.
+ * requests at a party. Without a login; of the guest only a random number is kept ({@link WishGuest}). An unknown or old secret, or a party
+ * without Pro, is a 404.
  */
 @Controller
 @RequestMapping("/w")
@@ -51,19 +57,34 @@ public class WishController {
     private final GuestRequestLimiter guestRequestLimiter;
     private final MessageSource messageSource;
 
+    /**
+     * The wishes' own threads, on which their guests wait for the AI: on the app's shared ones a hundred wishes at once would take the
+     * places of the requests at parties going on now. With all of them busy a wish is kept on its request's thread, which waits for
+     * nothing then: the AI looks at no more of them ({@link WishCheck#AT_ONCE}).
+     */
+    private final ThreadPoolExecutor threads = new ThreadPoolExecutor(0, WishCheck.AT_ONCE, 60, TimeUnit.SECONDS, new SynchronousQueue<>(),
+            Thread.ofPlatform().name("wish-", 1).daemon().factory(), new ThreadPoolExecutor.CallerRunsPolicy());
+
+    @PreDestroy
+    void shutdown() {
+        threads.shutdown();
+    }
+
     /** The page: the event's name and date, the field and the guests' songs — or that the collecting has ended. */
     @GetMapping("/{token}")
-    public String page(@PathVariable String token, Model model, HttpSession session) {
+    public String page(@PathVariable String token, Model model, HttpServletRequest request) {
         WishService.Event event = event(token);
         PartySettingsEntity party = party(event);
+        request.getSession();   // before the page is on its way: the forms' CSRF token is kept in it
+        String guest = WishGuest.of(request, event.id());
         boolean open = event.open(WishService.today());
         model.addAttribute(WISH_TOKEN, token);
         model.addAttribute(WISH_EVENT, event);
         model.addAttribute(WISH_DATE, dateText(event.date(), LocaleContextHolder.getLocale()));
         model.addAttribute(WISH_OPEN, open && !event.full());
-        model.addAttribute(WISH_LEFT, guestWishService.left(event, session));
+        model.addAttribute(WISH_LEFT, guestWishService.left(event, guest));
         if (open && event.guestsVote()) {
-            model.addAttribute(WISH_LIST, guestWishService.songsOf(event, session));
+            model.addAttribute(WISH_LIST, guestWishService.songsOf(event, guest));
         }
         PartySettingsEntity planned = planService.asPlanned(party);
         model.addAttribute(DJ_NAME, party.getDjName());
@@ -74,18 +95,19 @@ public class WishController {
     }
 
     /**
-     * A guest's wish: kept, or why not — back to the page either way (it says which). A {@link Callable}, as a request at a party: the AI
-     * may take seconds, and the server's thread is not held for them.
+     * A guest's wish: kept, or why not — back to the page either way (it says which). Off the request's thread, as a request at a party:
+     * the AI may take seconds.
      */
     @PostMapping("/{token}")
-    public Callable<String> write(@PathVariable String token, @RequestParam(required = false) String song, HttpSession session,
-                                  HttpServletRequest request, RedirectAttributes redirectAttributes) {
+    public WebAsyncTask<String> write(@PathVariable String token, @RequestParam(required = false) String song, HttpServletRequest request,
+                                      HttpServletResponse response, RedirectAttributes redirectAttributes) {
         WishService.Event event = event(token);
         party(event);
+        String guest = WishGuest.kept(request, response, event);
         String clientIp = guestRequestLimiter.clientIp(request);
         Locale locale = LocaleContextHolder.getLocale();
-        return () -> {
-            Written written = guestWishService.write(event, song, session, clientIp, locale);
+        return new WebAsyncTask<>(null, new TaskExecutorAdapter(threads), () -> {
+            Written written = guestWishService.write(event, song, guest, clientIp, locale);
             switch (written) {
                 case Written.Kept kept -> {
                     redirectAttributes.addFlashAttribute(WISH_ADDED, kept.songName());
@@ -102,7 +124,7 @@ public class WishController {
                 case Written.Closed closed -> { }   // the page says the collecting has ended
             }
             return "redirect:/w/" + token;
-        };
+        });
     }
 
     /**
@@ -127,7 +149,7 @@ public class WishController {
         party(event);
         if (event.guestsVote() && event.open(WishService.today())) {
             model.addAttribute(WISH_TOKEN, token);
-            model.addAttribute(WISH_LIST, guestWishService.songsOf(event, request.getSession(false)));
+            model.addAttribute(WISH_LIST, guestWishService.songsOf(event, WishGuest.of(request, event.id())));
         }
     }
 
@@ -138,13 +160,14 @@ public class WishController {
     @PostMapping("/{token}/vote")
     public String vote(@PathVariable String token, @RequestParam long id, @RequestParam(defaultValue = "true") boolean on,
                        @RequestHeader(value = "X-Requested-With", required = false) String requestedWith, Model model,
-                       HttpSession session, HttpServletRequest request, RedirectAttributes redirectAttributes) {
+                       HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirectAttributes) {
         WishService.Event event = event(token);
         party(event);
+        String guest = WishGuest.kept(request, response, event);
         boolean open = event.open(WishService.today());
         boolean takesVotes = open && event.guestsVote();
         String note = !open ? "wish.closed" : !takesVotes ? "wish.vote.gone"   // the DJ has just taken the whole list away
-                : switch (guestWishService.vote(event, id, on, session, guestRequestLimiter.clientIp(request))) {
+                : switch (guestWishService.vote(event, id, on, guest, guestRequestLimiter.clientIp(request))) {
                     case COUNTED -> null;
                     case OWN -> "wish.vote.own";
                     case GONE -> "wish.vote.gone";
@@ -159,7 +182,7 @@ public class WishController {
         }
         if (takesVotes) {
             model.addAttribute(WISH_TOKEN, token);
-            model.addAttribute(VOTE_SONG, guestWishService.songsOf(event, session).song(id).orElse(null));
+            model.addAttribute(VOTE_SONG, guestWishService.songsOf(event, guest).song(id).orElse(null));
         }
         model.addAttribute(VOTE_NOTE, note == null ? null : messageSource.getMessage(note, null, locale));
         return "fragments/wish-songs :: voteAnswer";

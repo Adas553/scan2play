@@ -67,6 +67,7 @@ class WishPageSessionWebTest {
 
     @Test
     void aFirstVisit_getsTheWholePage_withTheFormsTokenAndTheFooter() throws Exception {
+        com.scan2play.service.RememberedChoices.of(wishService);
         WishService.Event event = WishWebTest.event(false);
         when(wishService.byToken(event.token())).thenReturn(Optional.of(event));
         when(partySettingsRepository.findByPartyCode("WSH01")).thenReturn(Optional.of(
@@ -86,13 +87,14 @@ class WishPageSessionWebTest {
      */
     @Test
     void aFirstVisit_toAFullEventWithTheGuestsList_getsTheWholePage() throws Exception {
+        com.scan2play.service.RememberedChoices.of(wishService);
         WishService.Event one = WishWebTest.event(false);
         WishService.Event event = new WishService.Event(one.id(), "WSH01", one.token(), one.name(), one.date(), false, WishService.MAX_WISHES,
                 one.createdAt(), one.theme(), WishService.PER_GUEST, true);
         when(wishService.byToken(event.token())).thenReturn(Optional.of(event));
         when(eventPlanService.blockedSongs(event.id())).thenReturn(com.scan2play.util.SongList.of(null));
         when(wishService.shown(event.id())).thenReturn(java.util.stream.IntStream.range(0, 300).mapToObj(i ->
-                new WishService.Shown(i, "k" + i, "Artysta - Piosenka " + i, 1)).toList());
+                new WishService.Shown(i, "Artysta - Piosenka " + i, 1)).toList());
         when(partySettingsRepository.findByPartyCode("WSH01")).thenReturn(Optional.of(
                 PartySettingsEntity.builder().partyCode("WSH01").ownerId("owner").active(false).djName("DJ Koko").build()));
 

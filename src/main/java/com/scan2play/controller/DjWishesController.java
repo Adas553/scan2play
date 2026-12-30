@@ -92,11 +92,12 @@ public class DjWishesController {
     private String rawBaseUrl;
 
     /**
-     * One song of the event as the page lists it: the library's mark (null without a library), whether it is on "⭐" already, who sees it
-     * (null while the guests have no list), and whether the hosts asked not to play it — the guests do not see it then either.
+     * One song of the event as the page lists it: the library's mark (null without a library), whether it is on "⭐" already, who sees it,
+     * whether the hosts asked not to play it — the guests do not see it then either —, and the message that says why it is not for the
+     * guests ({@link #noteOf}).
      */
     public record Row(String songName, int wishes, LibraryMark mark, String bpm, String tonality, boolean wanted,
-                      WishVisibility visibility, boolean blocked) {
+                      WishVisibility visibility, boolean blocked, String note) {
     }
 
     /** The page: the events, and the one {@code event} names opened with its wishes. */
@@ -143,34 +144,56 @@ public class DjWishesController {
         Map<LibraryKey, DjLibraryService.Match> matches = libraryMatches(settings, wishes);
         SongList wanted = SongList.of(settings.getHostWanted());
         boolean guestsSee = event.guestsVote() && event.open(WishService.today());
-        Map<String, WishVisibility> visibilities = guestsSee ? wishService.visibilities(event.id()) : Map.of();
-        SongList blocked = guestsSee ? eventPlanService.blockedSongs(event.id()) : SongList.of(null);
+        Map<String, WishVisibility> visibilities = wishService.visibilities(event.id());
+        SongList blocked = eventPlanService.blockedSongs(event.id());
         List<Row> named = new ArrayList<>();
         List<Row> check = new ArrayList<>();
         int missing = 0;
         for (WishService.Wish wish : wishes) {
             DjLibraryService.Match match = wish.named() ? matches.get(wish.libraryKey()) : null;
+            WishVisibility visibility = visibilities.get(wish.songName());
+            boolean isBlocked = blocked.matches(wish.songName());
             Row row = new Row(wish.songName(), wish.wishes(), match == null ? null : match.mark(), match == null ? null : match.bpmText(),
-                    match == null ? null : match.tonality(), wanted.matches(wish.songName()), visibilities.get(wish.songName()),
-                    blocked.matches(wish.songName()));
+                    match == null ? null : match.tonality(), wanted.matches(wish.songName()), visibility, isBlocked,
+                    noteOf(visibility, isBlocked, guestsSee));
             (wish.named() ? named : check).add(row);
             if (match != null && match.mark() == LibraryMark.MISSING) {
                 missing++;
             }
         }
         model.addAttribute(WISH_EVENT, event);
+        model.addAttribute(WISH_GUESTS_SEE, guestsSee);
         model.addAttribute(WISH_DATE, WishController.dateText(event.date(), LocaleContextHolder.getLocale()));
         model.addAttribute(WISH_ROWS, named);
         model.addAttribute(WISH_CHECK, check);
         model.addAttribute(WISH_SONGS, wishService.songs(event.id()));
         model.addAttribute(WISH_VOTES, wishService.votes(event.id()));
-        model.addAttribute(WISH_EARLIER, visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count());
+        model.addAttribute(WISH_EARLIER, guestsSee ? visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count() : 0L);
         model.addAttribute(WISH_MISSING, matches.isEmpty() ? null : missing);
-        // what "⭐ Dodaj 10 najczęstszych" adds, said before it does: the guests wrote them, and the list lets them past the AI
-        model.addAttribute(WISH_TOP, named.stream().limit(TOP).filter(row -> !row.wanted()).map(Row::songName).toList());
+        // what "⭐ Dodaj 10 najczęstszych" adds, said before it does: the guests wrote them, and the list lets them past the AI — so none
+        // the hosts do not want or the DJ hid
+        model.addAttribute(WISH_TOP, named.stream().filter(row -> !row.blocked() && row.visibility() != WishVisibility.HIDDEN).limit(TOP)
+                .filter(row -> !row.wanted()).map(Row::songName).toList());
         model.addAttribute(WISH_LINK, linkOf(event));
         model.addAttribute(WISH_SHOWN, SHOWN);   // the songs listed at first, and "Pokaż więcej"'s step (wishes-list.js)
         model.addAttribute(WISH_STEP, STEP);
+    }
+
+    /**
+     * Why a song is not for the guests; null for one that is. The hosts' "nie grać" and what the DJ hid also when the guests have no list
+     * (any more): on the party's evening the song could still reach them, through the queue or "⭐". The rest says nothing then.
+     */
+    private static String noteOf(WishVisibility visibility, boolean blocked, boolean guestsSee) {
+        if (blocked) {
+            return guestsSee ? "wishes.row.blocked" : "wishes.queue.blocked";
+        }
+        if (visibility == WishVisibility.HIDDEN) {
+            return "wishes.row.hidden";
+        }
+        if (!guestsSee || visibility == null || visibility == WishVisibility.SHOWN) {
+            return null;
+        }
+        return visibility == WishVisibility.WAITING ? "wishes.row.waiting" : "wishes.row.unseen";
     }
 
     /** The wishes against the DJ's library — none when the party has no library, or no Pro for it. */

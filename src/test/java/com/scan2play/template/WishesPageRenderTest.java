@@ -248,8 +248,10 @@ class WishesPageRenderTest {
     @Test
     void theGuestsList_isSwitched_andItsSongsHiddenOrShown() throws IOException {
         String off = render(Plans.off(), 7L, Map.of());
-        assertThat(off).contains("id=\"wishGuestsVote\"", ">Goście widzą listę i głosują 👍<").doesNotContain("/dj/wishes/7/visibility", "data-guests-see",
-                "wishEarlierForm", "głosy 👍:");
+        assertThat(off).contains("id=\"wishGuestsVote\"", ">Goście widzą listę i głosują 👍<").doesNotContain("/dj/wishes/7/visibility", "wishEarlierForm",
+                "głosy 👍:");
+        assertThat(off.split("data-guests-see", -1)).as("only what the hosts do not want played").hasSize(2);
+        assertThat(off.substring(off.indexOf(">Akcent - Przekorny los<"))).contains(">🚫 Gospodarze: nie grać<");
         assertThat(off).containsPattern("<input class=\"form-check-input\" type=\"checkbox\" role=\"switch\" id=\"wishGuestsVote\" name=\"on\" value=\"true\"\\s+aria");
 
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
@@ -263,7 +265,7 @@ class WishesPageRenderTest {
         String wilki = html.substring(html.indexOf(">Wilki - Baśka<"), html.indexOf(">Sanah - Szampan<"));
         assertThat(wilki).contains(">Ukryj<", "aria-label=\"Ukryj przed gośćmi: Wilki - Baśka\"", "name=\"shown\" value=\"false\"").doesNotContain("data-guests-see");
         String sanah = html.substring(html.indexOf(">Sanah - Szampan<"), html.indexOf(">Akcent - Przekorny los<"));
-        assertThat(sanah).contains(">Pokaż gościom<", ">Goście jej nie widzą<", "name=\"shown\" value=\"true\"");
+        assertThat(sanah).contains(">Pokaż gościom<", ">🙈 Ukryta przed gośćmi<", "name=\"shown\" value=\"true\"");
         String akcent = html.substring(html.indexOf(">Akcent - Przekorny los<"), html.indexOf("Dawid Podsiadło - Mało", html.indexOf(">Akcent - Przekorny los<")));
         assertThat(akcent).as("on the event's \"Nie grać\"").contains("🚫 Na liście „Nie grać”").doesNotContain("/visibility");
         assertThat(html).contains("⏳ Czeka na sprawdzenie przez AI");
@@ -289,6 +291,29 @@ class WishesPageRenderTest {
                 .contains("Piosenek dodanych do listy gości: 2.");
         assertThatThrownBy(() -> controller(Plans.off()).visibility(7L, PARTY, "Nie ma - Takiej", true, user("owner"), new MockHttpSession(),
                 new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    /**
+     * A song the DJ hid from the guests, or the hosts asked not to play, is marked also once the guests have no list any more (the
+     * collecting closed, the voting switched off), and "⭐ Dodaj 10 najczęstszych" never takes it: it would reach the party all the same.
+     */
+    @Test
+    void aHiddenSong_staysMarkedAfterTheCollecting_andIsNotAmongTheTopOnes() {
+        when(wishes.visibilities(7L)).thenReturn(Map.of("Wilki - Baśka", com.scan2play.model.WishVisibility.HIDDEN,
+                "Sanah - Szampan", com.scan2play.model.WishVisibility.WAITING, "Akcent - Przekorny los", com.scan2play.model.WishVisibility.SHOWN,
+                "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", com.scan2play.model.WishVisibility.DJ_ONLY));
+        party.setHostWanted("");
+        for (boolean[] closedAndVoting : new boolean[][]{{true, true}, {false, false}, {true, false}}) {
+            when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
+                    closedAndVoting[0], 23, event.createdAt(), event.theme(), 3, closedAndVoting[1])));
+            String html = render(Plans.off(), 7L, Map.of());
+            assertThat(html).doesNotContain("??", "/visibility", "⏳ Czeka na sprawdzenie", ">Goście jej nie widzą<");
+            assertThat(html.substring(html.indexOf(">Wilki - Baśka<"), html.indexOf(">Sanah - Szampan<"))).contains(">🙈 Ukryta przed gośćmi<");
+            assertThat(html.substring(html.indexOf(">Akcent - Przekorny los<"))).contains(">🚫 Gospodarze: nie grać<");
+            String top = html.substring(html.indexOf("id=\"wishTopForm\""));
+            assertThat(top.substring(0, top.indexOf("</form>"))).contains("Sanah - Szampan", "Dawid Podsiadło")
+                    .doesNotContain("Wilki - Baśka", "Akcent");
+        }
     }
 
     /** The page after the DJ's click, with what it says. */
