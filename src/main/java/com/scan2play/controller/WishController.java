@@ -102,9 +102,11 @@ public class WishController {
             return back;
         }
         List<String> songs = songs(session, event.id());
-        if (WishQueue.isAmong(songs, song)) {
-            // counted again it would be one more guest to the DJ, who reads the number as so many, and a tick in the panel's list
-            redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.repeated", null, locale));
+        Optional<String> same = WishQueue.sameAmong(songs, song, () -> wishService.namedWishes(event.id()));
+        if (same.isPresent()) {
+            // counted again it would be one more guest to the DJ, who reads the number as so many, and a tick in the panel's list.
+            // Which of the guest's own it is: a live version or a remix is the same song here, which the guest would not guess
+            redirectAttributes.addFlashAttribute(WISH_NOTE, messageSource.getMessage("wish.note.repeated", new Object[]{same.get()}, locale));
             return back;
         }
         Optional<Long> wait = guestRequestLimiter.tryAcquireWish(guestRequestLimiter.clientIp(request), token, event.perGuest());

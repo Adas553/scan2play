@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 /** Which of the party's songs a wish is: the same name, or the same title with an artist in common; the one that waits first. */
 class WishQueueTest {
@@ -40,6 +41,21 @@ class WishQueueTest {
                 new Wish("Kenny Rogers - Lady", 5, true), new Wish("Kygo & Selena Gomez - It Ain't Me", 4, true),
                 new Wish("Modjo - Lady", 3, true)))).containsExactly(new Wish("Kygo - It Ain't Me", 10, true), new Wish("Kult - Arahja", 7, true),
                 new Wish("Kenny Rogers - Lady", 5, true), new Wish("Modjo - Lady", 3, true));
+    }
+
+    /** A guest's own wishes, each of which counts once: the one that a song is already. */
+    @Test
+    void aGuestsOwnWish_isFound_alsoByTheOtherArtistOfADuetAnotherGuestWrote() {
+        List<String> own = List.of("Kult - Arahja", "Kygo - It Ain't Me");
+        List<Wish> wishes = List.of(new Wish("Selena Gomez & Kygo - It Ain't Me", 1, true), new Wish("Kult & Kygo - Arahja", 1, true));
+
+        assertThat(WishQueue.sameAmong(own, "kygo – it ain’t me (Live)", () -> fail("not asked for"))).contains("Kygo - It Ain't Me");
+        assertThat(WishQueue.sameAmong(own, "Modjo - Lady", () -> fail("not asked for"))).as("a new title").isEmpty();
+        assertThat(WishQueue.sameAmong(own, "Selena Gomez - It Ain't Me", () -> wishes)).as("the guest's own, not the other's")
+                .contains("Kygo - It Ain't Me");
+        assertThat(WishQueue.sameAmong(own, "Selena Gomez - It Ain't Me", List::of)).as("nobody wrote both").isEmpty();
+        assertThat(WishQueue.sameAmong(own, "Metallica - It Ain't Me", () -> wishes)).as("a cover").isEmpty();
+        assertThat(WishQueue.sameAmong(own, "Selena Gomez - Arahja", () -> wishes)).as("a duet of others").isEmpty();
     }
 
     @Test

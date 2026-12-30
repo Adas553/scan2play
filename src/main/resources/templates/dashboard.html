@@ -388,7 +388,7 @@
             <div class="s2p-min-w-0">
                 <h2 th:id="${'wishesCardTitle' + w.eventId()}" class="s2p-plan-card-title"><span th:text="#{wishes.queue.title}">📝 Wishes</span> <span
                         class="text-secondary fw-normal text-break" th:text="'· ' + ${w.name()}">· Wesele Ani i Kuby</span></h2>
-                <span class="small text-secondary" th:text="#{wishes.queue.songs(${w.songs()})}">Songs from the guests: 37</span>
+                <span class="small text-secondary" data-wishes-songs th:text="#{wishes.queue.songs(${w.songs()})}">Songs from the guests: 37</span>
             </div>
             <button type="button" class="btn btn-sm btn-outline-light s2p-wishes-open" data-wishes-open aria-expanded="false"
                     th:attr="aria-controls=${'wishesBody' + w.eventId()},data-text-close=#{wishes.queue.close}" th:text="#{wishes.queue.open}">Add to the queue…</button>

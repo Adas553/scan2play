@@ -4,15 +4,24 @@
 (function () {
     const box = function (el) { return el.getBoundingClientRect(); };
 
-    /** Waits until the page stops scrolling (a jump may scroll smoothly). */
-    async function settled(t, label) {
+    /**
+     * Waits until the place {selector} is in sight under the bar — or the page at its end, for a short last section — and the page
+     * stands still. Not the standstill alone: on a busy computer a smooth jump begins late, and until then the page stands still too.
+     */
+    async function settled(t, selector) {
+        const place = document.querySelector(selector);
+        const arrived = function () {
+            const under = box(place).top - box(document.getElementById('guideJump')).bottom;
+            return (under >= -1 && under <= window.innerHeight / 2)
+                || window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
+        };
         let last = -1;
         let same = 0;
         await t.waitFor(function () {
             same = window.scrollY === last ? same + 1 : 0;
             last = window.scrollY;
-            return same >= 5;
-        }, label + ': the page stops scrolling');
+            return same >= 5 && arrived();
+        }, selector + ': the page stops scrolling');
     }
 
     /** A tap as a finger makes it: the pointer down first (the page's smooth jumps start with the reader's first touch), then the click. */

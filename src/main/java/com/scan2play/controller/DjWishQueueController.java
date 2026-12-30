@@ -72,6 +72,15 @@ public class DjWishQueueController {
         public boolean canBeAdded() {
             return state != State.WAITING && state != State.OVER;
         }
+
+        /** Whether it may be ticked with others at once; one the hosts do not want, or played already, only by its own box. */
+        public boolean goesWithTheRest() {
+            return goesWithTheRest(state, blocked);
+        }
+
+        private static boolean goesWithTheRest(State state, boolean blocked) {
+            return (state == State.NEW || state == State.FEWER_VOTES) && !blocked;
+        }
     }
 
     @GetMapping
@@ -129,8 +138,7 @@ public class DjWishQueueController {
         for (WishService.Wish wish : wishes) {
             State state = stateOf(queue, byTheDeck, wish);
             boolean isBlocked = blocked.matches(wish.songName()) || blockedAtTheEvent.matches(wish.songName());
-            boolean tick = (state == State.NEW || state == State.FEWER_VOTES) && !isBlocked && wish.wishes() >= TICKED_FROM
-                    && ticked < TICKED;
+            boolean tick = Row.goesWithTheRest(state, isBlocked) && wish.wishes() >= TICKED_FROM && ticked < TICKED;
             ticked += tick ? 1 : 0;
             rows.add(new Row(wish.songName(), wish.wishes(), state, isBlocked, tick));
         }

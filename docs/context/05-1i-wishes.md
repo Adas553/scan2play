@@ -29,8 +29,10 @@ usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `s
 and after a wish "✓ Zapisane: …" and how many are left. No list of the others' wishes: they are not checked by the AI, the DJ alone
 reads them (the hosts see what the DJ moves to "⭐"). Limits: the event's `per_guest` a session
 (lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), each song once —
-the same one again, typed another way or with the duet's other artist too (`WishQueue.isAmong`), is said, not counted, and takes none of
-their songs: the DJ reads the number as so many guests; the session holds the songs written, nothing else does —, an address and
+the same one again, typed another way, another version of it (live, a remix: `LibraryKey`) or with the duet's other artist too
+(`WishQueue.sameAmong`), is said with the guest's own wish it is, not counted, and takes none of their songs: the DJ reads the number as so
+many guests. One artist of a duet and then the other are one song once another guest wrote both; before that nothing says so, and they are
+two rows of the DJ's list. The session holds the songs written, nothing else does —, an address and
 an event in the address window (10 min; an office's Wi-Fi is one address) `GuestRequestLimiter.WISHES_PER_ADDRESS` = 30 or six
 guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 2 000 an event;
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
@@ -134,10 +136,14 @@ saved during the party marks the queue as it was (`DjDashboardControllerQueueCac
 not, with a plan or not (`WishService.tonight`, dated `EveningSummaryService.eveningOf(now)`) — a card above the queue: its name, how
 many songs (at most `LIST_MAX` = 500, as many as the list shows), "Dodaj do kolejki…". The list comes when the DJ unfolds it (GET), as it
 stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo - …" and "Kygo & Selena Gomez - …" are one, with the votes of
-both, so the list may be a little shorter than the card's number), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
+both; the card's number, counted with the page, becomes the list's when it is unfolded), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
 person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
 as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" — the party's list or the event's own, used on the party or not —, or played this evening by the DJ's program without a
-request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. The wishes "Do sprawdzenia" are left
+request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
+first, up to 50) and Shift + click (every song from the one clicked last, ticked or unticked as the one clicked; said beside the buttons
+where there is a mouse; in a row up to the 50, never the far one past a gap) leave those two kinds to their own box too
+(`Row.goesWithTheRest`); "Odznacz wszystkie" unticks every one. Under the list the card says, and a screen reader reads, how many are
+ticked after each of the three and how many were left out. While they are sent the ticks stay as they were. The wishes "Do sprawdzenia" are left
 out (`WishService.namedWishes`). No "add all" without the list: no AI judged the wishes, and the queue is on the guests' phones and the TV —
 the card says so above its button.
 
@@ -165,5 +171,5 @@ leaves the click out of the half-hours, the waits (the CSV's too) and the first 
 owner's report count it among the guests' requests. The nightly
 clearing of what waits over 24 h counts from the click. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
 words too), Enter on a box sends nothing, and the button that sends only says it waits (`aria-disabled`): disabled it lost the focus, and
-a second Enter was the queue's "Zagrane". Only the line of what was done is read out. `WishQueueIT` (two clicks and guests at once, "Zagrane"
+a second Enter was the queue's "Zagrane". Read out: the line of what was done, and the one under the list. `WishQueueIT` (two clicks and guests at once, "Zagrane"
 or "Wyczyść kolejkę" in the middle, 6:00, a full queue, cleared and added again), `WishQueueTest`, `DjWishQueueControllerTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.
