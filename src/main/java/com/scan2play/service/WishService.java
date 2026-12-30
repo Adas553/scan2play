@@ -105,6 +105,9 @@ public class WishService {
     /** What became of "Wznów zbieranie". */
     public enum Reopened { REOPENED, NOT_FOUND, TOO_MANY }
 
+    /** What became of "Popraw" of a wish to check. */
+    public enum Corrected { CORRECTED, NOT_NAMED, GONE }
+
     /** What became of a guest's wish. */
     public enum Added { ADDED, CLOSED, FULL, EMPTY }
 
@@ -276,6 +279,61 @@ public class WishService {
         return Added.ADDED;
     }
 
+    /**
+     * "Popraw" of a wish to check: {@code song}, written without its artist, becomes {@code corrected}, "Artist - Title", with its votes
+     * and its days — added to that song's when the event has it already, under the name that one has. Only a wish to check: a song
+     * named by the guests stays as they wrote it. {@code CORRECTED} with the song's name on the list; empty for no such event.
+     */
+    @Transactional
+    public Optional<Correction> correct(String partyCode, long id, String song, String corrected) {
+        if (!locked(partyCode, id)) {
+            return Optional.empty();
+        }
+        String named = tidySong(corrected);
+        if (!hasArtistAndTitle(named)) {
+            return Optional.of(new Correction(Corrected.NOT_NAMED, null));
+        }
+        // one statement: the votes leave the one row and come to the other, whatever happens between
+        List<String> kept = jdbc.queryForList("WITH gone AS (DELETE FROM guest_wish WHERE event_id = ? AND wish_key = ?"
+                + " RETURNING event_id, wishes, first_at, last_at)"
+                + " INSERT INTO guest_wish (event_id, wish_key, song_name, wishes, first_at, last_at)"
+                + " SELECT event_id, ?, ?, wishes, first_at, last_at FROM gone"
+                + " ON CONFLICT (event_id, wish_key) DO UPDATE SET wishes = guest_wish.wishes + excluded.wishes,"
+                + " first_at = least(guest_wish.first_at, excluded.first_at), last_at = greatest(guest_wish.last_at, excluded.last_at)"
+                + " RETURNING song_name", String.class, id, toCheckKeyOf(song), keyOf(named), named);
+        return Optional.of(kept.isEmpty() ? new Correction(Corrected.GONE, null) : new Correction(Corrected.CORRECTED, kept.getFirst()));
+    }
+
+    /** What became of a correction, and the song's name on the list now (null when it was not corrected). */
+    public record Correction(Corrected result, String songName) {
+    }
+
+    /**
+     * "Usuń" of a wish to check: its row, and its votes from the event's count, which makes room for as many. False when there is no
+     * such wish (any more); empty for no such event.
+     */
+    @Transactional
+    public Optional<Boolean> remove(String partyCode, long id, String song) {
+        if (!locked(partyCode, id)) {
+            return Optional.empty();
+        }
+        List<Integer> votes = jdbc.queryForList("DELETE FROM guest_wish WHERE event_id = ? AND wish_key = ? RETURNING wishes",
+                Integer.class, id, toCheckKeyOf(song));
+        if (votes.isEmpty()) {
+            return Optional.of(false);
+        }
+        jdbc.update("UPDATE wish_event SET wish_count = greatest(0, wish_count - ?) WHERE id = ?", votes.getFirst(), id);
+        return Optional.of(true);
+    }
+
+    /**
+     * The party's event held until the transaction ends: a guest's {@link #add} takes the event's row before the song's, and so must
+     * whoever changes the songs — the other way round the two wait for each other. False for no such event.
+     */
+    private boolean locked(String partyCode, long id) {
+        return !jdbc.queryForList("SELECT id FROM wish_event WHERE party_code = ? AND id = ? FOR UPDATE", Long.class, partyCode, id).isEmpty();
+    }
+
     /** The event's songs, the most wished first (the earliest first among equal ones), at most {@value #LIST_MAX}. */
     public List<Wish> wishes(long eventId) {
         return wishes(eventId, LIST_MAX);
@@ -357,6 +415,18 @@ public class WishService {
         }
         String words = SongNames.comparable(song);
         return UNNAMED + (words.length() > LibraryKey.MAX ? words.substring(0, LibraryKey.MAX) : words);
+    }
+
+    /** The key of a wish to check, by its name on the list; for a song named "Artist - Title" one that no row has. */
+    private static String toCheckKeyOf(String song) {
+        String key = keyOf(tidySong(song));
+        return key.startsWith(UNNAMED) ? key : UNNAMED;
+    }
+
+    /** Whether the song is written "Artist - Title", something to read on both sides of the dash. */
+    static boolean hasArtistAndTitle(String song) {
+        LibraryKey key = LibraryKey.of(song);
+        return !key.isEmpty() && !key.artists().isEmpty();
     }
 
     /** The song as kept: one line, every dash "-" ({@link SongNames#tidy}), at most {@value #SONG_MAX}; "" for nothing to keep. */
