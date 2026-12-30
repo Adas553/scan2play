@@ -156,13 +156,14 @@ public class EventPlanService {
     /**
      * Saves the whole plan: the moments replace the ones there were, the lists are tidied as the party's ({@link SongList#tidy}).
      * Under the event row's lock, so two saves at once leave one plan, not a mix of both; and only over the version the form was made
-     * from ({@code version}, {@link Plan#version}; null: no check) — else nothing is written ({@link Saved#CHANGED}).
+     * from ({@code version}, {@link Plan#version}; null: no check) — else nothing is written ({@link Saved#CHANGED}). NO KEY, here and in
+     * every lock of this class: a guest's vote holds the row's key ({@link WishService#vote}), and the two would wait for each other.
      *
      * @param by {@link #BY_DJ} or {@link #BY_HOSTS}
      */
     @Transactional
     public Saved save(long eventId, List<Moment> moments, String blocked, String wanted, String by, String version) {
-        List<Instant> saved = jdbc.query("SELECT plan_saved_at FROM wish_event WHERE id = ? FOR UPDATE", (row, n) -> {
+        List<Instant> saved = jdbc.query("SELECT plan_saved_at FROM wish_event WHERE id = ? FOR NO KEY UPDATE", (row, n) -> {
             Timestamp at = row.getTimestamp(1);
             return at == null ? Instant.EPOCH : at.toInstant();
         }, eventId);
@@ -198,7 +199,7 @@ public class EventPlanService {
         if (hostSaves.get(token, key -> new AtomicInteger()).incrementAndGet() > HOST_SAVES_PER_WINDOW) {
             return Saved.TOO_MANY;
         }
-        List<Object[]> event = jdbc.query("SELECT id, plan_saved_at FROM wish_event WHERE host_token = ? FOR UPDATE",
+        List<Object[]> event = jdbc.query("SELECT id, plan_saved_at FROM wish_event WHERE host_token = ? FOR NO KEY UPDATE",
                 (row, n) -> new Object[] {row.getLong(1), row.getTimestamp(2)}, token);
         if (event.isEmpty()) {
             return Saved.GONE;
@@ -252,7 +253,7 @@ public class EventPlanService {
      */
     @Transactional
     public boolean clear(long eventId) {
-        if (jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", Long.class, eventId).isEmpty()) {
+        if (jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR NO KEY UPDATE", Long.class, eventId).isEmpty()) {
             return false;
         }
         jdbc.update("DELETE FROM event_plan_item WHERE event_id = ?", eventId);
@@ -268,7 +269,7 @@ public class EventPlanService {
      */
     @Transactional
     public boolean startFrom(long eventId, List<String> labels, String by) {
-        jdbc.queryForObject("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", Long.class, eventId);
+        jdbc.queryForObject("SELECT id FROM wish_event WHERE id = ? FOR NO KEY UPDATE", Long.class, eventId);
         Integer moments = jdbc.queryForObject("SELECT count(*) FROM event_plan_item WHERE event_id = ?", Integer.class, eventId);
         if (moments != null && moments > 0) {
             return false;

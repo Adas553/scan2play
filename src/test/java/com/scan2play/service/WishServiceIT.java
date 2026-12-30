@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +25,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WishServiceIT extends PostgresIntegrationTest {
 
     @Autowired WishService wishes;
+    @Autowired EventPlanService plans;
     @Autowired PartySettingsRepository parties;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
@@ -749,6 +753,68 @@ class WishServiceIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(WishService.today().minusDays(3)), past.id());
         assertThat(wishes.eventsOf(party)).extracting(WishService.Event::id).containsExactly(sooner.id(), later.id(), past.id());
         assertThat(wishes.openEvents(party)).isEqualTo(2);
+    }
+
+    /**
+     * A vote holds the event's row by its key until it ends, so nobody who changes the event's songs or its plan may wait for it there: they
+     * hold that row and then need a song the voter has — each would wait for the other. Here the vote stays open, so a stronger lock is caught
+     * every time, not only when the threads happen to meet.
+     */
+    @Test
+    void whoeverChangesTheSongsOrThePlan_doesNotWaitForAVote_onTheEventsRow() {
+        String party = party();
+        WishService.Event event = event(party);
+        for (String song : List.of("baśka", "arahja", "sto lat")) {
+            add(event.token(), song);
+        }
+        add(event.token(), "whisky", WishVisibility.WAITING);
+        add(event.token(), "Kult - Celina", WishVisibility.SHOWN);
+        WishService.Waiting whisky = wishes.waiting(Integer.MAX_VALUE).stream().filter(wish -> wish.eventId() == event.id()).findFirst().orElseThrow();
+        plans.newHostLink(party, event.id());
+        String hosts = plans.hostToken(party, event.id()).orElseThrow();
+        List<EventPlanService.Moment> moments = List.of(new EventPlanService.Moment("Tort", null, null, null));
+        Map<String, Callable<Object>> changes = new LinkedHashMap<>();
+        changes.put("a wish", () -> add(event.token(), "Dżem - Whisky"));
+        changes.put("Popraw", () -> wishes.correct(party, event.id(), "baśka", "Wilki - Baśka"));
+        changes.put("Popraw to a song listed", () -> wishes.correct(party, event.id(), "arahja", "Kult - Celina"));
+        changes.put("Usuń", () -> wishes.remove(party, event.id(), "sto lat"));
+        changes.put("Ukryj", () -> wishes.setShown(party, event.id(), "Kult - Celina", false));
+        changes.put("Pokaż je gościom", () -> wishes.showEarlier(party, event.id()));
+        changes.put("the AI's answer", () -> {
+            wishes.settle(whisky, "Dżem - Whisky", WishVisibility.SHOWN);
+            return null;
+        });
+        changes.put("the AI asked later", () -> {
+            wishes.askLater(event.id(), 60);
+            return null;
+        });
+        changes.put("the plan saved", () -> plans.save(event.id(), moments, null, null, EventPlanService.BY_DJ));
+        changes.put("the plan saved by the hosts", () -> plans.saveByHosts(hosts, moments, null, null, null));
+        changes.put("Wyczyść plan", () -> plans.clear(event.id()));
+        changes.put("a template", () -> plans.startFrom(event.id(), List.of("Tort"), EventPlanService.BY_DJ));
+
+        List<String> waited = new ArrayList<>();
+        ExecutorService others = Executors.newCachedThreadPool();
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(vote -> {
+                jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR KEY SHARE", Long.class, event.id());
+                changes.forEach((name, change) -> {
+                    try {
+                        others.submit(change).get(5, TimeUnit.SECONDS);
+                    } catch (TimeoutException e) {
+                        waited.add(name);
+                    } catch (Exception e) {
+                        throw new IllegalStateException(name, e);
+                    }
+                });
+            });
+        } finally {
+            others.shutdown();
+        }
+        assertThat(waited).as("waited for the vote").isEmpty();
+        assertThat(wishes.wishes(event.id())).extracting(WishService.Wish::songName)
+                .containsExactlyInAnyOrder("Dżem - Whisky", "Wilki - Baśka", "Kult - Celina");
+        assertThat(plans.plan(event.id()).moments()).isEqualTo(moments);
     }
 
     private static <T> List<T> atOnce(int threads, Callable<T> task) throws Exception {
