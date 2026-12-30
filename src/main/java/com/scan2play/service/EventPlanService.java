@@ -147,6 +147,12 @@ public class EventPlanService {
         }, eventId).stream().findFirst().orElse(new Plan(moments, null, null, null, null));
     }
 
+    /** The event's own "Nie grać" list, as the hosts and the DJ wrote it with the plan. */
+    public SongList blockedSongs(long eventId) {
+        return SongList.of(jdbc.query("SELECT plan_blocked FROM wish_event WHERE id = ?", (row, n) -> row.getString(1), eventId)
+                .stream().filter(Objects::nonNull).findFirst().orElse(null));
+    }
+
     /**
      * Saves the whole plan: the moments replace the ones there were, the lists are tidied as the party's ({@link SongList#tidy}).
      * Under the event row's lock, so two saves at once leave one plan, not a mix of both; and only over the version the form was made

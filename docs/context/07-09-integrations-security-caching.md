@@ -4,6 +4,8 @@
 
 ### 7.1 Google Gemini
 
+- Asked also about a wish before a party whose guests vote (V94, `WishCheck`, the same prompt): only whether it is a song and which
+  one, its verdict on the style is not used (`05-1i-wishes.md`).
 - Evaluates guests' requests. Model `gemini-3.6-flash` (pinned; env `GOOGLE_AI_MODEL`), thinking level `low`
   (`google.ai.thinking-level`, env `GOOGLE_AI_THINKING_LEVEL`; a `gemini-2.x` model takes `google.ai.thinking-budget` tokens
   instead — `SongEvaluationService.thinkingConfig`). Timeout 15 s per call. Chosen 2026-10-07 by `GeminiComparison` (`src/test`,

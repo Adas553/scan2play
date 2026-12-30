@@ -180,10 +180,29 @@
                 <button type="submit" id="wishThemeBtn" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.theme.save}">Change the look</button>
             </div>
         </form>
+        <!--/* the guests' list (V94): sent as soon as it is switched (wishes-list.js data-auto-submit); under it the songs written before,
+             which their guests wrote for the DJ alone — the DJ shows them all at once, or one by one on the list */-->
+        <form th:action="@{/dj/wishes/{id}/guests-vote(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishGuestsVoteForm">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <div class="form-check form-switch m-0 s2p-switch-row">
+                <input class="form-check-input" type="checkbox" role="switch" id="wishGuestsVote" name="on" value="true"
+                       th:checked="${wishEvent.guestsVote()}" aria-describedby="wishGuestsVoteHelp" data-auto-submit>
+                <label class="form-check-label text-light" for="wishGuestsVote" th:text="#{wishes.guests_vote}">Guests see the list and vote 👍</label>
+            </div>
+            <p class="small text-secondary mb-0" id="wishGuestsVoteHelp" th:text="#{wishes.guests_vote.help}">Guests see the others' songs…</p>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-light mt-2" th:text="#{settings.morning.save}">Save</button></noscript>
+        </form>
+        <form th:if="${wishEarlier > 0}" th:action="@{/dj/wishes/{id}/show-earlier(id=${wishEvent.id()})}" method="POST" id="wishEarlierForm"
+              class="m-0 mb-3 d-flex flex-wrap align-items-center gap-2" th:attr="data-confirm=#{wishes.earlier.confirm(${wishEarlier})}">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <span class="small text-light" th:text="#{wishes.earlier(${wishEarlier})}">Songs only you see: 12</span>
+            <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.earlier.show}">Show them to the guests</button>
+        </form>
         </th:block>
 
         <p class="text-white mb-2" id="wishSummary">
-            <span th:text="#{wishes.count(${wishEvent.wishCount()})}">84 wishes</span> ·
+            <span th:text="#{wishes.count(${wishEvent.wishCount()})}">84 wishes</span> ·<th:block th:if="${wishVotes > 0}">
+            <span th:text="#{wishes.votes(${wishVotes})}">👍 31</span> ·</th:block>
             <span th:text="#{wishes.songs(${wishSongs})}">52 songs</span><th:block th:if="${wishMissing != null}"> ·
             <span th:text="#{wishes.missing(${wishMissing})}">6 not in your library</span></th:block>
         </p>
@@ -276,13 +295,13 @@
     </section>
     </div>
 </div>
-<!--/* One song of the event as the list shows it: its name, how many wrote it, the library's mark and tempo, "⭐ Na liście" or the
-     form "⭐ Do „Koniecznie zagrać”". Only a fragment: the two lists above take it. */-->
+<!--/* One song of the event as the list shows it: its name, how many want it, the library's mark and tempo, "⭐ Na liście" or the
+     form "⭐ Do „Koniecznie zagrać”", and — while the guests have a list — "Ukryj" or "Pokaż gościom". Only a fragment: the two lists above take it. */-->
 <th:block th:if="${false}">
 <li th:fragment="wishRow(row, rank, folded)" th:hidden="${folded}" class="list-group-item bg-dark text-light border-secondary d-flex align-items-start gap-2 px-0 s2p-wish-row"
     th:with="mark=${row.mark() == null ? null : #strings.toLowerCase(row.mark().name())}">
     <span class="s2p-wish-rank" th:text="${rank} + '.'">1.</span>
-    <!--/* how many wrote it, as the panel's queue shows a request's votes: a badge, warm from two on */-->
+    <!--/* how many wrote it or gave it a 👍, as the panel's queue shows a request's votes: a badge, warm from two on */-->
     <span class="s2p-wish-votes"><span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
           th:attr="data-votes=${row.wishes()}" th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">7</span></span>
     <span class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 s2p-min-w-0">
@@ -295,12 +314,23 @@
         <span th:if="${row.bpm() != null or row.tonality() != null}" class="small text-secondary"
               th:text="${row.bpm() == null} ? ${row.tonality()} : (${row.tonality() == null} ? #{dashboard.library.bpm(${row.bpm()})}
                        : #{dashboard.library.bpm(${row.bpm()})} + ' · ' + ${row.tonality()})">128 BPM · 5A</span>
+        <!--/* only while the guests have a list (V94): why they do not see this one */-->
+        <th:block th:if="${row.visibility() != null and row.visibility().name() != 'SHOWN' or row.blocked()}"><br><span class="small text-secondary" data-guests-see="no"
+              th:text="${row.blocked()} ? #{wishes.row.blocked} : (${row.visibility().name() == 'WAITING'} ? #{wishes.row.waiting} : #{wishes.row.unseen})">Guests do not see it</span></th:block>
     </span>
     <span th:if="${row.wanted()}" class="small text-warning text-nowrap" th:text="#{wishes.row.wanted}">⭐ On "Must play"</span>
     <form th:unless="${row.wanted() or plan.pro('WISHES') or wishMustPlay != true}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}" method="POST" class="m-0">
         <input type="hidden" name="partyCode" th:value="${partyCode}">
         <input type="hidden" name="song" th:value="${row.songName()}">
         <button type="submit" class="btn btn-sm btn-outline-warning s2p-wish-star" th:text="#{wishes.row.to_wanted}">⭐ To "Must play"</button>
+    </form>
+    <form th:if="${row.visibility() != null and !row.blocked()}" th:unless="${plan.pro('WISHES')}" th:with="seen=${row.visibility().name() == 'SHOWN'}"
+          th:action="@{/dj/wishes/{id}/visibility(id=${wishEvent.id()})}" method="POST" class="m-0">
+        <input type="hidden" name="partyCode" th:value="${partyCode}">
+        <input type="hidden" name="song" th:value="${row.songName()}">
+        <input type="hidden" name="shown" th:value="${!seen}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary" th:attr="aria-label=${seen} ? #{wishes.row.hide.of(${row.songName()})} : #{wishes.row.show.of(${row.songName()})}"
+                th:text="${seen} ? #{wishes.row.hide} : #{wishes.row.show}">Hide</button>
     </form>
     </span>
 </li>

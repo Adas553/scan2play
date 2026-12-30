@@ -2,9 +2,12 @@ package com.scan2play.controller;
 
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.repository.PartySettingsRepository;
+import com.scan2play.service.EventPlanService;
 import com.scan2play.service.GuestRequestLimiter;
+import com.scan2play.service.GuestWishService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.Plans;
+import com.scan2play.service.WishCheck;
 import com.scan2play.service.WishService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +50,7 @@ class WishControllerTest {
     void setUp() {
         messages.setUseCodeAsDefaultMessage(true);
         when(wishes.byToken(TOKEN)).thenReturn(Optional.of(new WishService.Event(1, "WSH01", TOKEN, "Wesele", WishService.today().plusDays(9),
-                false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
+                false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false)));
         when(parties.findByPartyCode("WSH01")).thenReturn(Optional.of(PartySettingsEntity.builder().partyCode("WSH01").ownerId(OWNER).build()));
         when(limiter.clientIp(org.mockito.ArgumentMatchers.any())).thenReturn("203.0.113.7");
         when(limiter.tryAcquireWish(anyString(), anyString(), anyInt())).thenReturn(Optional.empty());
@@ -55,7 +58,8 @@ class WishControllerTest {
     }
 
     private WishController controller(PlanService plans) {
-        return new WishController(wishes, parties, plans, limiter, messages);
+        GuestWishService guestWishes = new GuestWishService(wishes, mock(WishCheck.class), mock(EventPlanService.class), limiter);
+        return new WishController(wishes, guestWishes, parties, plans, limiter, messages);
     }
 
     @Test
@@ -73,17 +77,17 @@ class WishControllerTest {
     }
 
     @Test
-    void aWishOverTheAddressesLimit_isSaid_andNotKept() {
+    void aWishOverTheAddressesLimit_isSaid_andNotKept() throws Exception {
         when(limiter.tryAcquireWish("203.0.113.7", TOKEN, WishService.PER_GUEST)).thenReturn(Optional.of(360L));
         RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
         MockHttpSession session = new MockHttpSession();
 
-        assertThat(controller(Plans.off()).write(TOKEN, "Wilki - Baśka", session, new MockHttpServletRequest(), answer))
+        assertThat(controller(Plans.off()).write(TOKEN, "Wilki - Baśka", session, new MockHttpServletRequest(), answer).call())
                 .isEqualTo("redirect:/w/" + TOKEN);
 
         assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_NOTE)).isEqualTo("wish.note.too_many");
         assertThat(answer.getFlashAttributes()).doesNotContainKey(ViewAttributes.WISH_ADDED);
         verify(wishes, never()).add(anyString(), anyString());
-        assertThat(session.getAttribute(WishController.SESSION_PREFIX + 1)).as("not one of the guest's five").isNull();
+        assertThat(session.getAttribute(GuestWishService.SESSION_PREFIX + 1)).as("not one of the guest's five").isNull();
     }
 }

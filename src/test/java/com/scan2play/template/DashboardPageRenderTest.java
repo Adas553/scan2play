@@ -379,9 +379,9 @@ class DashboardPageRenderTest {
         com.scan2play.service.WishService service = mock(com.scan2play.service.WishService.class);
         java.time.LocalDate evening = com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now());
         when(service.event(PARTY, 5L)).thenReturn(java.util.Optional.of(new com.scan2play.service.WishService.Event(5L, PARTY, "t",
-                "Sylwester 2026", evening, true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, com.scan2play.service.WishService.PER_GUEST)));
+                "Sylwester 2026", evening, true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, com.scan2play.service.WishService.PER_GUEST, false)));
         when(service.event(PARTY, 6L)).thenReturn(java.util.Optional.of(new com.scan2play.service.WishService.Event(6L, PARTY, "t",
-                "Jutro", evening.plusDays(1), true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, com.scan2play.service.WishService.PER_GUEST)));
+                "Jutro", evening.plusDays(1), true, 64, java.time.Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, com.scan2play.service.WishService.PER_GUEST, false)));
         when(service.namedWishes(5L)).thenReturn(wishes);
         com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
         when(commands.wishQueue(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(new com.scan2play.service.WishQueue(List.of(

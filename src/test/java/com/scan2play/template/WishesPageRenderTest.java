@@ -82,7 +82,7 @@ class WishesPageRenderTest {
     private final PartySettingsCommandService commands = mock(PartySettingsCommandService.class);
     private PartySettingsEntity party;
     private final WishService.Event event = new WishService.Event(7L, PARTY, "Wish_tok3n-AbCdEfGhIjKl", "Wesele Ani i Kuby",
-            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
+            WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
 
     @BeforeAll
     static void setUpEngine() {
@@ -104,7 +104,7 @@ class WishesPageRenderTest {
     void setUp() {
         party = PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).hostWanted("Akcent").build();
         WishService.Event closed = new WishService.Event(8L, PARTY, "Wish_tok3n-Zzzzzzzzzzzz", "Osiemnastka Oli",
-                WishService.today().plusDays(9), true, 4, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
+                WishService.today().plusDays(9), true, 4, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
         when(wishes.eventsOf(PARTY)).thenReturn(List.of(closed, event));
         when(wishes.openEvents(PARTY)).thenReturn(1);
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(event));
@@ -142,6 +142,7 @@ class WishesPageRenderTest {
         messages.setBasename("messages");
         messages.setDefaultEncoding("UTF-8");
         com.scan2play.service.EventPlanService eventPlans = org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class);
+        when(eventPlans.blockedSongs(7L)).thenReturn(com.scan2play.util.SongList.of("Akcent"));
         when(eventPlans.momentCounts(PARTY)).thenReturn(Map.of(7L, 6));   // "Wesele Ani i Kuby" has a plan, "Osiemnastka Oli" none
         // the hosts changed the wedding's plan since the DJ's side opened it (V91)
         when(eventPlans.hostChanges(eq(PARTY), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
@@ -243,11 +244,68 @@ class WishesPageRenderTest {
         return render(Plans.off(), 7L, (Map<String, Object>) answer.getFlashAttributes());
     }
 
+    /** Who the guests see (V94): the switch, "Ukryj" and "Pokaż gościom" a song, why a song is not seen, the songs written before. */
+    @Test
+    void theGuestsList_isSwitched_andItsSongsHiddenOrShown() throws IOException {
+        String off = render(Plans.off(), 7L, Map.of());
+        assertThat(off).contains("id=\"wishGuestsVote\"", ">Goście widzą listę i głosują 👍<").doesNotContain("/dj/wishes/7/visibility", "data-guests-see",
+                "wishEarlierForm", "głosy 👍:");
+        assertThat(off).containsPattern("<input class=\"form-check-input\" type=\"checkbox\" role=\"switch\" id=\"wishGuestsVote\" name=\"on\" value=\"true\"\\s+aria");
+
+        when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
+                false, 23, event.createdAt(), event.theme(), 3, true)));
+        when(wishes.votes(7L)).thenReturn(31);
+        when(wishes.visibilities(7L)).thenReturn(Map.of("Wilki - Baśka", com.scan2play.model.WishVisibility.SHOWN,
+                "Sanah - Szampan", com.scan2play.model.WishVisibility.HIDDEN, "Akcent - Przekorny los", com.scan2play.model.WishVisibility.SHOWN,
+                "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", com.scan2play.model.WishVisibility.WAITING));
+        String html = render(Plans.off(), 7L, Map.of());
+        assertThat(html).doesNotContain("??", "wishEarlierForm").contains("głosy 👍: 31", "checked=\"checked\"");
+        String wilki = html.substring(html.indexOf(">Wilki - Baśka<"), html.indexOf(">Sanah - Szampan<"));
+        assertThat(wilki).contains(">Ukryj<", "aria-label=\"Ukryj przed gośćmi: Wilki - Baśka\"", "name=\"shown\" value=\"false\"").doesNotContain("data-guests-see");
+        String sanah = html.substring(html.indexOf(">Sanah - Szampan<"), html.indexOf(">Akcent - Przekorny los<"));
+        assertThat(sanah).contains(">Pokaż gościom<", ">Goście jej nie widzą<", "name=\"shown\" value=\"true\"");
+        String akcent = html.substring(html.indexOf(">Akcent - Przekorny los<"), html.indexOf("Dawid Podsiadło - Mało", html.indexOf(">Akcent - Przekorny los<")));
+        assertThat(akcent).as("on the event's \"Nie grać\"").contains("🚫 Na liście „Nie grać”").doesNotContain("/visibility");
+        assertThat(html).contains("⏳ Czeka na sprawdzenie przez AI");
+        write("wishes-vote.html", html);
+
+        // switched on for an event that collected for the DJ alone
+        when(wishes.visibilities(7L)).thenReturn(Map.of("Wilki - Baśka", com.scan2play.model.WishVisibility.DJ_ONLY,
+                "Sanah - Szampan", com.scan2play.model.WishVisibility.DJ_ONLY, "Akcent - Przekorny los", com.scan2play.model.WishVisibility.SHOWN));
+        String earlier = render(Plans.off(), 7L, Map.of());
+        assertThat(earlier).contains("action=\"/dj/wishes/7/show-earlier\"", "Piosenki, które widzisz tylko Ty: 2", ">Pokaż je gościom<",
+                "data-confirm=\"Goście zobaczą te piosenki na swojej liście: 2.");
+        write("wishes-vote-earlier.html", earlier);
+        assertThat(render(Plans.enforced(), 7L, Map.of())).as("without Pro nothing to switch").doesNotContain("wishGuestsVote\"", "/visibility", "show-earlier");
+
+        when(wishes.setGuestsVote(PARTY, 7L, true)).thenReturn(true);
+        when(wishes.setShown(PARTY, 7L, "Sanah - Szampan", true)).thenReturn(true);
+        when(wishes.showEarlier(PARTY, 7L)).thenReturn(Optional.of(2));
+        assertThat(doneAfter(answer -> controller(Plans.off()).guestsVote(7L, PARTY, true, user("owner"), new MockHttpSession(), answer)))
+                .contains("Goście widzą listę i mogą głosować.");
+        assertThat(doneAfter(answer -> controller(Plans.off()).visibility(7L, PARTY, "Sanah - Szampan", true, user("owner"), new MockHttpSession(), answer)))
+                .contains("Goście widzą teraz: Sanah - Szampan.");
+        assertThat(doneAfter(answer -> controller(Plans.off()).showEarlier(7L, PARTY, user("owner"), new MockHttpSession(), answer)))
+                .contains("Piosenek dodanych do listy gości: 2.");
+        assertThatThrownBy(() -> controller(Plans.off()).visibility(7L, PARTY, "Nie ma - Takiej", true, user("owner"), new MockHttpSession(),
+                new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    /** The page after the DJ's click, with what it says. */
+    @SuppressWarnings("unchecked")
+    private String doneAfter(java.util.function.Function<RedirectAttributesModelMap, String> click) {
+        RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+        assertThat(click.apply(answer)).isEqualTo("redirect:/dj/wishes?party=WISH1&event=7");
+        String html = render(Plans.off(), 7L, (Map<String, Object>) answer.getFlashAttributes());
+        assertThat(html).doesNotContain("??");
+        return html;
+    }
+
     /** "Piosenek na gościa" (V93): five picked for a new event, the event's own number on its card, changed there from 1 to 10. */
     @Test
     void theSongsPerGuest_arePickedWhenMade_andChangedOnTheEvent() throws IOException {
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
-                false, 23, event.createdAt(), event.theme(), 3)));
+                false, 23, event.createdAt(), event.theme(), 3, false)));
         String html = render(Plans.off(), 7L, Map.of());
         assertThat(options(html, "wishPerGuest")).containsExactly("1", "2", "3", "4", "5*", "6", "7", "8", "9", "10");
         assertThat(options(html, "wishPerGuestSelect")).containsExactly("1", "2", "3*", "4", "5", "6", "7", "8", "9", "10");
@@ -428,7 +486,7 @@ class WishesPageRenderTest {
         List<WishService.Event> twenty = new java.util.ArrayList<>();
         for (int i = 0; i < WishService.MAX_EVENTS; i++) {
             twenty.add(new WishService.Event(100 + i, PARTY, "Wish_tok3n-" + i, "Impreza " + i, WishService.today().plusDays(i), true, 0,
-                    Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST));
+                    Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false));
         }
         when(wishes.eventsOf(PARTY)).thenReturn(twenty);
         String html = render(Plans.off(), null, Map.of());

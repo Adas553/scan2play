@@ -218,7 +218,8 @@ piece of work or when a task names an item. A finished item stays here until its
    hosts gathered themselves go in "⭐" too). Details: `PROJECT_CONTEXT.md` 5.1, `docs/context/05-1i-wishes.md`. To try: a real
    invitation printed (the cards cut to an envelope's size), the link on a phone, "⭐" before a party and the queue's "⭐" during it.
    **Later, only if DJs ask:** an e-mail three days before the party ("84 życzenia, 6 nie masz w bibliotece"); the AI for each wish
-   (the list clean enough for the hosts to see whole); the guests' 👍 on the others' wishes (only after the AI). **Rejected:** the
+   (the list clean enough for the hosts to see whole). **Done (V94, the owner, 2026-12-30):** the guests see the others' wishes and give
+   them a 👍, each checked by the AI first — only whether it is a song and which one, not the style ("przepuścić"). **Rejected:** the
    wishes as requests in the evening's queue — weeks-old wishes would bury the room's requests, and "⭐" already carries what the DJ picks.
 
 13. **The ideas of 2026-11-13 — parked** (the owner, 2026-11-17: "na razie odpuszczamy"; nothing of it is being built). **"Propozycje z listy DJ-a"** (the owner's "Wylosuj z playlisty

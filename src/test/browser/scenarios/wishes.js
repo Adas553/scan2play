@@ -34,6 +34,137 @@
         run: phonePage
     });
 
+    /** The guests' page of an event whose guests vote (V94): the field first, the songs under it, each with a 👍 to tap. */
+    const votePage = async function (t) {
+        const box = document.getElementById('guestQueueBox');
+        const card = document.querySelector('#wishForm').closest('.card').getBoundingClientRect();
+        t.check('nothing sideways', fits());
+        t.check('"Wyślij życzenie" on the first screen', document.getElementById('wishSubmit').getBoundingClientRect().bottom <= window.innerHeight);
+        t.check('the list under the card, as wide', box.getBoundingClientRect().top >= card.bottom
+            && Math.abs(box.getBoundingClientRect().width - card.width) <= 1);
+        const rows = Array.from(box.querySelectorAll('li[data-song-id]'));
+        t.step('ten songs, one pill each', [rows.length, new Set(rows.map(function (li) { return li.querySelectorAll('.s2p-vote-pill').length; })).size], [10, 1]);
+        const pills = rows.map(function (li) { return li.querySelector('.s2p-vote-pill').getBoundingClientRect(); });
+        t.check('the pills in one column, at least 44 px high', new Set(pills.map(function (p) { return Math.round(p.right); })).size === 1
+            && rows.every(function (li) { const b = li.querySelector('.s2p-vote-btn'); return !b || b.getBoundingClientRect().height >= 43.5; }));
+        t.check('the guest\'s own said so', /Twoja/.test(rows[0].textContent) && !rows[0].querySelector('.s2p-vote-btn'));
+    };
+
+    S2P.scenario({
+        name: 'wish-vote-page-390',
+        title: 'the guests\' page of wishes with the others\' songs (390 × 844): the field on the first screen, the songs under it, a 👍 each',
+        page: 'wish-vote',
+        viewport: '390,844',
+        run: votePage
+    });
+
+    S2P.scenario({
+        name: 'wish-vote-page-320',
+        title: 'the guests\' page of wishes with the others\' songs on a small phone (320 × 640): the same',
+        page: 'wish-vote',
+        viewport: '320,640',
+        run: votePage
+    });
+
+    S2P.scenario({
+        name: 'wish-vote-tap',
+        title: 'the guests\' page of wishes: a 👍 goes in the background, once however fast the taps; the rest of the list is fetched when unfolded, and searched',
+        page: 'wish-vote',
+        viewport: '390,844',
+        setup: { delays: {} },
+        run: async function (t) {
+            const token = document.getElementById('guestQueueBox').dataset.url.split('/')[2];
+            const row = function () { return document.querySelector('#guestQueueBox li[data-song-id="2"]'); };
+            const before = row().querySelector('.s2p-vote-btn');
+            t.step('not given yet', [before.getAttribute('aria-pressed'), before.textContent.trim()], ['false', '👍 11']);
+            const top = row().getBoundingClientRect().top;
+            before.focus({ preventScroll: true });
+            before.click();
+            before.click();
+            await t.waitFor(function () { return row().querySelector('.s2p-vote-btn') !== before; }, 'the 👍 comes back', 5000);
+            const sent = await t.stand.requests('POST /w/' + token + '/vote');
+            t.step('one vote sent, for that song', sent.map(function (r) { return [r.q.id, r.q.on, r.q['X-Requested-With']]; }), [['2', 'true', 'fetch']]);
+            const after = row().querySelector('.s2p-vote-btn');
+            t.step('given, the new count, the focus on it, nothing moved', [after.getAttribute('aria-pressed'), after.textContent.trim(),
+                document.activeElement === after, Math.round(row().getBoundingClientRect().top - top)], ['true', '👍 12', true, 0]);
+
+            document.querySelector('#moreRequests summary').click();
+            await t.waitFor(function () { return document.querySelectorAll('#guestQueueBox li[data-song-id]').length === 12; }, 'the rest', 5000);
+            const search = document.getElementById('requestSearch');
+            search.value = 'kochanie';
+            search.dispatchEvent(new Event('input', { bubbles: true }));
+            t.step('the search finds it in the rest', Array.from(document.querySelectorAll('#guestQueueBox li[data-song-id]')).filter(function (li) {
+                return li.checkVisibility();
+            }).map(function (li) { return li.querySelector('.s2p-song-name').textContent.trim(); }), ['Maanam - Kocham Cię, kochanie moje']);
+            t.check('nothing sideways', fits());
+        }
+    });
+
+    S2P.scenario({
+        name: 'wish-vote-sending',
+        title: 'the guests\' page of wishes: while the song is on its way the button says so and takes no second tap; what was no song is back in the field',
+        page: 'wish-vote-refused',
+        viewport: '390,844',
+        run: async function (t) {
+            const form = document.getElementById('wishForm');
+            const button = document.getElementById('wishSubmit');
+            t.step('the guest\'s words back in the field', document.getElementById('songInput').value, 'dj jest "słaby"');
+            t.check('and why', document.getElementById('wishNote').checkVisibility());
+            t.check('the first song still to come said', /będzie pierwsza/.test(document.getElementById('noSongsYet').textContent));
+            form.addEventListener('submit', function (e) { e.preventDefault(); });   // the page stays, to look at the button
+            button.click();
+            await t.sleep(50);
+            t.step('sending', [button.disabled, /Zapisujemy piosenkę/.test(button.textContent)], [true, true]);
+        }
+    });
+
+    /** The DJ's side of it (V94): the switch, "Ukryj" and "Pokaż gościom" on each song's row, nothing sideways. */
+    const voteOnTheDjsPage = async function (t) {
+        t.check('nothing sideways', fits());
+        const label = document.querySelector('label[for="wishGuestsVote"]');
+        t.check('the switch on, its label beside it', document.getElementById('wishGuestsVote').checked && label.checkVisibility());
+        const rows = Array.from(document.querySelectorAll('#wishRows li'));
+        const buttons = rows.map(function (li) { return li.querySelector('form[action$="/visibility"] button'); });
+        t.step('each song hidden or shown, the blocked one neither', buttons.map(function (b) { return b && b.textContent.trim(); }),
+            ['Ukryj', 'Pokaż gościom', null, 'Pokaż gościom']);
+        t.check('whole on the screen', buttons.every(function (b) {
+            return !b || (b.getBoundingClientRect().right <= document.documentElement.clientWidth && b.scrollWidth <= b.clientWidth + 1);
+        }));
+    };
+
+    S2P.scenario({
+        name: 'wishes-vote-320',
+        title: 'the DJ\'s page of wishes whose guests vote (320 × 640): the switch, "Ukryj" and "Pokaż gościom" readable, nothing sideways',
+        page: 'wishes-vote',
+        viewport: '320,640',
+        run: voteOnTheDjsPage
+    });
+
+    S2P.scenario({
+        name: 'wishes-vote-1280',
+        title: 'the DJ\'s page of wishes whose guests vote (1280 × 900): the same',
+        page: 'wishes-vote',
+        viewport: '1280,900',
+        run: voteOnTheDjsPage
+    });
+
+    S2P.scenario({
+        name: 'wishes-vote-switch-sends',
+        title: 'the DJ\'s page of wishes: "Goście widzą listę i głosują" is sent as soon as it is switched',
+        page: 'wishes-vote',
+        viewport: '390,844',
+        run: async function (t) {
+            const form = document.getElementById('wishGuestsVoteForm');
+            const sent = [];
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                sent.push([form.getAttribute('action'), new FormData(form).get('on')]);
+            });
+            document.getElementById('wishGuestsVote').click();
+            t.step('switched off: sent without "on"', sent, [['/dj/wishes/7/guests-vote', null]]);
+        }
+    });
+
     S2P.scenario({
         name: 'wish-page-closed',
         title: 'the guests\' page of an event that stopped collecting: no field, the farewell, nothing sideways',

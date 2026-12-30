@@ -1218,6 +1218,21 @@ class SongEvaluationServiceTest {
         verify(deckSet, never()).playedLately(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any());
     }
 
+    /** A wish before a party (V94): the same question with nothing of tonight in it, nothing saved; null when the AI cannot be asked. */
+    @Test
+    void askingWhatSongAWishIs_judgesNoStyle_andSavesNothing() {
+        java.util.Locale pl = java.util.Locale.of("pl");
+        DjResponse answer = answering("{\"decision\":\"accepted\",\"comment\":\"Hej!\",\"songName\":\"Król Lew - Hakuna Matata\",\"requestKind\":\"title\"}")
+                .askWhatSong("hakuna \"matata\"", pl);
+
+        assertThat(answer.songName()).isEqualTo("Król Lew - Hakuna Matata");
+        assertThat(prompts).hasSize(1);
+        assertThat(prompts.getFirst()).contains("hakuna 'matata'").doesNotContain("%s", "Wskazówki DJ-a", "Styl komentarza", "null");
+        assertThat(answering(null).askWhatSong("hakuna matata", pl)).as("the AI down").isNull();
+        verify(songRequestRepository, never()).save(any());
+        assertThat(aiHealth.takeSummary()).as("WishCheck counts it, not here").isNull();
+    }
+
     /**
      * Why the AI rejected a request (V62, for the evening summary), from what the code knows: a song of the recently played list
      * the AI was given (any spelling of it) played already, any other refusal is off the vibe; a request let through has none.

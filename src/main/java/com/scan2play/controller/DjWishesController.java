@@ -5,6 +5,7 @@ import com.scan2play.model.GuestTheme;
 import com.scan2play.model.LibraryMark;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
+import com.scan2play.model.WishVisibility;
 import com.scan2play.service.DjLibraryService;
 import com.scan2play.service.DjService;
 import com.scan2play.service.EventPlanService;
@@ -90,8 +91,12 @@ public class DjWishesController {
     @Value("${scan2play.guest-url}")
     private String rawBaseUrl;
 
-    /** One song of the event as the page lists it: the library's mark (null without a library), and whether it is on "⭐" already. */
-    public record Row(String songName, int wishes, LibraryMark mark, String bpm, String tonality, boolean wanted) {
+    /**
+     * One song of the event as the page lists it: the library's mark (null without a library), whether it is on "⭐" already, who sees it
+     * (null while the guests have no list), and whether the hosts asked not to play it — the guests do not see it then either.
+     */
+    public record Row(String songName, int wishes, LibraryMark mark, String bpm, String tonality, boolean wanted,
+                      WishVisibility visibility, boolean blocked) {
     }
 
     /** The page: the events, and the one {@code event} names opened with its wishes. */
@@ -137,13 +142,17 @@ public class DjWishesController {
         List<WishService.Wish> wishes = wishService.wishes(event.id());
         Map<LibraryKey, DjLibraryService.Match> matches = libraryMatches(settings, wishes);
         SongList wanted = SongList.of(settings.getHostWanted());
+        boolean guestsSee = event.guestsVote() && event.open(WishService.today());
+        Map<String, WishVisibility> visibilities = guestsSee ? wishService.visibilities(event.id()) : Map.of();
+        SongList blocked = guestsSee ? eventPlanService.blockedSongs(event.id()) : SongList.of(null);
         List<Row> named = new ArrayList<>();
         List<Row> check = new ArrayList<>();
         int missing = 0;
         for (WishService.Wish wish : wishes) {
             DjLibraryService.Match match = wish.named() ? matches.get(wish.libraryKey()) : null;
             Row row = new Row(wish.songName(), wish.wishes(), match == null ? null : match.mark(), match == null ? null : match.bpmText(),
-                    match == null ? null : match.tonality(), wanted.matches(wish.songName()));
+                    match == null ? null : match.tonality(), wanted.matches(wish.songName()), visibilities.get(wish.songName()),
+                    blocked.matches(wish.songName()));
             (wish.named() ? named : check).add(row);
             if (match != null && match.mark() == LibraryMark.MISSING) {
                 missing++;
@@ -154,6 +163,8 @@ public class DjWishesController {
         model.addAttribute(WISH_ROWS, named);
         model.addAttribute(WISH_CHECK, check);
         model.addAttribute(WISH_SONGS, wishService.songs(event.id()));
+        model.addAttribute(WISH_VOTES, wishService.votes(event.id()));
+        model.addAttribute(WISH_EARLIER, visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count());
         model.addAttribute(WISH_MISSING, matches.isEmpty() ? null : missing);
         // what "⭐ Dodaj 10 najczęstszych" adds, said before it does: the guests wrote them, and the list lets them past the AI
         model.addAttribute(WISH_TOP, named.stream().limit(TOP).filter(row -> !row.wanted()).map(Row::songName).toList());
@@ -257,6 +268,36 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         found(wishService.setPerGuest(partyCode, id, perGuest));
         done(redirectAttributes, "per_guest", String.valueOf(WishService.allowedPerGuest(perGuest)));
+        return back(partyCode, id);
+    }
+
+    /** "Goście widzą listę i głosują" (V94): whether the event's guests see each other's songs, from now on. Pro, as making the event. */
+    @PostMapping("/{id}/guests-vote")
+    public String guestsVote(@PathVariable long id, @RequestParam String partyCode, @RequestParam(defaultValue = "false") boolean on,
+                             OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        found(wishService.setGuestsVote(partyCode, id, on));
+        done(redirectAttributes, on ? "guests_vote_on" : "guests_vote_off");
+        return back(partyCode, id);
+    }
+
+    /** "Ukryj" or "Pokaż gościom" of one song; its votes stay either way. Pro. */
+    @PostMapping("/{id}/visibility")
+    public String visibility(@PathVariable long id, @RequestParam String partyCode, @RequestParam String song, @RequestParam boolean shown,
+                             OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        found(wishService.setShown(partyCode, id, song, shown));
+        done(redirectAttributes, shown ? "shown" : "hidden", WishService.tidySong(song));
+        return back(partyCode, id);
+    }
+
+    /** "Pokaż je gościom": the songs only the DJ sees, all of them on the guests' list. Pro. */
+    @PostMapping("/{id}/show-earlier")
+    public String showEarlier(@PathVariable long id, @RequestParam String partyCode, OAuth2AuthenticationToken authentication,
+                              HttpSession session, RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        int shown = wishService.showEarlier(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        done(redirectAttributes, "earlier_shown", String.valueOf(shown));
         return back(partyCode, id);
     }
 

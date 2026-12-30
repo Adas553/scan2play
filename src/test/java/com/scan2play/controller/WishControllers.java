@@ -34,7 +34,7 @@ final class WishControllers {
     static WishService wishes(String partyCode) {
         WishService wishes = mock(WishService.class);
         WishService.Event event = new WishService.Event(EVENT, partyCode, "wish-token", "Wesele Ani i Kuby",
-                WishService.today().plusDays(30), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST);
+                WishService.today().plusDays(30), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
         when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(event));
         when(wishes.eventsOf(partyCode)).thenReturn(List.of(event));
         when(wishes.create(anyString(), anyString(), any(), any(), anyInt())).thenReturn(Optional.of(event));
@@ -43,6 +43,9 @@ final class WishControllers {
         when(wishes.newLink(partyCode, EVENT)).thenReturn(true);
         when(wishes.setTheme(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), any())).thenReturn(true);
         when(wishes.setPerGuest(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
+        when(wishes.setGuestsVote(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(true);
+        when(wishes.setShown(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(true);
+        when(wishes.showEarlier(partyCode, EVENT)).thenReturn(Optional.of(3));
         when(wishes.delete(partyCode, EVENT)).thenReturn(true);
         when(wishes.correct(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString(), anyString()))
                 .thenReturn(Optional.of(new WishService.Correction(WishService.Corrected.CORRECTED, "Wilki - Baśka")));
@@ -74,7 +77,7 @@ final class WishControllers {
         WishService wishes = mock(WishService.class);
         when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(new WishService.Event(EVENT, partyCode, "wish-token", "Sylwester",
                 com.scan2play.service.EveningSummaryService.eveningOf(Instant.now()), true, 3, Instant.now(),
-                com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
+                com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false)));
         com.scan2play.service.SongRequestCommandService commands = mock(com.scan2play.service.SongRequestCommandService.class);
         return djQueue(wishes, helper, plans, commands);
     }

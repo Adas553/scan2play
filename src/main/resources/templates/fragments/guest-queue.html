@@ -66,24 +66,27 @@
      name. A form: it works without the script too. data-song-id: guest-party.js finds the song's new votes in the answer by it. */-->
 <li th:fragment="songRow(song)" class="list-group-item d-flex justify-content-between align-items-center gap-2"
     th:attr="data-song-id=${song.id}"
-    th:with="mine=${guestQueue.myIds().contains(song.id)},voted=${guestQueue.myVotes().contains(song.id)}">
+    th:with="mine=${guestQueue.myIds().contains(song.id)},voted=${guestQueue.myVotes().contains(song.id)},voteUrl=@{/p/{code}/vote(code=${partyCode})}">
     <!--/* the number in a column of its own: a long name wraps under the name, not under "#18" (the owner, 2026-10-09) */-->
     <span class="me-auto d-flex align-items-baseline gap-1 s2p-song-line">
         <span th:if="${song.requestNumber != null}" class="text-secondary small flex-shrink-0 s2p-song-number" th:text="${'#' + song.requestNumber}">#27</span>
         <span class="text-break s2p-song-text"><span class="fw-bold s2p-song-name" th:text="${song.songName}">Song Title</span>
             <span th:if="${mine}" class="badge rounded-pill s2p-badge-mine align-middle ms-1" th:text="#{home.queue.yours}">Yours</span></span>
     </span>
-    <span class="flex-shrink-0 s2p-vote-control">
-        <span th:if="${mine}" class="btn btn-sm rounded-pill btn-success s2p-vote-pill s2p-vote-mine" aria-disabled="true"
-              th:title="#{home.queue.yours.title}" th:text="#{home.queue.votes(${song.votes})}">👍 3</span>
-        <form th:unless="${mine}" th:action="@{/p/{code}/vote(code=${partyCode})}" method="post" class="m-0 s2p-vote-form">
-            <input type="hidden" name="id" th:value="${song.id}"/>
-            <input type="hidden" name="on" th:value="${!voted}"/>
-            <button type="submit" class="btn btn-sm rounded-pill s2p-vote-pill s2p-vote-btn" th:classappend="${voted} ? 'btn-warning' : 'btn-outline-warning'"
-                    th:attr="aria-pressed=${voted}" th:title="${voted} ? #{home.queue.vote.undo} : #{home.queue.vote}"
-                    th:text="#{home.queue.votes(${song.votes})}">👍 3</button>
-        </form>
-    </span>
+    <span th:replace="~{fragments/guest-queue :: voteControl(${song}, ${mine}, ${voted}, ${voteUrl}, #{home.queue.yours.title})}"></span>
 </li>
+
+<!--/* The votes of a song and the guest's 👍 on it, sent to voteUrl: here, and on the guests' songs of an event (wish-songs.html) */-->
+<span th:fragment="voteControl(song, mine, voted, voteUrl, mineTitle)" class="flex-shrink-0 s2p-vote-control">
+    <span th:if="${mine}" class="btn btn-sm rounded-pill btn-success s2p-vote-pill s2p-vote-mine" aria-disabled="true"
+          th:title="${mineTitle}" th:text="#{home.queue.votes(${song.votes})}">👍 3</span>
+    <form th:unless="${mine}" th:action="${voteUrl}" method="post" class="m-0 s2p-vote-form">
+        <input type="hidden" name="id" th:value="${song.id}"/>
+        <input type="hidden" name="on" th:value="${!voted}"/>
+        <button type="submit" class="btn btn-sm rounded-pill s2p-vote-pill s2p-vote-btn" th:classappend="${voted} ? 'btn-warning' : 'btn-outline-warning'"
+                th:attr="aria-pressed=${voted}" th:title="${voted} ? #{home.queue.vote.undo} : #{home.queue.vote}"
+                th:text="#{home.queue.votes(${song.votes})}">👍 3</button>
+    </form>
+</span>
 </body>
 </html>

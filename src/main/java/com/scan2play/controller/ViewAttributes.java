@@ -304,6 +304,14 @@ public final class ViewAttributes {
     public static final String WISH_LEFT = "wishLeft";
     /** Flash: why a guest's wish was not kept, as the page says it. */
     public static final String WISH_NOTE = "wishNote";
+    /** Who sees the guest's last wish ({@code WishVisibility}'s name), when the event's guests see each other's songs (V94). */
+    public static final String WISH_ADDED_SEEN = "wishAddedSeen";
+    /** The guest's last wish was on the guests' list already: their 👍 on it. */
+    public static final String WISH_VOTED = "wishVoted";
+    /** What the guest wrote that is no song, back in the field. */
+    public static final String WISH_TYPED = "wishTyped";
+    /** The guests' songs with their 👍 ({@code GuestWishService.Songs}); null when the event's guests do not vote. */
+    public static final String WISH_LIST = "wishList";
     /** The party's events on the DJ's page ({@code WishService.Event}). */
     public static final String WISH_EVENTS = "wishEvents";
     /** Whether the party keeps as many events as it may ({@code WishService.MAX_EVENTS}): no new one until one is deleted. */
@@ -322,6 +330,10 @@ public final class ViewAttributes {
     /** How many songs the event's wishes are, and how many of them the DJ's library has not. */
     public static final String WISH_SONGS = "wishSongs";
     public static final String WISH_MISSING = "wishMissing";
+    /** The guests' 👍 on the event's songs together (V94), over the wishes they wrote. */
+    public static final String WISH_VOTES = "wishVotes";
+    /** How many of the event's songs only the DJ sees while its guests have a list. */
+    public static final String WISH_EARLIER = "wishEarlier";
     /** The event's guests' link, to copy and to print. */
     public static final String WISH_LINK = "wishLink";
     /** Flash: what the DJ's page says after a form ({@code wishes.done.*}), and its argument. */

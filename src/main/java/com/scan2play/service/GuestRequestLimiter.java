@@ -72,6 +72,11 @@ public class GuestRequestLimiter {
      */
     public static final int WISHES_PER_ADDRESS = 30;
     static final int WISHING_GUESTS_PER_ADDRESS = 6;
+    /**
+     * The AI's checks of one event's wishes in {@link #PARTY_WINDOW} (V94): a wedding's whole list in a day, and what a leaked link may
+     * cost. Past it a wish is kept unchecked, for the DJ alone until the AI is asked later ({@code WishCheck}).
+     */
+    public static final int WISH_CHECKS_A_DAY = 500;
     /** Parties with open windows at once (only known parties count requests: GuestController reads the party first). */
     private static final int MAX_PARTIES = 10_000;
     /** Address windows of one party at once: a venue has hundreds; a flood beyond it drops that party's own oldest. */
@@ -105,6 +110,8 @@ public class GuestRequestLimiter {
     private final Cache<String, Window> kioskWindows;
     /** The wishes by the event's link, then by address: the same reason. */
     private final Cache<String, Cache<String, Window>> wishWindowsByEvent;
+    /** The AI's checks of the wishes, by the event's id. */
+    private final Cache<String, Window> wishCheckWindows;
 
     @Autowired
     public GuestRequestLimiter(@Value("${guest.limit.per-ip-party:60}") int perClientLimit,
@@ -166,6 +173,7 @@ public class GuestRequestLimiter {
         this.partyWindows = Caffeine.newBuilder().expireAfterWrite(PARTY_WINDOW).maximumSize(10_000).build();
         this.kioskWindows = Caffeine.newBuilder().expireAfterWrite(KIOSK_WINDOW).maximumSize(MAX_PARTIES).build();
         this.wishWindowsByEvent = Caffeine.newBuilder().expireAfterAccess(clientWindow).maximumSize(MAX_PARTIES).build();
+        this.wishCheckWindows = Caffeine.newBuilder().expireAfterWrite(PARTY_WINDOW).maximumSize(MAX_PARTIES).build();
     }
 
     /**
@@ -225,7 +233,7 @@ public class GuestRequestLimiter {
 
     /**
      * Counts one wish written before an event (V68) against the address's limit at that event's link — not the party's day: the
-     * wishes are no requests and ask no AI.
+     * wishes are no requests, and the AI's checks of them have a limit of their own ({@link #tryAcquireWishCheck}).
      *
      * @param perGuest how many songs the event lets one guest write
      * @return empty if the wish may go on (it has been counted), otherwise the seconds to wait
@@ -233,6 +241,20 @@ public class GuestRequestLimiter {
     public Optional<Long> tryAcquireWish(String clientIp, String eventToken, int perGuest) {
         return acquire(windowsOf(wishWindowsByEvent, eventToken), clientIp, wishesPerAddress(perGuest), clientWindow,
                 "one address @ a wishes' link");
+    }
+
+    /**
+     * Counts one 👍 on another guest's wish (V94), or its taking back, against the address's limit at that event's link: as many as the
+     * 👍 at a party, apart from the wishes written.
+     */
+    public Optional<Long> tryAcquireWishVote(String clientIp, String eventToken) {
+        return acquire(windowsOf(wishWindowsByEvent, eventToken), clientIp + "|vote", perClientVoteLimit, clientWindow,
+                "one address's votes @ a wishes' link");
+    }
+
+    /** Counts one question to the AI about a wish of the event; empty if it may be asked, otherwise the seconds to wait. */
+    public Optional<Long> tryAcquireWishCheck(long eventId) {
+        return acquire(wishCheckWindows, String.valueOf(eventId), WISH_CHECKS_A_DAY, PARTY_WINDOW, "the AI's checks of wishes event " + eventId);
     }
 
     /** The wishes one address may write in its window to an event that lets one guest write {@code perGuest} songs. */

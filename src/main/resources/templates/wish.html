@@ -15,7 +15,8 @@
 </head>
 <!--/* "Życzenia przed imprezą" (V68, /w/{token}): before an event a guest writes the songs they want to hear — the DJ sees them counted.
      The event's name and date, who plays, one field with the song suggestions of the party page (iTunes, asked by the browser), and
-     after a wish what became of it. No list of the others' wishes: they are not checked by the AI, the DJ alone reads them. */-->
+     after a wish what became of it. When the event's guests vote (V94), under the card are the others' songs, each with a 👍
+     (fragments/wish-songs.html). */-->
 <body class="page-guest" th:attr="data-guest-theme=${guestTheme != null and guestTheme.themed()} ? ${guestTheme.name()} : null">
 <div class="container d-flex flex-column align-items-center">
     <div class="card p-4 shadow-lg w-100 text-white mb-4 s2p-mw-500">
@@ -31,8 +32,12 @@
         <!--/* what became of the guest's last wish */-->
         <div th:if="${wishAdded != null}" id="wishAdded" class="alert alert-success text-center py-2" role="status">
             <span class="fw-bold" th:text="#{wish.added(${wishAdded})}">✓ Saved: Wilki - Baśka</span><br>
+            <th:block th:if="${wishAddedSeen != null and wishAddedSeen != 'SHOWN'}"><span id="wishAddedLater"
+                    th:text="#{wish.added.later}">The other guests will see it once it is checked.</span><br></th:block>
             <span th:text="${wishLeft > 0} ? #{wish.added.more(${wishLeft})} : #{wish.added.last}">You can add 4 more songs.</span>
         </div>
+        <div th:if="${wishVoted != null}" id="wishVoted" class="alert alert-success text-center py-2" role="status"
+             th:text="#{wish.voted(${wishVoted})}">✓ Your vote: Wilki - Baśka</div>
         <div th:if="${wishNote != null}" id="wishNote" class="alert alert-warning text-center py-2" role="status" th:text="${wishNote}">Too many</div>
 
         <th:block th:if="${wishOpen and wishLeft > 0}">
@@ -42,11 +47,12 @@
                 <div class="song-autocomplete-wrapper">
                     <!--/* the suggestions of the party page (song-autocomplete.js): "Artist – Title", which the DJ's page counts as one song */-->
                     <input type="text" id="songInput" name="song" class="form-control form-control-lg" required maxlength="150"
-                           data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off">
+                           th:value="${wishTyped}" data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off">
                 </div>
                 <div id="songInputHelp" class="form-text text-secondary mt-2" th:text="#{wish.help(${wishLeft})}">Pick it from the suggestions…</div>
             </div>
-            <button type="submit" id="wishSubmit" class="btn btn-action btn-lg w-100" th:text="#{wish.send}">Send my wish</button>
+            <button type="submit" id="wishSubmit" class="btn btn-action btn-lg w-100" th:attr="data-text-submitting=#{wish.sending}"><span
+                    th:text="#{wish.send}">Send my wish</span></button>
         </form>
         </th:block>
         <!--/* the guest wrote all theirs: nothing to fill, a farewell */-->
@@ -54,10 +60,17 @@
            th:text="#{wish.all_written}">You wrote all your songs. See you on the dance floor!</p>
         <p th:unless="${wishOpen}" id="wishClosed" class="text-center fw-bold mb-0" th:text="#{wish.closed}">The collecting has ended. See you on the dance floor!</p>
 
-        <p class="small text-secondary text-center mt-3 mb-0" id="wishPrivacy" th:text="#{wish.privacy}">The DJ sees the wishes before the party…</p>
+        <p class="small text-secondary text-center mt-3 mb-0" id="wishPrivacy" th:text="${wishEvent.guestsVote} ? #{wish.privacy.vote} : #{wish.privacy}">The DJ sees the wishes before the party…</p>
+    </div>
+
+    <!--/* the guests' songs, as guest-party.js finds a list to vote on */-->
+    <div th:if="${wishList != null}" id="guestQueueBox" class="w-100 s2p-mw-500"
+         th:attr="data-url=@{/w/{token}/songs(token=${wishToken})},data-text-failed=#{guest.queue.failed}">
+        <div th:replace="~{fragments/wish-songs :: songs}"></div>
     </div>
 </div>
 <div th:replace="~{fragments/components :: footer}"></div>
 <script src="/js/song-autocomplete.js" th:src="@{/js/song-autocomplete.js}"></script>
+<script src="/js/guest-party.js" th:src="@{/js/guest-party.js}"></script>
 </body>
 </html>

@@ -72,6 +72,20 @@ class GuestRequestLimiterTest {
         assertThat(limiter.tryAcquireWish(IP, "one-each", 1)).isPresent();
     }
 
+    /** A 👍 on the others' wishes (V94): the votes' limit, an address at an event, apart from the wishes written and the party's votes. */
+    @Test
+    void theVotesOnWishes_haveTheVotesLimit_anAddressAtAnEvent() {
+        GuestRequestLimiter limiter = new GuestRequestLimiter(3, 10, 5, "", 2, clock);
+        assertThat(limiter.tryAcquireWishVote(IP, "event-a")).isEmpty();
+        assertThat(limiter.tryAcquireWishVote(IP, "event-a")).isEmpty();
+        assertThat(limiter.tryAcquireWishVote(IP, "event-a")).contains(600L);
+        assertThat(limiter.tryAcquireWishVote(IP, "event-b")).as("another event").isEmpty();
+        assertThat(limiter.tryAcquireWishVote("198.51.100.1", "event-a")).as("another address").isEmpty();
+        assertThat(limiter.tryAcquireWish(IP, "event-a", 5)).as("a wish").isEmpty();
+        clock.advance(Duration.ofMinutes(11));
+        assertThat(limiter.tryAcquireWishVote(IP, "event-a")).as("the window passed").isEmpty();
+    }
+
     /**
      * "Życzenia przed imprezą" (V68): {@value GuestRequestLimiter#WISHES_PER_ADDRESS} wishes an address and an event in the address's
      * window — not the party's day nor its requests; another event or another address has its own.

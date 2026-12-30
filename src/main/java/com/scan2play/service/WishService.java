@@ -2,6 +2,7 @@ package com.scan2play.service;
 
 import com.scan2play.model.GuestTheme;
 import com.scan2play.model.LibraryMark;
+import com.scan2play.model.WishVisibility;
 import com.scan2play.util.CodeGenerator;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
@@ -20,6 +21,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,7 +31,7 @@ import java.util.Optional;
  * "Życzenia przed imprezą" (V68, Pro): before an event the guests open its link ({@code /w/{token}}) and write the songs they want;
  * the DJ sees them counted and moves the ones to play to "⭐ Koniecznie zagrać". A party has one code for every event, so the wishes
  * belong to an {@link Event} of their own — a DJ collects for two weddings on two Saturdays at once. Nothing of the guest is kept:
- * the song as typed and how many wrote it.
+ * the song, how many wrote it and how many gave it a 👍 (V94: an event's guests may see each other's songs, {@link GuestWishService}).
  * <p>
  * Plain SQL: a wish is one statement that counts — the event's ceiling raised under the row's lock, then the song's row made or
  * counted ({@code ON CONFLICT}) — and the lists are read whole and bounded; nothing an entity would add.
@@ -73,11 +75,11 @@ public class WishService {
 
     /**
      * One event: its guests' link's secret, its name and date, whether the DJ closed it, how many wishes it took, the look of its
-     * guests' page — its own, not the party's ("Motyw dla gości" changed during a party leaves an invitation to a wedding as it was) —
-     * and how many songs one guest may write.
+     * guests' page — its own, not the party's ("Motyw dla gości" changed during a party leaves an invitation to a wedding as it was) —,
+     * how many songs one guest may write, and whether the guests see each other's songs and vote.
      */
     public record Event(long id, String partyCode, String token, String name, LocalDate date, boolean closed, int wishCount,
-                        Instant createdAt, GuestTheme theme, int perGuest) {
+                        Instant createdAt, GuestTheme theme, int perGuest, boolean guestsVote) {
 
         /** Whether the guests may write now: not closed by the DJ, and its day has not passed (Polish time). */
         public boolean open(LocalDate today) {
@@ -91,8 +93,8 @@ public class WishService {
     }
 
     /**
-     * One song of an event: as the first guest wrote it, how many wrote it, and whether it was written as "Artist - Title" — one
-     * without the dash may be a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
+     * One song of an event: as the first guest wrote it, how many want it — wrote it or gave it a 👍 —, and whether it was written as
+     * "Artist - Title": one without the dash may be a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
      */
     public record Wish(String songName, int wishes, boolean named) {
 
@@ -100,6 +102,14 @@ public class WishService {
         public LibraryKey libraryKey() {
             return LibraryKey.of(songName);
         }
+    }
+
+    /** One song of the guests' list: its id for a 👍, its key ({@link #keyOf}), and how many want it, the ones who wrote it among them. */
+    public record Shown(long id, String key, String songName, int votes) {
+    }
+
+    /** A wish the AI is still to be asked about. */
+    public record Waiting(long eventId, String songName) {
     }
 
     /** What became of "Wznów zbieranie". */
@@ -114,10 +124,17 @@ public class WishService {
     private static final RowMapper<Event> EVENT = (row, n) -> new Event(row.getLong("id"), row.getString("party_code"),
             row.getString("token"), row.getString("name"), row.getDate("event_date").toLocalDate(), row.getBoolean("closed"),
             row.getInt("wish_count"), row.getTimestamp("created_at").toInstant(), GuestTheme.of(row.getString("guest_theme")),
-            row.getInt("per_guest"));
+            row.getInt("per_guest"), row.getBoolean("guests_vote"));
+
+    private static final RowMapper<Shown> SHOWN = (row, n) -> new Shown(row.getLong(1), row.getString(2), row.getString(3), row.getInt(4));
 
     private static final String EVENT_COLUMNS =
-            "id, party_code, token, name, event_date, closed, wish_count, created_at, guest_theme, per_guest";
+            "id, party_code, token, name, event_date, closed, wish_count, created_at, guest_theme, per_guest, guests_vote";
+
+    /** Two rows of one song made one: what the DJ hid stays hidden, else the one more people may see decides. */
+    private static final String JOINED_VISIBILITY = "CASE WHEN 'HIDDEN' IN (guest_wish.visibility, excluded.visibility) THEN 'HIDDEN'"
+            + " WHEN 'SHOWN' IN (guest_wish.visibility, excluded.visibility) THEN 'SHOWN'"
+            + " WHEN 'WAITING' IN (guest_wish.visibility, excluded.visibility) THEN 'WAITING' ELSE 'DJ_ONLY' END";
 
     private final JdbcTemplate jdbc;
 
@@ -173,8 +190,9 @@ public class WishService {
     }
 
     /**
-     * A new event with its guests' link — none when the party has {@value #MAX_OPEN_EVENTS} open already, or keeps
-     * {@value #MAX_EVENTS} events. Counted under the party row's lock: two "Utwórz" at once make one too many no more.
+     * A new event with its guests' link, the guests voting on each other's songs ({@link #setGuestsVote}) — none when the party has
+     * {@value #MAX_OPEN_EVENTS} open already, or keeps {@value #MAX_EVENTS} events. Counted under the party row's lock: two "Utwórz"
+     * at once make one too many no more.
      *
      * @param name a name {@link #tidyName} kept
      * @param date today or later, within {@value #MAX_DAYS_AHEAD} days
@@ -187,8 +205,8 @@ public class WishService {
         if (openEvents(partyCode) >= MAX_OPEN_EVENTS || events(partyCode) >= MAX_EVENTS) {
             return Optional.empty();
         }
-        Long id = jdbc.queryForObject("INSERT INTO wish_event (party_code, token, name, event_date, guest_theme, per_guest)"
-                + " VALUES (?, ?, ?, ?, ?, ?) RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date),
+        Long id = jdbc.queryForObject("INSERT INTO wish_event (party_code, token, name, event_date, guest_theme, per_guest, guests_vote)"
+                + " VALUES (?, ?, ?, ?, ?, ?, true) RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date),
                 theme.name(), allowedPerGuest(perGuest));
         log.info("Party [{}]: wishes event {} made for {}", partyCode, id, date);
         return event(partyCode, id);
@@ -243,6 +261,35 @@ public class WishService {
                 id) == 1;
     }
 
+    /**
+     * Whether the event's guests see each other's songs and give them a 👍, from now on. Switched on, the list starts with the songs
+     * already {@link WishVisibility#SHOWN}: the others were written for the DJ alone, who may show them ({@link #showEarlier}).
+     */
+    public boolean setGuestsVote(String partyCode, long id, boolean on) {
+        return jdbc.update("UPDATE wish_event SET guests_vote = ? WHERE party_code = ? AND id = ?", on, partyCode, id) == 1;
+    }
+
+    /** "Ukryj" and "Pokaż gościom" of one song named "Artist - Title"; false when the event has none such. */
+    public boolean setShown(String partyCode, long id, String song, boolean shown) {
+        String key = keyOf(tidySong(song));
+        return !key.startsWith(UNNAMED) && jdbc.update("UPDATE guest_wish SET visibility = ? FROM wish_event e WHERE e.id = event_id"
+                        + " AND e.party_code = ? AND event_id = ? AND wish_key = ?",
+                (shown ? WishVisibility.SHOWN : WishVisibility.HIDDEN).name(), partyCode, id, key) == 1;
+    }
+
+    /**
+     * The songs written for the DJ alone, named "Artist - Title", shown to the guests: the DJ has read them. How many; empty for no such
+     * event.
+     */
+    @Transactional
+    public Optional<Integer> showEarlier(String partyCode, long id) {
+        if (!locked(partyCode, id)) {
+            return Optional.empty();
+        }
+        return Optional.of(jdbc.update("UPDATE guest_wish SET visibility = 'SHOWN' WHERE event_id = ? AND visibility = 'DJ_ONLY'"
+                + " AND left(wish_key, 1) <> ?", id, UNNAMED));
+    }
+
     /** A number of songs a guest may be let write: 1 to {@value #MAX_PER_GUEST}, the nearest one for any other. */
     public static int allowedPerGuest(int asked) {
         return Math.clamp(asked, 1, MAX_PER_GUEST);
@@ -259,12 +306,20 @@ public class WishService {
         return jdbc.update("DELETE FROM wish_event WHERE party_code = ? AND id = ?", partyCode, id) == 1;
     }
 
+    /** A guest's wish the DJ alone reads: the event's guests have no list. */
+    @Transactional
+    public Added add(String token, String typed) {
+        return add(token, typed, WishVisibility.DJ_ONLY);
+    }
+
     /**
      * A guest's wish at the event of {@code token}: the event's count raised — only while it is open and below
      * {@value #MAX_WISHES}, in the one statement, so guests writing at once never pass it — and the song's row made or counted.
+     *
+     * @param visibility who may see it; a song the event has already keeps the wider of the two, a hidden one stays hidden
      */
     @Transactional
-    public Added add(String token, String typed) {
+    public Added add(String token, String typed, WishVisibility visibility) {
         String song = tidySong(typed);
         if (song.isEmpty()) {
             return Added.EMPTY;
@@ -274,15 +329,17 @@ public class WishService {
         if (taken.isEmpty()) {
             return byToken(token).filter(event -> event.open(today())).isPresent() ? Added.FULL : Added.CLOSED;
         }
-        jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name) VALUES (?, ?, ?) ON CONFLICT (event_id, wish_key)"
-                + " DO UPDATE SET wishes = guest_wish.wishes + 1, last_at = now()", taken.get(0), keyOf(song), song);
+        jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name, visibility) VALUES (?, ?, ?, ?) ON CONFLICT (event_id, wish_key)"
+                + " DO UPDATE SET wishes = guest_wish.wishes + 1, last_at = now(), visibility = " + JOINED_VISIBILITY, taken.get(0),
+                keyOf(song), song, visibility.name());
         return Added.ADDED;
     }
 
     /**
      * "Popraw" of a wish to check: {@code song}, written without its artist, becomes {@code corrected}, "Artist - Title", with its votes
      * and its days — added to that song's when the event has it already, under the name that one has. Only a wish to check: a song
-     * named by the guests stays as they wrote it. {@code CORRECTED} with the song's name on the list; empty for no such event.
+     * named by the guests stays as they wrote it. The guests may see it: these are the DJ's words. {@code CORRECTED} with the song's
+     * name on the list; empty for no such event.
      */
     @Transactional
     public Optional<Correction> correct(String partyCode, long id, String song, String corrected) {
@@ -293,15 +350,24 @@ public class WishService {
         if (!hasArtistAndTitle(named)) {
             return Optional.of(new Correction(Corrected.NOT_NAMED, null));
         }
-        // one statement: the votes leave the one row and come to the other, whatever happens between
-        List<String> kept = jdbc.queryForList("WITH gone AS (DELETE FROM guest_wish WHERE event_id = ? AND wish_key = ?"
-                + " RETURNING event_id, wishes, first_at, last_at)"
-                + " INSERT INTO guest_wish (event_id, wish_key, song_name, wishes, first_at, last_at)"
-                + " SELECT event_id, ?, ?, wishes, first_at, last_at FROM gone"
+        return Optional.of(renamed(id, toCheckKeyOf(song), named, WishVisibility.SHOWN)
+                .map(kept -> new Correction(Corrected.CORRECTED, kept)).orElseGet(() -> new Correction(Corrected.GONE, null)));
+    }
+
+    /**
+     * The song of {@code key} under the name {@code named}, joined to that song when the event has it already; its name on the list
+     * then, empty when no row has the key. One statement: the wishes leave the one row and come to the other, whatever happens between.
+     * Under the event's lock ({@link #locked}).
+     */
+    private Optional<String> renamed(long eventId, String key, String named, WishVisibility visibility) {
+        return jdbc.queryForList("WITH gone AS (DELETE FROM guest_wish WHERE event_id = ? AND wish_key = ?"
+                + " RETURNING event_id, wishes, votes, first_at, last_at)"
+                + " INSERT INTO guest_wish (event_id, wish_key, song_name, wishes, votes, first_at, last_at, visibility)"
+                + " SELECT event_id, ?, ?, wishes, votes, first_at, last_at, ? FROM gone"
                 + " ON CONFLICT (event_id, wish_key) DO UPDATE SET wishes = guest_wish.wishes + excluded.wishes,"
-                + " first_at = least(guest_wish.first_at, excluded.first_at), last_at = greatest(guest_wish.last_at, excluded.last_at)"
-                + " RETURNING song_name", String.class, id, toCheckKeyOf(song), keyOf(named), named);
-        return Optional.of(kept.isEmpty() ? new Correction(Corrected.GONE, null) : new Correction(Corrected.CORRECTED, kept.getFirst()));
+                + " votes = guest_wish.votes + excluded.votes, first_at = least(guest_wish.first_at, excluded.first_at),"
+                + " last_at = greatest(guest_wish.last_at, excluded.last_at), visibility = " + JOINED_VISIBILITY
+                + " RETURNING song_name", String.class, eventId, key, keyOf(named), named, visibility.name()).stream().findFirst();
     }
 
     /** What became of a correction, and the song's name on the list now (null when it was not corrected). */
@@ -334,6 +400,70 @@ public class WishService {
         return !jdbc.queryForList("SELECT id FROM wish_event WHERE party_code = ? AND id = ? FOR UPDATE", Long.class, partyCode, id).isEmpty();
     }
 
+    /**
+     * The guests' list: the event's songs they may see, the most wanted first — the newest first among equal ones, so that a song just
+     * written is seen —, at most {@value #LIST_MAX}.
+     */
+    public List<Shown> shown(long eventId) {
+        return jdbc.query("SELECT id, wish_key, song_name, wishes + votes FROM guest_wish WHERE event_id = ? AND visibility = 'SHOWN'"
+                + " AND left(wish_key, 1) <> ? ORDER BY wishes + votes DESC, first_at DESC, wish_key LIMIT ?", SHOWN, eventId, UNNAMED, LIST_MAX);
+    }
+
+    /** One song of the guests' list, by its id. */
+    public Optional<Shown> shown(long eventId, long id) {
+        return jdbc.query("SELECT id, wish_key, song_name, wishes + votes FROM guest_wish WHERE event_id = ? AND id = ?"
+                + " AND visibility = 'SHOWN' AND left(wish_key, 1) <> ?", SHOWN, eventId, id, UNNAMED).stream().findFirst();
+    }
+
+    /**
+     * A guest's 👍 on a song of the guests' list, or one taken back ({@code on} false); false when nothing changed — the song is not on
+     * the list any more, or the event takes no votes. Only the song's row is locked. Who gave which 👍: {@link GuestWishService}.
+     */
+    public boolean vote(long eventId, long id, boolean on) {
+        return jdbc.update("UPDATE guest_wish SET votes = greatest(0, votes + ?) FROM wish_event e WHERE e.id = event_id AND event_id = ?"
+                        + " AND guest_wish.id = ? AND visibility = 'SHOWN' AND e.guests_vote AND NOT e.closed AND e.event_date >= ?",
+                on ? 1 : -1, eventId, id, Date.valueOf(today())) == 1;
+    }
+
+    /** The 👍 of the event's songs together: what the lists' numbers have over the wishes written ({@link Event#wishCount}). */
+    public int votes(long eventId) {
+        Integer votes = jdbc.queryForObject("SELECT coalesce(sum(votes), 0) FROM guest_wish WHERE event_id = ?", Integer.class, eventId);
+        return votes == null ? 0 : votes;
+    }
+
+    /** Who sees each of the songs {@link #namedWishes} lists, by the song's name. */
+    public Map<String, WishVisibility> visibilities(long eventId) {
+        Map<String, WishVisibility> seen = new HashMap<>();
+        jdbc.query("SELECT song_name, visibility FROM guest_wish WHERE event_id = ? AND left(wish_key, 1) <> ?",
+                row -> { seen.put(row.getString(1), WishVisibility.valueOf(row.getString(2))); }, eventId, UNNAMED);
+        return seen;
+    }
+
+    /**
+     * Wishes the AI is still to be asked about, of the open events whose guests vote. In no order: one the AI cannot answer about would
+     * hold up the ones behind it for ever.
+     */
+    List<Waiting> waiting(int limit) {
+        return jdbc.query("SELECT w.event_id, w.song_name FROM guest_wish w JOIN wish_event e ON e.id = w.event_id"
+                        + " WHERE w.visibility = 'WAITING' AND e.guests_vote AND NOT e.closed AND e.event_date >= ? ORDER BY random() LIMIT ?",
+                (row, n) -> new Waiting(row.getLong(1), row.getString(2)), Date.valueOf(today()), limit);
+    }
+
+    /**
+     * What the AI said of a wish that waited for it: {@code named}, the song's name (the wish's own when the AI knew none better), and who
+     * may see it. Nothing when the wish waits no more: the DJ corrected, removed, showed or hid it meanwhile.
+     */
+    @Transactional
+    public void settle(Waiting wish, String named, WishVisibility visibility) {
+        jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", Long.class, wish.eventId());   // before the song: as locked()
+        String key = keyOf(wish.songName());
+        int settled = jdbc.update("UPDATE guest_wish SET visibility = ? WHERE event_id = ? AND wish_key = ? AND visibility = 'WAITING'",
+                visibility.name(), wish.eventId(), key);
+        if (settled == 1 && !keyOf(named).equals(key)) {
+            renamed(wish.eventId(), key, named, visibility);
+        }
+    }
+
     /** The event's songs, the most wished first (the earliest first among equal ones), at most {@value #LIST_MAX}. */
     public List<Wish> wishes(long eventId) {
         return wishes(eventId, LIST_MAX);
@@ -341,15 +471,16 @@ public class WishService {
 
     /** The event's songs named "Artist - Title", as {@link #wishes} orders them, at most {@value #LIST_MAX}: the ones for the queue. */
     public List<Wish> namedWishes(long eventId) {
-        return jdbc.query("SELECT song_name, wishes FROM guest_wish WHERE event_id = ? AND left(wish_key, 1) <> ?"
-                        + " ORDER BY wishes DESC, first_at, wish_key LIMIT ?",
+        return jdbc.query("SELECT song_name, wishes + votes FROM guest_wish WHERE event_id = ? AND left(wish_key, 1) <> ?"
+                        + " ORDER BY wishes + votes DESC, first_at, wish_key LIMIT ?",
                 (row, n) -> new Wish(row.getString(1), row.getInt(2), true), eventId, UNNAMED, LIST_MAX);
     }
 
     /** {@link #wishes} up to {@code limit} — the CSV takes every one ({@value #MAX_WISHES} at most). */
     public List<Wish> wishes(long eventId, int limit) {
-        return jdbc.query("SELECT song_name, wishes, wish_key FROM guest_wish WHERE event_id = ? ORDER BY wishes DESC, first_at, wish_key"
-                + " LIMIT ?", (row, n) -> new Wish(row.getString(1), row.getInt(2), !row.getString(3).startsWith(UNNAMED)),
+        return jdbc.query("SELECT song_name, wishes + votes, wish_key FROM guest_wish WHERE event_id = ?"
+                + " ORDER BY wishes + votes DESC, first_at, wish_key LIMIT ?",
+                (row, n) -> new Wish(row.getString(1), row.getInt(2), !row.getString(3).startsWith(UNNAMED)),
                 eventId, limit);
     }
 
@@ -379,7 +510,7 @@ public class WishService {
 
     /**
      * The event's wishes as a CSV file for the DJ (Excel opens it: ";" between the columns, a byte order mark), every song — the
-     * page lists {@value #LIST_MAX}: the song, how many wrote it, and the library's mark when the party has one.
+     * page lists {@value #LIST_MAX}: the song, how many want it, and the library's mark when the party has one.
      */
     public static String toCsv(List<Wish> wishes, Map<LibraryKey, LibraryMark> marks, MessageSource messages, Locale locale) {
         StringBuilder csv = new StringBuilder().append(EveningSummaryService.BYTE_ORDER_MARK)
