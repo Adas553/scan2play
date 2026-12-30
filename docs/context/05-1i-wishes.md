@@ -11,8 +11,9 @@ link `/w/{token}` (128 bits, as the hosts' — "Nowy link" makes the old one dea
 "Wznów zbieranie", the latter Pro), `wish_count`, `guest_theme` (V69: the look of its guests' page — its own, picked when it is
 made, Klasyczny first, and changed on its card, Pro; never the party's "Motyw dla gości", which a DJ changes during a party),
 `per_guest` (V93: how many songs one guest writes, 1 … `MAX_PER_GUEST` = 10; `PER_GUEST` = 5 picked first and for every event made
-before; changed on its card, Pro), `guests_vote` (V94: on for a new event, off for those made before it — their guests were told that
-only the DJ reads them; the switch on its card, Pro). A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
+before; changed on its card, Pro), `guests_vote` (V94: "Czy goście mają widzieć listę i głosować?", asked when the event is made, no answer
+picked first and refused without one — the list may give a surprise away, so the hosts are to be asked; off for the events made before V94,
+whose guests were told that only the DJ reads them; the switch on its card, Pro). A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
 later; counted under the party row's lock, by "Utwórz" and by "Wznów zbieranie" alike — `WishService.reopen`) and keeps at most
 `MAX_EVENTS` = 20, open, closed or past — every one on its page, where it can be closed or deleted. An event takes wishes while it is open (its day ends at midnight Polish time) and below
 `MAX_WISHES` = 2 000 — raised in the `UPDATE … WHERE … wish_count < ? RETURNING` that takes the wish, so guests writing at once never
@@ -24,7 +25,8 @@ Title" (the same song typed two ways, "Wilki – Baśka" and "wilki - baska (Rad
 V79 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
 (`SongNames.comparable`): such a line is listed apart, "Do sprawdzenia" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
 `song_name` as the first guest wrote it (≤ 150, `SongNames.tidy`), `wishes` how many wrote it (`INSERT … ON CONFLICT DO UPDATE`), `votes`
-how many gave it a 👍 (every number the DJ reads is the two together; `wish_count` and the event's ceiling count only what is written),
+how many gave it a 👍 (what the lists go by, the guests read and the queue takes is the two together; `wish_count` and the event's ceiling
+count only `wishes`),
 `id` what a 👍 names, `visibility` (`WishVisibility`).
 
 **The guests' list and 👍** (V94, `GuestWishService`, `fragments/wish-songs.html`, `guest-party.js`): while the event's guests vote and it
@@ -47,7 +49,8 @@ wait for each other there — with `FOR UPDATE` they deadlocked), the song or bo
 
 A song typed goes, in this order (`GuestWishService.write`, on `WishController`'s own threads, `wish-N`: a room full of guests must not take
 those of a live party's requests): closed or past → said; the guest's number; their own again → said; blocked → said; on the list already →
-their 👍 on it, no AI asked; the event full → said; the AI (`WishCheck`, `SongEvaluationService.askWhatSong` — the party's
+their 👍 on it, no AI asked (`WishService.wroteListed`, `guest_wish_choice.typed`, V96: to the guest a 👍 as any, to the DJ one more who
+wrote it — else nearly every song would read "wpisało: 1", since whoever thinks of it second finds it listed); the event full → said; the AI (`WishCheck`, `SongEvaluationService.askWhatSong` — the party's
 prompt with any genre and no notes, so every real song passes) → no song (an insult, a joke, a mood) is not kept and comes back in the
 field; else the AI's name of it ("hakuna matata" gets its artist) — unless that is a guess: no artist, none of the guest's words, or lyrics —
 is looked up again the same way and kept — without an artist for the DJ alone, and the guest is told so (`wish.added.dj`). One at a time a guest
@@ -84,20 +87,20 @@ an empty line goes back unsent. A form left open past the session comes back to 
 
 **The DJ's page** (`DjWishesController`, `wishes.html`, `/dj/wishes?party=&event=`; the row "Życzenia przed imprezą" on "Ustawienia
 imprezy" leads to it, its state the events collecting now; without Pro the offer, and an event made before can still be deleted):
-"Nowe wydarzenie" (name, date, the look, "Piosenek na gościa", "Utwórz link dla gości"; "Otwarte: 2 z 5"; at 20 kept no form, "usuń któreś"), "Twoje wydarzenia" ("Zobacz życzenia" goes to the event it opens, `#wishEvent` — drawn under the whole list, off a phone's screen; the opened one's button "Zwiń życzenia", as "Zwiń" in its heading — the page without it; the ones ahead first, the nearest first,
+"Nowe wydarzenie" (name, date, the look, "Piosenek na gościa", whether the guests see the list, "Utwórz link dla gości"; "Otwarte: 2 z 5"; at 20 kept no form, "usuń któreś"), "Twoje wydarzenia" ("Zobacz życzenia" goes to the event it opens, `#wishEvent` — drawn under the whole list, off a phone's screen; the opened one's button "Zwiń życzenia", as "Zwiń" in its heading — the page without it; the ones ahead first, the nearest first,
 then the past ones still kept; each its date, "życzeń: N" and "zbiera" / "zakończone" / "po imprezie"), and the event opened: its link
 to copy and open with "Nowy link" (asks first) beside it, "Drukuj zaproszenia", "Zakończ zbieranie", "Piosenek na gościa" (1 … 10) with "Zmień limit"
 (`POST …/per-guest`) and the look of its guests' page, each on a line of its own ("Wygląd strony dla gości", the select and "Zmień wygląd"), the switch "Goście widzą
 listę i głosują 👍" (`POST …/guests-vote`, sent as switched), "życzeń: N · głosy 👍: V · piosenek: M · nie masz w
-bibliotece: K", the songs the most wished first (at most `LIST_MAX` = 500; the CSV has every one; the first `DjWishesController.SHOWN` = 10
+bibliotece: K" (a song written though listed is in N, not in V), the songs the most wished first (at most `LIST_MAX` = 500; the CSV has every one; the first `DjWishesController.SHOWN` = 10
 shown, "Pokaż więcej (N)" 10 more each time, "Pokaż mniej" back to 10 — `js/wishes-list.js`, how many shown remembered across a page
 load, each list by its name; the page grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "⭐" loads the page again); the same for
 "Do sprawdzenia") — each numbered, its votes (how many wrote it or gave it a 👍) in a badge as the queue's, warm from two, in a column under "Nr · Głosy ·
-Piosenka", the library's mark and
+Piosenka", under its name the two apart once it has a 👍 ("wpisało: 3 · 👍 12", `Wish.wrote` / `votes`; on the evening's card too), the library's mark and
 tempo as the queue shows them (Pro, a library uploaded), "⭐ Na liście" when the hosts' wish list names it already (`SongList.matches`:
 "Akcent" names every song of Akcent), else "⭐ Do „Koniecznie zagrać”" — and "⭐ Dodaj 10 najczęstszych" (asks first, naming the songs it adds — the guests wrote them and the list lets them
 past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the guests or on the event's "Nie grać"; gone when the list has them all), "Do sprawdzenia", "Pobierz
-CSV" (`Piosenka;Ile osób;W bibliotece`), "Usuń wydarzenie" (asks first). "⭐" adds only the event's named songs, never another text, to
+CSV" (`Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece`), "Usuń wydarzenie" (asks first). "⭐" adds only the event's named songs, never another text, to
 `party_settings.host_wanted` as the hosts' list keeps it (`SongList.tidy`, 100 lines): what did not fit is said ("Nie zmieściło się:
 N"). The wish list is one for every event of the party: the page says to clear it before the next one. Plain forms, a page load each,
 the page back where the DJ was (`scroll-restore.js`, no anchor: a button never makes it jump; remembered on `pagehide` too, which is

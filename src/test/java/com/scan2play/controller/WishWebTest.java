@@ -244,8 +244,8 @@ class WishWebTest {
      */
     @Test
     void aDuet_byOneArtistAndThenTheOther_countsOnce() throws Exception {
-        when(wishService.namedWishes(event.id())).thenReturn(List.of(new WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 1, true),
-                new WishService.Wish("Kygo - It Ain't Me", 1, true)));
+        when(wishService.namedWishes(event.id())).thenReturn(List.of(new WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 1, 0, true),
+                new WishService.Wish("Kygo - It Ain't Me", 1, 0, true)));
         MockHttpSession session = new MockHttpSession();
         String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
         send(session, token, "Kygo - It Ain't Me")
@@ -448,7 +448,7 @@ class WishWebTest {
         String token = csrf(first);
         aiSays("Dżem - Whiskey", "Dżem - Whisky", com.scan2play.model.WishVisibility.SHOWN);
         send(session, token, "Dżem - Whiskey").andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_VOTED, "Dżem - Whisky"));
-        verify(wishService).vote(eq(event.id()), eq(5L), eq(true), anyString());
+        verify(wishService).wroteListed(eq(event.id()), eq(5L), anyString());
         String voted = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
         assertThat(voted).contains("„Dżem - Whisky” jest już na liście — dodaliśmy Twój głos.", "Do wpisania zostało: 5.");
         assertThat(voted.split("aria-pressed=\"true\"", -1)).hasSize(2);

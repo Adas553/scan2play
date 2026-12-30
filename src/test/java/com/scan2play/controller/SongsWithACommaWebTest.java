@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class SongsWithACommaWebTest {
 
     private static final String PARTY = "PUB01";
-    private static final WishService.Wish SEPTEMBER = new WishService.Wish("Earth, Wind & Fire - September", 7, true);
+    private static final WishService.Wish SEPTEMBER = new WishService.Wish("Earth, Wind & Fire - September", 7, 0, true);
 
     private final PartySettingsEntity party = PartySettingsEntity.builder().partyCode(PARTY).ownerId("owner").active(true).build();
 
@@ -54,7 +54,7 @@ class SongsWithACommaWebTest {
         when(wishes.event(PARTY, WishControllers.EVENT)).thenReturn(Optional.of(new WishService.Event(WishControllers.EVENT, PARTY, "t",
                 "Sylwester", com.scan2play.service.EveningSummaryService.eveningOf(Instant.now()), true, 7, Instant.now(),
                 com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false)));
-        when(wishes.namedWishes(anyLong())).thenReturn(List.of(SEPTEMBER, new WishService.Wish("Wilki - Baśka", 3, true)));
+        when(wishes.namedWishes(anyLong())).thenReturn(List.of(SEPTEMBER, new WishService.Wish("Wilki - Baśka", 3, 0, true)));
         SongRequestCommandService commands = mock(SongRequestCommandService.class);
 
         // as wishes-card.js sends it: a multipart form, the party in the address

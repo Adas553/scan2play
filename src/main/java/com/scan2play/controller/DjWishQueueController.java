@@ -72,7 +72,11 @@ public class DjWishQueueController {
      * One wish on the card; {@code blocked}: the hosts said "nie grać", {@code hidden}: it is hidden from the event's guests — neither is
      * ticked, but the DJ may tick it.
      */
-    public record Row(String songName, int wishes, State state, boolean blocked, boolean hidden, boolean ticked) {
+    public record Row(String songName, int wrote, int votes, State state, boolean blocked, boolean hidden, boolean ticked) {
+
+        public int wishes() {
+            return wrote + votes;
+        }
 
         public boolean canBeAdded() {
             return state != State.WAITING && state != State.OVER;
@@ -84,7 +88,7 @@ public class DjWishQueueController {
         }
 
         private Row tickedBeforehand() {
-            return new Row(songName, wishes, state, blocked, hidden, true);
+            return new Row(songName, wrote, votes, state, blocked, hidden, true);
         }
     }
 
@@ -145,7 +149,8 @@ public class DjWishQueueController {
         int ticked = 0;
         for (WishService.Wish wish : wishes) {
             boolean isBlocked = blocked.matches(wish.songName()) || blockedAtTheEvent.matches(wish.songName());
-            Row row = new Row(wish.songName(), wish.wishes(), stateOf(queue, byTheDeck, wish), isBlocked, hidden.contains(wish), false);
+            Row row = new Row(wish.songName(), wish.wrote(), wish.votes(), stateOf(queue, byTheDeck, wish), isBlocked, hidden.contains(wish),
+                    false);
             boolean tick = row.goesWithTheRest() && wish.wishes() >= TICKED_FROM && ticked < TICKED;
             ticked += tick ? 1 : 0;
             rows.add(tick ? row.tickedBeforehand() : row);

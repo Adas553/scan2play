@@ -21,6 +21,8 @@
                 <span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
                       th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">12</span>
                 <span class="text-break s2p-min-w-0"><span th:text="${row.songName()}">Enej - Skrzydlate ręce</span>
+                    <small th:if="${row.votes() > 0}" class="d-block text-secondary" data-wish-split
+                           th:text="#{wishes.row.split(${row.wrote()}, ${row.votes()})}">wrote it: 3 · 👍 12</small>
                     <small th:if="${row.state().name() != 'NEW'}" class="d-block text-secondary"
                            th:text="#{${'wishes.queue.state.' + row.state().name()}}">in the queue already</small>
                     <small th:if="${row.blocked()}" class="d-block text-warning" th:text="#{wishes.queue.blocked}">🚫 Hosts: don't play</small>

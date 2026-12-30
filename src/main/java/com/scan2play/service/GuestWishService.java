@@ -178,7 +178,7 @@ public class GuestWishService {
         List<WishService.Shown> list = wishService.shown(event.id());
         Optional<WishService.Shown> listed = WishQueue.sameAmong(list.stream().map(WishService.Shown::songName).toList(), song, List::of)
                 .flatMap(name -> list.stream().filter(one -> one.songName().equals(name)).findFirst());
-        return listed.flatMap(one -> switch (wishService.vote(event.id(), one.id(), true, guest)) {
+        return listed.flatMap(one -> switch (wishService.wroteListed(event.id(), one.id(), guest)) {
             case COUNTED -> Optional.of(new Written.Voted(one.songName()));
             case OWN -> Optional.of(new Written.Refused("wish.note.repeated", one.songName()));
             case GONE -> Optional.empty();   // hidden by the DJ this very moment: a wish like any other

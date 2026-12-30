@@ -332,7 +332,9 @@ public final class ViewAttributes {
     /** How many songs the event's wishes are, and how many of them the DJ's library has not. */
     public static final String WISH_SONGS = "wishSongs";
     public static final String WISH_MISSING = "wishMissing";
-    /** The guests' 👍 on the event's songs together (V94), over the wishes they wrote. */
+    /** How many wishes the guests wrote to each event of the list, by its id, the songs its guests' list had already among them (V96). */
+    public static final String WISH_COUNTS = "wishCounts";
+    /** The guests' 👍 on the event's songs together (V94), but for the ones given by writing a song: those are among its wishes. */
     public static final String WISH_VOTES = "wishVotes";
     /** How many of the event's songs only the DJ sees while its guests have a list. */
     public static final String WISH_EARLIER = "wishEarlier";

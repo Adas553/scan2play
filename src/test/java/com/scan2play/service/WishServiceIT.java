@@ -47,7 +47,7 @@ class WishServiceIT extends PostgresIntegrationTest {
     }
 
     private WishService.Event event(String party) {
-        return wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        return wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
     }
 
     /** A guest nobody has seen, as {@code WishGuest} names one. */
@@ -82,9 +82,9 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertThat(add(event.token(), "   ")).isEqualTo(WishService.Added.EMPTY);
 
         assertThat(wishes.wishes(event.id())).containsExactly(
-                new WishService.Wish("Wilki - Baśka", 2, true),
-                new WishService.Wish("Daft Punk - One More Time", 1, true),
-                new WishService.Wish("coś od zenka", 1, false));
+                new WishService.Wish("Wilki - Baśka", 2, 0, true),
+                new WishService.Wish("Daft Punk - One More Time", 1, 0, true),
+                new WishService.Wish("coś od zenka", 1, 0, false));
         assertThat(wishes.songs(event.id())).isEqualTo(3);
         assertThat(wishes.event(event.partyCode(), event.id()).orElseThrow().wishCount()).as("every wish, the empty one not").isEqualTo(4);
     }
@@ -101,8 +101,8 @@ class WishServiceIT extends PostgresIntegrationTest {
                 .contains(new WishService.Correction(WishService.Corrected.CORRECTED, "Wilki - Baśka"));
         assertThat(wishes.correct(party, event.id(), "Hakuna Matata!", "Król Lew – Hakuna Matata"))
                 .contains(new WishService.Correction(WishService.Corrected.CORRECTED, "Król Lew - Hakuna Matata"));
-        List<WishService.Wish> after = List.of(new WishService.Wish("Wilki - Baśka", 3, true),
-                new WishService.Wish("Król Lew - Hakuna Matata", 2, true), new WishService.Wish("coś od zenka", 1, false));
+        List<WishService.Wish> after = List.of(new WishService.Wish("Wilki - Baśka", 3, 0, true),
+                new WishService.Wish("Król Lew - Hakuna Matata", 2, 0, true), new WishService.Wish("coś od zenka", 1, 0, false));
         assertThat(wishes.wishes(event.id())).containsExactlyElementsOf(after);
         assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).as("as many wishes as before").isEqualTo(6);
 
@@ -160,7 +160,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
         wishes.remove(party, event.id(), "sto lat");
         assertThat(wishes.wishes(event.id())).as("300 turns: 50 of the song, 100 of its title alone")
-                .containsExactly(new WishService.Wish("Wilki - Baśka", 150, true));
+                .containsExactly(new WishService.Wish("Wilki - Baśka", 150, 0, true));
         assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).isEqualTo(150);
     }
 
@@ -173,7 +173,7 @@ class WishServiceIT extends PostgresIntegrationTest {
     void theGuestsList_hasTheSongsShown_theirVotesCountedWithTheWishes() {
         String party = party();
         WishService.Event event = event(party);
-        assertThat(event.guestsVote()).as("a new event's guests vote").isTrue();
+        assertThat(event.guestsVote()).as("as the DJ answered").isTrue();
         add(event.token(), "Kult - Arahja", WishVisibility.SHOWN);
         add(event.token(), "Wilki - Baśka", WishVisibility.SHOWN);
         add(event.token(), "Dżem - Whisky", WishVisibility.WAITING);
@@ -189,8 +189,8 @@ class WishServiceIT extends PostgresIntegrationTest {
                 new WishService.Shown(idOf(event, "Wilki - Baśka"), "Wilki - Baśka", 1));
         assertThat(wishes.shown(event.id(), kult)).map(WishService.Shown::votes).contains(3);
         assertThat(wishes.votes(event.id())).isEqualTo(2);
-        assertThat(wishes.namedWishes(event.id())).as("the DJ reads the two together").startsWith(new WishService.Wish("Kult - Arahja", 3, true));
-        assertThat(wishes.wishes(event.id()).getFirst()).isEqualTo(new WishService.Wish("Kult - Arahja", 3, true));
+        assertThat(wishes.namedWishes(event.id())).as("the DJ reads one wrote it, two gave a 👍").startsWith(new WishService.Wish("Kult - Arahja", 1, 2, true));
+        assertThat(wishes.wishes(event.id()).getFirst()).isEqualTo(new WishService.Wish("Kult - Arahja", 1, 2, true));
         assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).as("a vote fills no event").isEqualTo(5);
 
         assertThat(wishes.vote(event.id(), kult, false, guest)).isEqualTo(Vote.COUNTED);
@@ -331,7 +331,48 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertThat(counted.get()).isPositive();
         assertThat(wishes.votes(event.id())).isEqualTo(counted.get());
         assertThat(wishes.wishes(event.id())).as("336 turns: 48 of the title alone, and the first")
-                .containsExactly(new WishService.Wish("Wilki - Baśka", 49 + counted.get(), true));
+                .containsExactly(new WishService.Wish("Wilki - Baśka", 49, counted.get(), true));
+        assertEachNumberIsGuests(event);
+    }
+
+    /**
+     * To the DJ a guest who wrote a song the list had already thought of it as the first one did; to the guest it is a 👍: no place among
+     * their songs used, and taken back as any. Given again by a tap, it is a tap.
+     */
+    @Test
+    void aListedSongWrittenAgain_isAWishToTheDj_andAVoteToTheGuest() {
+        String party = party();
+        WishService.Event event = event(party);
+        add(event.token(), "Kult - Arahja", WishVisibility.SHOWN);
+        long kult = idOf(event, "Kult - Arahja");
+        String writer = someone();
+        assertThat(wishes.wroteListed(event.id(), kult, writer)).isEqualTo(Vote.COUNTED);
+        wishes.vote(event.id(), kult, true, writer);
+        wishes.vote(event.id(), kult, true, someone());
+        assertThat(wishes.wishes(event.id())).as("two wrote it, one tapped").containsExactly(new WishService.Wish("Kult - Arahja", 2, 1, true));
+        assertThat(wishes.namedWishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 2, 1, true));
+        assertThat(wishes.shown(event.id(), kult)).map(WishService.Shown::votes).contains(3);
+        assertThat(wishes.typedVotes(party)).isEqualTo(Map.of(event.id(), 1));
+        assertThat(wishes.votes(event.id())).isEqualTo(2);
+        assertThat(wishes.choices(event.id(), writer)).isEqualTo(new WishService.Choices(0, Map.of(), Map.of(kult, "Kult - Arahja")));
+        assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).as("it fills no event").isEqualTo(1);
+
+        wishes.vote(event.id(), kult, false, writer);
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 1, 1, true));
+        wishes.vote(event.id(), kult, true, writer);
+        assertThat(wishes.wishes(event.id())).as("a tap now").containsExactly(new WishService.Wish("Kult - Arahja", 1, 2, true));
+
+        // written, hidden and written once more: their wish, counted as one; and the same through "Popraw" of the title alone
+        String twice = someone();
+        wishes.wroteListed(event.id(), kult, twice);
+        wishes.add(event.token(), "Kult - Arahja", WishVisibility.SHOWN, twice);
+        String both = someone();
+        wishes.wroteListed(event.id(), kult, both);
+        wishes.add(event.token(), "arahja", WishVisibility.DJ_ONLY, both);
+        wishes.correct(party, event.id(), "arahja", "Kult - Arahja");
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 3, 2, true));
+        assertThat(wishes.typedVotes(party)).isEmpty();
+        assertThat(wishes.typedVotes(party())).as("another party").isEmpty();
         assertEachNumberIsGuests(event);
     }
 
@@ -360,7 +401,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         });
         wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
         assertThat(wishes.wishes(event.id())).as("nine guests' threads, sixty each, and the first").containsExactly(
-                new WishService.Wish("Wilki - Baśka", 541, true));
+                new WishService.Wish("Wilki - Baśka", 541, 0, true));
         assertEachNumberIsGuests(event);
     }
 
@@ -420,7 +461,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         wishes.vote(event.id(), kult, true, guest);
         wishes.setShown(party, event.id(), "Kult - Arahja", false);
         assertThat(wishes.add(event.token(), "Kult - Arahja", WishVisibility.SHOWN, guest)).isEqualTo(WishService.Added.ADDED);
-        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 2, true));
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 2, 0, true));
         assertThat(wishes.choices(event.id(), guest)).isEqualTo(new WishService.Choices(1, Map.of(kult, "Kult - Arahja"), Map.of()));
         assertEachNumberIsGuests(event);
     }
@@ -446,7 +487,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         add(event.token(), "arahja");
         assertThat(wishes.wishes(event.id())).extracting(WishService.Wish::wishes).containsExactlyInAnyOrder(3, 3);
         wishes.correct(party, event.id(), "arahja", "Kult - Arahja");
-        assertThat(wishes.wishes(event.id())).as("the author, the voter, two more").containsExactly(new WishService.Wish("Kult - Arahja", 4, true));
+        assertThat(wishes.wishes(event.id())).as("the author, the voter, two more").containsExactly(new WishService.Wish("Kult - Arahja", 3, 1, true));
         assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).isEqualTo(3);
         assertThat(wishes.choices(event.id(), voter)).isEqualTo(new WishService.Choices(1, Map.of(kult, "Kult - Arahja"), Map.of()));
         assertThat(wishes.choices(event.id(), author).written()).as("the second one's place stays used").isEqualTo(2);
@@ -560,7 +601,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         WishService.Event event = event(party());
         List<WishService.Added> answers = atOnce(50, () -> add(event.token(), "ABBA - Dancing Queen"));
         assertThat(answers).containsOnly(WishService.Added.ADDED);
-        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("ABBA - Dancing Queen", 50, true));
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("ABBA - Dancing Queen", 50, 0, true));
         assertThat(wishes.event(event.partyCode(), event.id()).orElseThrow().wishCount()).isEqualTo(50);
     }
 
@@ -587,7 +628,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(WishService.today().minusDays(1)), event.id());
         assertThat(add(event.token(), "Wilki - Baśka")).as("the day has passed").isEqualTo(WishService.Added.CLOSED);
         assertThat(add("no-such-token", "Wilki - Baśka")).isEqualTo(WishService.Added.CLOSED);
-        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Wilki - Baśka", 1, true));
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Wilki - Baśka", 1, 0, true));
     }
 
     @Test
@@ -595,11 +636,11 @@ class WishServiceIT extends PostgresIntegrationTest {
         String party = party();
         List<WishService.Event> made = new ArrayList<>();
         for (int i = 0; i < WishService.MAX_OPEN_EVENTS; i++) {
-            made.add(wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow());
+            made.add(wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow());
         }
-        assertThat(wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST)).isEmpty();
+        assertThat(wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true)).isEmpty();
         wishes.close(party, made.get(0).id());
-        assertThat(wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST)).isPresent();
+        assertThat(wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true)).isPresent();
         assertThat(wishes.eventsOf(party)).hasSize(WishService.MAX_OPEN_EVENTS + 1);
 
         String other = party();
@@ -616,10 +657,10 @@ class WishServiceIT extends PostgresIntegrationTest {
         String party = party();
         List<WishService.Event> made = new ArrayList<>();
         for (int i = 0; i < WishService.MAX_OPEN_EVENTS; i++) {
-            made.add(wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow());
+            made.add(wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow());
         }
         wishes.close(party, made.get(0).id());
-        WishService.Event sixth = wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event sixth = wishes.create(party, "Szósta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
 
         assertThat(wishes.reopen(party, made.get(0).id())).isEqualTo(WishService.Reopened.TOO_MANY);
         assertThat(wishes.openEvents(party)).isEqualTo(WishService.MAX_OPEN_EVENTS);
@@ -636,16 +677,16 @@ class WishServiceIT extends PostgresIntegrationTest {
         String party = party();
         List<WishService.Event> made = new ArrayList<>();
         for (int i = 0; i < WishService.MAX_EVENTS; i++) {
-            WishService.Event one = wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+            WishService.Event one = wishes.create(party, "Impreza " + i, WishService.today().plusDays(i), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
             wishes.close(party, one.id());
             made.add(one);
         }
-        assertThat(wishes.create(party, "Jedna za dużo", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST)).isEmpty();
+        assertThat(wishes.create(party, "Jedna za dużo", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true)).isEmpty();
         assertThat(wishes.events(party)).isEqualTo(WishService.MAX_EVENTS);
         assertThat(wishes.eventsOf(party)).hasSize(WishService.MAX_EVENTS);
 
         wishes.delete(party, made.get(0).id());
-        assertThat(wishes.create(party, "Jedna za dużo", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST)).isPresent();
+        assertThat(wishes.create(party, "Jedna za dużo", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true)).isPresent();
     }
 
     /**
@@ -655,7 +696,7 @@ class WishServiceIT extends PostgresIntegrationTest {
     @Test
     void theSongsPerGuest_areTheEvents_keptAndChanged_fiveForAnEventMadeBefore() {
         String party = party();
-        WishService.Event event = wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, 3)
+        WishService.Event event = wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, 3, true)
                 .orElseThrow();
         assertThat(event.perGuest()).isEqualTo(3);
         assertThat(wishes.byToken(event.token()).orElseThrow().perGuest()).isEqualTo(3);
@@ -674,12 +715,24 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertThat(wishes.byToken("before-V93-" + party).orElseThrow().perGuest()).isEqualTo(WishService.PER_GUEST);
     }
 
+    /** Whether the guests see each other's songs is what the DJ answered making the event, until they switch it. */
+    @Test
+    void theGuestsList_isAsTheDjAnswered_untilSwitched() {
+        String party = party();
+        WishService.Event event = wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC,
+                WishService.PER_GUEST, false).orElseThrow();
+        assertThat(event.guestsVote()).isFalse();
+        assertThat(wishes.byToken(event.token()).orElseThrow().guestsVote()).isFalse();
+        assertThat(wishes.setGuestsVote(party, event.id(), true)).isTrue();
+        assertThat(wishes.event(party, event.id()).orElseThrow().guestsVote()).isTrue();
+    }
+
     /** The look of the guests' page is the event's own: the party's "Motyw dla gości" changed during a party leaves it as it was. */
     @Test
     void theEventsLook_isItsOwn_keptAndChanged_notTheParties() {
         String party = party();
         WishService.Event event = wishes.create(party, "Wesele Ani i Kuby", WishService.today().plusDays(30),
-                GuestTheme.WEDDING, WishService.PER_GUEST).orElseThrow();
+                GuestTheme.WEDDING, WishService.PER_GUEST, true).orElseThrow();
         assertThat(wishes.event(party, event.id()).orElseThrow().theme()).isEqualTo(GuestTheme.WEDDING);
         jdbc.update("UPDATE party_settings SET guest_theme = 'SCARY' WHERE party_code = ?", party);
         assertThat(wishes.byToken(event.token()).orElseThrow().theme()).as("the party's look changed, the event's not")
@@ -702,7 +755,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         String token = wishes.event(party, event.id()).orElseThrow().token();
         assertThat(token).isNotEqualTo(event.token()).hasSize(22);
         assertThat(add(token, "Wilki - Baśka")).isEqualTo(WishService.Added.ADDED);
-        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Wilki - Baśka", 2, true));
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Wilki - Baśka", 2, 0, true));
     }
 
     /** The events follow "Zmień kod imprezy" (V49: ON UPDATE CASCADE) and go with the party, their wishes with them. */
@@ -725,8 +778,8 @@ class WishServiceIT extends PostgresIntegrationTest {
     void thePurge_deletesTheEventsAWeekAfterTheirDay() {
         String party = party();
         WishService.Event kept = event(party);
-        WishService.Event past = wishes.create(party, "Po imprezie", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event old = wishes.create(party, "Dawno", WishService.today().plusDays(10), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event past = wishes.create(party, "Po imprezie", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event old = wishes.create(party, "Dawno", WishService.today().plusDays(10), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         add(past.token(), "Wilki - Baśka");
         LocalDate today = WishService.today();
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(today.minusDays(WishService.KEPT_DAYS_AFTER + 1)), past.id());
@@ -743,9 +796,9 @@ class WishServiceIT extends PostgresIntegrationTest {
     @Test
     void theEvents_areListedTheNearestFirst_thePastOnesLast() {
         String party = party();
-        WishService.Event later = wishes.create(party, "Później", WishService.today().plusDays(20), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event sooner = wishes.create(party, "Wcześniej", WishService.today().plusDays(2), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event past = wishes.create(party, "Było", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event later = wishes.create(party, "Później", WishService.today().plusDays(20), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event sooner = wishes.create(party, "Wcześniej", WishService.today().plusDays(2), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event past = wishes.create(party, "Było", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(WishService.today().minusDays(3)), past.id());
         assertThat(wishes.eventsOf(party)).extracting(WishService.Event::id).containsExactly(sooner.id(), later.id(), past.id());
         assertThat(wishes.openEvents(party)).isEqualTo(2);

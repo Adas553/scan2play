@@ -97,7 +97,7 @@ class GuestWishServiceTest {
     @Test
     void aSongOnTheList_getsTheGuestsVote_withoutTheAi_andTakesNoneOfTheirSongs() {
         assertThat(write("Wilki – baska (Live)")).isEqualTo(new Written.Voted("Wilki - Baśka"));
-        verify(wishes).vote(EVENT, 1, true, GUEST);
+        verify(wishes).wroteListed(EVENT, 1, GUEST);
         verify(check, never()).check(EVENT, "Wilki - baska (Live)", PL);
         assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
         assertRefused(write("Wilki - Baśka"), "wish.note.voted", "Wilki - Baśka");

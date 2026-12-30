@@ -37,17 +37,17 @@ class WishQueueTest {
     /** Guests who named one artist of a duet and guests who named both: one song on the card, wished for by all of them. */
     @Test
     void theWishesForOneSong_areOneWish_withAllTheirVotes_theMostWishedFirst() {
-        assertThat(WishQueue.oneOfEachSong(List.of(new Wish("Kult - Arahja", 7, true), new Wish("Kygo - It Ain't Me", 6, true),
-                new Wish("Kenny Rogers - Lady", 5, true), new Wish("Kygo & Selena Gomez - It Ain't Me", 4, true),
-                new Wish("Modjo - Lady", 3, true)))).containsExactly(new Wish("Kygo - It Ain't Me", 10, true), new Wish("Kult - Arahja", 7, true),
-                new Wish("Kenny Rogers - Lady", 5, true), new Wish("Modjo - Lady", 3, true));
+        assertThat(WishQueue.oneOfEachSong(List.of(new Wish("Kult - Arahja", 7, 0, true), new Wish("Kygo - It Ain't Me", 2, 4, true),
+                new Wish("Kenny Rogers - Lady", 5, 0, true), new Wish("Kygo & Selena Gomez - It Ain't Me", 3, 1, true),
+                new Wish("Modjo - Lady", 3, 0, true)))).containsExactly(new Wish("Kygo - It Ain't Me", 5, 5, true), new Wish("Kult - Arahja", 7, 0, true),
+                new Wish("Kenny Rogers - Lady", 5, 0, true), new Wish("Modjo - Lady", 3, 0, true));
     }
 
     /** A guest's own wishes, each of which counts once: the one that a song is already. */
     @Test
     void aGuestsOwnWish_isFound_alsoByTheOtherArtistOfADuetAnotherGuestWrote() {
         List<String> own = List.of("Kult - Arahja", "Kygo - It Ain't Me");
-        List<Wish> wishes = List.of(new Wish("Selena Gomez & Kygo - It Ain't Me", 1, true), new Wish("Kult & Kygo - Arahja", 1, true));
+        List<Wish> wishes = List.of(new Wish("Selena Gomez & Kygo - It Ain't Me", 1, 0, true), new Wish("Kult & Kygo - Arahja", 1, 0, true));
 
         assertThat(WishQueue.sameAmong(own, "kygo – it ain’t me (Live)", () -> fail("not asked for"))).contains("Kygo - It Ain't Me");
         assertThat(WishQueue.sameAmong(own, "Modjo - Lady", () -> fail("not asked for"))).as("a new title").isEmpty();

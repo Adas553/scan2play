@@ -53,6 +53,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -73,6 +74,11 @@ class WishesPageRenderTest {
 
     private static final String PARTY = "WISH1";
     private static final Path OUT = Path.of("target", "browser-harness");
+    /** An event whose guests vote: 15 want the first song, of whom 3 wrote it. */
+    private static final List<WishService.Wish> VOTED = List.of(new WishService.Wish("Wilki - Baśka", 3, 12, true),
+            new WishService.Wish("Sanah - Szampan", 4, 0, true), new WishService.Wish("Akcent - Przekorny los", 1, 2, true),
+            new WishService.Wish("Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", 1, 0, true),
+            new WishService.Wish("coś od zenka", 2, 0, false));
     private static final Locale PL = Locale.forLanguageTag("pl");
     private static SpringTemplateEngine engine;
 
@@ -108,10 +114,10 @@ class WishesPageRenderTest {
         when(wishes.eventsOf(PARTY)).thenReturn(List.of(closed, event));
         when(wishes.openEvents(PARTY)).thenReturn(1);
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(event));
-        List<WishService.Wish> list = List.of(new WishService.Wish("Wilki - Baśka", 7, true),
-                new WishService.Wish("Sanah - Szampan", 4, true), new WishService.Wish("Akcent - Przekorny los", 3, true),
-                new WishService.Wish("Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", 1, true),
-                new WishService.Wish("coś od zenka", 2, false));
+        List<WishService.Wish> list = List.of(new WishService.Wish("Wilki - Baśka", 7, 0, true),
+                new WishService.Wish("Sanah - Szampan", 4, 0, true), new WishService.Wish("Akcent - Przekorny los", 3, 0, true),
+                new WishService.Wish("Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", 1, 0, true),
+                new WishService.Wish("coś od zenka", 2, 0, false));
         when(wishes.wishes(7L)).thenReturn(list);
         when(wishes.wishes(eq(7L), any(Integer.class))).thenReturn(list);
         when(wishes.songs(7L)).thenReturn(5);
@@ -211,7 +217,7 @@ class WishesPageRenderTest {
     /** A wish to check is corrected, by the page's one form, or removed, which asks first; without Pro only removed. */
     @Test
     void aWishToCheck_isCorrectedOrRemoved_andThePageSaysWhich() {
-        when(wishes.wishes(7L)).thenReturn(List.of(new WishService.Wish("coś \"od\" <zenka>", 2, false), new WishService.Wish("sto lat", 1, false)));
+        when(wishes.wishes(7L)).thenReturn(List.of(new WishService.Wish("coś \"od\" <zenka>", 2, 0, false), new WishService.Wish("sto lat", 1, 0, false)));
         String html = render(Plans.off(), 7L, Map.of());
         assertThat(html).contains("action=\"/dj/wishes/7/check/correct\"", "action=\"/dj/wishes/7/check/remove\"",
                 "data-song=\"coś &quot;od&quot; &lt;zenka&gt;\"", "data-confirm=\"Usunąć wpis „sto lat”?\"", "„Popraw” dopisuje wykonawcę")
@@ -249,7 +255,7 @@ class WishesPageRenderTest {
     void theGuestsList_isSwitched_andItsSongsHiddenOrShown() throws IOException {
         String off = render(Plans.off(), 7L, Map.of());
         assertThat(off).contains("id=\"wishGuestsVote\"", ">Goście widzą listę i głosują 👍<").doesNotContain("/dj/wishes/7/visibility", "wishEarlierForm",
-                "głosy 👍:");
+                "głosy 👍:", "data-wish-split");
         assertThat(off.split("data-guests-see", -1)).as("only what the hosts do not want played").hasSize(2);
         assertThat(off.substring(off.indexOf(">Akcent - Przekorny los<"))).contains(">🚫 Gospodarze: nie grać<");
         assertThat(off).containsPattern("<input class=\"form-check-input\" type=\"checkbox\" role=\"switch\" id=\"wishGuestsVote\" name=\"on\" value=\"true\"\\s+aria");
@@ -257,14 +263,22 @@ class WishesPageRenderTest {
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
                 false, 23, event.createdAt(), event.theme(), 3, true)));
         when(wishes.votes(7L)).thenReturn(31);
+        when(wishes.typedVotes(PARTY)).thenReturn(Map.of(7L, 2));
+        when(wishes.wishes(7L)).thenReturn(VOTED);
         when(wishes.visibilities(7L)).thenReturn(Map.of("Wilki - Baśka", com.scan2play.model.WishVisibility.SHOWN,
                 "Sanah - Szampan", com.scan2play.model.WishVisibility.HIDDEN, "Akcent - Przekorny los", com.scan2play.model.WishVisibility.SHOWN,
                 "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", com.scan2play.model.WishVisibility.WAITING));
         String html = render(Plans.off(), 7L, Map.of());
-        assertThat(html).doesNotContain("??", "wishEarlierForm").contains("głosy 👍: 31", "checked=\"checked\"");
+        assertThat(html).doesNotContain("??", "wishEarlierForm").contains("checked=\"checked\"");
+        // a song written though the list had it is a wish here, not a 👍: as its row counts it
+        assertThat(html.split("życzeń: 25<", -1)).as("on the list of events and over the songs").hasSize(3);
+        assertThat(html).contains("głosy 👍: 29<", "życzeń: 4<");
         String wilki = html.substring(html.indexOf(">Wilki - Baśka<"), html.indexOf(">Sanah - Szampan<"));
+        assertThat(wilki).as("whose idea it was, and who only tapped").contains(">wpisało: 3 · 👍 12<");
+        assertThat(html).contains("data-votes=\"15\"");
         assertThat(wilki).contains(">Ukryj<", "aria-label=\"Ukryj przed gośćmi: Wilki - Baśka\"", "name=\"shown\" value=\"false\"").doesNotContain("data-guests-see");
         String sanah = html.substring(html.indexOf(">Sanah - Szampan<"), html.indexOf(">Akcent - Przekorny los<"));
+        assertThat(sanah).as("nobody voted: the badge says it all").doesNotContain("data-wish-split");
         assertThat(sanah).contains(">Pokaż gościom<", ">🙈 Ukryta przed gośćmi<", "name=\"shown\" value=\"true\"");
         String akcent = html.substring(html.indexOf(">Akcent - Przekorny los<"), html.indexOf("Dawid Podsiadło - Mało", html.indexOf(">Akcent - Przekorny los<")));
         assertThat(akcent).as("on the event's \"Nie grać\"").contains("🚫 Na liście „Nie grać”").doesNotContain("/visibility");
@@ -386,10 +400,10 @@ class WishesPageRenderTest {
     void manySongs_theFirstTenShown_theRestOneListOnFromThere() throws IOException {
         List<WishService.Wish> many = new java.util.ArrayList<>();
         for (int i = 0; i < 25; i++) {
-            many.add(new WishService.Wish("Artysta " + i + " - Piosenka " + i, 30 - i, true));
+            many.add(new WishService.Wish("Artysta " + i + " - Piosenka " + i, 30 - i, 0, true));
         }
         for (int i = 0; i < 12; i++) {
-            many.add(new WishService.Wish("tytuł " + i, 1, false));
+            many.add(new WishService.Wish("tytuł " + i, 1, 0, false));
         }
         when(wishes.wishes(7L)).thenReturn(many);
         String html = render(Plans.off(), 7L, Map.of());
@@ -467,10 +481,10 @@ class WishesPageRenderTest {
         assertThat(html).contains("data-pro-offer", "Życzenia gości przed imprezą — w planie Pro.")
                 .doesNotContain("id=\"wishNewForm\"", "id=\"wishLinkInput\"", ">⭐ Do „Koniecznie zagrać”<");
         assertThat(html).as("an event made before may be deleted").contains(">Usuń wydarzenie<");
-        assertThatThrownBy(() -> controller(Plans.enforced()).create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"),
+        assertThatThrownBy(() -> controller(Plans.enforced()).create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, true, user("owner"),
                 new MockHttpSession(), new RedirectAttributesModelMap())).isInstanceOf(PlanRequiredException.class)
                 .extracting("feature").isEqualTo(PlanFeature.WISHES);
-        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt());
+        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean());
     }
 
     @Test
@@ -490,16 +504,45 @@ class WishesPageRenderTest {
     void create_needsANameAndADayAhead() {
         DjWishesController controller = controller(Plans.off());
         RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
-        assertThat(controller.create(PARTY, "  ", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer))
+        assertThat(controller.create(PARTY, "  ", WishService.today().toString(), null, WishService.PER_GUEST, true, user("owner"), new MockHttpSession(), answer))
                 .isEqualTo("redirect:/dj/wishes?party=WISH1");
         assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("invalid");
-        controller.create(PARTY, "Wesele", WishService.today().minusDays(1).toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer);
-        controller.create(PARTY, "Wesele", "14.06.2027", null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), answer);
-        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt());
+        controller.create(PARTY, "Wesele", WishService.today().minusDays(1).toString(), null, WishService.PER_GUEST, true, user("owner"), new MockHttpSession(), answer);
+        controller.create(PARTY, "Wesele", "14.06.2027", null, WishService.PER_GUEST, true, user("owner"), new MockHttpSession(), answer);
+        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean());
 
-        when(wishes.create(PARTY, "Wesele Ani i Kuby", WishService.today().plusDays(3), com.scan2play.model.GuestTheme.WEDDING, 3)).thenReturn(Optional.of(event));
-        assertThat(controller.create(PARTY, "  Wesele\tAni  i Kuby ", WishService.today().plusDays(3).toString(), "WEDDING", 3, user("owner"),
+        when(wishes.create(PARTY, "Wesele Ani i Kuby", WishService.today().plusDays(3), com.scan2play.model.GuestTheme.WEDDING, 3, true))
+                .thenReturn(Optional.of(event));
+        assertThat(controller.create(PARTY, "  Wesele\tAni  i Kuby ", WishService.today().plusDays(3).toString(), "WEDDING", 3, true, user("owner"),
                 new MockHttpSession(), answer)).isEqualTo("redirect:/dj/wishes?party=WISH1&event=7");
+    }
+
+    /**
+     * Whether the guests see each other's songs is asked, with neither answer picked — the hosts may plan a surprise —, and an event
+     * without the answer (a form changed by hand, a page older than the question) is not made.
+     */
+    @Test
+    void create_asksWhetherTheGuestsSeeTheList_andTakesNoAnswerForNone() {
+        String html = render(Plans.off(), null, Map.of());
+        String form = html.substring(html.indexOf("id=\"wishNewForm\""), html.indexOf("id=\"wishCreateBtn\""));
+        assertThat(form).contains(">Czy goście mają widzieć listę i głosować?<", ">Nie — listę widzisz tylko Ty<", "Zapytaj o to gospodarzy")
+                .doesNotContain("checked");
+        assertThat(form.split("type=\"radio\" name=\"guestsVote\"[^>]* required", -1)).as("two answers, one of them needed").hasSize(3);
+
+        DjWishesController controller = controller(Plans.off());
+        RedirectAttributesModelMap unanswered = new RedirectAttributesModelMap();
+        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, null, user("owner"), new MockHttpSession(), unanswered);
+        assertThat(unanswered.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("invalid");
+        verify(wishes, never()).create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean());
+        assertThat(render(Plans.off(), null, Map.of(ViewAttributes.WISH_DONE, "invalid", ViewAttributes.WISH_DONE_ARG, new String[0])))
+                .contains("i wybierz, czy goście mają widzieć listę.");
+
+        when(wishes.create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean())).thenReturn(Optional.of(event));
+        for (boolean answer : new boolean[]{true, false}) {
+            controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, answer, user("owner"), new MockHttpSession(),
+                    new RedirectAttributesModelMap());
+            verify(wishes).create(PARTY, "Wesele", WishService.today(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, answer);
+        }
     }
 
     /**
@@ -520,12 +563,12 @@ class WishesPageRenderTest {
 
         DjWishesController controller = controller(Plans.off());
         RedirectAttributesModelMap created = new RedirectAttributesModelMap();
-        when(wishes.create(anyString(), anyString(), any(), any(), anyInt())).thenReturn(Optional.empty());
+        when(wishes.create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean())).thenReturn(Optional.empty());
         when(wishes.events(PARTY)).thenReturn(WishService.MAX_EVENTS);
-        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), created);
+        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, true, user("owner"), new MockHttpSession(), created);
         assertThat(created.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("too_many_kept");
         when(wishes.events(PARTY)).thenReturn(WishService.MAX_OPEN_EVENTS);
-        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, user("owner"), new MockHttpSession(), created);
+        controller.create(PARTY, "Wesele", WishService.today().toString(), null, WishService.PER_GUEST, true, user("owner"), new MockHttpSession(), created);
         assertThat(created.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("too_many");
 
         RedirectAttributesModelMap reopened = new RedirectAttributesModelMap();
@@ -573,10 +616,11 @@ class WishesPageRenderTest {
 
     @Test
     void theCsv_hasEverySong_andTheLibrarysMark() {
+        when(wishes.wishes(eq(7L), any(Integer.class))).thenReturn(VOTED);
         var response = controller(Plans.off()).csv(7L, PARTY, user("owner"), new MockHttpSession(), PL);
         String csv = new String(response.getBody(), StandardCharsets.UTF_8);
-        assertThat(csv).startsWith("﻿Piosenka;Ile osób;W bibliotece\r\n")
-                .contains("\"Wilki - Baśka\";7;\"tak\"\r\n", "\"Sanah - Szampan\";4;\"nie\"\r\n", "\"coś od zenka\";2;\r\n");
+        assertThat(csv).startsWith("﻿Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece\r\n")
+                .contains("\"Wilki - Baśka\";15;3;12;\"tak\"\r\n", "\"Sanah - Szampan\";4;4;0;\"nie\"\r\n", "\"coś od zenka\";2;2;0;\r\n");
         assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("scan2play-zyczenia-" + event.date() + ".csv");
     }
 }
