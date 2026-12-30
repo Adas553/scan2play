@@ -60,6 +60,81 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertThat(wishes.event(event.partyCode(), event.id()).orElseThrow().wishCount()).as("every wish, the empty one not").isEqualTo(4);
     }
 
+    /** "Popraw" of a wish to check: its votes go to the song's row — a new one, or the one the event has, under that one's name. */
+    @Test
+    void aWishToCheck_corrected_goesToTheSongs_withItsVotes() {
+        String party = party();
+        WishService.Event event = event(party);
+        for (String song : List.of("Hakuna Matata!", "hakuna matata", "baśka", "Wilki - Baśka", "Wilki - Baśka", "coś od zenka")) {
+            wishes.add(event.token(), song);
+        }
+        assertThat(wishes.correct(party, event.id(), "baśka", " wilki – BASKA (Live) ")).as("under the name the event has it by")
+                .contains(new WishService.Correction(WishService.Corrected.CORRECTED, "Wilki - Baśka"));
+        assertThat(wishes.correct(party, event.id(), "Hakuna Matata!", "Król Lew – Hakuna Matata"))
+                .contains(new WishService.Correction(WishService.Corrected.CORRECTED, "Król Lew - Hakuna Matata"));
+        List<WishService.Wish> after = List.of(new WishService.Wish("Wilki - Baśka", 3, true),
+                new WishService.Wish("Król Lew - Hakuna Matata", 2, true), new WishService.Wish("coś od zenka", 1, false));
+        assertThat(wishes.wishes(event.id())).containsExactlyElementsOf(after);
+        assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).as("as many wishes as before").isEqualTo(6);
+
+        for (String notNamed : List.of("", "Zenek Martyniuk", "- Gwiazda", "!! - Gwiazda", "Akcent - (Live)")) {
+            assertThat(wishes.correct(party, event.id(), "coś od zenka", notNamed).orElseThrow().result()).as("\"" + notNamed + "\"")
+                    .isEqualTo(WishService.Corrected.NOT_NAMED);
+        }
+        assertThat(wishes.correct(party, event.id(), "hakuna matata", "Król Lew - Hakuna Matata").orElseThrow().result())
+                .as("corrected already, from another tab").isEqualTo(WishService.Corrected.GONE);
+        assertThat(wishes.correct(party, event.id(), "Wilki - Baśka", "Kult - Arahja").orElseThrow().result())
+                .as("a song a guest named stays as written").isEqualTo(WishService.Corrected.GONE);
+        assertThat(wishes.correct(party(), event.id(), "coś od zenka", "Akcent - Gwiazda")).as("another party").isEmpty();
+        assertThat(wishes.wishes(event.id())).containsExactlyElementsOf(after);
+    }
+
+    /** "Usuń" of a wish to check: the row goes, and its votes from the event's count — a full event has room again. */
+    @Test
+    void aWishToCheck_removed_goesWithItsVotes_andMakesRoom() {
+        String party = party();
+        WishService.Event event = event(party);
+        for (String song : List.of("sto lat", "Sto lat!", "Wilki - Baśka")) {
+            wishes.add(event.token(), song);
+        }
+        assertThat(wishes.remove(party(), event.id(), "sto lat")).as("another party").isEmpty();
+        assertThat(wishes.remove(party, event.id(), "Wilki - Baśka")).as("not a song a guest named").contains(false);
+        assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).isEqualTo(3);
+
+        jdbc.update("UPDATE wish_event SET wish_count = ? WHERE id = ?", WishService.MAX_WISHES, event.id());
+        assertThat(wishes.add(event.token(), "Kult - Arahja")).isEqualTo(WishService.Added.FULL);
+        assertThat(wishes.remove(party, event.id(), "sto lat")).contains(true);
+        assertThat(wishes.remove(party, event.id(), "sto lat")).as("a second click").contains(false);
+        assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).isEqualTo(WishService.MAX_WISHES - 2);
+        assertThat(wishes.add(event.token(), "Kult - Arahja")).isEqualTo(WishService.Added.ADDED);
+        assertThat(wishes.wishes(event.id())).extracting(WishService.Wish::songName).containsExactly("Wilki - Baśka", "Kult - Arahja");
+    }
+
+    /** Guests writing while the DJ corrects and removes: no deadlock, and no vote lost or counted twice. */
+    @Test
+    void correctingAndRemoving_whileGuestsWrite_losesNoVote() throws Exception {
+        String party = party();
+        WishService.Event event = event(party);
+        java.util.concurrent.atomic.AtomicInteger turn = new java.util.concurrent.atomic.AtomicInteger();
+        atOnce(12, () -> {
+            for (int i = 0; i < 25; i++) {
+                switch (turn.getAndIncrement() % 6) {
+                    case 0 -> wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
+                    case 1 -> wishes.remove(party, event.id(), "sto lat");
+                    case 2 -> wishes.add(event.token(), "Wilki - Baśka");
+                    case 3 -> wishes.add(event.token(), "sto lat");
+                    default -> wishes.add(event.token(), "baśka");
+                }
+            }
+            return true;
+        });
+        wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
+        wishes.remove(party, event.id(), "sto lat");
+        assertThat(wishes.wishes(event.id())).as("300 turns: 50 of the song, 100 of its title alone")
+                .containsExactly(new WishService.Wish("Wilki - Baśka", 150, true));
+        assertThat(wishes.event(party, event.id()).orElseThrow().wishCount()).isEqualTo(150);
+    }
+
     /** Fifty guests writing the same song at the same moment: fifty, in one row, and the event's count fifty too. */
     @Test
     void guestsWritingAtOnce_areEachCounted() throws Exception {

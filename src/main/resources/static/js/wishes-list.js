@@ -4,6 +4,9 @@
 // each list by its name — data-more-list): a "⭐" loads the page again, and it must come back as long as it was, or scroll-restore.js
 // would put the DJ somewhere else. A plain script at the end of the body: it runs before DOMContentLoaded, when scroll-restore.js puts
 // the page back where it was.
+//
+// "Popraw" of a wish to check ([data-wish-correct]): the page's one form (#wishCorrectForm) put into that row, the guest's words in its
+// field with the suggestions asked for at once (song-autocomplete.js) — often the song is the first of them; a second tap folds it away.
 (function () {
     var lists = Array.prototype.slice.call(document.querySelectorAll('[data-more-list]'));
     if (!lists.length) return;
@@ -58,6 +61,24 @@
                 buttons.scrollIntoView({ block: 'center' });
             }
         });
+    });
+
+    var form = document.getElementById('wishCorrectForm');
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest('[data-wish-correct]');
+        if (!button || !form) return;
+        var opens = button.getAttribute('aria-expanded') !== 'true';
+        document.querySelectorAll('[data-wish-correct]').forEach(function (one) {
+            one.setAttribute('aria-expanded', String(opens && one === button));
+        });
+        form.hidden = !opens;
+        if (!opens) return;
+        button.closest('.s2p-wish-check').appendChild(form);
+        form.elements.song.value = button.getAttribute('data-song');
+        var field = form.elements.corrected;
+        field.value = button.getAttribute('data-song');
+        field.focus();
+        field.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     // "pagehide" too: Safari on an iPhone leaves a page without "beforeunload"

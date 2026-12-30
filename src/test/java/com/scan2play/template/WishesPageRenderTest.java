@@ -207,6 +207,42 @@ class WishesPageRenderTest {
         write("wishes.html", html);
     }
 
+    /** A wish to check is corrected, by the page's one form, or removed, which asks first; without Pro only removed. */
+    @Test
+    void aWishToCheck_isCorrectedOrRemoved_andThePageSaysWhich() {
+        when(wishes.wishes(7L)).thenReturn(List.of(new WishService.Wish("coś \"od\" <zenka>", 2, false), new WishService.Wish("sto lat", 1, false)));
+        String html = render(Plans.off(), 7L, Map.of());
+        assertThat(html).contains("action=\"/dj/wishes/7/check/correct\"", "action=\"/dj/wishes/7/check/remove\"",
+                "data-song=\"coś &quot;od&quot; &lt;zenka&gt;\"", "data-confirm=\"Usunąć wpis „sto lat”?\"", "„Popraw” dopisuje wykonawcę")
+                .doesNotContain("<zenka>", "??");
+        assertThat(html.split("data-wish-correct", -1)).as("a button a row").hasSize(3);
+        assertThat(html.split("id=\"wishCorrectForm\"", -1)).as("one form for all of them").hasSize(2);
+        assertThat(render(Plans.enforced(), 7L, Map.of())).contains("/check/remove").doesNotContain("data-wish-correct", "wishCorrectForm");
+
+        assertThat(answerTo(WishService.Corrected.CORRECTED, "Wilki - Baśka")).contains("Na liście życzeń: Wilki - Baśka.", "data-toast-hide");
+        assertThat(answerTo(WishService.Corrected.NOT_NAMED, null)).contains(">Wpisz wykonawcę i tytuł, z myślnikiem").doesNotContain("data-toast-hide");
+        assertThat(answerTo(WishService.Corrected.GONE, null)).contains("Tego wpisu już tu nie ma").doesNotContain("data-toast-hide");
+        assertThatThrownBy(() -> controller(Plans.off()).correct(9L, PARTY, "sto lat", "A - B", user("owner"), new MockHttpSession(),
+                new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+
+        when(wishes.remove(PARTY, 7L, "sto lat")).thenReturn(Optional.of(true), Optional.of(false));
+        for (String said : List.of("check_removed", "check_gone")) {
+            RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+            assertThat(controller(Plans.off()).remove(7L, PARTY, "sto lat", user("owner"), new MockHttpSession(), answer))
+                    .isEqualTo("redirect:/dj/wishes?party=WISH1&event=7");
+            assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo(said);
+        }
+    }
+
+    /** The page after "Popraw" that ended so. */
+    @SuppressWarnings("unchecked")
+    private String answerTo(WishService.Corrected result, String songName) {
+        when(wishes.correct(PARTY, 7L, "sto lat", "typed")).thenReturn(Optional.of(new WishService.Correction(result, songName)));
+        RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+        controller(Plans.off()).correct(7L, PARTY, "sto lat", "typed", user("owner"), new MockHttpSession(), answer);
+        return render(Plans.off(), 7L, (Map<String, Object>) answer.getFlashAttributes());
+    }
+
     /** "Piosenek na gościa" (V93): five picked for a new event, the event's own number on its card, changed there from 1 to 10. */
     @Test
     void theSongsPerGuest_arePickedWhenMade_andChangedOnTheEvent() throws IOException {
