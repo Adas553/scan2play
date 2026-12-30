@@ -77,6 +77,11 @@ public class GuestRequestLimiter {
      * cost. Past it a wish is kept unchecked, for the DJ alone until the AI is asked later ({@code WishCheck}).
      */
     public static final int WISH_CHECKS_A_DAY = 500;
+    /**
+     * The checks of all the party's events together in {@link #PARTY_WINDOW}: two weddings' whole lists. An event deleted and made again
+     * is a new event, so without this each one would be {@value #WISH_CHECKS_A_DAY} more.
+     */
+    public static final int WISH_CHECKS_A_DAY_PER_PARTY = 1000;
     /** Parties with open windows at once (only known parties count requests: GuestController reads the party first). */
     private static final int MAX_PARTIES = 10_000;
     /** Address windows of one party at once: a venue has hundreds; a flood beyond it drops that party's own oldest. */
@@ -112,6 +117,8 @@ public class GuestRequestLimiter {
     private final Cache<String, Cache<String, Window>> wishWindowsByEvent;
     /** The AI's checks of the wishes, by the event's id. */
     private final Cache<String, Window> wishCheckWindows;
+    /** The AI's checks of the wishes to all of a party's events, by the party's code. */
+    private final Cache<String, Window> partyWishCheckWindows;
 
     @Autowired
     public GuestRequestLimiter(@Value("${guest.limit.per-ip-party:60}") int perClientLimit,
@@ -174,6 +181,7 @@ public class GuestRequestLimiter {
         this.kioskWindows = Caffeine.newBuilder().expireAfterWrite(KIOSK_WINDOW).maximumSize(MAX_PARTIES).build();
         this.wishWindowsByEvent = Caffeine.newBuilder().expireAfterAccess(clientWindow).maximumSize(MAX_PARTIES).build();
         this.wishCheckWindows = Caffeine.newBuilder().expireAfterWrite(PARTY_WINDOW).maximumSize(MAX_PARTIES).build();
+        this.partyWishCheckWindows = Caffeine.newBuilder().expireAfterWrite(PARTY_WINDOW).maximumSize(MAX_PARTIES).build();
     }
 
     /**
@@ -252,9 +260,14 @@ public class GuestRequestLimiter {
                 "one address's votes @ a wishes' link");
     }
 
-    /** Counts one question to the AI about a wish of the event; empty if it may be asked, otherwise the seconds to wait. */
-    public Optional<Long> tryAcquireWishCheck(long eventId) {
-        return acquire(wishCheckWindows, String.valueOf(eventId), WISH_CHECKS_A_DAY, PARTY_WINDOW, "the AI's checks of wishes event " + eventId);
+    /**
+     * Counts one question to the AI about a wish of the event against the event's day and its party's; empty if it may be asked, otherwise
+     * the seconds to wait. The event first: one that has used its own takes nothing from the party's other events.
+     */
+    public Optional<Long> tryAcquireWishCheck(long eventId, String partyCode) {
+        return acquire(wishCheckWindows, String.valueOf(eventId), WISH_CHECKS_A_DAY, PARTY_WINDOW, "the AI's checks of wishes event " + eventId)
+                .or(() -> acquire(partyWishCheckWindows, partyCode, WISH_CHECKS_A_DAY_PER_PARTY, PARTY_WINDOW,
+                        "the AI's checks of the wishes @ " + partyCode));
     }
 
     /** The wishes one address may write in its window to an event that lets one guest write {@code perGuest} songs. */
@@ -317,10 +330,8 @@ public class GuestRequestLimiter {
      */
     public void moveParty(String oldCode, String newCode) {
         Instant now = clock.instant();
-        Window day = partyWindows.asMap().remove(oldCode);
-        if (day != null && now.isBefore(day.start().plus(PARTY_WINDOW))) {
-            partyWindows.asMap().merge(newCode, day, (opened, moved) -> together(opened, moved, PARTY_WINDOW, now));
-        }
+        moveDay(partyWindows, oldCode, newCode, now);
+        moveDay(partyWishCheckWindows, oldCode, newCode, now);
         Cache<String, Window> votes = voteWindowsByParty.asMap().remove(oldCode);
         if (votes != null) {
             voteWindowsByParty.asMap().putIfAbsent(newCode, votes);   // a new code has no guests yet: nothing to add up
@@ -333,6 +344,13 @@ public class GuestRequestLimiter {
                     target.asMap().merge(address, window, (opened, moved) -> together(opened, moved, clientWindow, now));
                 }
             });
+        }
+    }
+
+    private static void moveDay(Cache<String, Window> days, String oldCode, String newCode, Instant now) {
+        Window day = days.asMap().remove(oldCode);
+        if (day != null && now.isBefore(day.start().plus(PARTY_WINDOW))) {
+            days.asMap().merge(newCode, day, (opened, moved) -> together(opened, moved, PARTY_WINDOW, now));
         }
     }
 

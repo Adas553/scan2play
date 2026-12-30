@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -92,12 +93,20 @@ public class DjWishesController {
     private String rawBaseUrl;
 
     /**
-     * One song of the event as the page lists it: the library's mark (null without a library), whether it is on "⭐" already, who sees it,
-     * whether the hosts asked not to play it — the guests do not see it then either —, and the message that says why it is not for the
-     * guests ({@link #noteOf}).
+     * One song of the event as the page lists it: how many wrote it and how many gave it a 👍 — a guest's own idea says more than a tap on
+     * a list —, the library's mark (null without a library), whether it is on "⭐" already, who sees it, whether the hosts asked not to
+     * play it — the guests do not see it then either —, and the message that says why it is not for the guests ({@link #noteOf}).
      */
-    public record Row(String songName, int wishes, LibraryMark mark, String bpm, String tonality, boolean wanted,
+    public record Row(String songName, int wrote, int votes, LibraryMark mark, String bpm, String tonality, boolean wanted,
                       WishVisibility visibility, boolean blocked, String note) {
+
+        public int wishes() {
+            return wrote + votes;
+        }
+    }
+
+    /** A new event's form as the DJ filled it in, null for what they left out; kept in the session until the page is back. */
+    public record NewEvent(String name, LocalDate date, GuestTheme theme, int perGuest, Boolean guestsVote) implements Serializable {
     }
 
     /** The page: the events, and the one {@code event} names opened with its wishes. */
@@ -116,6 +125,9 @@ public class DjWishesController {
         model.addAttribute(WISH_MUST_PLAY, access.may(StaffPermission.HOST_LISTS) && planService.allows(settings, PlanFeature.HOST_LISTS));
         List<WishService.Event> events = wishService.eventsOf(partyCode);
         model.addAttribute(WISH_EVENTS, events);
+        Map<Long, Integer> typedVotes = wishService.typedVotes(partyCode);
+        model.addAttribute(WISH_COUNTS, events.stream().collect(Collectors.toMap(WishService.Event::id,
+                one -> one.wishCount() + typedVotes.getOrDefault(one.id(), 0))));
         model.addAttribute(PLAN_COUNTS, eventPlanService.momentCounts(partyCode));   // "📋 plan (6)" beside an event
         // "✏️ nowe od gospodarzy" beside an event whose plan the hosts saved since the DJ's side last opened it (V91); without Pro
         // the hosts cannot save, and a change left from before is not said, as in the panel
@@ -133,13 +145,14 @@ public class DjWishesController {
         model.addAttribute(WISH_DATE_MIN, WishService.today().toString());
         model.addAttribute(WISH_DATE_MAX, WishService.today().plusDays(WishService.MAX_DAYS_AHEAD).toString());
         if (event != null) {
-            wishService.event(partyCode, event).ifPresent(opened -> addEvent(model, settings, opened));
+            wishService.event(partyCode, event).ifPresent(opened ->
+                    addEvent(model, settings, opened, typedVotes.getOrDefault(opened.id(), 0)));
         }
         return "wishes";
     }
 
-    /** The opened event: its wishes, the named ones and the ones to check apart, each marked by the library. */
-    private void addEvent(Model model, PartySettingsEntity settings, WishService.Event event) {
+    /** The opened event: its wishes, the named ones and the ones to check apart, each marked by the library; {@code typedVotes} of its 👍. */
+    private void addEvent(Model model, PartySettingsEntity settings, WishService.Event event, int typedVotes) {
         List<WishService.Wish> wishes = wishService.wishes(event.id());
         Map<LibraryKey, DjLibraryService.Match> matches = libraryMatches(settings, wishes);
         SongList wanted = SongList.of(settings.getHostWanted());
@@ -153,9 +166,9 @@ public class DjWishesController {
             DjLibraryService.Match match = wish.named() ? matches.get(wish.libraryKey()) : null;
             WishVisibility visibility = visibilities.get(wish.songName());
             boolean isBlocked = blocked.matches(wish.songName());
-            Row row = new Row(wish.songName(), wish.wishes(), match == null ? null : match.mark(), match == null ? null : match.bpmText(),
-                    match == null ? null : match.tonality(), wanted.matches(wish.songName()), visibility, isBlocked,
-                    noteOf(visibility, isBlocked, guestsSee));
+            Row row = new Row(wish.songName(), wish.wrote(), wish.votes(), match == null ? null : match.mark(),
+                    match == null ? null : match.bpmText(), match == null ? null : match.tonality(), wanted.matches(wish.songName()),
+                    visibility, isBlocked, noteOf(visibility, isBlocked, guestsSee));
             (wish.named() ? named : check).add(row);
             if (match != null && match.mark() == LibraryMark.MISSING) {
                 missing++;
@@ -167,7 +180,7 @@ public class DjWishesController {
         model.addAttribute(WISH_ROWS, named);
         model.addAttribute(WISH_CHECK, check);
         model.addAttribute(WISH_SONGS, wishService.songs(event.id()));
-        model.addAttribute(WISH_VOTES, wishService.votes(event.id()));
+        model.addAttribute(WISH_VOTES, wishService.votes(event.id()) - typedVotes);
         model.addAttribute(WISH_EARLIER, guestsSee ? visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count() : 0L);
         model.addAttribute(WISH_MISSING, matches.isEmpty() ? null : missing);
         // what "⭐ Dodaj 10 najczęstszych" adds, said before it does: the guests wrote them, and the list lets them past the AI — so none
@@ -205,21 +218,28 @@ public class DjWishesController {
         return djLibraryService.matches(partyCode, wishes.stream().filter(WishService.Wish::named).map(WishService.Wish::libraryKey).toList());
     }
 
-    /** "Utwórz": a new event with its guests' link — its name and day as the guests read them, and how many songs each may write. */
+    /**
+     * "Utwórz": a new event with its guests' link — its name and day as the guests read them, how many songs each may write, and whether
+     * they see each other's: asked, with no answer picked beforehand, and refused without one — the hosts may plan a surprise the list
+     * would give away. A refused form comes back as it was filled in.
+     */
     @PostMapping("/create")
     public String create(@RequestParam String partyCode, @RequestParam(required = false) String name,
                          @RequestParam(required = false) String date, @RequestParam(required = false) String theme,
                          @RequestParam(defaultValue = "" + WishService.PER_GUEST) int perGuest,
+                         @RequestParam(required = false) Boolean guestsVote,
                          OAuth2AuthenticationToken authentication, HttpSession session,
                          RedirectAttributes redirectAttributes) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         String kept = WishService.tidyName(name);
         LocalDate day = dayOf(date);
-        if (kept == null || day == null || day.isBefore(WishService.today()) || day.isAfter(WishService.today().plusDays(WishService.MAX_DAYS_AHEAD))) {
+        if (kept == null || guestsVote == null || day == null || day.isBefore(WishService.today())
+                || day.isAfter(WishService.today().plusDays(WishService.MAX_DAYS_AHEAD))) {
             done(redirectAttributes, "invalid");
+            redirectAttributes.addFlashAttribute(WISH_NEW, new NewEvent(kept, day, GuestTheme.of(theme), perGuest, guestsVote));
             return back(partyCode, null);
         }
-        return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest).map(made -> {
+        return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest, guestsVote).map(made -> {
             done(redirectAttributes, "created", made.name());
             return back(partyCode, made.id());
         }).orElseGet(() -> {

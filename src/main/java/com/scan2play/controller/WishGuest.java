@@ -39,14 +39,19 @@ final class WishGuest {
         return number == null ? null : hash(number);
     }
 
-    /** {@link #of}, their number kept in their browser: for what they write or vote. */
-    static String kept(HttpServletRequest request, HttpServletResponse response, WishService.Event event) {
+    /**
+     * {@link #of}, their number kept in their browser: for what they write or vote.
+     *
+     * @param secure whether the cookie goes over HTTPS only: said by the settings, as the session's — a proxy's header lost on the way would
+     *               drop it silently from a cookie that lives for months
+     */
+    static String kept(HttpServletRequest request, HttpServletResponse response, WishService.Event event, boolean secure) {
         request.getSession();
         String number = number(request, event.id());
         Duration left = Duration.between(Instant.now(), event.date().plusDays(1).atStartOfDay(Times.DISPLAY_ZONE));
         if (left.isPositive()) {
             response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(COOKIE_PREFIX + event.id(), number).path("/w").httpOnly(true)
-                    .secure(request.isSecure()).sameSite("Lax").maxAge(left).build().toString());
+                    .secure(secure).sameSite("Lax").maxAge(left).build().toString());
         }
         return hash(number);
     }

@@ -94,10 +94,16 @@ public class WishService {
     }
 
     /**
-     * One song of an event: as the first guest wrote it, how many want it — wrote it or gave it a 👍 —, and whether it was written as
-     * "Artist - Title": one without the dash may be a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
+     * One song of an event: as the first guest wrote it, how many wrote it — also when the guests' list had it already
+     * ({@link #wroteListed}) —, how many others gave it a 👍, and whether it was written as "Artist - Title": one without the dash may be
+     * a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
      */
-    public record Wish(String songName, int wishes, boolean named) {
+    public record Wish(String songName, int wrote, int votes, boolean named) {
+
+        /** How many guests want the song: what the lists go by, and its votes in the queue. */
+        public int wishes() {
+            return wrote + votes;
+        }
 
         /** The song's key in the DJ's library: what "✓ Masz" / "✗ Nie masz" is looked up by. */
         public LibraryKey libraryKey() {
@@ -118,8 +124,8 @@ public class WishService {
         static final Choices NONE = new Choices(0, Map.of(), Map.of());
     }
 
-    /** A wish the AI is still to be asked about. */
-    public record Waiting(long eventId, String songName) {
+    /** A wish the AI is still to be asked about; the party's code for its checks of the day. */
+    public record Waiting(long eventId, String partyCode, String songName) {
     }
 
     /** What became of "Wznów zbieranie". */
@@ -134,6 +140,9 @@ public class WishService {
     /** What became of a 👍 given or taken back; {@code OWN}: the guest wrote the song, {@code GONE}: it takes no votes (any more). */
     public enum Vote { COUNTED, OWN, GONE }
 
+    /** A wish's key apart from the songs named "Artist - Title": its words only. */
+    static final String UNNAMED = "?";
+
     private static final RowMapper<Event> EVENT = (row, n) -> new Event(row.getLong("id"), row.getString("party_code"),
             row.getString("token"), row.getString("name"), row.getDate("event_date").toLocalDate(), row.getBoolean("closed"),
             row.getInt("wish_count"), row.getTimestamp("created_at").toInstant(), GuestTheme.of(row.getString("guest_theme")),
@@ -145,8 +154,20 @@ public class WishService {
             "id, party_code, token, name, event_date, closed, wish_count, created_at, guest_theme, per_guest, guests_vote";
 
     /**
+     * The event's songs as the DJ reads them, a 👍 given by writing the song ({@link #wroteListed}) counted with the ones who wrote it.
+     * Takes the event's id twice; the song's own columns are {@code w}'s. {@code NOT wrote}: the version before {@code typed} turns a 👍
+     * into a wish without clearing it, and a wish is counted among them already.
+     */
+    private static final String SONGS_AS_THE_DJ_READS = "SELECT w.song_name, w.wishes + coalesce(t.typed, 0), w.votes - coalesce(t.typed, 0),"
+            + " w.wish_key FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
+            + " AND NOT wrote GROUP BY wish_id) t ON t.wish_id = w.id WHERE w.event_id = ?";
+
+    private static final RowMapper<Wish> WISH = (row, n) ->
+            new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED));
+
+    /**
      * How many times the AI is asked in vain about a wish before it stays with the DJ, and the wait after the first time, twice as long
-     * after each next one: together some three days and a half, longer than any outage of the AI so far.
+     * after each next one: together some 43 hours, so a wish outlives an AI out of reach for a whole day.
      */
     static final int MAX_AI_TRIES = 10;
     private static final int AI_WAIT_MINUTES = 5;
@@ -217,24 +238,24 @@ public class WishService {
     }
 
     /**
-     * A new event with its guests' link, the guests voting on each other's songs ({@link #setGuestsVote}) — none when the party has
-     * {@value #MAX_OPEN_EVENTS} open already, or keeps {@value #MAX_EVENTS} events. Counted under the party row's lock: two "Utwórz"
-     * at once make one too many no more.
+     * A new event with its guests' link — none when the party has {@value #MAX_OPEN_EVENTS} open already, or keeps {@value #MAX_EVENTS}
+     * events. Counted under the party row's lock: two "Utwórz" at once make one too many no more.
      *
      * @param name a name {@link #tidyName} kept
      * @param date today or later, within {@value #MAX_DAYS_AHEAD} days
      * @param theme the look of its guests' page
      * @param perGuest how many songs one guest may write, kept as {@link #allowedPerGuest} says
+     * @param guestsVote whether the guests see each other's songs and vote, until {@link #setGuestsVote} changes it
      */
     @Transactional
-    public Optional<Event> create(String partyCode, String name, LocalDate date, GuestTheme theme, int perGuest) {
+    public Optional<Event> create(String partyCode, String name, LocalDate date, GuestTheme theme, int perGuest, boolean guestsVote) {
         lockParty(partyCode);
         if (openEvents(partyCode) >= MAX_OPEN_EVENTS || events(partyCode) >= MAX_EVENTS) {
             return Optional.empty();
         }
         Long id = jdbc.queryForObject("INSERT INTO wish_event (party_code, token, name, event_date, guest_theme, per_guest, guests_vote)"
-                + " VALUES (?, ?, ?, ?, ?, ?, true) RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date),
-                theme.name(), allowedPerGuest(perGuest));
+                + " VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id", Long.class, partyCode, CodeGenerator.generateSecret(), name, Date.valueOf(date),
+                theme.name(), allowedPerGuest(perGuest), guestsVote);
         log.info("Party [{}]: wishes event {} made for {}", partyCode, id, date);
         return event(partyCode, id);
     }
@@ -367,7 +388,7 @@ public class WishService {
         long id = jdbc.queryForObject("INSERT INTO guest_wish (event_id, wish_key, song_name, visibility) VALUES (?, ?, ?, ?)"
                 + " ON CONFLICT (event_id, wish_key) DO UPDATE SET wishes = guest_wish.wishes + 1, last_at = now(), visibility = "
                 + joinedVisibility("excluded") + " RETURNING id", Long.class, event.id(), key, song, visibility.name());
-        if (!choices.add(event.id(), id, guest, true)) {
+        if (!choices.add(event.id(), id, guest, true, false)) {
             choices.voteBecomesWish(id, guest);
             jdbc.update("UPDATE guest_wish SET votes = greatest(0, votes - 1) WHERE id = ?", id);
         }
@@ -491,6 +512,16 @@ public class WishService {
      */
     @Transactional
     public Vote vote(long eventId, long id, boolean on, String guest) {
+        return vote(eventId, id, on, false, guest);
+    }
+
+    /** {@link #vote} of a guest who wrote the song, which the list has already: to the DJ one more who thought of it. */
+    @Transactional
+    public Vote wroteListed(long eventId, long id, String guest) {
+        return vote(eventId, id, true, true, guest);
+    }
+
+    private Vote vote(long eventId, long id, boolean on, boolean typed, String guest) {
         // the event before the song, as deleting the event takes them: the choice's row needs it (the foreign key)
         boolean takesVotes = !jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? AND guests_vote AND NOT closed AND event_date >= ?"
                 + " FOR KEY SHARE", Long.class, eventId, Date.valueOf(today())).isEmpty();
@@ -504,13 +535,25 @@ public class WishService {
         }
         if (wrote.isPresent() != on) {
             if (on) {
-                choices.add(eventId, id, guest, false);
+                choices.add(eventId, id, guest, false, typed);
             } else {
                 choices.removeVote(id, guest);
             }
             jdbc.update("UPDATE guest_wish SET votes = greatest(0, votes + ?) WHERE id = ?", on ? 1 : -1, id);
         }
         return Vote.COUNTED;
+    }
+
+    /**
+     * How many 👍 were given by writing the song ({@link #wroteListed}), by the event's id; none of an event without one. They are in
+     * {@link #votes}, not in {@link Event#wishCount}, which counts what fills the event.
+     */
+    public Map<Long, Integer> typedVotes(String partyCode) {
+        Map<Long, Integer> typed = new HashMap<>();
+        jdbc.query("SELECT c.event_id, count(*) FROM wish_event e JOIN guest_wish_choice c ON c.event_id = e.id"
+                + " WHERE e.party_code = ? AND c.typed AND NOT c.wrote GROUP BY c.event_id",
+                row -> { typed.put(row.getLong(1), row.getInt(2)); }, partyCode);
+        return typed;
     }
 
     /** The 👍 of the event's songs together: what the lists' numbers have over the wishes written ({@link Event#wishCount}). */
@@ -532,10 +575,10 @@ public class WishService {
      * that one it cannot answer about holds up none.
      */
     List<Waiting> waiting(int limit) {
-        return jdbc.query("SELECT w.event_id, w.song_name FROM guest_wish w JOIN wish_event e ON e.id = w.event_id"
+        return jdbc.query("SELECT w.event_id, e.party_code, w.song_name FROM guest_wish w JOIN wish_event e ON e.id = w.event_id"
                         + " WHERE w.visibility = 'WAITING' AND (w.ai_after IS NULL OR w.ai_after <= now()) AND e.guests_vote AND NOT e.closed"
                         + " AND e.event_date >= ? ORDER BY w.ai_tries, w.first_at, w.id LIMIT ?",
-                (row, n) -> new Waiting(row.getLong(1), row.getString(2)), Date.valueOf(today()), limit);
+                (row, n) -> new Waiting(row.getLong(1), row.getString(2), row.getString(3)), Date.valueOf(today()), limit);
     }
 
     /**
@@ -578,17 +621,13 @@ public class WishService {
 
     /** The event's songs named "Artist - Title", as {@link #wishes} orders them, at most {@value #LIST_MAX}: the ones for the queue. */
     public List<Wish> namedWishes(long eventId) {
-        return jdbc.query("SELECT song_name, wishes + votes FROM guest_wish WHERE event_id = ? AND left(wish_key, 1) <> ?"
-                        + " ORDER BY wishes + votes DESC, first_at, wish_key LIMIT ?",
-                (row, n) -> new Wish(row.getString(1), row.getInt(2), true), eventId, UNNAMED, LIST_MAX);
+        return jdbc.query(SONGS_AS_THE_DJ_READS + " AND left(w.wish_key, 1) <> ? ORDER BY w.wishes + w.votes DESC, w.first_at, w.wish_key LIMIT ?",
+                WISH, eventId, eventId, UNNAMED, LIST_MAX);
     }
 
     /** {@link #wishes} up to {@code limit} — the CSV takes every one ({@value #MAX_WISHES} at most). */
     public List<Wish> wishes(long eventId, int limit) {
-        return jdbc.query("SELECT song_name, wishes + votes, wish_key FROM guest_wish WHERE event_id = ?"
-                + " ORDER BY wishes + votes DESC, first_at, wish_key LIMIT ?",
-                (row, n) -> new Wish(row.getString(1), row.getInt(2), !row.getString(3).startsWith(UNNAMED)),
-                eventId, limit);
+        return jdbc.query(SONGS_AS_THE_DJ_READS + " ORDER BY w.wishes + w.votes DESC, w.first_at, w.wish_key LIMIT ?", WISH, eventId, eventId, limit);
     }
 
     /** How many songs the event's wishes are. */
@@ -617,14 +656,16 @@ public class WishService {
 
     /**
      * The event's wishes as a CSV file for the DJ (Excel opens it: ";" between the columns, a byte order mark), every song — the
-     * page lists {@value #LIST_MAX}: the song, how many want it, and the library's mark when the party has one.
+     * page lists {@value #LIST_MAX}: the song, how many want it, how many of them wrote it and how many gave it a 👍, and the library's
+     * mark when the party has one.
      */
     public static String toCsv(List<Wish> wishes, Map<LibraryKey, LibraryMark> marks, MessageSource messages, Locale locale) {
         StringBuilder csv = new StringBuilder().append(EveningSummaryService.BYTE_ORDER_MARK)
                 .append(messages.getMessage("wishes.csv.header", null, locale))
                 .append(marks.isEmpty() ? "" : ";" + messages.getMessage("summary.csv.library", null, locale)).append("\r\n");
         for (Wish wish : wishes) {
-            csv.append(EveningSummaryService.cell(wish.songName())).append(';').append(wish.wishes());
+            csv.append(EveningSummaryService.cell(wish.songName())).append(';').append(wish.wishes()).append(';').append(wish.wrote())
+                    .append(';').append(wish.votes());
             if (!marks.isEmpty()) {
                 LibraryMark mark = marks.get(wish.libraryKey());
                 csv.append(';').append(mark == null ? "" : EveningSummaryService.cell(
@@ -636,9 +677,6 @@ public class WishService {
     }
 
     // ---------------------------------------------------------------- the texts as they are kept
-
-    /** A wish's key apart from the songs named "Artist - Title": its words only. */
-    static final String UNNAMED = "?";
 
     /**
      * The song's key: "Artist - Title" by {@link LibraryKey} (the version and "feat." left out, the artists sorted — the same song
