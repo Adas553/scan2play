@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -102,6 +103,10 @@ public class DjWishesController {
         public int wishes() {
             return wrote + votes;
         }
+    }
+
+    /** A new event's form as the DJ filled it in, null for what they left out; kept in the session until the page is back. */
+    public record NewEvent(String name, LocalDate date, GuestTheme theme, int perGuest, Boolean guestsVote) implements Serializable {
     }
 
     /** The page: the events, and the one {@code event} names opened with its wishes. */
@@ -216,7 +221,7 @@ public class DjWishesController {
     /**
      * "Utwórz": a new event with its guests' link — its name and day as the guests read them, how many songs each may write, and whether
      * they see each other's: asked, with no answer picked beforehand, and refused without one — the hosts may plan a surprise the list
-     * would give away.
+     * would give away. A refused form comes back as it was filled in.
      */
     @PostMapping("/create")
     public String create(@RequestParam String partyCode, @RequestParam(required = false) String name,
@@ -231,6 +236,7 @@ public class DjWishesController {
         if (kept == null || guestsVote == null || day == null || day.isBefore(WishService.today())
                 || day.isAfter(WishService.today().plusDays(WishService.MAX_DAYS_AHEAD))) {
             done(redirectAttributes, "invalid");
+            redirectAttributes.addFlashAttribute(WISH_NEW, new NewEvent(kept, day, GuestTheme.of(theme), perGuest, guestsVote));
             return back(partyCode, null);
         }
         return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest, guestsVote).map(made -> {

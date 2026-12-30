@@ -42,6 +42,16 @@ public class GuestWishService {
     public sealed interface Written {
         /** Kept under this name; the visibility says whether the other guests see it. */
         record Kept(String songName, WishVisibility visibility) implements Written {
+
+            /** The message that says when the other guests will see it; null for a song they see at once. */
+            public String laterKey() {
+                return switch (visibility) {
+                    case SHOWN -> null;
+                    case WAITING -> "wish.added.later";
+                    // "once the DJ adds the artist" only to a song without one: the AI may refuse a named one too
+                    case DJ_ONLY, HIDDEN -> WishService.hasArtistAndTitle(songName) ? "wish.added.dj_only" : "wish.added.dj";
+                };
+            }
         }
 
         /** On the guests' list already: the guest's 👍 on it, none of their songs used. */
@@ -140,7 +150,7 @@ public class GuestWishService {
         if (event.full()) {
             return new Written.Refused("wish.note.full");   // no question to the AI about a wish there is no room for
         }
-        Optional<WishCheck.Checked> checked = wishCheck.check(event.id(), song, locale);
+        Optional<WishCheck.Checked> checked = wishCheck.check(event, song, locale);
         if (checked.isEmpty()) {
             return new Written.NotASong(song);
         }

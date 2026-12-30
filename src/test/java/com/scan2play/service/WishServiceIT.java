@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +25,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WishServiceIT extends PostgresIntegrationTest {
 
     @Autowired WishService wishes;
+    @Autowired EventPlanService plans;
     @Autowired PartySettingsRepository parties;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
@@ -287,17 +291,18 @@ class WishServiceIT extends PostgresIntegrationTest {
         add(event.token(), "Kult - Arahja", WishVisibility.WAITING);
         List<WishService.Waiting> waiting = wishes.waiting(1000).stream().filter(one -> one.eventId() == event.id()).toList();
         assertThat(waiting).extracting(WishService.Waiting::songName).containsExactlyInAnyOrder("baśka", "dj jest słaby", "Kult - Arahja");
+        assertThat(waiting).extracting(WishService.Waiting::partyCode).containsOnly(party);
         wishes.setGuestsVote(party, event.id(), false);
         assertThat(wishes.waiting(1000)).as("no list, no question").noneMatch(one -> one.eventId() == event.id());
         wishes.setGuestsVote(party, event.id(), true);
         assertThat(wishes.waiting(1)).hasSize(1);
 
-        WishService.Waiting title = new WishService.Waiting(event.id(), "baśka");
+        WishService.Waiting title = new WishService.Waiting(event.id(), event.partyCode(), "baśka");
         wishes.settle(title, "Wilki - Baśka", WishVisibility.SHOWN);
         wishes.settle(title, "Wilki - Baśka", WishVisibility.SHOWN);
-        wishes.settle(new WishService.Waiting(event.id(), "dj jest słaby"), "dj jest słaby", WishVisibility.HIDDEN);
+        wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "dj jest słaby"), "dj jest słaby", WishVisibility.HIDDEN);
         wishes.setShown(party, event.id(), "Kult - Arahja", false);
-        wishes.settle(new WishService.Waiting(event.id(), "Kult - Arahja"), "Kult - Arahja", WishVisibility.SHOWN);
+        wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "Kult - Arahja"), "Kult - Arahja", WishVisibility.SHOWN);
         assertThat(wishes.shown(event.id())).extracting(WishService.Shown::songName, WishService.Shown::votes)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("Wilki - Baśka", 2));
         assertThat(wishes.visibilities(event.id())).as("hidden by the DJ meanwhile").containsEntry("Kult - Arahja", WishVisibility.HIDDEN);
@@ -320,7 +325,7 @@ class WishServiceIT extends PostgresIntegrationTest {
                     case 0 -> wishes.setShown(party, event.id(), "Wilki - Baśka", false);
                     case 1 -> wishes.setShown(party, event.id(), "Wilki - Baśka", true);
                     case 2 -> add(event.token(), "baśka", WishVisibility.WAITING);
-                    case 3 -> wishes.settle(new WishService.Waiting(event.id(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN);
+                    case 3 -> wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN);
                     case 4 -> wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
                     default -> counted.addAndGet(wishes.vote(event.id(), id, true, someone()) == Vote.COUNTED ? 1 : 0);
                 }
@@ -495,7 +500,7 @@ class WishServiceIT extends PostgresIntegrationTest {
 
         // the AI's name for one that waited
         wishes.add(event.token(), "whisky", WishVisibility.WAITING, author);
-        wishes.settle(new WishService.Waiting(event.id(), "whisky"), "Dżem - Whisky", WishVisibility.SHOWN);
+        wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "whisky"), "Dżem - Whisky", WishVisibility.SHOWN);
         assertThat(wishes.vote(event.id(), idOf(event, "Dżem - Whisky"), true, author)).isEqualTo(Vote.OWN);
 
         // removed by the DJ: off the list, its place still used
@@ -525,7 +530,7 @@ class WishServiceIT extends PostgresIntegrationTest {
                 switch (now % 9) {
                     case 0 -> wishes.setShown(party, event.id(), "Wilki - Baśka", now % 2 == 0);
                     case 1 -> wishes.add(event.token(), "baśka", WishVisibility.WAITING, guest);
-                    case 2 -> wishes.settle(new WishService.Waiting(event.id(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN);
+                    case 2 -> wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN);
                     case 3 -> wishes.correct(party, event.id(), "baśka", "Wilki - Baśka");
                     case 4 -> wishes.add(event.token(), "Wilki - Baśka", WishVisibility.SHOWN, guest);
                     case 5 -> wishes.askLater(event.id(), 0);
@@ -546,8 +551,8 @@ class WishServiceIT extends PostgresIntegrationTest {
         WishService.Event event = event(party());
         add(event.token(), "Kult - Arahja", WishVisibility.WAITING);
         add(event.token(), "Dżem - Whisky", WishVisibility.WAITING);
-        WishService.Waiting kult = new WishService.Waiting(event.id(), "Kult - Arahja");
-        WishService.Waiting whisky = new WishService.Waiting(event.id(), "Dżem - Whisky");
+        WishService.Waiting kult = new WishService.Waiting(event.id(), event.partyCode(), "Kult - Arahja");
+        WishService.Waiting whisky = new WishService.Waiting(event.id(), event.partyCode(), "Dżem - Whisky");
         assertThat(waitingOf(event)).containsExactly(kult, whisky);
         for (int tries = 1; tries < WishService.MAX_AI_TRIES; tries++) {
             wishes.unanswered(kult);
@@ -582,7 +587,7 @@ class WishServiceIT extends PostgresIntegrationTest {
         try {
             Future<?> settled = new TransactionTemplate(transactions).execute(status -> {
                 jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR UPDATE", event.id());
-                Future<?> waits = pool.submit(() -> wishes.settle(new WishService.Waiting(event.id(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN));
+                Future<?> waits = pool.submit(() -> wishes.settle(new WishService.Waiting(event.id(), event.partyCode(), "baśka"), "Wilki - Baśka", WishVisibility.SHOWN));
                 awaitLockWaiters(jdbc, 1);
                 assertThat(jdbc.queryForList("SELECT id FROM guest_wish WHERE event_id = ? FOR UPDATE SKIP LOCKED", event.id()))
                         .as("the song is free").hasSize(1);
@@ -687,6 +692,29 @@ class WishServiceIT extends PostgresIntegrationTest {
 
         wishes.delete(party, made.get(0).id());
         assertThat(wishes.create(party, "Jedna za dużo", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true)).isPresent();
+    }
+
+    /**
+     * The version before {@code typed} (V96), back after a rollback, makes a 👍 given by writing the song a wish and leaves {@code typed}
+     * as it was: one guest who wrote the song, not two — in the event's numbers, too.
+     */
+    @Test
+    void aTypedVote_madeAWishByTheVersionBefore_isCountedOnce() {
+        String party = party();
+        WishService.Event event = event(party);
+        add(event.token(), "Kult - Arahja", WishVisibility.SHOWN);
+        long kult = idOf(event, "Kult - Arahja");
+        wishes.vote(event.id(), kult, true, someone());
+        String writer = someone();
+        wishes.wroteListed(event.id(), kult, writer);
+        jdbc.update("UPDATE guest_wish_choice SET wrote = true WHERE wish_id = ? AND guest = ?", kult, writer);
+        jdbc.update("UPDATE guest_wish SET wishes = wishes + 1, votes = votes - 1 WHERE id = ?", kult);
+        jdbc.update("UPDATE wish_event SET wish_count = wish_count + 1 WHERE id = ?", event.id());
+        assertEachNumberIsGuests(event);
+
+        assertThat(wishes.wishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 2, 1, true));
+        assertThat(wishes.namedWishes(event.id())).containsExactly(new WishService.Wish("Kult - Arahja", 2, 1, true));
+        assertThat(wishes.typedVotes(party)).isEmpty();
     }
 
     /**
@@ -802,6 +830,68 @@ class WishServiceIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(WishService.today().minusDays(3)), past.id());
         assertThat(wishes.eventsOf(party)).extracting(WishService.Event::id).containsExactly(sooner.id(), later.id(), past.id());
         assertThat(wishes.openEvents(party)).isEqualTo(2);
+    }
+
+    /**
+     * A vote holds the event's row by its key until it ends, so nobody who changes the event's songs or its plan may wait for it there: they
+     * hold that row and then need a song the voter has — each would wait for the other. Here the vote stays open, so a stronger lock is caught
+     * every time, not only when the threads happen to meet.
+     */
+    @Test
+    void whoeverChangesTheSongsOrThePlan_doesNotWaitForAVote_onTheEventsRow() {
+        String party = party();
+        WishService.Event event = event(party);
+        for (String song : List.of("baśka", "arahja", "sto lat")) {
+            add(event.token(), song);
+        }
+        add(event.token(), "whisky", WishVisibility.WAITING);
+        add(event.token(), "Kult - Celina", WishVisibility.SHOWN);
+        WishService.Waiting whisky = wishes.waiting(Integer.MAX_VALUE).stream().filter(wish -> wish.eventId() == event.id()).findFirst().orElseThrow();
+        plans.newHostLink(party, event.id());
+        String hosts = plans.hostToken(party, event.id()).orElseThrow();
+        List<EventPlanService.Moment> moments = List.of(new EventPlanService.Moment("Tort", null, null, null));
+        Map<String, Callable<Object>> changes = new LinkedHashMap<>();
+        changes.put("a wish", () -> add(event.token(), "Dżem - Whisky"));
+        changes.put("Popraw", () -> wishes.correct(party, event.id(), "baśka", "Wilki - Baśka"));
+        changes.put("Popraw to a song listed", () -> wishes.correct(party, event.id(), "arahja", "Kult - Celina"));
+        changes.put("Usuń", () -> wishes.remove(party, event.id(), "sto lat"));
+        changes.put("Ukryj", () -> wishes.setShown(party, event.id(), "Kult - Celina", false));
+        changes.put("Pokaż je gościom", () -> wishes.showEarlier(party, event.id()));
+        changes.put("the AI's answer", () -> {
+            wishes.settle(whisky, "Dżem - Whisky", WishVisibility.SHOWN);
+            return null;
+        });
+        changes.put("the AI asked later", () -> {
+            wishes.askLater(event.id(), 60);
+            return null;
+        });
+        changes.put("the plan saved", () -> plans.save(event.id(), moments, null, null, EventPlanService.BY_DJ));
+        changes.put("the plan saved by the hosts", () -> plans.saveByHosts(hosts, moments, null, null, null));
+        changes.put("Wyczyść plan", () -> plans.clear(event.id()));
+        changes.put("a template", () -> plans.startFrom(event.id(), List.of("Tort"), EventPlanService.BY_DJ));
+
+        List<String> waited = new ArrayList<>();
+        ExecutorService others = Executors.newCachedThreadPool();
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(vote -> {
+                jdbc.queryForList("SELECT id FROM wish_event WHERE id = ? FOR KEY SHARE", Long.class, event.id());
+                changes.forEach((name, change) -> {
+                    try {
+                        others.submit(change).get(5, TimeUnit.SECONDS);
+                    } catch (TimeoutException e) {
+                        waited.add(name);
+                    } catch (Exception e) {
+                        throw new IllegalStateException(name, e);
+                    }
+                });
+            });
+        } finally {
+            others.shutdown();
+        }
+        assertThat(waited).as("waited for the vote").isEmpty();
+        assertThat(wishes.wishes(event.id())).extracting(WishService.Wish::songName)
+                .containsExactlyInAnyOrder("Dżem - Whisky", "Wilki - Baśka", "Kult - Celina");
+        assertThat(plans.plan(event.id()).moments()).isEqualTo(moments);
     }
 
     private static <T> List<T> atOnce(int threads, Callable<T> task) throws Exception {

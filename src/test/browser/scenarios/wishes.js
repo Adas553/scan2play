@@ -238,7 +238,7 @@
                 return Array.from(new Set(rows.map(function (row) { return Math.round(row.querySelector(selector).getBoundingClientRect().left); })));
             };
             t.step('the numbers one under another, the votes one under another', [lefts('.s2p-wish-rank').length, lefts('.s2p-wish-votes').length], [1, 1]);
-            t.check('the heading\'s "Głosy" over the badges', Math.abs(document.querySelector('#wishHead .s2p-wish-votes').getBoundingClientRect().left
+            t.check('the heading\'s "Osób" over the badges', Math.abs(document.querySelector('#wishHead .s2p-wish-votes').getBoundingClientRect().left
                 - rows[0].querySelector('.s2p-wish-votes').getBoundingClientRect().left) <= 2);
         }
     });

@@ -87,6 +87,8 @@ class WishesPageRenderTest {
     private final DjLibraryService library = mock(DjLibraryService.class);
     private final PartySettingsCommandService commands = mock(PartySettingsCommandService.class);
     private PartySettingsEntity party;
+    /** The links the page last rendered made: behind each the app looks for a file of ours. */
+    private int links;
     private final WishService.Event event = new WishService.Event(7L, PARTY, "Wish_tok3n-AbCdEfGhIjKl", "Wesele Ani i Kuby",
             WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
 
@@ -166,8 +168,16 @@ class WishesPageRenderTest {
         String view = controller(plans).page(PARTY, opened, model, user("owner"), new MockHttpSession());
         assertThat(view).isEqualTo("wishes");
         MockServletContext servletContext = new MockServletContext();
+        links = 0;
+        MockHttpServletResponse response = new MockHttpServletResponse() {
+            @Override
+            public String encodeURL(String url) {
+                links++;
+                return url;
+            }
+        };
         WebContext context = new WebContext(JakartaServletWebApplication.buildApplication(servletContext)
-                .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()), PL);
+                .buildExchange(new MockHttpServletRequest(servletContext), response), PL);
         context.setVariables(model.asMap());
         context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "token"));
         return engine.process(view, context);
@@ -421,14 +431,41 @@ class WishesPageRenderTest {
         write("wishes-long.html", html);
     }
 
+    /** A long list makes no more links than a short one: with one a row the page of 500 songs took ten times as long. */
+    @Test
+    void aLongList_makesNoMoreLinks_thanAShortOne() {
+        when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(), event.date(),
+                false, 23, event.createdAt(), event.theme(), 3, true)));
+        List<Integer> made = new java.util.ArrayList<>();
+        for (int songs : new int[]{12, 60}) {
+            List<WishService.Wish> list = new java.util.ArrayList<>();
+            Map<String, com.scan2play.model.WishVisibility> seen = new java.util.HashMap<>();
+            for (int i = 0; i < songs; i++) {
+                list.add(new WishService.Wish("Artysta " + i + " - Piosenka " + i, 1, 1, true));
+                seen.put("Artysta " + i + " - Piosenka " + i, com.scan2play.model.WishVisibility.SHOWN);
+                list.add(new WishService.Wish("tytuł " + i, 1, 0, false));
+            }
+            when(wishes.wishes(7L)).thenReturn(list);
+            when(wishes.visibilities(7L)).thenReturn(seen);
+            String html = render(Plans.off(), 7L, Map.of());
+            assertThat(html.split("action=\"/dj/wishes/7/visibility\"", -1)).as("\"Ukryj\" on each song").hasSize(songs + 1);
+            assertThat(html.split("action=\"/dj/wishes/7/check/remove\"", -1)).as("\"Usuń\" on each to check").hasSize(songs + 1);
+            assertThat(html.split("s2p-wish-star\"", -1)).as("\"⭐\" on each song").hasSize(songs + 1);
+            assertThat(html.split("action=\"/dj/wishes/7/must-play\"", -1)).as("and under the list").hasSize(songs + 2);
+            made.add(links);
+        }
+        assertThat(made.get(0)).isPositive();
+        assertThat(made.get(1)).isEqualTo(made.get(0));
+    }
+
     /**
      * The songs as the panel's queue shows its requests: each numbered, its votes in a badge — warm from two on, as the queue's —, in a
-     * column of its own under the heading "Nr · Głosy · Piosenka"; the ones to check numbered and badged too.
+     * column of its own under the heading "Nr · Osób · Piosenka"; the ones to check numbered and badged too.
      */
     @Test
     void theSongs_areNumbered_withTheirVotesInABadge_asInThePanel() throws IOException {
         String html = render(Plans.off(), 7L, Map.of());
-        assertThat(html).contains("id=\"wishHead\"", ">Nr<", ">Głosy<", ">Piosenka<");
+        assertThat(html).contains("id=\"wishHead\"", ">Nr<", ">Osób<", ">Piosenka<");
         String rows = html.substring(html.indexOf("id=\"wishRows\""), html.indexOf("</ol>", html.indexOf("id=\"wishRows\"")));
         assertThat(rows).contains(">1.<", ">4.<")
                 .containsPattern("class=\"badge [^\"]*text-bg-warning[^\"]*\"[^>]*data-votes=\"7\"[^>]*>7<")
@@ -543,6 +580,39 @@ class WishesPageRenderTest {
                     new RedirectAttributesModelMap());
             verify(wishes).create(PARTY, "Wesele", WishService.today(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, answer);
         }
+    }
+
+    /** A refused form comes back as the DJ filled it in — the answer too, once given; what was no name or no day stays empty. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aRefusedForm_comesBackFilledIn() throws IOException {
+        String day = WishService.today().plusDays(20).toString();
+        RedirectAttributesModelMap unanswered = new RedirectAttributesModelMap();
+        controller(Plans.off()).create(PARTY, " Wesele \"Ani\" i Kuby ", day, "WEDDING", 8, null, user("owner"), new MockHttpSession(), unanswered);
+        new java.io.ObjectOutputStream(new java.io.ByteArrayOutputStream())   // the session is kept in the database
+                .writeObject(new java.util.HashMap<>(unanswered.getFlashAttributes()));
+        String html = render(Plans.off(), null, (Map<String, Object>) unanswered.getFlashAttributes());
+        String form = newForm(html);
+        assertThat(form).contains("value=\"Wesele &quot;Ani&quot; i Kuby\"", "value=\"" + day + "\"").doesNotContain("checked");
+        assertThat(form).contains("value=\"WEDDING\" selected=\"selected\"").doesNotContain("value=\"CLASSIC\" selected");
+        assertThat(options(html, "wishPerGuest")).contains("8*", "5");
+        write("wishes-refused.html", html);
+
+        for (boolean answer : new boolean[]{true, false}) {
+            RedirectAttributesModelMap past = new RedirectAttributesModelMap();
+            controller(Plans.off()).create(PARTY, "  ", "2020-02-03", null, 5, answer, user("owner"), new MockHttpSession(), past);
+            String back = newForm(render(Plans.off(), null, (Map<String, Object>) past.getFlashAttributes()));
+            assertThat(back).contains("value=\"2020-02-03\"").containsPattern("id=\"wishName\"[^>]* value=\"\"")
+                    .containsPattern("value=\"" + answer + "\"[^>]* checked").doesNotContainPattern("value=\"" + !answer + "\"[^>]* checked");
+        }
+        RedirectAttributesModelMap noDay = new RedirectAttributesModelMap();
+        controller(Plans.off()).create(PARTY, "Wesele", "jutro", null, 5, true, user("owner"), new MockHttpSession(), noDay);
+        assertThat(newForm(render(Plans.off(), null, (Map<String, Object>) noDay.getFlashAttributes()))).contains("value=\"Wesele\"")
+                .containsPattern("id=\"wishDate\"[^>]* value=\"\"").doesNotContain("jutro");
+    }
+
+    private static String newForm(String html) {
+        return html.substring(html.indexOf("id=\"wishNewForm\""), html.indexOf("id=\"wishCreateBtn\""));
     }
 
     /**

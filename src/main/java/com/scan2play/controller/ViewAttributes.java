@@ -304,8 +304,8 @@ public final class ViewAttributes {
     public static final String WISH_LEFT = "wishLeft";
     /** Flash: why a guest's wish was not kept, as the page says it. */
     public static final String WISH_NOTE = "wishNote";
-    /** Who sees the guest's last wish ({@code WishVisibility}'s name), when the event's guests see each other's songs (V94). */
-    public static final String WISH_ADDED_SEEN = "wishAddedSeen";
+    /** Flash: the message that says when the other guests will see the guest's last wish; none for one they see (V94). */
+    public static final String WISH_ADDED_LATER = "wishAddedLater";
     /** The guest's last wish was on the guests' list already: their 👍 on it. */
     public static final String WISH_VOTED = "wishVoted";
     /** What the guest wrote that is no song, back in the field. */
@@ -343,6 +343,8 @@ public final class ViewAttributes {
     /** Flash: what the DJ's page says after a form ({@code wishes.done.*}), and its argument. */
     public static final String WISH_DONE = "wishDone";
     public static final String WISH_DONE_ARG = "wishDoneArg";
+    /** Flash: a new event's form that was refused, as the DJ filled it in ({@code DjWishesController.NewEvent}). */
+    public static final String WISH_NEW = "wishNew";
     /** The most events open at once, the most wishes a guest writes, an event's name's length: the page says and the fields hold them. */
     public static final String WISH_MAX_OPEN = "wishMaxOpen";
     public static final String WISH_NAME_MAX = "wishNameMax";

@@ -30,7 +30,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   evening's card; the wishes' own threads). Not tried: a real phone, the real AI (a stand-in answered).
 - **Whether the guests see the list is asked when an event is made; "wpisało: 3 · 👍 12"** (V96, `05-1i-wishes.md`) —
   `claude/wishes-ask`, on top of `claude/wishes-votes`, its PR to `dev`: after #375. Its first commit repairs a deadlock of the branch
-  below it (a 👍 and a wish or a correction of one event at the same moment). Not tried: a real phone.
+  below it (a 👍 and a wish or a correction of one event at the same moment). An independent review's nine points are fixed here too;
+  the locks of `EventPlanService` (`FOR NO KEY UPDATE`) are on `claude/wishes-votes` too, for #376. Not tried: a real phone.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

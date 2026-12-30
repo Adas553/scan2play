@@ -55,19 +55,19 @@ public class WishCheck {
      *
      * @param song the guest's words as {@link WishService#tidySong} keeps them
      */
-    public Optional<Checked> check(long eventId, String song, Locale locale) {
+    public Optional<Checked> check(WishService.Event event, String song, Locale locale) {
         if (!asking.tryAcquire()) {
             return Optional.of(new Checked(song, WishVisibility.WAITING));
         }
         try {
-            return ask(eventId, song, locale);
+            return ask(event, song, locale);
         } finally {
             asking.release();
         }
     }
 
-    private Optional<Checked> ask(long eventId, String song, Locale locale) {
-        if (guestRequestLimiter.tryAcquireWishCheck(eventId).isPresent()) {
+    private Optional<Checked> ask(WishService.Event event, String song, Locale locale) {
+        if (guestRequestLimiter.tryAcquireWishCheck(event.id(), event.partyCode()).isPresent()) {
             return Optional.of(new Checked(song, WishVisibility.WAITING));   // no outage: the AI's health is not touched
         }
         DjResponse answer = songEvaluationService.askWhatSong(song, locale);
@@ -103,14 +103,14 @@ public class WishCheck {
     @Scheduled(fixedDelay = EVERY_MINUTES * 60_000L, initialDelay = EVERY_MINUTES * 60_000L)
     public void checkWaiting() {
         List<WishService.Waiting> waiting = wishService.waiting(CHECKED_AT_ONCE);
-        Set<Long> usedUp = new HashSet<>();   // the events whose checks of the day are used
+        Set<Long> usedUp = new HashSet<>();   // the events whose checks of the day are used, or their party's
         int settled = 0;
         int unanswered = 0;
         for (WishService.Waiting wish : waiting) {
             if (usedUp.contains(wish.eventId())) {
                 continue;
             }
-            Optional<Long> wait = guestRequestLimiter.tryAcquireWishCheck(wish.eventId());
+            Optional<Long> wait = guestRequestLimiter.tryAcquireWishCheck(wish.eventId(), wish.partyCode());
             if (wait.isPresent()) {
                 usedUp.add(wish.eventId());
                 wishService.askLater(wish.eventId(), wait.get());

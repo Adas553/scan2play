@@ -124,8 +124,8 @@ public class WishService {
         static final Choices NONE = new Choices(0, Map.of(), Map.of());
     }
 
-    /** A wish the AI is still to be asked about. */
-    public record Waiting(long eventId, String songName) {
+    /** A wish the AI is still to be asked about; the party's code for its checks of the day. */
+    public record Waiting(long eventId, String partyCode, String songName) {
     }
 
     /** What became of "Wznów zbieranie". */
@@ -155,18 +155,19 @@ public class WishService {
 
     /**
      * The event's songs as the DJ reads them, a 👍 given by writing the song ({@link #wroteListed}) counted with the ones who wrote it.
-     * Takes the event's id twice; the song's own columns are {@code w}'s.
+     * Takes the event's id twice; the song's own columns are {@code w}'s. {@code NOT wrote}: the version before {@code typed} turns a 👍
+     * into a wish without clearing it, and a wish is counted among them already.
      */
     private static final String SONGS_AS_THE_DJ_READS = "SELECT w.song_name, w.wishes + coalesce(t.typed, 0), w.votes - coalesce(t.typed, 0),"
             + " w.wish_key FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
-            + " GROUP BY wish_id) t ON t.wish_id = w.id WHERE w.event_id = ?";
+            + " AND NOT wrote GROUP BY wish_id) t ON t.wish_id = w.id WHERE w.event_id = ?";
 
     private static final RowMapper<Wish> WISH = (row, n) ->
             new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED));
 
     /**
      * How many times the AI is asked in vain about a wish before it stays with the DJ, and the wait after the first time, twice as long
-     * after each next one: together some three days and a half, longer than any outage of the AI so far.
+     * after each next one: together some 43 hours, so a wish outlives an AI out of reach for a whole day.
      */
     static final int MAX_AI_TRIES = 10;
     private static final int AI_WAIT_MINUTES = 5;
@@ -550,7 +551,7 @@ public class WishService {
     public Map<Long, Integer> typedVotes(String partyCode) {
         Map<Long, Integer> typed = new HashMap<>();
         jdbc.query("SELECT c.event_id, count(*) FROM wish_event e JOIN guest_wish_choice c ON c.event_id = e.id"
-                + " WHERE e.party_code = ? AND c.typed GROUP BY c.event_id",
+                + " WHERE e.party_code = ? AND c.typed AND NOT c.wrote GROUP BY c.event_id",
                 row -> { typed.put(row.getLong(1), row.getInt(2)); }, partyCode);
         return typed;
     }
@@ -574,10 +575,10 @@ public class WishService {
      * that one it cannot answer about holds up none.
      */
     List<Waiting> waiting(int limit) {
-        return jdbc.query("SELECT w.event_id, w.song_name FROM guest_wish w JOIN wish_event e ON e.id = w.event_id"
+        return jdbc.query("SELECT w.event_id, e.party_code, w.song_name FROM guest_wish w JOIN wish_event e ON e.id = w.event_id"
                         + " WHERE w.visibility = 'WAITING' AND (w.ai_after IS NULL OR w.ai_after <= now()) AND e.guests_vote AND NOT e.closed"
                         + " AND e.event_date >= ? ORDER BY w.ai_tries, w.first_at, w.id LIMIT ?",
-                (row, n) -> new Waiting(row.getLong(1), row.getString(2)), Date.valueOf(today()), limit);
+                (row, n) -> new Waiting(row.getLong(1), row.getString(2), row.getString(3)), Date.valueOf(today()), limit);
     }
 
     /**

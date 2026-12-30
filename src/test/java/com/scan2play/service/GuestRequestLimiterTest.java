@@ -226,6 +226,24 @@ class GuestRequestLimiterTest {
         assertThat(limiter.tryAcquire("192.0.2.1", "NEW99")).as("the day counted from the old code's first request").isEmpty();
     }
 
+    /** The AI's checks of a party's wishes: all its events together, going on under a new code — no code is a new day of them. */
+    @Test
+    void theWishChecksOfAPartysEvents_areCountedTogether_andFollowItsNewCode() {
+        GuestRequestLimiter limiter = limiter();
+        for (int i = 0; i < GuestRequestLimiter.WISH_CHECKS_A_DAY_PER_PARTY; i++) {
+            assertThat(limiter.tryAcquireWishCheck(i / GuestRequestLimiter.WISH_CHECKS_A_DAY, PARTY)).as("check " + (i + 1)).isEmpty();
+        }
+        clock.advance(Duration.ofHours(1));
+        assertThat(limiter.tryAcquireWishCheck(20, PARTY)).as("a new event").contains(23 * 3600L);
+
+        limiter.moveParty(PARTY, "NEW99");
+
+        assertThat(limiter.tryAcquireWishCheck(21, "NEW99")).contains(23 * 3600L);
+        assertThat(limiter.tryAcquireWishCheck(22, "OTHER")).isEmpty();
+        clock.advance(Duration.ofHours(23));
+        assertThat(limiter.tryAcquireWishCheck(23, "NEW99")).isEmpty();
+    }
+
     /** A window that has ended is not moved: the new code starts its own day. */
     @Test
     void aNewCode_afterThePartysDayEnded_startsItsOwn() {

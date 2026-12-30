@@ -1,10 +1,12 @@
 package com.scan2play.service;
 
 import com.scan2play.model.DjResponse;
+import com.scan2play.model.GuestTheme;
 import com.scan2play.model.WishVisibility;
 import com.scan2play.service.WishCheck.Checked;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,12 +32,20 @@ import static org.mockito.Mockito.when;
 class WishCheckTest {
 
     private static final Locale PL = Locale.forLanguageTag("pl");
+    private static final String PARTY = "ABC12";
+    private static final WishService.Event WEDDING = event(7, PARTY);
+    private static final WishService.Event BIRTHDAY = event(8, PARTY);
 
     private final SongEvaluationService ai = mock(SongEvaluationService.class);
     private final AiHealthMonitor health = mock(AiHealthMonitor.class);
     private final GuestRequestLimiter limiter = new GuestRequestLimiter(60, 10, 500, "");
     private final WishService wishes = mock(WishService.class);
     private final WishCheck check = new WishCheck(ai, health, limiter, wishes);
+
+    private static WishService.Event event(long id, String party) {
+        return new WishService.Event(id, party, "token-" + id, "Impreza " + id, WishService.today().plusDays(30), false, 0, Instant.EPOCH,
+                GuestTheme.CLASSIC, WishService.PER_GUEST, true);
+    }
 
     private static DjResponse answer(String decision, String songName, String kind) {
         return new DjResponse(decision, "…", songName, kind);
@@ -72,10 +82,10 @@ class WishCheckTest {
 
     @Test
     void theAiDown_theWishWaits_andItsHealthKnows() {
-        assertThat(check.check(7, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
+        assertThat(check.check(WEDDING, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
         verify(health).recordUnchecked();
         when(ai.askWhatSong("Wilki - Baśka", PL)).thenReturn(answer("accepted", "Wilki - Baśka", "title"));
-        assertThat(check.check(7, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
+        assertThat(check.check(WEDDING, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
         verify(health).recordAnswered();
     }
 
@@ -84,12 +94,31 @@ class WishCheckTest {
     void pastTheEventsChecksOfTheDay_theWishWaits() {
         when(ai.askWhatSong(anyString(), any())).thenReturn(answer("accepted", "Wilki - Baśka", "title"));
         for (int i = 0; i < GuestRequestLimiter.WISH_CHECKS_A_DAY; i++) {
-            assertThat(check.check(7, "Wilki - Baśka", PL).orElseThrow().visibility()).isEqualTo(WishVisibility.SHOWN);
+            assertThat(check.check(WEDDING, "Wilki - Baśka", PL).orElseThrow().visibility()).isEqualTo(WishVisibility.SHOWN);
         }
-        assertThat(check.check(7, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
+        assertThat(check.check(WEDDING, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
         verify(ai, times(GuestRequestLimiter.WISH_CHECKS_A_DAY)).askWhatSong(anyString(), any());
         verify(health, never()).recordUnchecked();
-        assertThat(check.check(8, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
+        assertThat(check.check(BIRTHDAY, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
+    }
+
+    /**
+     * An event deleted and made again has a day of checks of its own, but its party's events share one: past it their wishes wait, the
+     * ones asked about later too, and another party's do not.
+     */
+    @Test
+    void pastThePartysChecksOfTheDay_aNewEventsWishWaitsToo() {
+        when(ai.askWhatSong(anyString(), any())).thenReturn(answer("accepted", "Wilki - Baśka", "title"));
+        for (int i = 0; i < GuestRequestLimiter.WISH_CHECKS_A_DAY_PER_PARTY; i++) {
+            assertThat(check.check(event(100 + i / 250, PARTY), "Wilki - Baśka", PL).orElseThrow().visibility()).isEqualTo(WishVisibility.SHOWN);
+        }
+        assertThat(check.check(event(200, PARTY), "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
+        when(wishes.waiting(WishCheck.CHECKED_AT_ONCE)).thenReturn(List.of(waiting(201, "Kult - Arahja")));
+        check.checkWaiting();
+        verify(wishes).askLater(eq(201L), org.mockito.ArgumentMatchers.longThat(seconds -> seconds > 0));
+        verify(ai, times(GuestRequestLimiter.WISH_CHECKS_A_DAY_PER_PARTY)).askWhatSong(anyString(), any());
+
+        assertThat(check.check(event(300, "XYZ99"), "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
     }
 
     /** A room full of guests at once: the AI looks at so many together, the next one waits its turn, and its guest does not. */
@@ -106,10 +135,10 @@ class WishCheckTest {
         try {
             List<Future<Optional<Checked>>> waiting = new ArrayList<>();
             for (int i = 0; i < WishCheck.AT_ONCE; i++) {
-                waiting.add(guests.submit(() -> check.check(7, "Wilki - Baśka", PL)));
+                waiting.add(guests.submit(() -> check.check(WEDDING, "Wilki - Baśka", PL)));
             }
             assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
-            assertThat(check.check(7, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
+            assertThat(check.check(WEDDING, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.WAITING));
             verify(health, never()).recordUnchecked();
             answered.countDown();
             for (Future<Optional<Checked>> one : waiting) {
@@ -119,15 +148,15 @@ class WishCheckTest {
             answered.countDown();
             guests.shutdownNow();
         }
-        assertThat(check.check(7, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
+        assertThat(check.check(WEDDING, "Wilki - Baśka", PL)).contains(new Checked("Wilki - Baśka", WishVisibility.SHOWN));
         when(ai.askWhatSong(eq("boom"), any())).thenThrow(new IllegalStateException("boom"));
         for (int i = 0; i <= WishCheck.AT_ONCE; i++) {
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> check.check(7, "boom", PL)).isInstanceOf(IllegalStateException.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> check.check(WEDDING, "boom", PL)).isInstanceOf(IllegalStateException.class);
         }
     }
 
     private static WishService.Waiting waiting(long event, String song) {
-        return new WishService.Waiting(event, song);
+        return new WishService.Waiting(event, PARTY, song);
     }
 
     /** One wish the AI has nothing to say about does not hold up the others; two in a row, and it is down until the next run. */
@@ -156,7 +185,7 @@ class WishCheckTest {
     @Test
     void theWaitingWishes_ofAnEventPastItsChecksOfTheDay_waitForTheNext() {
         for (int i = 0; i < GuestRequestLimiter.WISH_CHECKS_A_DAY - 1; i++) {
-            limiter.tryAcquireWishCheck(7);
+            limiter.tryAcquireWishCheck(7, PARTY);
         }
         when(ai.askWhatSong(anyString(), any())).thenAnswer(call -> answer("accepted", call.getArgument(0), "title"));
         List<WishService.Waiting> waiting = List.of(waiting(7, "Kult - Arahja"), waiting(7, "Dżem - Whisky"), waiting(7, "Kult - Celina"),
