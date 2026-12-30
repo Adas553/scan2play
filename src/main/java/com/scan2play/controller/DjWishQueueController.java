@@ -4,6 +4,7 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.LibraryMark;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
+import com.scan2play.model.WishVisibility;
 import com.scan2play.service.DeckSetService;
 import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.EventPlanService;
@@ -30,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static com.scan2play.controller.ViewAttributes.*;
 
@@ -38,9 +40,9 @@ import static com.scan2play.controller.ViewAttributes.*;
  * page — the queue has changed since, and most evenings nobody opens them — and what the DJ ticks goes into the queue with its votes
  * ({@code SongRequestCommandService.addWishes}). Both answers are fragments that wishes-card.js puts into the card.
  * <p>
- * The guests wrote the wishes and no AI judged them, while the queue's songs are on the guests' phones and the TV: the DJ sees the list
- * before anything is added, the card says who will see the songs, and a song only one guest wrote is never ticked beforehand. Pro, and
- * both WISHES and QUEUE; only an event of this evening.
+ * The queue's songs are on the guests' phones and the TV: the DJ sees the list before anything is added, the card says who will see the
+ * songs, and a song only one guest wrote, or one the DJ hid from the guests, is never ticked beforehand. Pro, and both WISHES and QUEUE;
+ * only an event of this evening.
  */
 @Controller
 @RequestMapping("/dj/wishes/{id}/queue")
@@ -66,20 +68,23 @@ public class DjWishQueueController {
      */
     public enum State { NEW, FEWER_VOTES, WAITING, OVER, PLAYED_BY_DECK }
 
-    /** One wish on the card; {@code blocked}: the hosts said "nie grać" — not ticked, but the DJ may tick it. */
-    public record Row(String songName, int wishes, State state, boolean blocked, boolean ticked) {
+    /**
+     * One wish on the card; {@code blocked}: the hosts said "nie grać", {@code hidden}: it is hidden from the event's guests — neither is
+     * ticked, but the DJ may tick it.
+     */
+    public record Row(String songName, int wishes, State state, boolean blocked, boolean hidden, boolean ticked) {
 
         public boolean canBeAdded() {
             return state != State.WAITING && state != State.OVER;
         }
 
-        /** Whether it may be ticked with others at once; one the hosts do not want, or played already, only by its own box. */
+        /** Whether it may be ticked with others at once; one not wanted, hidden or played already only by its own box. */
         public boolean goesWithTheRest() {
-            return goesWithTheRest(state, blocked);
+            return (state == State.NEW || state == State.FEWER_VOTES) && !blocked && !hidden;
         }
 
-        private static boolean goesWithTheRest(State state, boolean blocked) {
-            return (state == State.NEW || state == State.FEWER_VOTES) && !blocked;
+        private Row tickedBeforehand() {
+            return new Row(songName, wishes, state, blocked, hidden, true);
         }
     }
 
@@ -133,14 +138,17 @@ public class DjWishQueueController {
         SongList blocked = SongList.of(planService.asPlanned(party).getHostBlocked());
         // the event's own list too: the hosts wrote it with the plan, and it is the party's only once the DJ says so ("Użyj list na imprezie")
         SongList blockedAtTheEvent = SongList.of(eventPlanService.plan(eventId).blocked());
+        // by the song, not the name: a duet is one song here, and hidden under either of its names it is hidden
+        List<WishService.Wish> hidden = WishQueue.named(wishes, wishService.visibilities(eventId).entrySet().stream()
+                .filter(seen -> seen.getValue() == WishVisibility.HIDDEN).map(Map.Entry::getKey).toList());
         List<Row> rows = new ArrayList<>();
         int ticked = 0;
         for (WishService.Wish wish : wishes) {
-            State state = stateOf(queue, byTheDeck, wish);
             boolean isBlocked = blocked.matches(wish.songName()) || blockedAtTheEvent.matches(wish.songName());
-            boolean tick = Row.goesWithTheRest(state, isBlocked) && wish.wishes() >= TICKED_FROM && ticked < TICKED;
+            Row row = new Row(wish.songName(), wish.wishes(), stateOf(queue, byTheDeck, wish), isBlocked, hidden.contains(wish), false);
+            boolean tick = row.goesWithTheRest() && wish.wishes() >= TICKED_FROM && ticked < TICKED;
             ticked += tick ? 1 : 0;
-            rows.add(new Row(wish.songName(), wish.wishes(), state, isBlocked, tick));
+            rows.add(tick ? row.tickedBeforehand() : row);
         }
         return rows;
     }

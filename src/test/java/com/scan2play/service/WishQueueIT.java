@@ -448,10 +448,10 @@ class WishQueueIT extends PostgresIntegrationTest {
         WishService.Event later = wishes.create(party, "Wesele", WishService.today().plusDays(5), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
         WishService.Event empty = wishes.create(party, "Pusta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
         for (String song : List.of("Wilki - Baśka", "Kult - Arahja", "wilki – baśka", "coś od zenka")) {
-            wishes.add(event.token(), song);
-            wishes.add(later.token(), song);
+            wishes.add(event.token(), song, com.scan2play.model.WishVisibility.DJ_ONLY, java.util.UUID.randomUUID().toString().replace("-", ""));
+            wishes.add(later.token(), song, com.scan2play.model.WishVisibility.DJ_ONLY, java.util.UUID.randomUUID().toString().replace("-", ""));
         }
-        wishes.add(empty.token(), "coś od zenka");
+        wishes.add(empty.token(), "coś od zenka", com.scan2play.model.WishVisibility.DJ_ONLY, java.util.UUID.randomUUID().toString().replace("-", ""));
         wishes.close(party, event.id());
         // between midnight and 6:00 the evening is still the day before
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id IN (?, ?)", Date.valueOf(EveningSummaryService.eveningOf(now)),

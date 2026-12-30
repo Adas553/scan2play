@@ -7,6 +7,11 @@
 //
 // "Popraw" of a wish to check ([data-wish-correct]): the page's one form (#wishCorrectForm) put into that row, the guest's words in its
 // field with the suggestions asked for at once (song-autocomplete.js) — often the song is the first of them; a second tap folds it away.
+//
+// [data-auto-submit]: a switch sends its form as soon as it is switched; the page loads again with the answer.
+document.addEventListener('change', function (e) {
+    if (e.target.matches('[data-auto-submit]')) e.target.form.requestSubmit();
+});
 (function () {
     var lists = Array.prototype.slice.call(document.querySelectorAll('[data-more-list]'));
     if (!lists.length) return;

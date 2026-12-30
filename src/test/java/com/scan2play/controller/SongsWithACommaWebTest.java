@@ -53,7 +53,7 @@ class SongsWithACommaWebTest {
         WishService wishes = mock(WishService.class);
         when(wishes.event(PARTY, WishControllers.EVENT)).thenReturn(Optional.of(new WishService.Event(WishControllers.EVENT, PARTY, "t",
                 "Sylwester", com.scan2play.service.EveningSummaryService.eveningOf(Instant.now()), true, 7, Instant.now(),
-                com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST)));
+                com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false)));
         when(wishes.namedWishes(anyLong())).thenReturn(List.of(SEPTEMBER, new WishService.Wish("Wilki - Baśka", 3, true)));
         SongRequestCommandService commands = mock(SongRequestCommandService.class);
 

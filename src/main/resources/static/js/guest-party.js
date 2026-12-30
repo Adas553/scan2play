@@ -1,6 +1,6 @@
-// The guest's party page (index.html): the list under the form, the "sending…" state of the button. A file of its own, not an
-// inline script, for the Content-Security-Policy (review 5.1); the texts come in data attributes. Loaded at the end of the body, so
-// the elements are there.
+// The guest's party page (index.html) and the page of wishes before a party (wish.html): the list under the form, the "sending…" state
+// of the button. A file of its own, not an inline script, for the Content-Security-Policy (review 5.1); the texts come in data
+// attributes. Loaded at the end of the body, so the elements are there; a part whose elements a page lacks does nothing.
 
 // The list under the form (the guests' requests, where the guest's song waits) is fetched again — no timer — when the guest comes
 // back to the page (a phone unlocked, the tab chosen again, "back" from another page) and on "↻ Odśwież". Its folded rest
@@ -228,10 +228,10 @@
 // Sending: the button is disabled (no double request) and shows a spinner with "sending…" while the AI decides (2–4 s). Back on
 // the page with "Wstecz", the browser may show it from its back-forward cache as it was left — sending: the button as it was then.
 (function () {
-    const form = document.getElementById('requestForm');
+    const form = document.getElementById('requestForm') || document.getElementById('wishForm');
     if (!form) return;
-    const btn = document.getElementById('submitBtn');
-    const btnText = document.getElementById('submitBtnText');
+    const btn = form.querySelector('button[type="submit"]');
+    const btnText = btn.querySelector('span');
     const label = btnText.textContent;
     window.addEventListener('pageshow', function (e) {
         if (!e.persisted) return;

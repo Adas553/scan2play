@@ -7,7 +7,7 @@
       th:attr="data-wishes-max=${wishQueueMax},data-text-songs=#{wishes.queue.songs(${#lists.size(wishQueueRows)})}">
     <p th:if="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}" class="text-secondary mb-2" data-wishes-none
        th:text="#{wishes.queue.none}">Every wish is in the queue or has been.</p>
-    <!--/* a song marked "nie grać" or played already is left to its own box (data-wish-with-rest): wishes-card.js says how many */-->
+    <!--/* a song marked "nie grać", hidden or played already is left to its own box (data-wish-with-rest): wishes-card.js says how many */-->
     <div class="s2p-wishes-pick mb-2" th:unless="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-wishes-tick="all" th:text="#{wishes.queue.tick.all}">Tick all</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-wishes-tick="none" th:text="#{wishes.queue.tick.none}">Untick all</button>
@@ -23,14 +23,15 @@
                 <span class="text-break s2p-min-w-0"><span th:text="${row.songName()}">Enej - Skrzydlate ręce</span>
                     <small th:if="${row.state().name() != 'NEW'}" class="d-block text-secondary"
                            th:text="#{${'wishes.queue.state.' + row.state().name()}}">in the queue already</small>
-                    <small th:if="${row.blocked()}" class="d-block text-warning" th:text="#{wishes.queue.blocked}">🚫 Hosts: don't play</small></span>
+                    <small th:if="${row.blocked()}" class="d-block text-warning" th:text="#{wishes.queue.blocked}">🚫 Hosts: don't play</small>
+                    <small th:if="${row.hidden()}" class="d-block text-warning" th:text="#{wishes.row.hidden}">Hidden from the guests</small></span>
             </label>
         </li>
     </ul></div>
     <!--/* wishes-card.js says here how many are ticked after several at once, how many of them it left out, or why no more can be */-->
     <div class="small s2p-wishes-full" role="status" data-wishes-full
          th:attr="data-text=#{wishes.queue.full(${wishQueueMax})},data-text-ticked=#{wishes.queue.tick.ticked},data-text-left-out=#{wishes.queue.tick.left_out},data-text-own=#{wishes.queue.tick.left_out.own}"></div>
-    <!--/* the guests' own words, judged by no AI, on every phone and the TV: the DJ is the one who reads them before that */-->
+    <!--/* the guests' wishes on every phone and the TV: the DJ is the one who reads them before that */-->
     <p class="small text-secondary mb-2" data-wishes-public th:unless="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}"
        th:text="#{wishes.queue.public}">The guests and the TV will see the songs you add.</p>
     <button type="submit" class="btn btn-sm btn-success s2p-wishes-add" data-wishes-add

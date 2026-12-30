@@ -150,6 +150,10 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/link").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/per-guest").param("partyCode", PUB).param("perGuest", "3")),
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/guests-vote").param("partyCode", PUB).param("on", "true")),
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/visibility").param("partyCode", PUB).param("song", "Wilki - Baśka")
+                        .param("shown", "false")),
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/show-earlier").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/check/correct").param("partyCode", PUB).param("song", "baśka")
                         .param("corrected", "Wilki - Baśka")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/check/remove").param("partyCode", PUB).param("song", "baśka")),

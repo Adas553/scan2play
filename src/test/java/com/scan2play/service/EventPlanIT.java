@@ -217,6 +217,17 @@ class EventPlanIT extends PostgresIntegrationTest {
         assertThat(plans.hostChanges(event.partyCode(), now, 3)).as("the hosts' template").hasSize(1);
     }
 
+    /** What the guests of an event that votes neither write nor see (V94): the event's own list, none before anyone wrote one. */
+    @Test
+    void theBlockedSongs_areTheEventsOwnList() {
+        WishService.Event event = event();
+        assertThat(plans.blockedSongs(event.id()).matches("Akcent - Gwiazda")).isFalse();
+        plans.save(event.id(), List.of(), "Akcent", null, EventPlanService.BY_HOSTS);
+        assertThat(plans.blockedSongs(event.id()).matches("Akcent - Gwiazda")).isTrue();
+        assertThat(plans.blockedSongs(event.id()).matches("Wilki - Baśka")).isFalse();
+        assertThat(plans.blockedSongs(-1).matches("Akcent - Gwiazda")).as("no such event").isFalse();
+    }
+
     @Test
     void aTemplate_startsOnlyAnEmptyPlan_keepingItsLists() {
         WishService.Event event = event();
