@@ -26,7 +26,7 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-12-29 — the review of V92 and V93** (`docs/history/review-2026-12-29-wishes-queue-per-guest.md`): its eleven points fixed,
   merged in the same PRs.
 - **2026-12-29 — the wishes' card, from the owner's try on production:** its number follows the list, "Zaznacz / Odznacz wszystkie",
-  Shift + click (`05-1i-wishes.md`). `claude/wishes-card-ticks`, a PR to `dev` and one to `main`: wait for the merges, `dev` first. No deploy on New Year's Eve (a restart also clears what waits over 24 h).
+  Shift + click (`05-1i-wishes.md`). Its review's eight points fixed on that branch too. `claude/wishes-card-ticks`, a PR to `dev` and one to `main`: wait for the merges, `dev` first. No deploy on New Year's Eve (a restart also clears what waits over 24 h).
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

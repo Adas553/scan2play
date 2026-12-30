@@ -117,6 +117,14 @@ class AdminReportIT extends PostgresIntegrationTest {
                 .startsWith("  prośby 5 · ").endsWith("dodane przez DJ-a 2");
         assertThat(evenings.guestRequestsSince(java.util.List.of(code), nine.minusSeconds(60)).getFirst()[1]).as("a new organiser's too")
                 .isEqualTo(5L);
+
+        // the queue cleared: the rows go from song_requests to evening_song, and the number stays
+        jdbc.update("INSERT INTO evening_song (song_request_id, party_code, song_name, requested_at, status, votes, tips, dedications,"
+                + " added_by_dj, via_kiosk, from_wishes) SELECT id, party_code, song_name, requested_at, 'CLEARED', 1, 0, 0, added_by_dj,"
+                + " false, from_wishes FROM song_requests WHERE party_code = ?", code);
+        jdbc.update("DELETE FROM song_requests WHERE party_code = ?", code);
+        assertThat(evenings.guestRequestsSince(java.util.List.of(code), nine.minusSeconds(60)).getFirst()[1])
+                .as("cleared from the queue: counted as before").isEqualTo(5L);
     }
 
     @Test

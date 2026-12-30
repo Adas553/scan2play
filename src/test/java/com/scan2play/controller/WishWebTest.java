@@ -192,7 +192,8 @@ class WishWebTest {
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
         for (String again : List.of("Kygo - It Ain't Me", "kygo – it ain’t me", "Kygo & Selena Gomez - It Ain't Me (Radio Edit)")) {
             mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", again)).andExpect(redirectedUrl(PAGE))
-                    .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "Ta piosenka jest już wśród Twoich życzeń. Wpisz inną."))
+                    .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "To ta sama piosenka co „Kygo - It Ain't Me” z Twoich życzeń. "
+                            + "Inne wersje piosenki (live, remiks) liczymy razem. Wpisz inną."))
                     .andExpect(flash().attributeCount(1));
         }
         verify(wishService, times(1)).add(eq(TOKEN), anyString());
@@ -205,6 +206,39 @@ class WishWebTest {
         String othersToken = csrf(html(mockMvc.perform(get(PAGE).session(other)).andReturn()));
         mockMvc.perform(post(PAGE).session(other).param("_csrf", othersToken).param("song", "Kygo - It Ain't Me"))
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+    }
+
+    /** The songs written are kept for each event apart: a guest of two parties may ask for the same song at both. */
+    @Test
+    void theSameSong_forAnotherEvent_isAWishOfItsOwn() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
+        for (int party = 1; party <= 2; party++) {
+            mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Wilki - Baśka"))
+                    .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+            event = event(false);   // the link of the next party's event, in the same browser
+        }
+        verify(wishService, times(2)).add(TOKEN, "Wilki - Baśka");
+    }
+
+    /**
+     * One artist of a duet, then the other: one song to the DJ once another guest wrote both, so the second is refused — by the guest's
+     * own wish, never naming the other guest's.
+     */
+    @Test
+    void aDuet_byOneArtistAndThenTheOther_countsOnce() throws Exception {
+        when(wishService.namedWishes(event.id())).thenReturn(List.of(new WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 1, true),
+                new WishService.Wish("Kygo - It Ain't Me", 1, true)));
+        MockHttpSession session = new MockHttpSession();
+        String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Kygo - It Ain't Me"))
+                .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
+        verify(wishService, never()).namedWishes(org.mockito.ArgumentMatchers.anyLong());   // read only for a title written before
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Selena Gomez - It Ain't Me"))
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("To ta sama piosenka co „Kygo - It Ain't Me” ")))
+                .andExpect(flash().attributeCount(1));
+        mockMvc.perform(post(PAGE).session(session).param("_csrf", token).param("song", "Metallica - It Ain't Me"))
+                .andExpect(flash().attribute(ViewAttributes.WISH_ADDED, "Metallica - It Ain't Me"));
     }
 
     /** A wish the event did not take (it was full) is not the guest's: once there is room, the same song may be sent again. */

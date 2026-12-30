@@ -390,6 +390,11 @@ class GuestRequestLimiterTest {
                 .map(Refusal::scope).contains(Scope.CLIENT);
         assertThat(limiter.tryAcquire(limiter.clientIp(from("2001:db8:1:3::1")), PARTY)).as("another network").isEmpty();
         assertThat(limiter.clientIp(from("not an address"))).as("a header gone wrong: as it is").isEqualTo("not an address");
+
+        // the same without the header: the connection's own address
+        MockHttpServletRequest direct = new MockHttpServletRequest();
+        direct.setRemoteAddr("2001:db8:1:2:ffff::9");
+        assertThat(limiter.clientIp(direct)).isEqualTo(limiter.clientIp(from("2001:db8:1:2::1")));
     }
 
     private static MockHttpServletRequest from(String address) {

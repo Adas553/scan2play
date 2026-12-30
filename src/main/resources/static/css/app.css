@@ -2117,7 +2117,8 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-bingo-row .btn, .s2p-bingo-win .btn { min-height: 44px; }
 .s2p-bingo-played .s2p-bingo-row-name { color: var(--s2p-green); font-weight: 600; }
 /* a laptop with a mouse: rows of a line and narrower columns — 50 artists are four columns of 13 short rows, about a screen, not three;
-   a phone or a tablet (a finger: pointer coarse) keeps the 44 px rows to tap */
+   a phone or a tablet (a finger: pointer coarse) keeps the 44 px rows to tap. pointer: none is a computer that names no pointing
+   device (a remote desktop, a browser without a screen): a mouse there, not a finger */
 @media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
     .s2p-bingo-artists { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); column-gap: 1.25rem; row-gap: 0; }
     .s2p-bingo-row { min-height: 2.25rem; padding: 0.15rem 0; font-size: 0.9rem; gap: 0.35rem !important; }
@@ -2156,12 +2157,19 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 /* the event's wishes to pick into the queue (wishes-card.js): a box of its own, the button under it always in reach */
 .s2p-wishes-open, .s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
 .s2p-wishes-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* a narrow phone (320 px): the two buttons in halves of one row, not one under another */
+@media (max-width: 399.98px) {
+    .s2p-wishes-pick .btn { flex: 1 1 0; padding-inline: 0.25rem; font-size: 0.8rem; white-space: nowrap; }
+}
+/* Shift + click is said where there is a keyboard and a mouse: the same screens as .s2p-bingo-artists above */
 .s2p-wishes-shift { display: none; }
 @media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
     .s2p-wishes-shift { display: inline; }
 }
 .s2p-wishes-list { max-height: min(24rem, 55vh); overflow-y: auto; border: 1px solid var(--s2p-border); border-radius: 0.5rem; }
 .s2p-wishes-full:not(:empty) { margin-bottom: 0.5rem; }
+/* on their way: the ticks stay as sent */
+.s2p-wishes-sending .s2p-wishes-list { opacity: 0.6; }
 .s2p-wishes-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.3rem 0.6rem; cursor: pointer; }
 .s2p-wishes-row .form-check-input { flex: 0 0 auto; margin: 0; width: 1.25rem; height: 1.25rem; }
 .s2p-wishes-row-off { color: var(--s2p-text-muted); cursor: default; }
