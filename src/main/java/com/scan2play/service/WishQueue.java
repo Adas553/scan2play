@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The party's songs the event's wishes are compared with when the DJ puts them into the queue (V92): the ones that wait, the ones
@@ -38,27 +39,27 @@ public final class WishQueue {
         }
     }
 
-    private record Keyed(LibraryKey key, Song song) {
+    private record Keyed<T>(LibraryKey key, T song) {
     }
 
-    /** The songs of one place, by name and by title; the first of a name counts. */
-    private static final class Index {
-        private final Map<String, Song> byName = new HashMap<>();
-        private final Map<String, List<Keyed>> byTitle = new HashMap<>();
+    /** Songs by name and by title, each a {@code T} to its owner; the first of a name counts. */
+    private static final class Index<T> {
+        private final Map<String, T> byName = new HashMap<>();
+        private final Map<String, List<Keyed<T>>> byTitle = new HashMap<>();
         private int size;
 
-        private void add(Song song, Key key) {
+        private void add(T song, Key key) {
             size++;
             if (!key.name().isEmpty()) {
                 byName.putIfAbsent(key.name(), song);
             }
             if (!key.title().isEmpty()) {
-                byTitle.computeIfAbsent(key.title().title(), title -> new ArrayList<>(1)).add(new Keyed(key.title(), song));
+                byTitle.computeIfAbsent(key.title().title(), title -> new ArrayList<>(1)).add(new Keyed<>(key.title(), song));
             }
         }
 
-        private Optional<Song> find(Key key) {
-            Song same = byName.get(key.name());
+        private Optional<T> find(Key key) {
+            T same = byName.get(key.name());
             if (same != null) {
                 return Optional.of(same);
             }
@@ -67,11 +68,11 @@ public final class WishQueue {
         }
     }
 
-    private final Map<Place, Index> places = new EnumMap<>(Place.class);
+    private final Map<Place, Index<Song>> places = new EnumMap<>(Place.class);
 
     public WishQueue(List<Song> songs) {
         for (Place place : Place.values()) {
-            places.put(place, new Index());
+            places.put(place, new Index<>());
         }
         songs.forEach(this::add);
     }
@@ -82,17 +83,17 @@ public final class WishQueue {
      * the votes of them all — else the second one's would be lost as "in the queue already".
      */
     public static List<WishService.Wish> oneOfEachSong(List<WishService.Wish> wishes) {
-        Index seen = new Index();
+        Index<Integer> seen = new Index<>();   // each song's place in songs
         List<WishService.Wish> songs = new ArrayList<>();
         for (WishService.Wish wish : wishes) {
             Key key = Key.of(wish.songName());
-            Song same = seen.find(key).orElse(null);
+            Integer same = seen.find(key).orElse(null);
             if (same == null) {
-                seen.add(new Song(songs.size(), wish.songName(), wish.wishes(), Place.WAITING), key);   // the id: its place in songs
+                seen.add(songs.size(), key);
                 songs.add(wish);
             } else {
-                WishService.Wish first = songs.get((int) same.id());
-                songs.set((int) same.id(), new WishService.Wish(first.songName(), first.wishes() + wish.wishes(), first.named()));
+                WishService.Wish first = songs.get(same);
+                songs.set(same, new WishService.Wish(first.songName(), first.wishes() + wish.wishes(), first.named()));
             }
         }
         songs.sort(Comparator.comparingInt(WishService.Wish::wishes).reversed());
@@ -105,20 +106,32 @@ public final class WishQueue {
      * drawn may have changed which one that is. A name that is none of them is left out.
      */
     public static List<WishService.Wish> named(List<WishService.Wish> wishes, Collection<String> names) {
-        Index songs = new Index();
+        Index<Integer> places = new Index<>();   // each song's place in wishes
         for (int i = 0; i < wishes.size(); i++) {
-            WishService.Wish wish = wishes.get(i);
-            songs.add(new Song(i, wish.songName(), wish.wishes(), Place.WAITING), Key.of(wish.songName()));   // the id: its place in wishes
+            places.add(i, Key.of(wishes.get(i).songName()));
         }
-        return names.stream().map(name -> songs.find(Key.of(name))).flatMap(Optional::stream).mapToInt(song -> (int) song.id())
-                .distinct().sorted().mapToObj(wishes::get).toList();
+        return names.stream().map(name -> places.find(Key.of(name))).flatMap(Optional::stream).distinct().sorted().map(wishes::get).toList();
     }
 
-    /** Whether {@code song} is one of {@code names} already: a guest's own wishes, each of which counts once. */
-    public static boolean isAmong(Collection<String> names, String song) {
-        Index songs = new Index();
-        names.forEach(name -> songs.add(new Song(0, name, 0, Place.WAITING), Key.of(name)));
-        return songs.find(Key.of(song)).isPresent();
+    /**
+     * The one of {@code names} — a guest's own wishes, each of which counts once — that {@code song} is already; empty for a new song.
+     * Also a duet's by its other artist, when another guest wrote both: with "Kygo &amp; Selena Gomez - …" among the event's wishes,
+     * "Kygo - …" and "Selena Gomez - …" are one song on the DJ's card, and one guest's two would be two votes for it.
+     *
+     * @param wishes the event's wishes; asked for only when one of {@code names} has the song's title by another artist
+     */
+    public static Optional<String> sameAmong(Collection<String> names, String song, Supplier<List<WishService.Wish>> wishes) {
+        Key key = Key.of(song);
+        Index<String> own = new Index<>();
+        names.forEach(name -> own.add(name, Key.of(name)));
+        Optional<String> same = own.find(key);
+        if (same.isPresent() || !own.byTitle.containsKey(key.title().title())) {
+            return same;
+        }
+        Index<String> asked = new Index<>();
+        asked.add(song, key);
+        return wishes.get().stream().map(wish -> Key.of(wish.songName())).filter(wish -> asked.find(wish).isPresent())
+                .map(own::find).flatMap(Optional::stream).findFirst();
     }
 
     /** One more song: a wish put into the queue just now, which the next ones are compared with too. */
