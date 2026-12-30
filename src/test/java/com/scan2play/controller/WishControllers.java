@@ -44,6 +44,9 @@ final class WishControllers {
         when(wishes.setTheme(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), any())).thenReturn(true);
         when(wishes.setPerGuest(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
         when(wishes.delete(partyCode, EVENT)).thenReturn(true);
+        when(wishes.correct(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString(), anyString()))
+                .thenReturn(Optional.of(new WishService.Correction(WishService.Corrected.CORRECTED, "Wilki - Baśka")));
+        when(wishes.remove(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString())).thenReturn(Optional.of(true));
         when(wishes.wishes(anyLong())).thenReturn(List.of());
         when(wishes.wishes(anyLong(), anyInt())).thenReturn(List.of());
         when(wishes.namedWishes(anyLong())).thenReturn(List.of());

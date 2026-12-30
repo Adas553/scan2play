@@ -310,6 +310,34 @@ public class DjWishesController {
         return back(partyCode, id);
     }
 
+    /**
+     * "Popraw" of a wish to check: the DJ writes the artist, and it goes to the songs above with its votes — where it can be starred,
+     * marked by the library and put into the queue. Pro, as what it is for.
+     */
+    @PostMapping("/{id}/check/correct")
+    public String correct(@PathVariable long id, @RequestParam String partyCode, @RequestParam String song, @RequestParam String corrected,
+                          OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        WishService.Correction correction = wishService.correct(partyCode, id, song, corrected)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        switch (correction.result()) {
+            case CORRECTED -> done(redirectAttributes, "corrected", correction.songName());
+            case NOT_NAMED -> done(redirectAttributes, "correct_not_named");
+            case GONE -> done(redirectAttributes, "check_gone");
+        }
+        return back(partyCode, id);
+    }
+
+    /** "Usuń" of a wish to check: a joke, a line nobody can make out. Any plan, as deleting the event. */
+    @PostMapping("/{id}/check/remove")
+    public String remove(@PathVariable long id, @RequestParam String partyCode, @RequestParam String song,
+                         OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
+        sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
+        boolean removed = wishService.remove(partyCode, id, song).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        done(redirectAttributes, removed ? "check_removed" : "check_gone");
+        return back(partyCode, id);
+    }
+
     /** The event's wishes as a CSV file, every song. */
     @GetMapping("/{id}/csv")
     public ResponseEntity<byte[]> csv(@PathVariable long id, @RequestParam String party, OAuth2AuthenticationToken authentication,

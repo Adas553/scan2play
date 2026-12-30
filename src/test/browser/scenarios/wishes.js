@@ -230,7 +230,10 @@
             t.step('the ones to check: 10 drawn too', Array.from(check).filter(function (li) { return li.checkVisibility(); }).length, 10);
             t.step('10 shown, "Pokaż więcej (15)", no "Zwiń"', [shown(), more.hidden, more.textContent.replace(/\s+/g, ' ').trim(), fold.hidden],
                 [10, false, 'Pokaż więcej (15)', true]);
-            t.check('no list scrolls on its own', Array.from(document.querySelectorAll('#wishEvent *')).every(function (el) {
+            // but the suggestions' list, closed here (song-autocomplete.js)
+            t.check('no list scrolls on its own', Array.from(document.querySelectorAll('#wishEvent *')).filter(function (el) {
+                return el.checkVisibility();
+            }).every(function (el) {
                 const overflow = getComputedStyle(el).overflowY;
                 return overflow !== 'auto' && overflow !== 'scroll';
             }));
@@ -259,6 +262,85 @@
             sessionStorage.clear();
             t.check('nothing sideways', fits());
         }
+    });
+
+    /** "Popraw" and "Usuń" of a wish to check: the one form goes into the row tapped, its suggestions asked for by the guest's words. */
+    const toCheck = async function (t) {
+        const asked = [];
+        const original = window.fetch;
+        window.fetch = function (resource) {
+            const url = new URL(String(resource && resource.url ? resource.url : resource), location.href);
+            if (url.hostname !== 'itunes.apple.com') return original.apply(this, arguments);   // the harness's own
+            asked.push(url.searchParams.get('term'));
+            return Promise.resolve(new Response(JSON.stringify({ results: [{ artistName: 'Król Lew', trackName: 'Tytuł 1' }] }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        };
+        const rows = document.querySelectorAll('#wishCheck > li');
+        const button = function (i) { return rows[i].querySelector('[data-wish-correct]'); };
+        const form = document.getElementById('wishCorrectForm');
+        const field = document.getElementById('wishCorrectInput');
+        t.step('folded at first', [form.checkVisibility(), button(1).getAttribute('aria-expanded')], [false, 'false']);
+        t.check('"Popraw" and "Usuń" to tap, on one line', Array.from(rows[1].querySelectorAll('button')).every(function (b) {
+            return document.documentElement.clientWidth >= 768 || b.getBoundingClientRect().height >= 44;
+        }) && Math.abs(button(1).getBoundingClientRect().top - rows[1].querySelector('form button').getBoundingClientRect().top) < 1);
+        button(1).click();
+        t.check('the form in its row, seen', rows[1].contains(form) && form.checkVisibility());
+        t.step('the guest\'s words in the field, the focus there', [field.value, form.elements.song.value, document.activeElement === field,
+            button(1).getAttribute('aria-expanded')], ['tytuł 1', 'tytuł 1', true, 'true']);
+        t.check('nothing sideways', fits());
+        t.check('the words alone cannot be sent: the artist is missing', !form.checkValidity());
+        const list = function () { return form.querySelector('.song-autocomplete-dropdown.is-open'); };
+        await t.waitFor(function () { return !!list(); }, 'the suggestions, nothing typed', 3000);
+        t.check('asked for by the guest\'s words', asked.length > 0 && asked[0].indexOf('tytuł') === 0);
+        const first = list().querySelector('.song-autocomplete-item');
+        first.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const box = first.getBoundingClientRect();
+        t.check('on top, to tap', first.contains(document.elementFromPoint(box.left + 5, box.top + box.height / 2)));
+        first.click();
+        t.step('picked: the artist and the title', field.value, 'Król Lew \u2013 Tytuł 1');
+        t.check('and it can be sent', form.checkValidity());
+        ['Król Lew - Tytuł 1', 'A \u2014 B'].forEach(function (typed) {
+            field.value = typed;
+            t.check('"' + typed + '" too', form.checkValidity());
+        });
+        ['Król Lew', 'Król-Lew', '- Tytuł', 'Król Lew - '].forEach(function (typed) {
+            field.value = typed;
+            t.check('"' + typed + '" not', !form.checkValidity());
+        });
+        button(3).click();
+        t.step('another row: the form moves there, with its words', [rows[3].contains(form), field.value, form.elements.song.value,
+            button(1).getAttribute('aria-expanded'), button(3).getAttribute('aria-expanded')], [true, 'tytuł 3', 'tytuł 3', 'false', 'true']);
+        button(3).click();
+        t.step('a second tap folds it', [form.checkVisibility(), button(3).getAttribute('aria-expanded')], [false, 'false']);
+        t.check('"Usuń" asks first, naming the line', /tytuł 1/.test(rows[1].querySelector('form').dataset.confirm));
+        window.fetch = original;
+    };
+
+    S2P.scenario({
+        name: 'wishes-to-check-320',
+        title: 'the DJ\'s page of wishes (320 × 640), "Do sprawdzenia": "Popraw" opens the one form in its row, the suggestions for the '
+            + 'guest\'s words at once, only "Artist - Title" sent; "Usuń" asks first',
+        page: 'wishes-long',
+        viewport: '320,640',
+        run: toCheck
+    });
+
+    S2P.scenario({
+        name: 'wishes-to-check-390',
+        title: 'the DJ\'s page of wishes (390 × 844), "Do sprawdzenia": "Popraw" opens the one form in its row, the suggestions for the '
+            + 'guest\'s words at once, only "Artist - Title" sent; "Usuń" asks first',
+        page: 'wishes-long',
+        viewport: '390,844',
+        run: toCheck
+    });
+
+    S2P.scenario({
+        name: 'wishes-to-check-1280',
+        title: 'the DJ\'s page of wishes (1280 × 900), "Do sprawdzenia": "Popraw" opens the one form in its row, the suggestions for the '
+            + 'guest\'s words at once, only "Artist - Title" sent; "Usuń" asks first',
+        page: 'wishes-long',
+        viewport: '1280,900',
+        run: toCheck
     });
 
     S2P.scenario({

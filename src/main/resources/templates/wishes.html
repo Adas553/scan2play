@@ -37,7 +37,7 @@
          so the "⭐" just tapped may be under it; a refusal stays until read */-->
     <div th:if="${wishDone != null}" id="wishDone" class="s2p-undo-toast s2p-done-toast" role="status"
          th:with="refused=${wishDone == 'invalid' or wishDone == 'too_many' or wishDone == 'too_many_kept' or wishDone == 'reopen_too_many'
-                          or wishDone == 'must_play_full'}"
+                          or wishDone == 'must_play_full' or wishDone == 'correct_not_named' or wishDone == 'check_gone'}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
         <span th:text="${#messages.msgWithParams('wishes.done.' + wishDone, wishDoneArg)}">Saved</span>
         <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
@@ -219,18 +219,47 @@
         <p class="small text-secondary mb-3" th:text="#{wishes.wanted.note}">"Must play" holds 100 songs and is one for all your events…</p>
         </th:block>
 
-        <!--/* written without "Artist - Title": a title alone or a line of the lyrics — the DJ reads them */-->
+        <!--/* written without "Artist - Title": a title alone or a line of the lyrics — the DJ reads them, and writes the artist ("Popraw":
+             the one form below, put into the row by wishes-list.js; the song goes to the list above with its votes) or removes them */-->
         <th:block th:unless="${#lists.isEmpty(wishCheck)}">
         <h3 class="h6 text-white mt-2" th:text="#{wishes.check.title}">To check</h3>
         <p class="small text-secondary mb-1" th:text="#{wishes.check.help}">Written without the artist…</p>
         <div data-more-list="wishCheck" th:with="shown=${wishShown}" th:attr="data-shown=${shown}">
         <ul class="list-unstyled small mb-2" id="wishCheck">
-            <li th:each="row, stat : ${wishCheck}" th:hidden="${stat.index >= shown}" class="d-flex align-items-start gap-2 text-light"><span
+            <li th:each="row, stat : ${wishCheck}" th:hidden="${stat.index >= shown}" class="d-flex align-items-baseline gap-2 py-1 text-light"><span
                     class="s2p-wish-rank" th:text="${stat.count} + '.'">1.</span><span
                     class="s2p-wish-votes"><span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
                     th:attr="data-votes=${row.wishes()}" th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">2</span></span><span
-                    class="text-break s2p-min-w-0" th:text="${row.songName()}">coś od zenka</span></li>
+                    class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 s2p-min-w-0 s2p-wish-check">
+                <span class="me-auto text-break s2p-min-w-0" th:text="${row.songName()}">coś od zenka</span>
+                <span class="d-flex gap-2">
+                <button th:unless="${plan.pro('WISHES')}" type="button" class="btn btn-sm btn-outline-light" data-wish-correct aria-expanded="false"
+                        aria-controls="wishCorrectForm" th:attr="data-song=${row.songName()},aria-label=#{wishes.check.correct.of(${row.songName()})}"
+                        th:text="#{wishes.check.correct}">Correct</button>
+                <form th:action="@{/dj/wishes/{id}/check/remove(id=${wishEvent.id()})}" method="POST" class="m-0"
+                      th:attr="data-confirm=#{wishes.check.remove.confirm(${row.songName()})}">
+                    <input type="hidden" name="partyCode" th:value="${partyCode}">
+                    <input type="hidden" name="song" th:value="${row.songName()}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" th:attr="aria-label=#{wishes.check.remove.of(${row.songName()})}"
+                            th:text="#{wishes.check.remove}">Remove</button>
+                </form>
+                </span></span></li>
         </ul>
+        <!--/* one for every row: a field with suggestions watches the whole page, and there may be hundreds of rows */-->
+        <form th:unless="${plan.pro('WISHES')}" th:action="@{/dj/wishes/{id}/check/correct(id=${wishEvent.id()})}" method="POST" class="m-0 mb-2 w-100"
+              id="wishCorrectForm" hidden>
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="song">
+            <label for="wishCorrectInput" class="form-label small text-secondary mb-1" th:text="#{wishes.check.correct.label}">Artist - Title</label>
+            <div class="d-flex gap-2">
+                <div class="song-autocomplete-wrapper flex-grow-1">
+                    <input type="text" id="wishCorrectInput" name="corrected" required maxlength="150"
+                           autocomplete="off" data-autocomplete="songs" pattern=".*\S\s+[\-–—]\s+\S.*" th:title="#{wishes.done.correct_not_named}"
+                           class="form-control form-control-sm bg-black text-light border-secondary">
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.check.correct.save}">Save</button>
+            </div>
+        </form>
         <div th:replace="~{wishes :: moreButtons(${#lists.size(wishCheck) > shown})}"></div>
         </div>
         </th:block>
@@ -287,6 +316,7 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" data-more-fold hidden th:text="#{wishes.more.fold}">Show less</button>
 </div>
 </th:block>
+<script src="/js/song-autocomplete.js" th:src="@{/js/song-autocomplete.js}"></script>
 <script src="/js/wishes-list.js" th:src="@{/js/wishes-list.js}"></script>
 <div th:replace="~{fragments/components :: formRefused}"></div>
 <div th:replace="~{fragments/components :: footer}"></div>

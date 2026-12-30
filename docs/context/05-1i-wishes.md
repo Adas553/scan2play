@@ -20,8 +20,15 @@ pass it (`WishServiceIT`). Deleted `KEPT_DAYS_AFTER` = 7 days after its date, or
 **A wish** (`guest_wish`): one row per song of the event — `wish_key` "title|artists" by `LibraryKey` when it was written "Artist -
 Title" (the same song typed two ways, "Wilki – Baśka" and "wilki - baska (Radio Edit)", is one row; a change of `LibraryKey` — V60,
 V79 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
-(`SongNames.comparable`): such a line is listed apart, "Do sprawdzenia" — a title alone or a line of the lyrics, the DJ reads it;
+(`SongNames.comparable`): such a line is listed apart, "Do sprawdzenia" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
 `song_name` as the first guest wrote it (≤ 150, `SongNames.tidy`), `wishes` how many wrote it (`INSERT … ON CONFLICT DO UPDATE`).
+
+**"Do sprawdzenia"**: each line has two buttons. "Popraw" (Pro; `POST …/check/correct`, `WishService.correct`) puts the page's one form
+into the line (`js/wishes-list.js`), the guest's words in its field and the suggestions for them open at once; sent, the line goes to the
+songs with its votes — added to that song's when the event has it, under that one's name. Without an artist and a title ("Wykonawca -
+Tytuł") it is refused. "Usuń" (any plan, asks first; `POST …/check/remove`) deletes the line and takes its votes from `wish_count`, so a
+full event has room again. Both touch only a line without an artist, and hold the event's row first, as a guest's wish does — the other
+way round they deadlock (`WishServiceIT`). A line that is gone (another tab) is said, not a 404.
 
 **The guests' page** (`WishController`, `wish.html`; public, `noindex`, `no-referrer`; an unknown token, or a party without Pro, a 404):
 the DJ's logo or ours, "🎧 Gra: …", the event's name and day ("14 czerwca 2027", `WishController.dateText`), "Jaką piosenkę chcesz
