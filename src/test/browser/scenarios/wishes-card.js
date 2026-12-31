@@ -233,8 +233,8 @@
             t.check('read out', card().querySelector('[data-wishes-full]').getAttribute('role') === 'status');
             t.check('nothing sideways with it', fits());
             t.check('they are the marked ones', free().filter(function (b) { return !b.checked; }).every(function (b) {
-                return /nie grać|już grane|Ukryta przed gośćmi/.test(b.closest('li').textContent) && !b.disabled; }));
-            free().find(function (b) { return /Ukryta przed gośćmi/.test(b.closest('li').textContent); }).click();
+                return /nie grać|już grane|ukryta przed gośćmi/.test(b.closest('li').textContent) && !b.disabled; }));
+            free().find(function (b) { return /ukryta przed gośćmi/.test(b.closest('li').textContent); }).click();
             t.step('its own box ticks one, the hidden one too', [ticked(), full()], [7, '']);
             t.step('nothing sent by any of it', await t.stand.count('POST /dj/wishes/5/queue'), 0);
         }

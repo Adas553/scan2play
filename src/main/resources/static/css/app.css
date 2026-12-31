@@ -1966,6 +1966,8 @@ span.s2p-wish-more { flex: none; }
     border-radius: 50%; font-weight: 700; color: var(--s2p-action-text, var(--s2p-action)); background: var(--s2p-action-12); border: 1px solid var(--s2p-action-28); }
 .s2p-event-steps strong { grid-column: 2; color: var(--s2p-light); font-weight: 600; line-height: 1.3; }
 .s2p-event-steps span { grid-column: 2; color: var(--s2p-text-muted); font-size: 0.9rem; line-height: 1.35; }
+.s2p-event-steps-more { margin: 0; }
+.s2p-event-steps-more > a { display: inline-flex; align-items: center; min-height: 44px; }
 /* "Wydarzenia" (wishes.html): each event a card, the whole of it a link; its name, its day with its state, then its numbers */
 .s2p-event-card { position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
 .s2p-event-card::after { content: "›"; color: var(--s2p-text-muted); font-size: 1.3rem; line-height: 1; flex: none; }
@@ -1984,8 +1986,10 @@ span.s2p-wish-more { flex: none; }
 .s2p-event-state { border: 1px solid var(--s2p-border-strong); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.8rem;
     color: var(--s2p-text-muted); white-space: nowrap; }
 .s2p-event-state-open { color: var(--s2p-green); border-color: currentColor; }
-.s2p-event-state-hosts { position: relative; z-index: 2; color: var(--s2p-warning); border-color: currentColor; text-decoration: none; }
-.s2p-event-state-hosts:hover { color: var(--s2p-warning); text-decoration: underline; }
+/* over the card's own link; a thumb's height, its line no higher for it */
+.s2p-event-hosts { position: relative; z-index: 2; display: inline-flex; align-items: center; min-height: 44px; margin-block: -0.65rem; text-decoration: none; }
+.s2p-event-hosts .s2p-event-state { color: var(--s2p-warning); border-color: currentColor; }
+.s2p-event-hosts:hover .s2p-event-state { text-decoration: underline; }
 .s2p-event-past { color: var(--s2p-text-muted); min-height: 44px; padding: 0.6rem 0; cursor: pointer; }
 /* An event's page (fragments/wish-event.html): the guests' link the main button, the three pages a row under it */
 .s2p-event-edit { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }

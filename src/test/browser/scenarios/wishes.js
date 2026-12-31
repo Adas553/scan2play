@@ -281,7 +281,7 @@
         });
         const changed = document.querySelector('#wishEvents a[href*="/plan"]').getBoundingClientRect();
         t.check('"zmiany od gospodarzy" opens the plan, not the event',
-            /\/plan\?/.test(document.elementFromPoint(changed.left + changed.width / 2, changed.top + changed.height / 2).getAttribute('href')));
+            /\/plan\?/.test(document.elementFromPoint(changed.left + changed.width / 2, changed.top + changed.height / 2).closest('a').getAttribute('href')));
         const past = document.getElementById('wishPast');
         t.step('the past ones folded', past.open, false);
         past.querySelector('summary').click();

@@ -207,7 +207,7 @@ class WishesPageRenderTest {
         String open = html.substring(html.indexOf("data-event-id=\"7\""), html.indexOf("id=\"wishPast\""));
         assertThat(open).contains(">Wesele Ani i Kuby<", ">za 40 dni<", ">zbiera piosenki<", ">piosenek: 5 ·<", ">bez wykonawcy: 1 ·<",
                 ">momentów w planie: 6<")
-                .containsPattern("<a\\s+href=\"/dj/wishes/7/plan\\?party=" + PARTY + "\"[^>]*>✎ zmiany od gospodarzy</a>");
+                .containsPattern("<a\\s+href=\"/dj/wishes/7/plan\\?party=" + PARTY + "\"[^>]*><span\\s[^>]*>✎ zmiany od gospodarzy</span></a>");
         // the past ones folded, and when they go
         assertThat(html.substring(html.indexOf("id=\"wishPast\""))).contains(">Minione (1) — znikają 7 dni po dacie<", ">Urodziny Marka<", ">po imprezie<")
                 .doesNotContain("za -");

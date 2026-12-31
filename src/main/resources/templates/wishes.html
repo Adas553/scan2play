@@ -41,7 +41,7 @@
             <li th:each="step : ${#messages.listMsg({'wishes.steps.1', 'wishes.steps.2', 'wishes.steps.3', 'wishes.steps.4'})}"
                 th:with="says=${#strings.arraySplit(step, '|')}"><strong th:text="${says[0]}">Create an event</strong> <span th:text="${says[1]}">A name and a date are enough.</span></li>
         </ol>
-        <p th:unless="${listed}" class="s2p-card-help mt-2 mb-0"><a th:href="${#messages.msg('help.guide.href') + '#before'}" class="link-info" id="wishesGuideFirst"
+        <p th:unless="${listed}" class="s2p-card-help s2p-event-steps-more"><a th:href="${#messages.msg('help.guide.href') + '#before'}" class="link-info" id="wishesGuideFirst"
             th:text="#{dashboard.news.more}">How it works →</a></p>
         <p th:if="${listed}" class="s2p-card-help mb-0"><span th:text="#{wishes.help}">Before the party the guests write songs and the hosts fill in the plan.</span>
             <a id="wishesGuide" th:href="${#messages.msg('help.guide.href') + '#before'}" class="link-info text-nowrap" th:text="#{wishes.help.more}">How it works</a></p>
@@ -135,8 +135,8 @@
         <span class="s2p-event-when"><span><span th:text="${e.date()}">14 czerwca 2027</span><th:block th:if="${e.days() >= 0}"> · <span
                 th:replace="~{fragments/wish-event :: when(${e.days()})}"></span></th:block></span>
             <span th:replace="~{fragments/wish-event :: state(${e.closed()}, ${e.days()})}"></span>
-            <a th:if="${e.hostsChanged()}" th:href="@{/dj/wishes/{id}/plan(id=${e.id()},party=${partyCode})}" class="s2p-event-state s2p-event-state-hosts"
-               th:text="#{wishes.plan.hosts_changed}">✎ changes by the hosts</a></span>
+            <a th:if="${e.hostsChanged()}" th:href="@{/dj/wishes/{id}/plan(id=${e.id()},party=${partyCode})}" class="s2p-event-hosts"><span
+               class="s2p-event-state" th:text="#{wishes.plan.hosts_changed}">✎ changes by the hosts</span></a></span>
         <span class="s2p-event-counts"><span th:text="#{wishes.songs(${e.songs().songs()})} + ' ·'">songs: 33 ·</span><th:block th:if="${e.songs().unnamed() > 0}">
             <span th:text="#{wishes.unnamed(${e.songs().unnamed()})} + ' ·'">without the artist: 2 ·</span></th:block>
             <span th:text="${e.moments() == null} ? #{wishes.plan.none} : #{wishes.plan.count(${e.moments()})}">moments in the plan: 6</span></span>
