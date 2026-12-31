@@ -9,7 +9,7 @@
         const original = window.fetch;
         const answer = function (songs, status) {
             return new Response(JSON.stringify({ results: songs.map(function (song) {
-                return { wrapperType: 'track', artistName: song[0], trackName: song[1], collectionName: song[2] || song[1],
+                return song && { wrapperType: 'track', artistName: song[0], trackName: song[1], collectionName: song[2] || song[1],
                     trackExplicitness: song[3] ? 'explicit' : 'notExplicit', artistId: ids[song[0]] };
             }) }), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
         };
@@ -26,7 +26,11 @@
         };
         return asked;
     };
-    const IDS = { 'Green Day': 954266, '5 Seconds of Summer': 538811449, 'Wilki': 7, 'Taco Hemingway': 9 };
+    const IDS = { 'Green Day': 954266, '5 Seconds of Summer': 538811449, 'Wilki': 7, 'Taco Hemingway': 9, 'Taco Hemingway & Quebonafide': 10,
+        'Astiyan': 11, 'Rage Against the Machine': 12, 'Rage Against Power Machines': 13, 'Kult': 14, 'Polska': 15, 'Travis Scott': 16,
+        'Drake': 17, 'Rihanna': 18, 'Queen': 19 };
+    const QUEENS = ['Bohemian Rhapsody', 'We Will Rock You', 'Radio Ga Ga', 'Innuendo', 'Somebody to Love', 'Bicycle Race', 'Under Pressure',
+        'Flash'].map(function (title) { return ['Queen', title]; });   // as many as the list shows
     const HOLIDAY = ['Green Day', 'Holiday', 'American Idiot'];
     const COVER = ['5 Seconds of Summer', 'American Idiot', 'Amnesia - EP'];
     const ORIGINAL = ['Green Day', 'American Idiot', 'American Idiot', true];
@@ -112,14 +116,168 @@
     });
 
     S2P.scenario({
+        name: 'song-suggestions-catalogue-cover',
+        title: 'someone else\'s song with the artist\'s name in its title, or by a band named nearly so, is not the song asked for: the artist typed is asked all the same',
+        page: 'guest',
+        run: async function (t) {
+            const asked = iTunes({ 'Green Day - American Idiot': [['Astiyan', 'Green day American idiot'], HOLIDAY],
+                'rage against the machine killing in the name': [['Rage Against Power Machines', 'Killing in the Name'],
+                    ['Rage Against the Machine', 'Killing in the Name (Live)']],
+                'kult polska': [['Polska', 'Lato'], ['Kult', 'Polska']] }, IDS);
+            type('kult polska');
+            await t.waitFor(open, 'the list', 3000);
+            await t.sleep(300);
+            t.step('the song there, though there is a band named as its title: nothing is missing', asked.artists.length, 0);
+            type('Green Day - American Idiot');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            asked.artists[0].answer([ORIGINAL]);
+            await t.waitFor(function () { return shown().length === 3; }, 'the original', 3000);
+            t.step('the original first', shown(), ['Green Day – American Idiot', 'Astiyan – Green day American idiot', 'Green Day – Holiday']);
+            type('rage against the machine killing in the name');
+            await t.waitFor(function () { return asked.artists.length === 2; }, 'the artist asked, not the band named nearly so', 3000);
+            t.step('its number', asked.artists[1].id, '12');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-catalogue-feat',
+        title: 'a guest of the song typed ("feat. Drake"), after the title or before it: the song is found by its artist and title, whether iTunes names the guest or not',
+        page: 'guest',
+        run: async function (t) {
+            const asked = iTunes({ 'travis scott sicko mode feat drake': [['Travis Scott', 'goosebumps']],
+                'Drake feat. Rihanna - Too Good': [['Rihanna', 'Umbrella'], ['Drake', 'One Dance']],
+                'wilki baśka feat ktoś': [['Wilki', 'Baśka']] }, IDS);
+            type('wilki baśka feat ktoś');
+            await t.waitFor(open, 'the list', 3000);
+            await t.sleep(300);
+            t.step('the song there without its guest: nothing is missing', asked.artists.length, 0);
+            type('travis scott sicko mode feat drake');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            asked.artists[0].answer([['Travis Scott', 'SICKO MODE', 'ASTROWORLD', true]]);
+            await t.waitFor(function () { return shown().length === 2; }, 'the song', 3000);
+            t.step('found without its guest', shown()[0], 'Travis Scott – SICKO MODE');
+            type('Drake feat. Rihanna - Too Good');
+            await t.waitFor(function () { return asked.artists.length === 2; }, 'the artist asked', 3000);
+            t.step('the artist, not the guest', asked.artists[1].id, '17');
+            asked.artists[1].answer([['Drake', 'Too Good (feat. Rihanna)', 'Views', true]]);
+            await t.waitFor(function () { return shown().length === 3; }, 'the song', 3000);
+            t.step('the guest typed before the title', shown()[0], 'Drake – Too Good (feat. Rihanna)');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-catalogue-full-list',
+        title: 'a full list and many songs of the artist with the word typed: three of them come, the list stays as long as it was',
+        page: 'guest',
+        run: async function (t) {
+            const asked = iTunes({ 'queen killer': QUEENS }, IDS);
+            type('queen killer');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            t.step('a full list', shown().length, 8);
+            asked.artists[0].answer(['Killer Queen', 'Killer One', 'Killer Two', 'Killer Three', 'Killer Four'].map(function (title) {
+                return ['Queen', title, 'Sheer Heart Attack', true];
+            }));
+            await t.waitFor(function () { return shown()[0] === 'Queen – Killer Queen'; }, 'the songs', 3000);
+            t.step('three, then iTunes\'s own', shown().slice(0, 4),
+                ['Queen – Killer Queen', 'Queen – Killer One', 'Queen – Killer Two', 'Queen – Bohemian Rhapsody']);
+            t.step('no longer than before', shown().length, 8);
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-catalogue-looking',
+        title: 'the guest scrolled the list, or has the mouse over it: the song that comes later goes to the end; the next list starts from its top',
+        page: 'guest',
+        viewport: '390,844',
+        run: async function (t) {
+            const asked = iTunes({ 'queen killer': QUEENS, 'queen kille': QUEENS }, IDS);
+            type('queen killer');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            list().scrollTop = 60;
+            asked.artists[0].answer([['Queen', 'Killer Queen', 'Sheer Heart Attack', true]]);
+            await t.waitFor(function () { return shown().length === 9; }, 'the song', 3000);
+            t.step('scrolled: at the end, the list where it was', [shown()[0], shown()[8], list().scrollTop],
+                ['Queen – Bohemian Rhapsody', 'Queen – Killer Queen', 60]);
+            type('queen kille');
+            await t.waitFor(function () { return shown().length === 8; }, 'the next list, the song from memory', 3000);
+            t.step('typed on: a new list, from its top, the song first', [shown()[0], list().scrollTop], ['Queen – Killer Queen', 0]);
+            const matches = list().matches;
+            list().matches = function (selector) { return selector === ':hover' || matches.call(this, selector); };   // no mouse here
+            type('queen killer');
+            await t.waitFor(function () { return shown().length === 9; }, 'the song, from memory', 3000);
+            t.step('the mouse over it: at the end', shown()[8], 'Queen – Killer Queen');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-catalogue-asked-again',
+        title: 'the artist\'s songs did not come (an error of iTunes): asked for again with the next letter',
+        page: 'guest',
+        run: async function (t) {
+            const wilki = [['Wilki', 'Baśka']];
+            const asked = iTunes({ 'wilki eli': wilki, 'wilki elia': wilki }, IDS);
+            type('wilki eli');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            asked.artists[0].answer([], 500);
+            await t.sleep(200);
+            type('wilki elia');
+            await t.waitFor(function () { return asked.artists.length === 2; }, 'the artist asked again', 3000);
+            asked.artists[1].answer([['Wilki', 'Eliasz', 'Eliasz', true]]);
+            await t.waitFor(function () { return shown().length === 2; }, 'the song', 3000);
+            t.step('the song', shown()[0], 'Wilki – Eliasz');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-odd-answers',
+        title: 'iTunes answers with an empty entry, and a title with HTML in it: the title is text, and the missing song comes all the same',
+        page: 'guest',
+        run: async function (t) {
+            const html = '<img src="x" alt="oops"> & "Baśka"';
+            const asked = iTunes({ 'wilki eli': [null, ['Wilki', html]] }, IDS);
+            type('wilki eli');
+            await t.waitFor(open, 'the list', 3000);
+            t.step('the title as text', [list().querySelectorAll('img').length, list().querySelector('.ac-title').textContent, shown()[0]],
+                [0, html, 'Wilki – ' + html]);
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            asked.artists[0].answer([null, ['Wilki', 'Eli', 'Eli', true]]);
+            await t.waitFor(function () { return shown().length === 2; }, 'the song', 3000);
+            t.step('the song', shown()[0], 'Wilki – Eli');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-read-out',
+        title: 'for a screen reader: that a song may be typed is the field\'s description, the list has a name in the page\'s language, and a song that comes later is said',
+        page: 'guest',
+        run: async function (t) {
+            const asked = iTunes({ 'green day american idiot': [HOLIDAY] }, IDS);
+            const described = field().getAttribute('aria-describedby').split(' ').map(function (id) { return document.getElementById(id).textContent; });
+            t.step('the field\'s own help, then the line', [described[0], described[1]],
+                [document.getElementById('songInputHelp').textContent, 'Nie ma Twojej piosenki? Wpisz: Wykonawca – Tytuł']);
+            t.step('the list\'s name', list().getAttribute('aria-label'), 'Podpowiedzi piosenek');
+            const said = function () { return document.querySelector('.song-autocomplete-wrapper [role="status"]').textContent; };
+            type('green day american idiot');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist asked', 3000);
+            t.step('the list itself is not said', said(), '');
+            asked.artists[0].answer([ORIGINAL]);
+            await t.waitFor(function () { return shown().length === 2; }, 'the original', 3000);
+            t.step('the song that came', said(), 'Podpowiedzi piosenek: Green Day – American Idiot');
+            press('Escape');
+            t.step('closed: nothing left to say', said(), '');
+            t.check('nothing sideways', document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+        }
+    });
+
+    S2P.scenario({
         name: 'song-suggestions-catalogue-by-name',
         title: 'iTunes finds nothing for the artist and the title: the artist\'s number is asked for by the name on our list, and the list opens with the song',
         page: 'guest',
         run: async function (t) {
-            const asked = iTunes({ 'Taco Hemingway': [['Taco Hemingway', 'Wszystko jedno']] }, IDS);
+            const asked = iTunes({ 'Taco Hemingway': [['Taco Hemingway & Quebonafide', 'Tamagotchi'], ['Taco Hemingway', 'Wszystko jedno']] }, IDS);
             type('taco hemingway deszcz ');
             await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist found by the name, then asked', 3000);
-            t.step('no song to show meanwhile, the line that it may be typed', [shown(), open(), asked.artists[0].id], [[], true, '9']);
+            t.step('no song to show meanwhile, the line that it may be typed; the artist of that very name, not a duet', [shown(), open(), asked.artists[0].id], [[], true, '9']);
             asked.artists[0].answer([['Taco Hemingway', 'Deszcz na betonie', 'Marmur', true]]);
             await t.waitFor(function () { return shown().length > 0; }, 'the song', 3000);
             t.step('the song, over the line', [shown(), list().lastChild.className], [['Taco Hemingway – Deszcz na betonie'], 'song-autocomplete-hint']);

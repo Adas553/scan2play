@@ -589,8 +589,15 @@ class WishesPageRenderTest {
         String day = WishService.today().plusDays(20).toString();
         RedirectAttributesModelMap unanswered = new RedirectAttributesModelMap();
         controller(Plans.off()).create(PARTY, " Wesele \"Ani\" i Kuby ", day, "WEDDING", 8, null, user("owner"), new MockHttpSession(), unanswered);
-        new java.io.ObjectOutputStream(new java.io.ByteArrayOutputStream())   // the session is kept in the database
-                .writeObject(new java.util.HashMap<>(unanswered.getFlashAttributes()));
+        // the session is kept in the database, and the version before this one reads it after a rollback: no class of ours in it
+        List<String> kept = new java.util.ArrayList<>();
+        new java.io.ObjectOutputStream(new java.io.ByteArrayOutputStream()) {
+            @Override
+            protected void annotateClass(Class<?> written) {
+                kept.add(written.getName());
+            }
+        }.writeObject(new java.util.HashMap<>(unanswered.getFlashAttributes()));
+        assertThat(kept).isNotEmpty().allMatch(name -> name.startsWith("java.") || name.startsWith("[Ljava."));
         String html = render(Plans.off(), null, (Map<String, Object>) unanswered.getFlashAttributes());
         String form = newForm(html);
         assertThat(form).contains("value=\"Wesele &quot;Ani&quot; i Kuby\"", "value=\"" + day + "\"").doesNotContain("checked");

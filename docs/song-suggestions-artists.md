@@ -25,7 +25,9 @@ finds "Shik Shak Shok", never Shakira; `podsia` finds nothing. A word after anot
   exactly as it did without the list.
 - **The songs iTunes's search hides** (marked explicit) are looked for among their artist's own (`missingSongs`). Whose they are is
   read from iTunes's answers first; when none of them is by an artist whose whole name was typed, from this list: `taco hemingway
-  deszcz na betonie`, for which the search has nothing at all. An artist on neither: the song has to be typed.
+  deszcz na betonie`, for which the search has nothing at all. An artist on neither: the song has to be typed. Someone else's song does
+  not count as found though its title has all the typed words ("Astiyan – Green day American idiot"), and a guest of the song is left
+  out (`FEAT_TYPED`: "… feat. Drake", "Drake feat. Rihanna - Too Good").
 - Not completed: a word that already is a whole word of an artist on the list (`queen`, `kombi`, `dawid` — iTunes finds those
   itself; the typed side of an alias is the exception, below), words of "the", "band", "orkiestra", "dj" and the like
   (`ARTIST_SKIPPED`).

@@ -66,6 +66,8 @@
 
     /** "Artist - Title", as our server reads it: a separator with spaces. */
     const NAMED = /\S\s+[-\u2013\u2014]\s+\S/;
+    /** A guest of the song typed, as far as the end or the title after them: "… feat. Drake", "Drake feat. Rihanna - Too Good". */
+    const FEAT_TYPED = /\s[(\[]?(?:feat|featuring|ft)\b.*?(?=\s[-\u2013\u2014]\s|$)/i;
 
     /**
      * The artists a word being typed is completed to (artistBegun; after words that begin the name too, artistOfWords): iTunes
@@ -380,37 +382,50 @@
 
     /** The words typed besides the artist's name, when all of it is typed and they may be a title; null when not. */
     function titleBeside(name, typed) {
-        if (!name.every(function (w) { return typed.indexOf(w) >= 0; })) return null;
+        if (name.length === 0 || !name.every(function (w) { return typed.indexOf(w) >= 0; })) return null;   // "!!!" has no words
         const title = typed.filter(function (w) { return name.indexOf(w) < 0; });
         return title.some(function (w) { return w.length >= CATALOGUE_MIN_CHARS; }) ? title : null;
     }
 
     /**
+     * The artist whose whole name is typed, and the words beside it, a title: the longest such name of iTunes's answers so far
+     * ({@code id}), else of ARTISTS ({@code listed}: the number is still to be asked for). Null when none.
+     */
+    function artistTyped(typed) {
+        let best = null;
+        const take = function (name, found) {
+            if (best && best.artist.length >= name.length) return;
+            const title = titleBeside(name, typed);
+            if (title) best = Object.assign({ artist: name, title: title }, found);
+        };
+        resultCache.forEach(function (tracks) {
+            tracks.forEach(function (track) { if (track.artistId) take(wordsOfName(track.artistName), { id: track.artistId }); });
+        });
+        if (!best) ARTIST_ENTRIES.forEach(function (entry) { take(wordsOfName(entry.name), { listed: entry.name }); });
+        return best;
+    }
+
+    /**
      * Whose song is missing in the list, and the words of its title; null when none is, or nobody knows whose:
-     * - an artist and a title typed, and no suggestion has all of it ("green day american idiot" → "Holiday"). The artist is one of
-     *   iTunes's answers so far ({@code id}), else of ARTISTS ({@code name}: the number is still to be asked for); the longest name typed;
+     * - an artist and a title typed, and no suggestion is that song ("green day american idiot" → "Holiday"): someone else's with the
+     *   artist's name in its title is not it, nor one by "Rage Against Power Machines" for "rage against the machine";
      * - a title typed that an album has and none of its artist's suggestions ("american idiot" → a cover): the album's own song is an
      *   explicit one then ({@code explicitOnly}: any other the search would have given).
      */
     function missingIn(shown, typed) {
         const all = words(asITunesNames(typed));
+        // without the guest first, whom iTunes may not name; with them when no artist and title are left ("drake feat rihanna too good")
+        const named = artistTyped(words(asITunesNames(typed.replace(FEAT_TYPED, '')))) || artistTyped(all);
+        const wanted = named ? named.artist.concat(named.title) : all;
         const versionTyped = all.some(function (w) { return VERSION_WORDS.has(w); });
         const found = shown.some(function (track) {
-            return haveAll(words(track.artistName).concat(words(track.trackName)), all)
-                && (versionTyped || !titleParts(track.trackName).version);   // only a remix of it is not the song
+            const its = words(track.artistName);
+            return haveAll(its.concat(words(track.trackName)), wanted)
+                && (versionTyped || !titleParts(track.trackName).version)   // only a remix of it is not the song
+                && (!named || named.artist.every(function (w) { return its.indexOf(w) >= 0; })
+                    || titleBeside(wordsOfName(track.artistName), all));   // "kult polska": Kult's, though a band Polska was found too
         });
-        if (!found) {
-            let best = null;
-            const take = function (name, artist) {
-                const title = titleBeside(name, all);
-                if (title && (!best || name.length > best.length)) best = Object.assign({ length: name.length, title: title }, artist);
-            };
-            resultCache.forEach(function (tracks) {
-                tracks.forEach(function (track) { if (track.artistId) take(wordsOfName(track.artistName), { id: track.artistId }); });
-            });
-            if (!best) ARTIST_ENTRIES.forEach(function (entry) { take(wordsOfName(entry.name), { name: entry.name }); });
-            if (best) return best;
-        }
+        if (named && !found) return named;
         if (all.length < 2) return null;   // one word is too often an album's by chance
         const album = shown.find(function (track) {
             return track.artistId && haveAll(words(track.collectionName), all) && !shown.some(function (other) {
@@ -454,7 +469,7 @@
                 return null;
             }
             const data = await response.json();
-            return data.results || [];
+            return (data.results || []).filter(Boolean);   // an empty entry among them would stop all that reads the songs
         } catch (err) {
             if (err.name === 'AbortError') throw err;
             console.warn('[Autocomplete] iTunes API error:', err);
@@ -513,12 +528,26 @@
         let touchingDropdown  = false; // true while a touch sequence is on the dropdown
         let itemsMade         = 0;     // each suggestion an id of its own
         let movedAt           = -MOVED_MS;   // when the list last moved down (addToDropdown)
+        const listName        = input.dataset.suggestionsLabel || 'Song suggestions';   // for a screen reader, as the two below
+        const status          = unseen('status');   // the song that came after the list (announce)
         const hint            = input.dataset.suggestionsHint ? hintLine(input.dataset.suggestionsHint) : null;
         const libraryUrl      = input.dataset.libraryUrl || null;    // the DJ's library to ask (V58), none: suggestions unmarked
         const libraryLabel    = input.dataset.libraryLabel || '';
 
-        /** The line under the suggestions. For the eyes: a screen reader has the field's own label and help, and a list box only options. */
+        /** Words for a screen reader alone, beside the field. */
+        function unseen(name) {
+            const element = document.createElement('span');
+            element.id = dropdownId + '-' + name;
+            element.className = 'visually-hidden';
+            input.parentElement.appendChild(element);
+            return element;
+        }
+
+        /** The line under the suggestions. For the eyes: a list box has only options, so to a screen reader its words describe the field. */
         function hintLine(text) {
+            const description = unseen('hint');
+            description.textContent = text;
+            input.setAttribute('aria-describedby', ((input.getAttribute('aria-describedby') || '') + ' ' + description.id).trim());
             const line = document.createElement('div');
             line.className = 'song-autocomplete-hint';
             line.setAttribute('aria-hidden', 'true');
@@ -538,7 +567,7 @@
             dropdown.id        = dropdownId;
             dropdown.className = 'song-autocomplete-dropdown';
             dropdown.setAttribute('role', 'listbox');
-            dropdown.setAttribute('aria-label', 'Song suggestions');
+            dropdown.setAttribute('aria-label', listName);
             input.parentElement.appendChild(dropdown);
         }
 
@@ -628,8 +657,8 @@
             if (!missing) return [];
             let artistId = missing.id;
             if (!artistId) {
-                const name = words(missing.name).join(' ');
-                const theirs = (await ask(missing.name, ARTIST_LIMIT, signal) || []).find(function (track) {
+                const name = words(missing.listed).join(' ');
+                const theirs = (await ask(missing.listed, ARTIST_LIMIT, signal) || []).find(function (track) {
                     return track.artistId && words(track.artistName).join(' ') === name;
                 });
                 if (!theirs) return [];
@@ -650,6 +679,7 @@
             results.forEach(function (track) { dropdown.appendChild(itemOf(track)); });
             if (withHint) dropdown.appendChild(hint);
             dropdown.classList.add('is-open');
+            dropdown.scrollTop = 0;   // emptied and filled at once, it stays where the guest scrolled the list before it
             input.setAttribute('aria-expanded', String(results.length > 0));   // the line alone is no list to choose from
         }
 
@@ -670,11 +700,21 @@
             input.setAttribute('aria-expanded', 'true');
         }
 
+        /** Says to a screen reader which songs came after the list: they are not read out by themselves. Gone with the list. */
+        function announce(tracks) {
+            status.textContent = listName + ': ' + tracks.map(labelOf).join(', ');
+        }
+
+        /** A suggestion as the field gets it: "Artist – Title". */
+        function labelOf(track) {
+            return [track.artistName, track.trackName].filter(Boolean).join(' \u2013 ');
+        }
+
         /** One suggestion of the list. */
         function itemOf(track) {
             const artist = track.artistName || '';
             const title  = track.trackName  || '';
-            const label  = artist && title ? `${artist} \u2013 ${title}` : (title || artist);
+            const label  = labelOf(track);
 
             const item = document.createElement('div');
             item.className = 'song-autocomplete-item';
@@ -721,6 +761,7 @@
                 dropdown.innerHTML = '';
             }
             activeIndex = -1;
+            status.textContent = '';
             input.setAttribute('aria-expanded', 'false');
             input.removeAttribute('aria-activedescendant');
         }
@@ -782,8 +823,10 @@
             const opened = dropdown.classList.contains('is-open');
             const missing = await missingSongs(results, typed, currentController.signal);
             if (missing.length === 0 || !stillAsked()) return;
-            if (!opened) renderDropdown(missing, typed);
-            else if (dropdown.classList.contains('is-open')) addToDropdown(missing);   // the guest did not close it meanwhile
+            if (opened && !dropdown.classList.contains('is-open')) return;   // the guest closed it meanwhile
+            if (opened) addToDropdown(missing);
+            else renderDropdown(missing, typed);
+            announce(missing);
         }, DEBOUNCE_MS);
 
         // --- Close on outside click/touch ---
@@ -805,6 +848,7 @@
 
         // --- Wire up ---
         buildDropdown();
+        status.setAttribute('role', 'status');
 
         // Mobile: track whether a touch is happening inside the dropdown.
         // This prevents the blur handler from closing the dropdown before
