@@ -670,6 +670,7 @@ th[data-sort].sort-desc::after {
     max-height: 320px;
     overflow-y: auto;
     animation: acFadeIn 0.12s ease;
+    scroll-padding-bottom: 4.8rem;   /* a suggestion chosen with the arrows stops above the line under them, also one of three rows */
 }
 .song-autocomplete-dropdown.is-open {
     display: block;
@@ -729,6 +730,19 @@ th[data-sort].sort-desc::after {
     font-size: 0.75rem;
     font-weight: 700;
     white-space: nowrap;
+}
+
+/* The line under the suggestions: always in sight, the list scrolls behind it */
+.song-autocomplete-hint {
+    position: sticky;
+    bottom: 0;
+    padding: 9px 14px;
+    background: var(--s2p-bg-elevated);
+    border-top: 1px solid var(--s2p-border);
+    color: var(--s2p-text-muted);
+    font-size: 0.82rem;
+    line-height: 1.35;
+    text-wrap: balance;   /* in two lines the question and the example, not "Artist –" and "Title" */
 }
 
 /* --- Mobile overrides: larger touch targets & wrapping text --- */

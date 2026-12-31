@@ -22,16 +22,15 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-12-29 — the wishes, merged to `dev` and `main`** (#367 … #372; `05-1i-wishes.md`): "Dodaj życzenia do kolejki" (V92), "Piosenek na
   gościa" (V93), the review's eleven points (`docs/history/review-2026-12-29-wishes-queue-per-guest.md`), the card's "Zaznacz / Odznacz
   wszystkie" and Shift + click. The deploys not looked at yet; waits for a look on a phone.
-- **"Do sprawdzenia": "Popraw" and "Usuń"** — `claude/wishes-to-check`, #373 to `dev` and #374 to `main`: wait for the merges, `dev`
-  first. No deploy on New Year's Eve (a restart also clears what waits over 24 h).
-- **The guests see each other's wishes and vote 👍** (V94, `05-1i-wishes.md`) — `claude/wishes-votes`, on top of the branch
-  above, #375 to `dev` and #376 to `main`: wait for the merges, after #373 and #374. Events made before it have it off. The review of
-  2026-12-30: its ten points fixed on the same branch, in both PRs (V95: a guest known until the event's day; hidden songs on the
-  evening's card; the wishes' own threads). Not tried: a real phone, the real AI (a stand-in answered).
-- **Whether the guests see the list is asked when an event is made; "wpisało: 3 · 👍 12"** (V96, `05-1i-wishes.md`) —
-  `claude/wishes-ask`, on top of `claude/wishes-votes`, its PR to `dev`: after #375. Its first commit repairs a deadlock of the branch
-  below it (a 👍 and a wish or a correction of one event at the same moment). An independent review's nine points are fixed here too;
-  the locks of `EventPlanService` (`FOR NO KEY UPDATE`) are on `claude/wishes-votes` too, for #376. Not tried: a real phone.
+- **2026-12-30 — the wishes, released** (#374, #376; `main` = `f3e8f580`): "Do sprawdzenia" with "Popraw" and "Usuń", the guests see each
+  other's wishes and vote 👍 (V94, V95; events made before have it off). The deploy 21:28 UTC SUCCESS, Flyway at v95, no error in the
+  log. No deploy on New Year's Eve (a restart also clears what waits over 24 h). Not tried: a real phone, the real AI.
+- **On `dev` only** (#377, `dev` = `0145572b`): whether the guests see the list is asked when an event is made; "wpisało: 3 · 👍 12"
+  (V96, `05-1i-wishes.md`); an independent review's nine points. Not tried: a real phone.
+- **The song suggestions: the songs iTunes's search hides, and a line that any song may be typed** — `claude/explicit-suggestions`, from
+  `dev`, its PR #378 to `dev` (`docs/ideas.md`, item 14). An independent review's seven points fixed (2026-12-31: a cover hid the
+  song, `feat.`, a screen reader, the privacy policy's line on Apple), and iTunes's real refusal, which
+  the page could not read, now stops the asking for a minute. Not tried: a real phone or screen reader, a venue's Wi-Fi.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

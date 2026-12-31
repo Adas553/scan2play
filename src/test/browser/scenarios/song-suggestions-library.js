@@ -10,12 +10,15 @@
         window.fetch = function (resource, init) {
             const url = new URL(String(resource && resource.url ? resource.url : resource), location.href);
             if (url.hostname === 'itunes.apple.com') {
+                if (url.pathname === '/lookup') {   // an artist's own songs: the one the search does not give
+                    return json({ results: [{ artistName: 'Kult', trackName: 'Baranek', trackExplicitness: 'explicit', artistId: 1 }] });
+                }
                 const term = url.searchParams.get('term');
                 const names = { wilki: ['ABBA - SOS', 'Wilki - Baśka', 'Wilki - Urke'], kult: ['Kult - Arahja', 'Kult - Polska'],
-                    Kult: ['Kult - Arahja', 'Kult - Polska'], kul: ['Kul - Wycie'] }[term] || [];
+                    Kult: ['Kult - Arahja', 'Kult - Polska'], 'kult baranek': ['Kult - Arahja'], kul: ['Kul - Wycie'] }[term] || [];
                 return Promise.resolve(new Response(JSON.stringify({ results: names.map(function (n) {
                     const at = n.indexOf(' - ');
-                    return { artistName: n.slice(0, at), trackName: n.slice(at + 3) };
+                    return { artistName: n.slice(0, at), trackName: n.slice(at + 3), artistId: 1 };
                 }) }), { headers: { 'Content-Type': 'application/json' } }));
             }
             if (url.pathname === '/p/ABC12/library/has') {
@@ -69,6 +72,20 @@
             await t.waitFor(function () { return items().length === 3; }, 'the suggestions for "wilki" again', 3000);
             t.step('the same songs again: not asked again', asked.length, 1);
             t.step('… and marked all the same', items()[0], 'Wilki – Baśka [✓ DJ ma]');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-library-late-song',
+        title: 'the song that comes later, from its artist\'s own: marked "✓ DJ ma" as the others',
+        page: 'guest-library',
+        run: async function (t) {
+            stub(function (songs) { return json(songs.map(function (song) { return song === 'Kult - Baranek'; })); });
+            const input = document.getElementById('songInput');
+            input.focus();
+            type(input, 'kult baranek');
+            await t.waitFor(function () { return items().length === 2; }, 'the song', 3000);
+            t.step('first, marked', items(), ['Kult – Baranek [✓ DJ ma]', 'Kult – Arahja']);
         }
     });
 

@@ -9,8 +9,10 @@
         window.fetch = function (resource) {
             const url = new URL(String(resource && resource.url ? resource.url : resource), location.href);
             if (url.hostname !== 'itunes.apple.com') return original.apply(this, arguments);   // the harness's own
-            return new Promise(function (resolve) {
+            return new Promise(function (resolve, reject) {
                 pending.push({
+                    /** As the browser tells it when there was no answer, or one without the CORS header. */
+                    fail: function () { reject(new TypeError('Failed to fetch')); },
                     term: url.searchParams.get('term'),
                     url: url,
                     answer: function (names, status) {
@@ -484,6 +486,56 @@
                 Date.now = now;
             }
             t.step('asked again after the pause', pending[1].term, 'despacito');
+        }
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-itunes-unreadable',
+        title: 'iTunes\'s real refusal has no CORS header, so the page sees only a failed ask: when the next words fail too, nothing is asked for a while; the asks of the same words may be the Wi-Fi',
+        page: 'guest',
+        run: async function (t) {
+            const pending = holdITunes();
+            const input = document.getElementById('songInput');
+            const now = Date.now;
+            let later = 0;
+            Date.now = function () { return now() + later; };
+            const asked = async function (text, count) {
+                type(input, text);
+                await t.waitFor(function () { return pending.length === count; }, '"' + text + '" asked', 3000);
+            };
+            try {
+                input.focus();
+                await asked('mrozu zlota mlodziez', 2);
+                pending[0].fail();
+                pending[1].fail();
+                await t.waitFor(function () { return pending.length === 3; }, 'the same words asked once more', 3000);
+                pending[2].fail();
+                await t.sleep(100);
+                await asked('despacito', 4);
+                t.step('all the asks of the same words failed: the next words asked', pending[3].term, 'despacito');
+                pending[3].answer(['Luis Fonsi - Despacito']);
+                await t.sleep(100);
+                await asked('arahja', 5);
+                pending[4].fail();
+                await t.sleep(100);
+                await asked('lambada', 6);
+                t.step('an answer between: one failed is one again', pending[5].term, 'lambada');
+                pending[5].fail();
+                await t.sleep(100);
+                type(input, 'makarena');
+                await t.sleep(600);
+                t.step('the next one failed too: nothing asked', pending.length, 6);
+                later = 120000;
+                await asked('macarena', 7);
+                t.step('asked again after the pause', pending[6].term, 'macarena');
+                pending[6].fail();
+                await t.sleep(100);
+                type(input, 'waka waka');
+                await t.sleep(600);
+                t.step('still refused: quiet again at once', pending.length, 7);
+            } finally {
+                Date.now = now;
+            }
         }
     });
 })();

@@ -343,7 +343,7 @@ public final class ViewAttributes {
     /** Flash: what the DJ's page says after a form ({@code wishes.done.*}), and its argument. */
     public static final String WISH_DONE = "wishDone";
     public static final String WISH_DONE_ARG = "wishDoneArg";
-    /** Flash: a new event's form that was refused, as the DJ filled it in ({@code DjWishesController.NewEvent}). */
+    /** Flash: a new event's form that was refused, as the DJ filled it in: a map of its fields ({@code DjWishesController.filledIn}). */
     public static final String WISH_NEW = "wishNew";
     /** The most events open at once, the most wishes a guest writes, an event's name's length: the page says and the fields hold them. */
     public static final String WISH_MAX_OPEN = "wishMaxOpen";
