@@ -341,7 +341,7 @@
             <button type="button" class="btn btn-sm btn-outline-light" data-plan-reload th:text="#{eventplan.card.reload}">Reload</button></p>
     </th:block>
     <!--/* This evening's events (Pro, WISHES), a card each (EveningCard): the chosen one's next moment counted down to its time (data-at:
-         the moment in Polish time, by the server, so a device in another zone counts right), its lists that work by themselves tonight,
+         the moment in Polish time, by the server, so a device in another zone counts right), the lists that work by themselves tonight,
          and under two buttons its whole plan and its guests' songs. plan-card.js: the countdown, the plan with a ✓ for each moment (by
          its name and time, data-key: a plan changed meanwhile keeps the ticks on their moments; this device's, localStorage — nothing is
          sent). wishes-card.js: the songs to put into the queue (WISHES and QUEUE), fetched when unfolded. tabindex: a click on the card's
@@ -361,8 +361,20 @@
                 th:if="${card.blocked() > 0}"> <span class="text-nowrap" th:text="#{dashboard.evening.lists.blocked(${card.blocked()})}">🚫 don’t play 2</span></th:block><th:block
                 th:if="${card.wanted() > 0}"> <span class="text-nowrap" th:text="#{dashboard.evening.lists.wanted(${card.wanted()})}">⭐ must play 1</span></th:block><th:block
                 th:if="${card.picked() > 0}"> <span class="text-nowrap" th:text="#{dashboard.evening.lists.picked(${card.picked()})}">★ picked 3</span></th:block></p>
+        <!--/* the party's own lists ("Listy gospodarzy" of the settings) work tonight as well: said beside the event's — a line written there
+             for one party would turn songs down at the next one unseen */-->
+        <p th:if="${card.plan() != null and hostBlockedCount + hostWantedCount > 0}" class="small text-secondary mb-0 d-flex align-items-center gap-2" data-evening-always><span><span
+                th:text="#{dashboard.evening.always}">At every party:</span><th:block
+                th:if="${hostBlockedCount > 0}"> <span class="text-nowrap" th:text="#{dashboard.evening.lists.blocked(${hostBlockedCount})}">🚫 don’t play 2</span></th:block><th:block
+                th:if="${hostWantedCount > 0}"> <span class="text-nowrap" th:text="#{dashboard.evening.lists.wanted(${hostWantedCount})}">⭐ must play 1</span></th:block></span>
+            <a th:if="${access == null or access.may('HOST_LISTS')}" class="btn btn-sm btn-link px-0 flex-shrink-0 s2p-evening-link"
+               th:href="@{/dj/settings(party=${partyCode})} + '#hostListsCard'" th:attr="aria-label=#{dashboard.evening.always.change.label}"
+               th:text="#{dashboard.evening.always.change}">Change →</a></p>
         <a th:if="${card.hasLists() and !card.hasMoments()}" class="btn btn-sm btn-link px-0 s2p-evening-link" data-evening-lists-open
            th:href="@{/dj/wishes/{id}/plan(id=${card.eventId()},party=${partyCode})}" th:text="#{dashboard.evening.lists.open}">See the lists →</a>
+        <!--/* without a script the plan under its button does not open: its page */-->
+        <noscript th:if="${card.hasMoments()}"><a class="btn btn-sm btn-link px-0 s2p-evening-link"
+            th:href="@{/dj/wishes/{id}/plan(id=${card.eventId()},party=${partyCode})}" th:text="#{eventplan.card.open}">Open the plan →</a></noscript>
         <div class="s2p-evening-open mt-2" th:if="${card.hasMoments() or songs}">
             <button th:if="${card.hasMoments()}" type="button" class="btn btn-outline-light" data-plan-open aria-expanded="false" aria-controls="planAll"
                     th:text="#{dashboard.evening.plan(${#lists.size(card.plan().moments())})}">Plan (5)</button>

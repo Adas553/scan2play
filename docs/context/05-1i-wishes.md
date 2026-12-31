@@ -163,7 +163,8 @@ scenarios `event-plan-*`) and asks before a page with a change not saved is left
 row with a time, a song or a note and no name is named "Moment"; the hosts' page says what each field of a moment is ("W każdym
 momencie: …"), and the DJ's page has the dark fields of the DJ's other pages; the columns are read with `getParameterValues` (a `List<String>` of one value is split at
 its commas by Spring). **On the night** the event's lists and its ★ work by themselves, from 6:00 of its day to 6:00 of the next (`EveningLists`, made of the party's
-lists and `EventPlanService.tonight`; with Pro): beside the party's own, which hold at every party. "Nie grać" of the event refuses a request
+lists and `EventPlanService.tonight`; with Pro): beside the party's own, which hold at every party — also the lines the version before V97
+copied there from an event ("Użyj list na imprezie"), until the DJ takes them out: the evening's card says they are on. "Nie grać" of the event refuses a request
 at once, as the party's; its "Koniecznie zagrać" wins over the party's "nie grać" (the hosts of this evening know better), its "nie grać" over both and over a ★;
 a ★ song the AI turned down comes to the DJ anyway ("★ Wybrana" in the queue), as one the hosts want. Nothing is copied to the party's lists, so two events
 of one party never overwrite each other. Of two events on one day only the chosen one's lists work (`EventPlanService.choose`). "🖨 Drukuj plan" (`/dj/wishes/{id}/plan/print`, `event-plan-print.html`): one A4, black on white, the times
@@ -195,8 +196,9 @@ two on one day: the one started last, its first time at most an hour from now, e
 the first made — `EventPlanService.choose`; the other events of the day have a card with their songs alone). The plan's part (`js/dashboard/plan-card.js`):
 the next moment — the first not ticked off — with its time and "za 12 min" / "za 1 h 05 min" / "teraz", counted to
 `data-at`, the moment worked out by the server in Polish time (a time before 6:00 on the night after the evening's day; a device in
-another zone counts right), every 30 s; under it what works by itself tonight ("🚫 nie grać 2 ⭐ koniecznie 1 ★ wybrane 3"); the whole evening folded under the button
-"Plan (N)", a ✓ for each moment, "Otwórz plan →". The ticks are this
+another zone counts right), every 30 s; under it the event's lists ("Na dziś: 🚫 nie grać 2 ⭐ koniecznie 1 ★ wybrane 3") and the party's own, on tonight as well
+("Na każdej imprezie: 🚫 nie grać 2 · Zmień →", `[data-evening-always]`; the link for whoever has HOST_LISTS); the whole evening folded under the button
+"Plan (N)", a ✓ for each moment, "Otwórz plan →" (without a script that link alone, in a `noscript`). The ticks are this
 device's (localStorage `s2p-plan-done-<event>`, by the moment's name and time — a moment added or removed does not move them):
 nothing is sent. `tonight` is kept 30 s by party (the queue's poll asks every 3 s), a save forgets it. The card is drawn with
 the page: every answer of the poll, 304 too, carries tonight's plan's version (`X-Plan-Tonight`, `DjDashboardController.planVersion`;

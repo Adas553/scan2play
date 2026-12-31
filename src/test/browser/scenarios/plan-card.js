@@ -67,6 +67,21 @@
         }
     });
     S2P.scenario({
+        name: 'plan-card-own-lists-320',
+        title: 'the evening\'s card on a 320 px phone: under the event\'s lists the party\'s own, which work tonight as well, and the way to them',
+        page: 'dashboard-own-lists',
+        viewport: '320,640',
+        run: async function (t) {
+            const always = document.querySelector('[data-evening-card] [data-evening-always]');
+            const change = always.querySelector('a');
+            t.step('the event\'s lists first', document.querySelector('[data-evening-lists]').textContent.replace(/\s+/g, ' ').trim(), 'Na dziś: 🚫 nie grać 1');
+            t.step('the party\'s under them', always.textContent.replace(/\s+/g, ' ').trim(), 'Na każdej imprezie: 🚫 nie grać 2 ⭐ koniecznie 1 Zmień →');
+            t.step('leads to their card in the settings', change.hash, '#hostListsCard');
+            t.check('a finger can hit it', change.getBoundingClientRect().height >= 44);
+            t.check('nothing sideways', fits());
+        }
+    });
+    S2P.scenario({
         name: 'plan-card-changed-notice',
         title: 'the evening\'s card: the poll brings another version of tonight\'s plan — "Plan na dziś się zmienił. Odśwież"',
         page: 'dashboard-plan',

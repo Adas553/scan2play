@@ -307,7 +307,11 @@ class DashboardPageRenderTest {
                 ">Dziś: Wesele Ani i Kuby<", "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Plan (4)<", ">🚫 nie grać 1<",
                 "data-time=\"23:00\"", "data-time=\"00:30\"", "data-label=\"Oczepiny\"", "data-song=\"Zespół - Na Koniec\"",
                 ">imiona: Ewa i Marek<", "aria-label=\"Odhacz: Tort\"", "data-text-in=\"za {0} min\"")
-                .as("no songs of the guests: no button for them").doesNotContain("data-wishes-", ">⭐ koniecznie", ">★ wybrane");
+                .as("no songs of the guests: no button for them").doesNotContain("data-wishes-", ">★ wybrane");
+        assertThat(html.substring(html.indexOf("data-evening-lists"), html.indexOf("data-evening-always")))
+                .as("the event has no songs to play: the ⭐ is the party's").doesNotContain(">⭐ koniecznie");
+        assertThat(html).as("without a script the folded plan does not open: a link to its page")
+                .containsPattern("<noscript><a[^>]*href=\"/dj/wishes/7/plan\\?party=" + PARTY + "\"[^>]*>Otwórz plan →</a></noscript>");
         assertThat(html.indexOf("data-evening-card")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         String wilki = html.substring(html.indexOf("Wilki - Baśka", html.indexOf("id=\"queueList\"")));
         assertThat(wilki.substring(0, wilki.indexOf("</tr>"))).as("the plan's song marked").contains(">📋 z planu<");
@@ -325,6 +329,46 @@ class DashboardPageRenderTest {
 
         assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no plan tonight: no card, no mark")
                 .doesNotContain("data-evening-card", "z planu<");
+    }
+
+    /**
+     * The party's own lists work on an event's evening too: its card says so beside the event's, or a line written for one wedding would
+     * turn songs down at the next one unseen. The link to change them only for whoever may.
+     */
+    @Test
+    void thePartysOwnLists_areSaidOnTheEveningsCard() throws IOException {
+        com.scan2play.service.EventPlanService plans = mock(com.scan2play.service.EventPlanService.class);
+        when(plans.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.of(
+                new com.scan2play.service.EventPlanService.Tonight(7L, "Osiemnastka B",
+                        com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now()), List.of(), "Ich Troje", null, List.of())));
+        PartySettingsEntity party = party();
+        party.setHostBlocked("Akcent\nBaby Shark");
+        party.setHostWanted("Ed Sheeran - Perfect");
+        String html;
+        String helper;
+        String none;
+        try {
+            eventPlans = plans;
+            html = renderDashboard(party, List.of(), PL);
+            helper = renderDashboard(party, List.of(), PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(),
+                    mock(PartyStaffService.class), new MockHttpSession(),
+                    new PartyStaffService.Access(party, false, java.util.EnumSet.of(StaffPermission.QUEUE, StaffPermission.WISHES)), null);
+            PartySettingsEntity without = party();
+            without.setHostWanted(null);
+            none = renderDashboard(without, List.of(), PL);
+        } finally {
+            eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        }
+        assertThat(none).as("no lists of the party").contains("data-evening-lists").doesNotContain("data-evening-always");
+        String own = html.substring(html.indexOf("data-evening-lists"), html.indexOf("data-evening-always"));
+        assertThat(own).contains(">Na dziś:<", ">🚫 nie grać 1<").doesNotContain(">⭐ koniecznie");
+        String always = html.substring(html.indexOf("data-evening-always"), html.indexOf("id=\"queueList\""));
+        assertThat(always).contains(">Na każdej imprezie:<", ">🚫 nie grać 2<", ">⭐ koniecznie 1<",
+                "href=\"/dj/settings?party=" + PARTY + "#hostListsCard\"", ">Zmień →<");
+        assertThat(helper).as("no HOST_LISTS: said, nothing to change").contains("data-evening-always", ">🚫 nie grać 2<")
+                .doesNotContain("#hostListsCard");
+        assertNothingInline(html);
+        write("dashboard-own-lists.html", html);
     }
 
     /**
