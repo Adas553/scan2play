@@ -51,10 +51,11 @@
     const ARTIST_MIN_CHARS = 3; // "sh" begins too many
     const ARTIST_NEXT_MIN_CHARS = 2; // after words before it: "bad b" may as well be "Bad Blood" as Bad Boys Blue
     const STEM_LIMIT    = 50;   // asked for the words before the one being typed (~10 KB gzipped, as fast as 8)
-    const CATALOGUE_LIMIT = 200;    // an artist's songs: the most iTunes gives (~32 KB gzipped)
+    const CATALOGUE_FIRST = 50;     // an artist's songs, the best known first: iTunes gives these in a third of the time of all
+    const CATALOGUE_LIMIT = 200;    // all of them, when the song is not among the first: the most iTunes gives (~32 KB gzipped)
     const CATALOGUE_SHOWN = 3;      // of them in the list: those with the title typed
     const CATALOGUE_MIN_CHARS = 3;  // of a title's word: two letters begin a song of nearly every artist
-    const CATALOGUES_KEPT = 10;     // artists whose songs are remembered
+    const CATALOGUES_KEPT = 20;     // such answers remembered, at most two an artist
     const MOVED_MS      = 400;      // how long a tap is not taken after the list moved down under it
     const STORE         = 'PL';
     const MIN_CHARS     = 2;
@@ -485,16 +486,17 @@
         }
     }
 
-    /** An artist's songs, asked for once — not cancelled when the guest types on: the next letters need them too. [] on an error. */
-    function catalogueOf(artistId) {
-        if (!catalogues.has(artistId)) {
+    /** So many of an artist's songs, asked for once — not cancelled when the guest types on: the next letters need them too. [] on an error. */
+    function catalogueOf(artistId, limit) {
+        const key = limit + '|' + artistId;
+        if (!catalogues.has(key)) {
             if (catalogues.size >= CATALOGUES_KEPT) catalogues.delete(catalogues.keys().next().value);
-            catalogues.set(artistId, askITunes(ITUNES_LOOKUP, { id: artistId, entity: 'song', limit: CATALOGUE_LIMIT }).then(function (results) {
-                if (!results) catalogues.delete(artistId);   // refused or failed: asked again
+            catalogues.set(key, askITunes(ITUNES_LOOKUP, { id: artistId, entity: 'song', limit: limit }).then(function (results) {
+                if (!results) catalogues.delete(key);   // refused or failed: asked again
                 return (results || []).filter(function (one) { return one.trackName; });   // the first is the artist
             }));
         }
-        return catalogues.get(artistId);
+        return catalogues.get(key);
     }
 
     /** A suggestion as our server reads a song: "Artist - Title". */
@@ -672,10 +674,16 @@
                 if (!theirs) return [];
                 artistId = theirs.artistId;
             }
-            const songs = (await catalogueOf(artistId)).filter(function (track) {
+            const asked = function (track) {
                 return haveAll(words(track.trackName), missing.title) && (!missing.explicitOnly || track.trackExplicitness === 'explicit')
                     && !shown.some(function (other) { return songOf(other) === songOf(track); });
-            });
+            };
+            // the sooner the song comes, the fewer guests have scrolled the list by then (addToDropdown)
+            const first = await catalogueOf(artistId, CATALOGUE_FIRST);
+            let songs = first.filter(asked);
+            if (songs.length === 0 && first.length >= CATALOGUE_FIRST && !signal.aborted) {   // fewer: these are all, or the ask failed
+                songs = (await catalogueOf(artistId, CATALOGUE_LIMIT)).filter(asked);
+            }
             return await withTheDjsFirst(onceEach(songs).slice(0, CATALOGUE_SHOWN), signal) || [];
         }
 
