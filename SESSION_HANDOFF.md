@@ -23,7 +23,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   `docs/ideas.md`).
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31): the wishes (`05-1i-wishes.md`) — "Dodaj życzenia do kolejki"
   (V92), "Piosenek na gościa" (V93), "Do sprawdzenia" with "Popraw" and "Usuń", the guests' votes 👍 (V94, V95) and the question about them
-  when an event is made (V96), with the real AI; the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
+  when an event is made (V96), with the real AI; the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader. Seen on the
+  owner's phone 12-31: a guest's wish written and saved (the number of songs left no longer alone on a line: #382, #383).
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

@@ -123,7 +123,7 @@ class WishWebTest {
         String html = html(result);
         assertThat(html).contains("<title>Twoja piosenka na imprezę - Scan2Play</title>", ">Wesele Ani i Kuby<", ">14 czerwca 2090<",
                 "🎧 Gra:", "DJ Koko", "action=\"" + PAGE + "\"", "name=\"song\"", "data-autocomplete=\"songs\"",
-                ">Jaką piosenkę chcesz usłyszeć na imprezie?<", "Do wpisania zostało: 5.", ">Wyślij życzenie<",
+                ">Jaką piosenkę chcesz usłyszeć na imprezie?<", "Do wpisania zostało:\u00a05.", ">Wyślij życzenie<",
                 "Nie zapisujemy Twojego imienia ani adresu", "<meta name=\"referrer\" content=\"no-referrer\">", "<footer", "</html>");
         csrf(html);
         assertThat(html).as("this event's guests have no list").doesNotContain("guestQueueBox", "s2p-vote-btn");
@@ -176,7 +176,7 @@ class WishWebTest {
         letWrite(2);
         MockHttpSession session = new MockHttpSession();
         String first = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
-        assertThat(first).contains("Do wpisania zostało: 2.");
+        assertThat(first).contains("Do wpisania zostało:\u00a02.");
         String token = csrf(first);
         for (String song : List.of("Wilki - Baśka", "Kult - Arahja")) {
             send(session, token, song)
@@ -192,7 +192,7 @@ class WishWebTest {
         verify(wishService, never()).add(eq(TOKEN), eq("ABBA - Dancing Queen"), any(), any());
 
         letWrite(10);
-        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("id=\"wishForm\"", "Do wpisania zostało: 8.");
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("id=\"wishForm\"", "Do wpisania zostało:\u00a08.");
         send(session, token, "ABBA - Dancing Queen")
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
     }
@@ -214,7 +214,7 @@ class WishWebTest {
                     .andExpect(flash().attributeCount(1));
         }
         verify(wishService, times(1)).add(eq(TOKEN), anyString(), any(), any());
-        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("Do wpisania zostało: 4.");
+        assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("Do wpisania zostało:\u00a04.");
 
         // another song of that artist, and the same song from another guest, count
         send(session, token, "Kygo - Firestone")
@@ -300,13 +300,13 @@ class WishWebTest {
         mockMvc.perform(asyncDispatch(mockMvc.perform(post(PAGE).session(nextDay).cookie(cookie).param("_csrf", csrf(page)).param("song", "Kult - Celina"))
                 .andExpect(request().asyncStarted()).andReturn())).andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
         verify(wishService).add(eq(TOKEN), eq("Kult - Celina"), any(), eq(guest.getValue()));
-        assertThat(html(mockMvc.perform(get(PAGE).cookie(cookie).header("Accept-Language", "pl-PL")).andReturn())).contains("Do wpisania zostało: 4.");
+        assertThat(html(mockMvc.perform(get(PAGE).cookie(cookie).header("Accept-Language", "pl-PL")).andReturn())).contains("Do wpisania zostało:\u00a04.");
         assertThat(html(mockMvc.perform(get(PAGE + "/songs").cookie(cookie)).andReturn())).as("without a session").contains("aria-pressed=\"true\"");
 
-        assertThat(html(mockMvc.perform(get(PAGE)).andReturn())).as("another guest").doesNotContain("aria-pressed=\"true\"").contains("Do wpisania zostało: 5.");
+        assertThat(html(mockMvc.perform(get(PAGE)).andReturn())).as("another guest").doesNotContain("aria-pressed=\"true\"").contains("Do wpisania zostało:\u00a05.");
         cookie.setValue("'; DROP TABLE guest_wish; --");
         assertThat(html(mockMvc.perform(get(PAGE).cookie(cookie)).andExpect(status().isOk()).andReturn())).as("no number of ours")
-                .contains("Do wpisania zostało: 5.");
+                .contains("Do wpisania zostało:\u00a05.");
     }
 
     /** A cookie that is no number of ours is not a guest's name: the guest gets a number as any new one. */
@@ -381,7 +381,8 @@ class WishWebTest {
         String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
         send(session, token, "Wilki - Baśka").andExpect(redirectedUrl(PAGE));
         String html = html(mockMvc.perform(get(PAGE).session(session).flashAttr(ViewAttributes.WISH_ADDED, "Wilki - Baśka")).andReturn());
-        assertThat(html).contains("✓ Zapisane: Wilki - Baśka", "Możesz dopisać jeszcze piosenek: 4.", "id=\"wishForm\"", "Do wpisania zostało: 4.");
+        // a hard space: on a phone 346 - 380 px wide the number stood alone on the last line
+        assertThat(html).contains("✓ Zapisane: Wilki - Baśka", "Możesz dopisać jeszcze piosenek:\u00a04.", "id=\"wishForm\"", "Do wpisania zostało:\u00a04.");
         write("wish-added.html", html);
     }
 
@@ -466,7 +467,7 @@ class WishWebTest {
         send(session, token, "Dżem - Whiskey").andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_VOTED, "Dżem - Whisky"));
         verify(wishService).wroteListed(eq(event.id()), eq(5L), anyString());
         String voted = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
-        assertThat(voted).contains("„Dżem - Whisky” jest już na liście — dodaliśmy Twój głos.", "Do wpisania zostało: 5.");
+        assertThat(voted).contains("„Dżem - Whisky” jest już na liście — dodaliśmy Twój głos.", "Do wpisania zostało:\u00a05.");
         assertThat(voted.split("aria-pressed=\"true\"", -1)).hasSize(2);
         assertThat(voted.substring(voted.indexOf("data-song-id=\"5\""), voted.indexOf("data-song-id=\"6\""))).contains("aria-pressed=\"true\"", "name=\"on\" value=\"false\"");
 
