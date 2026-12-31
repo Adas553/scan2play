@@ -107,8 +107,8 @@ class PlanFeatureEndpointsTest {
                         new DjLibraryController(mock(com.scan2play.service.DjLibraryService.class), helper, plans, codesAsTexts(),
                                 settings, DjLibraryController.MAX_BYTES),
                         new PartyLogoController(mock(com.scan2play.service.PartyLogoService.class), query, helper, plans, codesAsTexts()),
-                        WishControllers.djWishes(wishes, helper, plans, settings, codesAsTexts()),
-                        WishControllers.djPlan(wishes, helper, plans, settings, codesAsTexts()),
+                        WishControllers.djWishes(wishes, helper, plans, codesAsTexts()),
+                        WishControllers.djPlan(wishes, helper, plans, codesAsTexts()),
                         WishControllers.djQueue(PUB, helper, plans),
                         new DjPollsController(polls, helper, plans, codesAsTexts()),
                         new DjBingoController(bingo, helper, plans),
@@ -218,17 +218,17 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/show-earlier").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/check/correct").param("partyCode", PUB).param("song", "baśka")
                         .param("corrected", "Wilki - Baśka")),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka")),
+                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/star").param("partyCode", PUB).param("song", "Wilki - Baśka")
+                        .param("on", "true")),
                 Arguments.of(PlanFeature.WISHES, true, get("/dj/qr-print").param("party", PUB).param("wish", "1")),
                 // "Dodaj życzenia do kolejki" (V92): the list, and what is ticked
                 Arguments.of(PlanFeature.WISHES, true, get("/dj/wishes/1/queue").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/queue").param("partyCode", PUB).param("song", "Wilki - Baśka")),
-                // "Plan imprezy" (V77): a save, a template, the hosts' link, the event's lists put over the party's
+                // "Plan imprezy" (V77): a save, a template, the hosts' link
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan").param("partyCode", PUB).param("label", "Tort")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/template").param("partyCode", PUB).param("template", "wedding")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/clear").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/host-link").param("partyCode", PUB)),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/use-lists").param("partyCode", PUB)),
                 // "Pytanie do gości" (V74): a new question, asking one
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/create").param("partyCode", PUB).param("question", "Disco polo?")),
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/1/ask").param("partyCode", PUB)),

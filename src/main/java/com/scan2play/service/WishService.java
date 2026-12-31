@@ -17,10 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -101,9 +103,14 @@ public class WishService {
     /**
      * One song of an event: as the first guest wrote it, how many wrote it — also when the guests' list had it already
      * ({@link #wroteListed}) —, how many others gave it a 👍, and whether it was written as "Artist - Title": one without the dash may be
-     * a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
+     * a line of the lyrics or a title alone, so the DJ's page lists it apart, to check. {@code starred}: the DJ picked it ★ for the
+     * event's evening ({@link #setStarred}).
      */
-    public record Wish(String songName, int wrote, int votes, boolean named) {
+    public record Wish(String songName, int wrote, int votes, boolean named, boolean starred) {
+
+        public Wish(String songName, int wrote, int votes, boolean named) {
+            this(songName, wrote, votes, named, false);
+        }
 
         /** How many guests want the song: what the lists go by, and its votes in the queue. */
         public int wishes() {
@@ -167,11 +174,11 @@ public class WishService {
      * into a wish without clearing it, and a wish is counted among them already.
      */
     private static final String SONGS_AS_THE_DJ_READS = "SELECT w.song_name, w.wishes + coalesce(t.typed, 0), w.votes - coalesce(t.typed, 0),"
-            + " w.wish_key FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
+            + " w.wish_key, w.starred FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
             + " AND NOT wrote GROUP BY wish_id) t ON t.wish_id = w.id WHERE w.event_id = ?";
 
     private static final RowMapper<Wish> WISH = (row, n) ->
-            new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED));
+            new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED), row.getBoolean(5));
 
     /**
      * How many times the AI is asked in vain about a wish before it stays with the DJ, and the wait after the first time, twice as long
@@ -360,6 +367,28 @@ public class WishService {
     }
 
     /**
+     * "★": songs named "Artist - Title" picked for the event's evening, or no longer picked — the AI lets a guest's request for one
+     * through then, the queue marks it, and the evening's list has it ticked ({@link EventPlanService#tonight}, which is to be told to
+     * forget the event it keeps). How many changed; empty for no such event. Under the event's lock, as whatever changes several songs.
+     */
+    @Transactional
+    public Optional<Integer> setStarred(String partyCode, long id, Collection<String> songs, boolean starred) {
+        if (!locked(partyCode, id)) {
+            return Optional.empty();
+        }
+        String[] keys = songs.stream().map(song -> keyOf(tidySong(song))).filter(key -> !key.startsWith(UNNAMED)).distinct().toArray(String[]::new);
+        return Optional.of(jdbc.update(connection -> {
+            PreparedStatement update = connection.prepareStatement(
+                    "UPDATE guest_wish SET starred = ? WHERE event_id = ? AND starred <> ? AND wish_key = ANY (?)");
+            update.setBoolean(1, starred);
+            update.setLong(2, id);
+            update.setBoolean(3, starred);
+            update.setArray(4, connection.createArrayOf("varchar", keys));
+            return update;
+        }));
+    }
+
+    /**
      * The songs written for the DJ alone, named "Artist - Title", shown to the guests: the DJ has read them. How many; empty for no such
      * event.
      */
@@ -484,9 +513,10 @@ public class WishService {
             jdbc.update("UPDATE wish_event SET wish_count = greatest(0, wish_count - ?) WHERE id = ?", twice.wishes(), eventId);
         }
         return jdbc.queryForObject("WITH gone AS (DELETE FROM guest_wish WHERE id = ?"
-                + " RETURNING wishes, votes, first_at, last_at, CAST(? AS varchar) AS visibility)"
+                + " RETURNING wishes, votes, first_at, last_at, starred, CAST(? AS varchar) AS visibility)"
                 + " UPDATE guest_wish SET wishes = guest_wish.wishes + gone.wishes - ?, votes = greatest(0, guest_wish.votes + gone.votes - ?),"
                 + " first_at = least(guest_wish.first_at, gone.first_at), last_at = greatest(guest_wish.last_at, gone.last_at),"
+                + " starred = guest_wish.starred OR gone.starred,"
                 + " visibility = " + joinedVisibility("gone") + " FROM gone WHERE guest_wish.id = ? RETURNING song_name", String.class,
                 from, visibility.name(), twice.wishes(), twice.votes(), to);
     }

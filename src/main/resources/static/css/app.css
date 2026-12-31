@@ -1942,11 +1942,12 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-wish-rank { flex: 0 0 2.25rem; text-align: end; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; }
 .s2p-wish-votes { flex: 0 0 3rem; text-align: center; font-variant-numeric: tabular-nums; }
 .s2p-wish-head { padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
-/* "⭐ Do „Koniecznie zagrać”" on one line — but a phone of 320 px has not the room beside the two columns: there it wraps to two lines,
-   and the columns are narrower */
-.s2p-wish-star { white-space: nowrap; }
+/* ☆ picks the song for the evening, ★ is a picked one: a square of a finger's size, the star the warning's yellow as the hosts' ⭐ */
+.s2p-wish-star { width: 44px; min-height: 44px; padding: 0; font-size: 1.35rem; line-height: 1; color: var(--s2p-text-muted);
+    border-color: transparent; }
+.s2p-wish-star:hover, .s2p-wish-starred { color: var(--s2p-warning); }
+/* a phone of 320 px: the two columns narrower */
 @media (max-width: 359.98px) {
-    .s2p-wish-star { white-space: normal; text-align: start; }
     .s2p-wish-rank { flex-basis: 1.75rem; }
     .s2p-wish-votes { flex-basis: 2.5rem; }
 }
@@ -2192,10 +2193,6 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-plan-moment { display: flex; align-items: flex-start; gap: 0.5rem; }
 .s2p-plan-moment-time { flex: 0 0 3rem; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; padding-top: 0.15rem; }
 .s2p-plan-tick { min-width: 44px; min-height: 44px; flex: 0 0 auto; }
-/* the event's lists not the party's yet: one line and "Użyj", yellow as the other warnings above the queue */
-.s2p-plan-lists-off { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.4rem 0 0.6rem;
-    color: var(--bs-warning); font-size: 0.95rem; }
-.s2p-plan-lists-off .btn { min-height: 44px; }
 /* the plan changed since the page was drawn: one line and "Odśwież" above the card */
 .s2p-plan-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 0.6rem; color: var(--s2p-white); }
 .s2p-plan-changed[hidden] { display: none; }

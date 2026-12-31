@@ -277,7 +277,7 @@ class DashboardPageRenderTest {
                         new com.scan2play.service.EventPlanService.Moment("Tort", java.time.LocalTime.of(23, 0), null, "DJ wybiera"),
                         oczepiny,
                         new com.scan2play.service.EventPlanService.Moment("Ostatni taniec", null, "Zespół - Na Koniec", null)),
-                "Disco polo", null);
+                "Disco polo", null, List.of());
         when(plans.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.of(tonight));
         when(plans.tonightSongs(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn("Wilki - Baśka\nZespół - Na Koniec");
         String html;
@@ -309,8 +309,6 @@ class DashboardPageRenderTest {
         assertThat(wilki.substring(0, wilki.indexOf("</tr>"))).as("the plan's song marked").contains(">📋 z planu<");
         String szampan = html.substring(html.indexOf("sanah - Szampan", html.indexOf("id=\"queueList\"")));
         assertThat(szampan.substring(0, szampan.indexOf("</tr>"))).as("another song not").doesNotContain("z planu");
-        assertThat(html).as("the event's lists are not the party's: \"Użyj\" on the card, back to the panel").contains(
-                "id=\"planListsOff\"", "action=\"/dj/wishes/7/plan/use-lists\"", "name=\"back\" value=\"panel\"", ">Użyj ich<");
         assertThat(html.substring(html.indexOf("data-key=\"Ostatni taniec|\""))).as("no time: no data-at")
                 .startsWith("data-key=\"Ostatni taniec|\" data-label=");
         assertThat(html).as("the plan's version as drawn, the notice of a change hidden till the poll brings another").contains(
@@ -319,8 +317,7 @@ class DashboardPageRenderTest {
         write("dashboard-plan.html", html);
         assertThat(bartender).as("no WISHES: no version either").doesNotContain("id=\"planTonightVersion\"");
         assertThat(bartender).as("no WISHES: no card, no mark").doesNotContain("id=\"planCard\"", "z planu<");
-        assertThat(secondDj).as("WISHES without HOST_LISTS: the card, not \"Użyj\"").contains("id=\"planCard\"")
-                .doesNotContain("id=\"planListsOff\"");
+        assertThat(secondDj).as("WISHES: the card").contains("id=\"planCard\"");
 
         assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no plan tonight: no card, no mark")
                 .doesNotContain("id=\"planCard\"", "z planu<");
@@ -511,7 +508,7 @@ class DashboardPageRenderTest {
                 new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele Ani i Kuby",
                         com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now()),
                         List.of(new com.scan2play.service.EventPlanService.Moment("Tort", java.time.LocalTime.of(23, 0), null, null)),
-                        null, null)));
+                        null, null, List.of())));
         String html;
         String tonight;
         String bartender;

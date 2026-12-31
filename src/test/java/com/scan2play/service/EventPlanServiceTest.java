@@ -84,7 +84,7 @@ class EventPlanServiceTest {
     private static final LocalDate EVENING = LocalDate.of(2027, 6, 12);   // summer: Warsaw is UTC+2
 
     private static EventPlanService.Tonight tonight(long id, Moment... moments) {
-        return new EventPlanService.Tonight(id, "Wydarzenie " + id, EVENING, List.of(moments), null, null);
+        return new EventPlanService.Tonight(id, "Wydarzenie " + id, EVENING, List.of(moments), null, null, List.of());
     }
 
     @Test
@@ -118,6 +118,14 @@ class EventPlanServiceTest {
                 .as("1:00 — still the wedding").isEqualTo(2);
         assertThat(EventPlanService.choose(List.of(untimed, tonight(4, new Moment("Też", null, null, null))),
                 Instant.parse("2027-06-12T18:00:00Z")).orElseThrow().eventId()).as("no times at all: the first made").isEqualTo(3);
+        EventPlanService.Tonight songsOnly = tonight(5);
+        EventPlanService.Tonight listed = new EventPlanService.Tonight(6, "Lista", EVENING, List.of(), "Akcent", null, List.of());
+        assertThat(EventPlanService.choose(List.of(songsOnly, listed, untimed), Instant.now()).orElseThrow().eventId())
+                .as("no times: the one with moments").isEqualTo(3);
+        assertThat(EventPlanService.choose(List.of(songsOnly, listed), Instant.now()).orElseThrow().eventId())
+                .as("no moments: the one with a list").isEqualTo(6);
+        assertThat(EventPlanService.choose(List.of(songsOnly, tonight(7)), Instant.now()).orElseThrow().eventId())
+                .as("nothing at all: the first made").isEqualTo(5);
         assertThat(EventPlanService.choose(List.of(), Instant.now())).isEmpty();
     }
 

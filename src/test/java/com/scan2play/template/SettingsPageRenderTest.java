@@ -302,7 +302,7 @@ class SettingsPageRenderTest {
                 .doesNotContain("id=\"wishesCard\"", "id=\"pollsCard\"");
         assertThat(html).as("the hosts' lists (V29): both in one form, the hosts' link to copy, a new one asks first")
                 .contains("id=\"hostListsCard\"", "action=\"/dj/dashboard/host-lists\"", "id=\"hostBlockedInput\"", "name=\"blocked\"",
-                        ">Hej sokoły</textarea>", ">Lista gospodarzy<", "Jeden utwór lub wykonawca w linii.",
+                        ">Hej sokoły</textarea>", ">Lista gospodarzy<", "jeden utwór lub wykonawca w linii.",
                         "value=\"http://localhost:8080/h/AbC_123-xyzAbC_123-xyz\" id=\"hostLinkInput\"", "data-copy-target=\"hostLinkInput\"",
                         "action=\"/dj/dashboard/host-link\"", ">Nowy link<", "data-confirm=\"Utworzyć nowy link? Stary przestanie działać.\"",
                         "id=\"hostLinkOffBtn\"", ">Wyłącz<", "Link dla gospodarzy — wypełnią listy bez konta",

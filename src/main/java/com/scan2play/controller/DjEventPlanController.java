@@ -4,7 +4,6 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.service.EventPlanService;
-import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.WishService;
@@ -36,7 +35,7 @@ import static com.scan2play.controller.ViewAttributes.*;
 /**
  * "Plan imprezy" on the DJ's side (V77, Pro; whoever has the permission WISHES): the plan of one wishes' event — its moments and its
  * two lists, written here or by the hosts on the event's link ({@code /h/e/{token}}, {@link HostController}), the link made and taken
- * away here, a print for the console, and "Użyj na imprezie": the event's lists over the party's (the permission HOST_LISTS too).
+ * away here, and a print for the console. The lists work by themselves on the event's evening ({@code EveningLists}).
  * Plain forms, a page load each, the page back where it was (scroll-restore.js), what was done said at the bottom of the screen.
  * <p>
  * Without Pro the page shows the plan as it was and changes nothing; deleting the event (its page) takes the plan with it.
@@ -51,7 +50,6 @@ public class DjEventPlanController {
     private final EventPlanService eventPlanService;
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
-    private final PartySettingsCommandService partySettingsCommandService;
     private final MessageSource messageSource;
 
     @Value("${scan2play.guest-url}")
@@ -80,7 +78,7 @@ public class DjEventPlanController {
         boolean pro = planService.allows(settings, PlanFeature.WISHES);
         model.addAttribute(PLAN_EDITABLE, pro);
         model.addAttribute(PLAN_ACTION, "/dj/wishes/" + id + "/plan");
-        model.addAttribute(PLAN_USE_LISTS, pro && access.may(StaffPermission.HOST_LISTS));
+        model.addAttribute(PLAN_PICKED, eventPlanService.picked(id));
         model.addAttribute(PLAN_HOST_LINK, eventPlanService.hostToken(partyCode, id).map(this::hostLinkOf).orElse(null));
         model.addAttribute(SONG_LIST_MAX, SongList.MAX_LINES);
         return "event-plan";
@@ -148,31 +146,6 @@ public class DjEventPlanController {
         return back(partyCode, id);
     }
 
-    /**
-     * "Użyj na imprezie": the event's "don't play" and "must play" replace the party's — the lists the AI and the queue use tonight.
-     * The permission HOST_LISTS too: it is the party's lists that change. From the panel's card ({@code back=panel}) back to the panel.
-     */
-    @PostMapping("/use-lists")
-    public String useLists(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) String back,
-                           OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
-        PartySettingsEntity party = sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
-        sessionHelper.require(partyCode, StaffPermission.HOST_LISTS, authentication, session);
-        planService.require(party, PlanFeature.WISHES);
-        planService.require(party, PlanFeature.HOST_LISTS);
-        eventOf(partyCode, id);
-        EventPlanService.Plan plan = eventPlanService.plan(id);
-        partySettingsCommandService.updateSettings(partyCode, s -> {
-            s.setHostBlocked(SongList.tidy(plan.blocked()));
-            s.setHostWanted(SongList.tidy(plan.wanted()));
-        });
-        log.info("Party [{}]: the lists of wishes event {} put over the party's", partyCode, id);
-        if ("panel".equals(back)) {
-            return "redirect:/dj/dashboard?party=" + partyCode;
-        }
-        done(redirectAttributes, "lists_used");
-        return back(partyCode, id);
-    }
-
     /** The plan on paper, for the console: a page of its own, printed by the browser. */
     @GetMapping("/print")
     public String print(@PathVariable long id, @RequestParam String party, Model model, OAuth2AuthenticationToken authentication,
@@ -183,6 +156,7 @@ public class DjEventPlanController {
         model.addAttribute(WISH_DATE, WishController.dateText(event.date(), locale));
         model.addAttribute(DJ_NAME, settings.getDjName());
         model.addAttribute(EVENT_PLAN, eventPlanService.plan(id));
+        model.addAttribute(PLAN_PICKED, eventPlanService.picked(id));
         return "event-plan-print";
     }
 

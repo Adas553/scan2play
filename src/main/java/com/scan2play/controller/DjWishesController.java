@@ -8,8 +8,9 @@ import com.scan2play.model.StaffPermission;
 import com.scan2play.model.WishVisibility;
 import com.scan2play.service.DjLibraryService;
 import com.scan2play.service.DjService;
+import com.scan2play.service.EveningLists;
+import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.EventPlanService;
-import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.WishService;
@@ -57,9 +58,8 @@ import static com.scan2play.controller.ViewAttributes.*;
 /**
  * The DJ's page of "Życzenia przed imprezą" (V68, Pro; whoever has the permission WISHES): the party's events, each with its guests'
  * link to send or print as an invitation ({@code /dj/qr-print?wish=}), and the wishes of the one opened — counted, the most wished
- * first, each marked by the DJ's library when there is one — with "⭐ Do „Koniecznie zagrać”", which adds it to the hosts' wish
- * list (V29): the list the AI lets through and the queue marks. A full page load after each form, the page back where it was
- * (scroll-restore.js), what was done said at the bottom of the screen.
+ * first, each marked by the DJ's library when there is one, each with a ☆ to pick it for the evening ({@link WishService#setStarred}).
+ * A full page load after each form, the page back where it was (scroll-restore.js), what was done said at the bottom of the screen.
  * <p>
  * Without Pro the page offers it: no event is made and the guests' links open nothing ({@link WishController}); an event made before
  * may still be deleted.
@@ -70,17 +70,17 @@ import static com.scan2play.controller.ViewAttributes.*;
 @Slf4j
 public class DjWishesController {
 
-    /** "⭐ Dodaj najczęstsze": the most wished songs at once. */
+    /** "★ Wybierz najczęstsze": the most wished songs at once. */
     public static final int TOP = 10;
     /**
      * The songs listed at first, the most wished first; "Pokaż więcej" shows {@value #STEP} more each time (wishes-list.js) — the page
-     * grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "⭐" loads the page again).
+     * grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "★" loads the page again).
      */
     public static final int SHOWN = 10;
     public static final int STEP = 10;
 
     /** What {@link #done} says of a form that changed nothing: a warning, which stays on the page until it is read. */
-    public static final Set<String> REFUSALS = Set.of("invalid", "too_many", "too_many_kept", "reopen_too_many", "must_play_full",
+    public static final Set<String> REFUSALS = Set.of("invalid", "too_many", "too_many_kept", "reopen_too_many",
             "correct_not_named", "check_gone", "details_invalid", "details_too_many");
 
     private final WishService wishService;
@@ -88,7 +88,6 @@ public class DjWishesController {
     private final PlanService planService;
     private final DjService djService;
     private final DjLibraryService djLibraryService;
-    private final PartySettingsCommandService partySettingsCommandService;
     private final MessageSource messageSource;
     /** "Plan imprezy" (V77): which events have a plan, on the list of events. */
     private final EventPlanService eventPlanService;
@@ -98,10 +97,11 @@ public class DjWishesController {
 
     /**
      * One song of the event as the page lists it: how many wrote it and how many gave it a 👍 — a guest's own idea says more than a tap on
-     * a list —, the library's mark (null without a library), whether it is on "⭐" already, who sees it, whether the hosts asked not to
-     * play it — the guests do not see it then either —, and the message that says why it is not for the guests ({@link #noteOf}).
+     * a list —, the library's mark (null without a library), whether the DJ picked it ★, whether the hosts want it too (their "⭐
+     * Koniecznie zagrać", the event's or the party's), who sees it, whether the hosts asked not to play it — the guests do not see it then
+     * either —, and the message that says why it is not for the guests ({@link #noteOf}).
      */
-    public record Row(String songName, int wrote, int votes, LibraryMark mark, String bpm, String tonality, boolean wanted,
+    public record Row(String songName, int wrote, int votes, LibraryMark mark, String bpm, String tonality, boolean starred, boolean wanted,
                       WishVisibility visibility, boolean blocked, String note) {
 
         public int wishes() {
@@ -122,7 +122,6 @@ public class DjWishesController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
-        model.addAttribute(WISH_MUST_PLAY, access.may(StaffPermission.HOST_LISTS) && planService.allows(settings, PlanFeature.HOST_LISTS));
         List<WishService.Event> events = wishService.eventsOf(partyCode);
         model.addAttribute(WISH_EVENTS, events);
         Map<Long, Integer> typedVotes = wishService.typedVotes(partyCode);
@@ -155,10 +154,11 @@ public class DjWishesController {
     private void addEvent(Model model, PartySettingsEntity settings, WishService.Event event, int typedVotes) {
         List<WishService.Wish> wishes = wishService.wishes(event.id());
         Map<LibraryKey, DjLibraryService.Match> matches = libraryMatches(settings, wishes);
-        SongList wanted = SongList.of(settings.getHostWanted());
         boolean guestsSee = event.guestsVote() && event.open(WishService.today());
         Map<String, WishVisibility> visibilities = wishService.visibilities(event.id());
-        SongList blocked = eventPlanService.blockedSongs(event.id());
+        EventPlanService.Plan hosts = eventPlanService.plan(event.id());
+        EveningLists lists = EveningLists.of(planService.asPlanned(settings), hosts);
+        SongList blocked = SongList.of(hosts.blocked());   // the event's own: what its guests do not see (GuestWishService)
         List<Row> named = new ArrayList<>();
         List<Row> check = new ArrayList<>();
         int missing = 0;
@@ -167,8 +167,8 @@ public class DjWishesController {
             WishVisibility visibility = visibilities.get(wish.songName());
             boolean isBlocked = blocked.matches(wish.songName());
             Row row = new Row(wish.songName(), wish.wrote(), wish.votes(), match == null ? null : match.mark(),
-                    match == null ? null : match.bpmText(), match == null ? null : match.tonality(), wanted.matches(wish.songName()),
-                    visibility, isBlocked, noteOf(visibility, isBlocked, guestsSee));
+                    match == null ? null : match.bpmText(), match == null ? null : match.tonality(), wish.starred(),
+                    lists.wants(wish.songName()), visibility, isBlocked, noteOf(visibility, isBlocked, guestsSee));
             (wish.named() ? named : check).add(row);
             if (match != null && match.mark() == LibraryMark.MISSING) {
                 missing++;
@@ -183,10 +183,13 @@ public class DjWishesController {
         model.addAttribute(WISH_VOTES, wishService.votes(event.id()) - typedVotes);
         model.addAttribute(WISH_EARLIER, guestsSee ? visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count() : 0L);
         model.addAttribute(WISH_MISSING, matches.isEmpty() ? null : missing);
-        // what "⭐ Dodaj 10 najczęstszych" adds, said before it does: the guests wrote them, and the list lets them past the AI — so none
-        // the hosts do not want or the DJ hid
-        model.addAttribute(WISH_TOP, named.stream().filter(row -> !row.blocked() && row.visibility() != WishVisibility.HIDDEN).limit(TOP)
-                .filter(row -> !row.wanted()).map(Row::songName).toList());
+        model.addAttribute(WISH_STARS, planService.allows(settings, PlanFeature.WISHES)
+                && !event.date().isBefore(EveningSummaryService.eveningOf(Instant.now())));
+        // what "★ Wybierz 10 najczęstszych" picks, said before it does: the guests wrote them, and ★ lets them past the AI — so none the
+        // hosts do not want or the DJ hid. With no more songs than that the DJ picks them one by one
+        model.addAttribute(WISH_TOP, named.size() <= TOP ? List.of() : named.stream()
+                .filter(row -> !row.blocked() && row.visibility() != WishVisibility.HIDDEN).limit(TOP)
+                .filter(row -> !row.starred()).map(Row::songName).toList());
         model.addAttribute(WISH_LINK, linkOf(event));
         model.addAttribute(WISH_SHOWN, SHOWN);   // the songs listed at first, and "Pokaż więcej"'s step (wishes-list.js)
         model.addAttribute(WISH_STEP, STEP);
@@ -262,6 +265,7 @@ public class DjWishesController {
             return back(partyCode, null);
         }
         return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest, guestsVote).map(made -> {
+            eventPlanService.forgetTonight(partyCode);   // made for today: the panel has it at once
             done(redirectAttributes, "created", made.name());
             return back(partyCode, made.id());
         }).orElseGet(() -> {
@@ -403,41 +407,25 @@ public class DjWishesController {
     }
 
     /**
-     * "⭐ Do „Koniecznie zagrać”" and "⭐ Dodaj 10 najczęstszych": the songs named ({@code song}) added to the hosts' wish list — the AI
-     * lets a guest's request for one through, the queue marks it. "Dodaj 10" sends the songs its question named, not "the ten most
-     * wished" counted again here: guests writing meanwhile would make them others than the DJ said yes to. The list keeps
-     * {@value SongList#MAX_LINES}: what does not fit is said, not dropped in silence. The permission HOST_LISTS too, as for "Użyj na
-     * imprezie" of the event's plan: it is the party's list the AI reads tonight that changes. The songs are read from the whole form:
-     * Spring splits a single value of a {@code List<String>} at its commas ("Earth, Wind & Fire - September").
+     * "☆" / "★" of a song, and "★ Wybierz 10 najczęstszych": the songs named ({@code song}) picked for the event's evening, or no longer
+     * picked ({@code on=false}). "Wybierz 10" sends the songs its question named, not "the ten most wished" counted again here: guests
+     * writing meanwhile would make them others than the DJ said yes to. The songs are read from the whole form: Spring splits a single
+     * value of a {@code List<String>} at its commas ("Earth, Wind & Fire - September").
      */
-    @PostMapping("/{id}/must-play")
-    public String mustPlay(@PathVariable long id, @RequestParam String partyCode, @RequestParam MultiValueMap<String, String> form,
-                           OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
-        PartySettingsEntity party = sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
-        sessionHelper.require(partyCode, StaffPermission.HOST_LISTS, authentication, session);
-        planService.require(party, PlanFeature.WISHES);
-        planService.require(party, PlanFeature.HOST_LISTS);
-        WishService.Event event = wishService.event(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        // only songs the event has, named "Artist - Title" (the ones to check the DJ reads first): the form is no way to write to the
-        // hosts' list
-        List<String> eventSongs = wishService.wishes(event.id()).stream().filter(WishService.Wish::named).map(WishService.Wish::songName)
-                .toList();
-        List<String> chosen = form.getOrDefault("song", List.of()).stream().filter(eventSongs::contains).distinct().toList();
-        int[] counts = new int[2];   // added, did not fit
-        partySettingsCommandService.updateSettings(partyCode, s -> {
-            String before = s.getHostWanted();
-            SongList list = SongList.of(before);
-            // a song the list names already ("Akcent" names every song of Akcent) is not written again
-            List<String> adding = chosen.stream().filter(one -> !list.matches(one)).toList();
-            String joined = before == null || before.isBlank() ? String.join("\n", adding)
-                    : before + (adding.isEmpty() ? "" : "\n" + String.join("\n", adding));
-            String kept = SongList.tidy(joined);
-            s.setHostWanted(kept);
-            counts[0] = Math.max(0, SongList.entries(kept) - SongList.entries(before));
-            counts[1] = Math.max(0, SongList.entries(joined) - SongList.entries(kept));
-        });
-        log.info("Party [{}]: {} wish(es) of event {} added to the hosts' wish list, {} did not fit", partyCode, counts[0], id, counts[1]);
-        done(redirectAttributes, counts[1] > 0 ? "must_play_full" : "must_play", String.valueOf(counts[0]), String.valueOf(counts[1]));
+    @PostMapping("/{id}/star")
+    public String star(@PathVariable long id, @RequestParam String partyCode, @RequestParam boolean on,
+                       @RequestParam MultiValueMap<String, String> form, OAuth2AuthenticationToken authentication, HttpSession session,
+                       RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        List<String> songs = form.getOrDefault("song", List.of());
+        int changed = wishService.setStarred(partyCode, id, songs, on).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        eventPlanService.forgetTonight(partyCode);
+        log.info("Party [{}]: {} song(s) of wishes event {} {}", partyCode, changed, id, on ? "picked" : "no longer picked");
+        if (songs.size() == 1) {
+            done(redirectAttributes, on ? "starred" : "unstarred", WishService.tidySong(songs.getFirst()));
+        } else {
+            done(redirectAttributes, "starred_top", String.valueOf(changed));
+        }
         return back(partyCode, id);
     }
 

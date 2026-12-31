@@ -123,6 +123,26 @@ class WishServiceIT extends PostgresIntegrationTest {
     }
 
     /** "Usuń" of a wish to check: the row goes, and its votes from the event's count — a full event has room again. */
+    /** ★ given and taken back, another party's event untouched; a wish to check joined to a picked song, or picked itself, stays picked. */
+    @Test
+    void aStar_isGivenAndTakenBack_andStaysWithTheSong() {
+        WishService.Event event = event(party());
+        add(event.token(), "Wilki - Baśka");
+        add(event.token(), "Kult - Arahja");
+        add(event.token(), "baśka");
+        assertThat(wishes.setStarred("ZZZZZ", event.id(), List.of("Wilki - Baśka"), true)).as("another party's").isEmpty();
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka", "Kult - Arahja"), true)).contains(2);
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka"), true)).as("picked already").contains(0);
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Kult - Arahja"), false)).contains(1);
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of(), true)).contains(0);
+
+        assertThat(wishes.correct(event.partyCode(), event.id(), "baśka", "Wilki - Baśka")).isPresent();
+        assertThat(wishes.namedWishes(event.id())).extracting(WishService.Wish::songName, WishService.Wish::wrote, WishService.Wish::starred)
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("Wilki - Baśka", 2, true),
+                        org.assertj.core.groups.Tuple.tuple("Kult - Arahja", 1, false));
+        assertEachNumberIsGuests(event);
+    }
+
     @Test
     void aWishToCheck_removed_goesWithItsVotes_andMakesRoom() {
         String party = party();

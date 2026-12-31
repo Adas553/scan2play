@@ -91,10 +91,8 @@ class StaffPermissionEndpointsTest {
                                 DjLibraryController.MAX_BYTES),
                         new PartyLogoController(mock(com.scan2play.service.PartyLogoService.class), query, helper,
                                 com.scan2play.service.Plans.off(), codesAsTexts()),
-                        WishControllers.djWishes(wishes, helper, com.scan2play.service.Plans.off(),
-                                mock(PartySettingsCommandService.class), codesAsTexts()),
-                        WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(),
-                                mock(PartySettingsCommandService.class), codesAsTexts()),
+                        WishControllers.djWishes(wishes, helper, com.scan2play.service.Plans.off(), codesAsTexts()),
+                        WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         WishControllers.djQueue(PUB, helper, com.scan2play.service.Plans.off()),
                         new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
@@ -161,8 +159,9 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/delete").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, get("/dj/wishes/1/csv").param("party", PUB)),
                 Arguments.of(StaffPermission.WISHES, get("/dj/qr-print").param("party", PUB).param("wish", "1")),
-                // "Plan imprezy" (V77): the event's plan, its save, its template, the hosts' link, the print ("Użyj na imprezie"
-                // needs HOST_LISTS too: usingTheEventsLists_needsTheHostsListsToo)
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/star").param("partyCode", PUB).param("song", "Wilki - Baśka")
+                        .param("on", "true")),
+                // "Plan imprezy" (V77): the event's plan, its save, its template, the hosts' link, the print
                 Arguments.of(StaffPermission.WISHES, get("/dj/wishes/1/plan").param("party", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/plan").param("partyCode", PUB).param("label", "Tort")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/plan/template").param("partyCode", PUB).param("template", "wedding")),
@@ -201,32 +200,6 @@ class StaffPermissionEndpointsTest {
 
         kasiaMay(EnumSet.of(needed));
         assertThat(perform(request)).as("let through, and answered").isLessThan(400);
-    }
-
-    /** "Użyj na imprezie" (V77): the party's own lists change, so HOST_LISTS is asked beside WISHES. */
-    @org.junit.jupiter.api.Test
-    void usingTheEventsLists_needsTheHostsListsToo() throws Exception {
-        MockHttpServletRequestBuilder use = post("/dj/wishes/1/plan/use-lists").param("partyCode", PUB);
-        kasiaMay(EnumSet.of(StaffPermission.WISHES));
-        assertThatThrownBy(() -> perform(use)).hasRootCauseInstanceOf(AccessDeniedException.class);
-        kasiaMay(EnumSet.of(StaffPermission.HOST_LISTS));
-        assertThatThrownBy(() -> perform(use)).hasRootCauseInstanceOf(AccessDeniedException.class);
-
-        kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.HOST_LISTS));
-        assertThat(perform(use)).as("let through, and answered").isLessThan(400);
-    }
-
-    /** "⭐ Do „Koniecznie zagrać”": the party's list of the hosts changes, so HOST_LISTS too, as for "Użyj na imprezie". */
-    @org.junit.jupiter.api.Test
-    void aWishToMustPlay_needsTheHostsListsToo() throws Exception {
-        MockHttpServletRequestBuilder star = post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka");
-        kasiaMay(EnumSet.of(StaffPermission.WISHES));
-        assertThatThrownBy(() -> perform(star)).hasRootCauseInstanceOf(AccessDeniedException.class);
-        kasiaMay(EnumSet.of(StaffPermission.HOST_LISTS));
-        assertThatThrownBy(() -> perform(star)).hasRootCauseInstanceOf(AccessDeniedException.class);
-
-        kasiaMay(EnumSet.of(StaffPermission.WISHES, StaffPermission.HOST_LISTS));
-        assertThat(perform(star)).as("let through, and answered").isLessThan(400);
     }
 
     /** "Dodaj życzenia do kolejki" (V92): who sees the wishes and works the queue — both, for the list and for the click. */

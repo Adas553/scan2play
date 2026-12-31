@@ -12,6 +12,7 @@ import com.scan2play.service.DemoParty;
 import com.scan2play.service.DjLibraryParser;
 import com.scan2play.service.DjLibraryService;
 import com.scan2play.service.DjService;
+import com.scan2play.service.EveningLists;
 import com.scan2play.service.EventPlanService;
 import com.scan2play.service.FreeAiLimit;
 import com.scan2play.service.GuestRequestLimiter;
@@ -233,18 +234,17 @@ public class DjDashboardController {
         model.addAttribute(LIBRARY_MARKS, libraryMarks(settings, queue));   // "✓" / "?" / "✗" by the DJ's library (V41, V42)
         // "Ukryj „Nie masz”" beside the search: for anyone of the panel, while the party has a library its plan marks by
         model.addAttribute(LIBRARY_ON, planService.allows(settings, PlanFeature.LIBRARY) && djService.libraryOf(partyCode).isPresent());
-        model.addAttribute(WANTED_SONGS, SongList.of(planService.asPlanned(settings).getHostWanted()));
-        model.addAttribute(BLOCKED_SONGS, SongList.of(planService.asPlanned(settings).getHostBlocked()));
+        Optional<EventPlanService.Tonight> evening = tonight(settings);
+        model.addAttribute(EVENING_LISTS, EveningLists.of(planService.asPlanned(settings), evening));
         // "Plan imprezy" (V77, Pro): tonight's event's plan above the queue, its songs marked in it — for whoever may see the events
         // (WISHES): the plan's notes hold names, and the privacy policy says who sees them
         boolean plans = planService.allows(settings, PlanFeature.WISHES) && access.may(StaffPermission.WISHES);
-        EventPlanService.Tonight tonight = plans ? eventPlanService.tonight(partyCode, Instant.now()).orElse(null) : null;
+        EventPlanService.Tonight tonight = plans ? evening.orElse(null) : null;
         model.addAttribute(PLAN_TONIGHT, tonight);
         // tonight's event's wishes, to put into the queue (V92, DjWishQueueController): whoever may see them and work the queue
         model.addAttribute(WISHES_TONIGHT, plans && access.may(StaffPermission.QUEUE)
                 ? wishService.tonight(partyCode, Instant.now()) : List.of());
         model.addAttribute(PLAN_SONGS, plans ? SongList.of(eventPlanService.tonightSongs(partyCode, Instant.now())) : null);
-        model.addAttribute(PLAN_LISTS_OFF, tonight != null && listsOff(tonight, settings, access));
         model.addAttribute(PLAN_TONIGHT_VERSION, plans ? planVersion(tonight) : null);
         // the hosts saved an event's plan the DJ's side has not opened since (V91): said above the queue at the page's load, not by
         // the poll — the plan's page or the list of events is where it is read. Tonight's event is said in its card instead: a line
@@ -410,8 +410,7 @@ public class DjDashboardController {
         model.addAttribute(PLAN, planService.view(settings, true));
         model.addAttribute(HISTORY, queue);
         model.addAttribute(DEDICATIONS, djService.dedicationsOf(queue));
-        model.addAttribute(WANTED_SONGS, SongList.of(planService.asPlanned(settings).getHostWanted()));
-        model.addAttribute(BLOCKED_SONGS, SongList.of(planService.asPlanned(settings).getHostBlocked()));
+        model.addAttribute(EVENING_LISTS, EveningLists.of(planService.asPlanned(settings), Optional.empty()));   // the demo has no events
     }
 
     /** The demo's History tab: the fragment the panel's tab shows ({@code history :: historyTableContent}). */
@@ -656,26 +655,19 @@ public class DjDashboardController {
     }
 
     /**
-     * Tonight's plan as one short text that changes with it — its event, moments and lists ("-": none). Kept 30 s with the plan
+     * Tonight's plan as one short text that changes with it — its event, moments and lists ("-": none). Not with the DJ's ★: they
+     * pick songs on the same screens the panel says "Plan wieczoru się zmienił" on. Kept 30 s with the plan
      * (EventPlanService.tonight), so asking for it every 3 s costs no query.
      */
     public static String planVersion(EventPlanService.Tonight tonight) {
-        return tonight == null ? "-" : Integer.toHexString(tonight.hashCode());
+        return tonight == null || !tonight.planned() ? "-" : Integer.toHexString(Objects.hash(tonight.eventId(), tonight.name(),
+                tonight.evening(), tonight.moments(), tonight.blocked(), tonight.wanted()));
     }
 
-    /**
-     * Whether tonight's event has lists the party does not use yet — the hosts wrote "don't play" on their link and nobody pressed
-     * "Użyj list na imprezie": the card says so to whoever may change the party's lists (HOST_LISTS, with the plan that has them).
-     */
-    private boolean listsOff(EventPlanService.Tonight tonight, PartySettingsEntity settings, PartyStaffService.Access access) {
-        if (tonight.blocked() == null && tonight.wanted() == null) {
-            return false;
-        }
-        if (!access.may(StaffPermission.HOST_LISTS) || !planService.allows(settings, PlanFeature.HOST_LISTS)) {
-            return false;
-        }
-        return !Objects.equals(tonight.blocked(), SongList.tidy(settings.getHostBlocked()))
-                || !Objects.equals(tonight.wanted(), SongList.tidy(settings.getHostWanted()));
+    /** Tonight's event of a party whose plan has them; its lists work for the whole party, whoever of the staff looks. */
+    private Optional<EventPlanService.Tonight> tonight(PartySettingsEntity settings) {
+        return planService.allows(settings, PlanFeature.WISHES) ? eventPlanService.tonight(settings.getPartyCode(), Instant.now())
+                : Optional.empty();
     }
 
     /**
@@ -706,25 +698,24 @@ public class DjDashboardController {
         response.setHeader(PARTY_SCHEDULE_HEADER, PartyScheduleService.headerValue(settings));
 
         // --- Lightweight fingerprint check (avoids full query + render) ---
-        // the hosts' lists too: a song becomes ⭐ when they add it, with the queue as it was (or 🚫, one the DJ added, V44)
-        // the hosts' wishes and the tips as the organiser's plan has them (V35): a change of the plan sends the rows again
+        // the lists too, the party's and tonight's event's: a song becomes ⭐ when the hosts add it, with the queue as it was (or 🚫, one
+        // the DJ added, V44), or ★. As the organiser's plan has them (V35), with the tips: a change of the plan sends the rows again
         PartySettingsEntity planned = planService.asPlanned(settings);
         PlanService.View plan = planService.view(settings, access.owner());
         String fingerprint = djService.getQueueFingerprint(partyCode);
         // a new library (V41) marks the same queue anew: its upload's moment is part of the ETag (only with the plan that shows marks)
         String library = plan.allows("LIBRARY") ? djService.libraryOf(partyCode)
                 .map(info -> "-l" + Long.toHexString(info.uploadedAt().toEpochMilli())).orElse("") : "";
-        String wanted = (planned.getHostWanted() == null ? "" : "-w" + Integer.toHexString(planned.getHostWanted().hashCode()))
-                + (planned.getHostBlocked() == null ? "" : "-b" + Integer.toHexString(planned.getHostBlocked().hashCode()))
-                + (plan.allows("TIPS") ? "" : "-f") + library;
+        Optional<EventPlanService.Tonight> evening = tonight(settings);
+        String marks = EveningLists.version(planned, evening) + (plan.allows("TIPS") ? "" : "-f") + library;
         // tonight's plan's songs (V77): a request becomes "📋 z planu" when the plan names it, with the queue as it was
         boolean plans = plan.allows("WISHES") && access.may(StaffPermission.WISHES);
         String planSongs = plans ? eventPlanService.tonightSongs(partyCode, Instant.now()) : null;
         if (plans) {
-            response.setHeader(PLAN_TONIGHT_HEADER, planVersion(eventPlanService.tonight(partyCode, Instant.now()).orElse(null)));
+            response.setHeader(PLAN_TONIGHT_HEADER, planVersion(evening.orElse(null)));
         }
-        wanted += planSongs == null ? "" : "-p" + Integer.toHexString(planSongs.hashCode());
-        String etag = "\"q-" + fingerprint + wanted + "\"";
+        marks += planSongs == null ? "" : "-p" + Integer.toHexString(planSongs.hashCode());
+        String etag = "\"q-" + fingerprint + marks + "\"";
 
         String ifNoneMatch = request.getHeader("If-None-Match");
         if (etag.equals(ifNoneMatch)) {
@@ -741,8 +732,7 @@ public class DjDashboardController {
         model.addAttribute(HISTORY, waiting);
         model.addAttribute(DEDICATIONS, djService.dedicationsOf(waiting));
         model.addAttribute(LIBRARY_MARKS, libraryMarks(settings, waiting));
-        model.addAttribute(WANTED_SONGS, SongList.of(planned.getHostWanted()));
-        model.addAttribute(BLOCKED_SONGS, SongList.of(planned.getHostBlocked()));
+        model.addAttribute(EVENING_LISTS, EveningLists.of(planned, evening));
         model.addAttribute(PLAN_SONGS, planSongs == null ? null : SongList.of(planSongs));
         model.addAttribute(PARTY_CODE, partyCode);
         model.addAttribute(ACCESS, access);   // the rows' buttons by the person's permissions (V32)

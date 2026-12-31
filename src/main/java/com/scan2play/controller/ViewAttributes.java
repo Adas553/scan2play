@@ -183,10 +183,11 @@ public final class ViewAttributes {
     /** How many entries each list has: the panel's row "Lista gospodarzy · 🚫 2 · ⭐ 1" (the design review, 2026-10-10). */
     public static final String HOST_BLOCKED_COUNT = "hostBlockedCount";
     public static final String HOST_WANTED_COUNT = "hostWantedCount";
-    /** The hosts' list of wishes as the DJ's queue checks its songs for the ⭐ ({@code util.SongList}). */
-    public static final String WANTED_SONGS = "wantedSongs";
-    /** The hosts' "🚫 nie grać" as the queue checks its songs: a song the DJ added anyway is marked, not stopped (V44). */
-    public static final String BLOCKED_SONGS = "blockedSongs";
+    /**
+     * The lists the queue marks its songs by ({@code EveningLists}): the hosts' ⭐, their "🚫 nie grać" — a song the DJ added anyway is
+     * marked, not stopped —, and the DJ's own ★ for tonight's event.
+     */
+    public static final String EVENING_LISTS = "eveningLists";
     public static final String HOST_TOKEN = "hostToken";
     /** "Zapisane" on the hosts' page after a save. */
     public static final String HOST_SAVED = "hostSaved";
@@ -321,10 +322,10 @@ public final class ViewAttributes {
     public static final String WISH_MAX_EVENTS = "wishMaxEvents";
     /** The event's songs on the DJ's page ({@code DjWishesController.Row}): the named ones, and the ones to check apart. */
     public static final String WISH_ROWS = "wishRows";
-    /** The songs "⭐ Dodaj 10 najczęstszych" would add (the most wished named ones not on the list yet), for its question. */
+    /** The songs "★ Wybierz 10 najczęstszych" would pick (the most wished named ones not picked yet), for its question. */
     public static final String WISH_TOP = "wishTop";
-    /** Whether the person may add wishes to the hosts' "must play" (⭐): the party's lists change, so HOST_LISTS too. */
-    public static final String WISH_MUST_PLAY = "wishMustPlay";
+    /** Whether songs may be picked ★ here: with Pro, until the event's evening is over. */
+    public static final String WISH_STARS = "wishStars";
     /** The songs of an event listed at first, and how many more "Pokaż więcej" shows ({@code DjWishesController.SHOWN}, {@code STEP}). */
     public static final String WISH_SHOWN = "wishShown";
     public static final String WISH_STEP = "wishStep";
@@ -367,8 +368,8 @@ public final class ViewAttributes {
     public static final String PLAN_ACTION = "planAction";
     /** Whether the person may change the plan (the DJ with Pro, the hosts on a working link). */
     public static final String PLAN_EDITABLE = "planEditable";
-    /** Whether this person may copy the event's lists over the party's (the permission HOST_LISTS too). */
-    public static final String PLAN_USE_LISTS = "planUseLists";
+    /** The songs the DJ picked ★ from the event's guests' ones, by name: beside the plan's lists, to read. */
+    public static final String PLAN_PICKED = "planPicked";
     /** Flash: what the page says after a form ({@code plan.done.*}), and its argument. */
     public static final String PLAN_DONE = "planDone";
     public static final String PLAN_DONE_ARG = "planDoneArg";
@@ -379,13 +380,11 @@ public final class ViewAttributes {
     public static final String PLAN_DRAFT = "planDraft";
     /** The plan's version the form sends back ({@code EventPlanService.Plan.version}): a plan saved since is not overwritten. */
     public static final String PLAN_VERSION = "planVersion";
-    /** The panel: tonight's event's lists are not the party's yet — "Użyj" on the card (whoever may change the party's lists). */
-    public static final String PLAN_LISTS_OFF = "planListsOff";
     /** The panel: tonight's plan's version as the page was drawn ({@code DjDashboardController.planVersion}); null: no plan card here. */
     public static final String PLAN_TONIGHT_VERSION = "planTonightVersion";
     /** The list of events: the moments of each event's plan, by the event's id (none: no plan). */
     public static final String PLAN_COUNTS = "planCounts";
-    /** The panel: tonight's plan above the queue ({@code EventPlanService.Tonight}), null for none or without Pro. */
+    /** The panel: tonight's event above the queue, with its plan ({@code EventPlanService.Tonight}), null for none or without Pro. */
     public static final String PLAN_TONIGHT = "planTonight";
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
     public static final String PLAN_SONGS = "planSongs";

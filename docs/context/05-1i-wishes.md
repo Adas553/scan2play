@@ -100,12 +100,12 @@ shown, "Pokaż więcej (N)" 10 more each time, "Pokaż mniej" back to 10 — `js
 load, each list by its name; the page grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "⭐" loads the page again); the same for
 "Do sprawdzenia") — each numbered, its votes (how many wrote it or gave it a 👍) in a badge as the queue's, warm from two, in a column under "Nr · Osób ·
 Piosenka" (as the CSV's "Ile osób": "głosy 👍" over the list are the 👍 alone), under its name the two apart once it has a 👍 ("wpisało: 3 · 👍 12", `Wish.wrote` / `votes`; on the evening's card too), the library's mark and
-tempo as the queue shows them (Pro, a library uploaded), "⭐ Na liście" when the hosts' wish list names it already (`SongList.matches`:
-"Akcent" names every song of Akcent), else "⭐ Do „Koniecznie zagrać”" — and "⭐ Dodaj 10 najczęstszych" (asks first, naming the songs it adds — the guests wrote them and the list lets them
-past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the guests or on the event's "Nie grać"; gone when the list has them all), "Do sprawdzenia", "Pobierz
-CSV" (`Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece`), "Usuń wydarzenie" (asks first). "⭐" adds only the event's named songs, never another text, to
-`party_settings.host_wanted` as the hosts' list keeps it (`SongList.tidy`, 100 lines): what did not fit is said ("Nie zmieściło się:
-N"). The wish list is one for every event of the party: the page says to clear it before the next one. Plain forms, a page load each,
+tempo as the queue shows them (Pro, a library uploaded), "⭐ Chcą jej gospodarze" when the event's or the party's wish list names it (`SongList.matches`:
+"Akcent" names every song of Akcent), ☆ / ★ — the DJ's own pick for the evening, given and taken back with the same button — and "★ Wybierz 10 najczęstszych" (only over ten songs; asks first, naming the songs it picks — the guests wrote them and a ★ lets them
+past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the guests or on the event's "Nie grać"; gone when they are all picked), "Do sprawdzenia", "Pobierz
+CSV" (`Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece`), "Usuń wydarzenie" (asks first). **★** (V97, `guest_wish.starred`, `WishService.setStarred`, POST `/dj/wishes/{id}/star`) is of the
+event, not of the party: only the event's named songs, never another text; no limit of lines; a song corrected into a picked one, or a picked one
+corrected, stays picked; none on an event past. The hosts do not see it. The party's "⭐ Koniecznie zagrać" stays for what holds at every party. Plain forms, a page load each,
 the page back where the DJ was (`scroll-restore.js`, no anchor: a button never makes it jump; remembered on `pagehide` too, which is
 all Safari on an iPhone says), what was done said in a bar at the bottom of the screen (`.s2p-done-toast`, ✕ closes it, a success goes
 by itself after 4 s — `data-toast-hide`, `dj-nav.js` —, a refusal stays). "← Ustawienia imprezy" goes back to the settings as they were
@@ -140,16 +140,17 @@ three spare empty ones (one, with the script); `plan-form.js` adds, moves and re
 scenarios `event-plan-*`) and asks before a page with a change not saved is left (`data-plan-dirty`); an emptied row is not saved, a
 row with a time, a song or a note and no name is named "Moment"; the hosts' page says what each field of a moment is ("W każdym
 momencie: …"), and the DJ's page has the dark fields of the DJ's other pages; the columns are read with `getParameterValues` (a `List<String>` of one value is split at
-its commas by Spring). **On the night:** the event's lists are not the party's — two weddings planned at once must not overwrite each
-other, and the party's lists are what the AI and the queue use tonight —; "Użyj list na imprezie" (HOST_LISTS too) puts them over
-the party's (asks first). "🖨 Drukuj plan" (`/dj/wishes/{id}/plan/print`, `event-plan-print.html`): one A4, black on white, the times
+its commas by Spring). **On the night** the event's lists and its ★ work by themselves, from 6:00 of its day to 6:00 of the next (`EveningLists`, made of the party's
+lists and `EventPlanService.tonight`; with Pro): beside the party's own, which hold at every party. "Nie grać" of the event refuses a request
+at once, as the party's; its "Koniecznie zagrać" wins over the party's "nie grać" (the hosts of this evening know better), its "nie grać" over both and over a ★;
+a ★ song the AI turned down comes to the DJ anyway ("★ Wybrana" in the queue), as one the hosts want. Nothing is copied to the party's lists, so two events
+of one party never overwrite each other. Of two events on one day only the chosen one's lists work (`EventPlanService.choose`). "🖨 Drukuj plan" (`/dj/wishes/{id}/plan/print`, `event-plan-print.html`): one A4, black on white, the times
 big, on a phone nothing sideways; printed: A4 with 12 mm margins, the lists small in two columns under headings without 🚫 ⭐ (black
 on white) — a wedding's plan is one or two
 pages. "Wyczyść plan" (`…/plan/clear`, the DJ's page only, asks first, shown while the plan has something): the moments, both lists and
 the last save gone — the templates come back —, the hosts' link kept (its own "Wyłącz link"); a page opened before saves nothing over
 it (`EventPlanIT`). Without Pro the DJ's page shows the plan read only (a disabled fieldset) and the hosts' link is a 404. Nothing of the plan goes
-to the guests, the TV or the AI (a guest who wishes a song of its "Nie grać" hears that the hosts do not want it, V94); it is deleted with the event (7 days after its date) — the privacy policy says so, and that lists put
-over the party's stay the party's. **Where:** Ustawienia → "Życzenia i plan imprezy" (`settings.wishes.title`) → the event's
+to the guests, the TV or the AI (a guest who wishes a song of its "Nie grać" hears that the hosts do not want it, V94); it is deleted with the event (7 days after its date) — the privacy policy says so. **Where:** Ustawienia → "Życzenia i plan imprezy" (`settings.wishes.title`) → the event's
 "📋 Plan imprezy"; the list of events says which have a plan ("📋 plan (6)", `EventPlanService.momentCounts`, one query). The
 hosts' link of the plan says it is not the party's "Lista gospodarzy" link.
 
@@ -168,18 +169,17 @@ own "Plan wieczoru się zmienił"); no e-mail, no push.
 
 **"Plan wieczoru" in the panel** (variant B, Pro, whoever has WISHES — the notes hold names): on the evening of an event with moments
 (`EventPlanService.tonight`: the event dated `EveningSummaryService.eveningOf(now)` — until 6:00 the night is the day before's —;
-two with a plan on one day: the one started last, its first time at most an hour from now, else the first to start —
-`EventPlanService.choose`) a card above the queue (`dashboard.html` `#planCard`, `js/dashboard/plan-card.js`): the event's name,
+two on one day: the one started last, its first time at most an hour from now, else the first to start, else one with moments, one with a list,
+the first made — `EventPlanService.choose`) a card above the queue (`dashboard.html` `#planCard`, `js/dashboard/plan-card.js`): the event's name,
 "Cały plan →", the next moment — the first not ticked off — with its time and "za 12 min" / "za 1 h 05 min" / "teraz", counted to
 `data-at`, the moment worked out by the server in Polish time (a time before 6:00 on the night after the evening's day; a device in
 another zone counts right), every 30 s; the whole evening folded under "Cały wieczór (N)", a ✓ for each moment. The ticks are this
 device's (localStorage `s2p-plan-done-<event>`, by the moment's name and time — a moment added or removed does not move them):
-nothing is sent. While the event's lists are not the party's, the card says so to whoever has HOST_LISTS, with "Użyj ich" (the same
-POST, `back=panel`). `tonight` is kept 30 s by party (the queue's poll asks every 3 s), a save forgets it. The card is drawn with
+nothing is sent. `tonight` is kept 30 s by party (the queue's poll asks every 3 s), a save forgets it. The card is drawn with
 the page: every answer of the poll, 304 too, carries tonight's plan's version (`X-Plan-Tonight`, `DjDashboardController.planVersion`;
 "-" for none), and one other than the page's (`#planTonightVersion`) shows "📋 Plan wieczoru się zmienił. Odśwież" above the card —
 not a reload by itself, the DJ may be typing (scenario `plan-card-changed-notice`). A request for a song of tonight's plan is marked "📋 z planu" in the
-queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's ETag carries the songs' hash, so a plan
+queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's ETag carries the songs' hash and the lists' and the ★ (`EveningLists.version`; the ★ alone are no change of the plan), so a plan
 saved during the party marks the queue as it was (`DjDashboardControllerQueueCacheTest`). Scenario `plan-card-next-and-ticks`.
 
 **"Dodaj życzenia do kolejki" in the panel** (V92, Pro, whoever has WISHES and QUEUE; `DjWishQueueController`,
@@ -189,7 +189,7 @@ many songs (at most `LIST_MAX` = 500, as many as the list shows), "Dodaj do kole
 stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo - …" and "Kygo & Selena Gomez - …" are one, with the votes of
 both; the card's number, counted with the page, becomes the list's when it is unfolded), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
 person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
-as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" — the party's list or the event's own, used on the party or not —, or played this evening by the DJ's program without a
+as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" (`EveningLists`: the event's own or the party's), or played this evening by the DJ's program without a
 request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), or hidden by the DJ from the event's guests ("🙈 Ukryta przed gośćmi"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
 first, up to 50) and Shift + click (every song from the one clicked last, ticked or unticked as the one clicked; said beside the buttons
 where there is a mouse; in a row up to the 50, never the far one past a gap) leave those three kinds to their own box too
@@ -206,7 +206,7 @@ click changes nothing. "Wyczyść kolejkę" takes the same lock (`DjService.clea
 a deadlock. Refused or cut off, the page's notice says to send again — the ticks stay (`showRefused('again')`). The answer counts every ticked song: added, raised, there already, without room (the queue reads its 400 oldest). The
 form's traps: the server takes 50 parts of a multipart form, so `partyCode` goes in the address, and 32 KB of its names and values
 (`server.tomcat.max-http-form-post-size`: 50 names of 150 characters, in any alphabet); Spring splits a single value of a
-`List<String>` at its commas ("Earth, Wind & Fire - September"), so `song` is read from the whole form — in "⭐ must play" and
+`List<String>` at its commas ("Earth, Wind & Fire - September"), so `song` is read from the whole form — in "★" and
 `/p/{code}/library/has` too (`SongsWithACommaWebTest`).
 
 What the wishes are compared with is one object, `WishQueue`: the songs that wait, were played or skipped since 6:00 — by that moment, not by

@@ -16,9 +16,9 @@
     <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* "Życzenia przed imprezą" (V68, DjWishesController): the party's events — each a guests' link to send or print as an invitation —
-     and the wishes of the one opened, the most wished first, marked by the DJ's library, each with "⭐ Do „Koniecznie zagrać”". Plain
+     and the wishes of the one opened, the most wished first, marked by the DJ's library, each with a ☆ to pick it for the evening. Plain
      forms, a page load each (the page back where it was, scroll-restore.js; what was done said at the bottom of the screen); "Nowy link",
-     "⭐ Dodaj 10" and "Usuń" ask first (data-confirm, dj-nav.js). */-->
+     "★ Wybierz 10" and "Usuń" ask first (data-confirm, dj-nav.js). */-->
 <body class="page-dj">
 <div class="container mt-3 mt-md-5 p-3 p-md-4">
     <div th:replace="~{fragments/components :: dj-nav(activeTab='settings', isActive=${isActive}, partyCode=${partyCode})}"></div>
@@ -34,7 +34,7 @@
 
     <!--/* what the last form did: at the bottom of the screen, over the page — seen wherever the page was left, and moving nothing;
          ✕ closes it, a success goes by itself after a few seconds (data-toast-hide, dj-nav.js) — the page comes back where the DJ was,
-         so the "⭐" just tapped may be under it; a refusal stays until read */-->
+         so the "★" just tapped may be under it; a refusal stays until read */-->
     <div th:if="${wishDone != null}" id="wishDone" class="s2p-undo-toast s2p-done-toast" role="status"
          th:with="refused=${T(com.scan2play.controller.DjWishesController).REFUSALS.contains(wishDone)}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
@@ -255,7 +255,7 @@
 
         <th:block th:unless="${#lists.isEmpty(wishRows)}" th:with="shown=${wishShown}">
         <!--/* the SHOWN most wished; "Pokaż więcej" the next STEP, "Pokaż mniej" back to the first (wishes-list.js, how many remembered across a
-             page load) — the page grows, no box scrolls on its own: a box in the page is a scroll in a scroll on a phone, and a "⭐" loads
+             page load) — the page grows, no box scrolls on its own: a box in the page is a scroll in a scroll on a phone, and a "★" loads
              the page again */-->
         <!--/* the columns as the panel's queue: the number, how many want it — "Osób", as in the CSV: "głosy 👍" above are only the 👍 —, the song */-->
         <div id="wishHead" class="d-flex gap-2 small text-secondary s2p-wish-head" aria-hidden="true">
@@ -266,21 +266,21 @@
         <div data-more-list="wishRows" th:attr="data-shown=${shown}">
         <!--/* the forms' addresses made once: the app looks for a file of ours under each link the page makes, and there may be 500 rows */-->
         <ol class="list-group list-group-flush mb-2 s2p-wish-list" id="wishRows"
-            th:with="mustPlayUrl=@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})},visibilityUrl=@{/dj/wishes/{id}/visibility(id=${wishEvent.id()})}">
+            th:with="starUrl=@{/dj/wishes/{id}/star(id=${wishEvent.id()})},visibilityUrl=@{/dj/wishes/{id}/visibility(id=${wishEvent.id()})}">
             <th:block th:each="row, stat : ${wishRows}"><li th:replace="~{wishes :: wishRow(${row}, ${stat.count}, ${stat.index >= shown})}"></li></th:block>
         </ol>
         <div th:replace="~{wishes :: moreButtons(${#lists.size(wishRows) > shown})}"></div>
         </div>
-        <!--/* asks first, naming the songs it sends: the guests wrote them, and "Koniecznie zagrać" lets them past the AI; gone when
-             the list has them all */-->
-        <form th:unless="${plan.pro('WISHES') or #lists.isEmpty(wishTop) or wishMustPlay != true}" th:action="@{/dj/wishes/{id}/must-play(id=${wishEvent.id()})}"
+        <!--/* asks first, naming the songs it sends: the guests wrote them, and ★ lets them past the AI; gone when they are all picked */-->
+        <form th:unless="${#lists.isEmpty(wishTop) or wishStars != true}" th:action="@{/dj/wishes/{id}/star(id=${wishEvent.id()})}"
               method="POST" class="m-0 mb-2" id="wishTopForm" th:attr="data-confirm=#{wishes.top.confirm(${#strings.listJoin(wishTop, '; ')})}">
             <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="on" value="true">
             <!--/* the songs the question names, as this page counted them: guests writing meanwhile change no list the DJ said yes to */-->
             <input type="hidden" name="song" th:each="one : ${wishTop}" th:value="${one}">
-            <button type="submit" id="wishTopBtn" class="btn btn-sm btn-outline-warning" th:text="#{wishes.top(${T(com.scan2play.controller.DjWishesController).TOP})}">⭐ Add the 10 most wished</button>
+            <button type="submit" id="wishTopBtn" class="btn btn-sm btn-outline-warning" th:text="#{wishes.top(${T(com.scan2play.controller.DjWishesController).TOP})}">★ Pick the 10 most wished</button>
         </form>
-        <p class="small text-secondary mb-3" th:text="#{wishes.wanted.note}">"Must play" holds 100 songs and is one for all your events…</p>
+        <p th:if="${wishStars == true}" class="small text-secondary mb-3" id="wishStarNote" th:text="#{wishes.star.note}">★ is your choice for this event…</p>
         </th:block>
 
         <!--/* written without "Artist - Title": a title alone or a line of the lyrics — the DJ reads them, and writes the artist ("Popraw":
@@ -341,9 +341,9 @@
     </section>
     </div>
 </div>
-<!--/* One song of the event as the list shows it: its name, how many want it, the library's mark and tempo, "⭐ Na liście" or the
-     form "⭐ Do „Koniecznie zagrać”", and — while the guests have a list — "Ukryj" or "Pokaż gościom". Only a fragment: the list above takes it,
-     with the forms' addresses (mustPlayUrl, visibilityUrl). */-->
+<!--/* One song of the event as the list shows it: its name, how many want it, the library's mark and tempo, ☆ or ★ — a tap
+     picks it, the next one takes it back —, and, while the guests have a list, "Ukryj" or "Pokaż gościom". Only a fragment: the list above
+     takes it, with the forms' addresses (starUrl, visibilityUrl). */-->
 <th:block th:if="${false}">
 <li th:fragment="wishRow(row, rank, folded)" th:hidden="${folded}" class="list-group-item bg-dark text-light border-secondary d-flex align-items-start gap-2 px-0 s2p-wish-row"
     th:with="mark=${row.mark() == null ? null : #strings.toLowerCase(row.mark().name())}">
@@ -368,11 +368,13 @@
         <th:block th:if="${row.note() != null}"><br><span class="small text-secondary" data-guests-see="no"
               th:text="#{${row.note()}}">Guests do not see it</span></th:block>
     </span>
-    <span th:if="${row.wanted()}" class="small text-warning text-nowrap" th:text="#{wishes.row.wanted}">⭐ On "Must play"</span>
-    <form th:unless="${row.wanted() or plan.pro('WISHES') or wishMustPlay != true}" th:action="${mustPlayUrl}" method="POST" class="m-0">
+    <span th:if="${row.wanted()}" class="small text-warning text-nowrap" th:text="#{wishes.row.wanted}">⭐ The hosts want it</span>
+    <form th:if="${wishStars == true}" th:action="${starUrl}" method="POST" class="m-0">
         <input type="hidden" name="partyCode" th:value="${partyCode}">
         <input type="hidden" name="song" th:value="${row.songName()}">
-        <button type="submit" class="btn btn-sm btn-outline-warning s2p-wish-star" th:text="#{wishes.row.to_wanted}">⭐ To "Must play"</button>
+        <input type="hidden" name="on" th:value="${!row.starred()}">
+        <button type="submit" class="btn btn-sm s2p-wish-star" th:classappend="${row.starred()} ? 's2p-wish-starred'" th:title="#{wishes.row.star}"
+                th:attr="aria-pressed=${row.starred()},aria-label=#{wishes.row.star.of(${row.songName()})}" th:text="${row.starred()} ? '★' : '☆'">☆</button>
     </form>
     <form th:if="${wishGuestsSee and row.visibility() != null and !row.blocked()}" th:unless="${plan.pro('WISHES')}" th:with="seen=${row.visibility().name() == 'SHOWN'}"
           th:action="${visibilityUrl}" method="POST" class="m-0">

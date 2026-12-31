@@ -6,6 +6,7 @@ import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.model.WishVisibility;
 import com.scan2play.service.DeckSetService;
+import com.scan2play.service.EveningLists;
 import com.scan2play.service.EveningSummaryService;
 import com.scan2play.service.EventPlanService;
 import com.scan2play.service.PlanService;
@@ -13,7 +14,6 @@ import com.scan2play.service.SongRequestCommandService;
 import com.scan2play.service.WishQueue;
 import com.scan2play.service.WishService;
 import com.scan2play.util.LibraryKey;
-import com.scan2play.util.SongList;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -139,18 +139,15 @@ public class DjWishQueueController {
         WishQueue queue = songRequestCommandService.wishQueue(party.getPartyCode(), now);
         List<LibraryKey> byTheDeck = deckSetService.playedSince(party.getPartyCode(),
                 EveningSummaryService.startOf(EveningSummaryService.eveningOf(now)));
-        SongList blocked = SongList.of(planService.asPlanned(party).getHostBlocked());
-        // the event's own list too: the hosts wrote it with the plan, and it is the party's only once the DJ says so ("Użyj list na imprezie")
-        SongList blockedAtTheEvent = SongList.of(eventPlanService.plan(eventId).blocked());
+        EveningLists lists = EveningLists.of(planService.asPlanned(party), eventPlanService.plan(eventId));
         // by the song, not the name: a duet is one song here, and hidden under either of its names it is hidden
         List<WishService.Wish> hidden = WishQueue.named(wishes, wishService.visibilities(eventId).entrySet().stream()
                 .filter(seen -> seen.getValue() == WishVisibility.HIDDEN).map(Map.Entry::getKey).toList());
         List<Row> rows = new ArrayList<>();
         int ticked = 0;
         for (WishService.Wish wish : wishes) {
-            boolean isBlocked = blocked.matches(wish.songName()) || blockedAtTheEvent.matches(wish.songName());
-            Row row = new Row(wish.songName(), wish.wrote(), wish.votes(), stateOf(queue, byTheDeck, wish), isBlocked, hidden.contains(wish),
-                    false);
+            Row row = new Row(wish.songName(), wish.wrote(), wish.votes(), stateOf(queue, byTheDeck, wish), lists.blocks(wish.songName()),
+                    hidden.contains(wish), false);
             boolean tick = row.goesWithTheRest() && wish.wishes() >= TICKED_FROM && ticked < TICKED;
             ticked += tick ? 1 : 0;
             rows.add(tick ? row.tickedBeforehand() : row);

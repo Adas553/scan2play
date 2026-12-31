@@ -333,15 +333,14 @@
          queue — the next moment counted down to its time (data-at: the moment in Polish time, by the server, so a device in another
          zone counts right), the whole plan folded under it, each moment ticked off with ✓ (by its name and time, data-key: a plan
          changed meanwhile keeps the ticks on their moments). plan-card.js works it; the ticks are this device's (localStorage),
-         nothing is sent. Without the script: the plan as it is, under "Cały plan". The event's lists not the party's yet: "Użyj"
-         (whoever may change the party's lists). */-->
+         nothing is sent. Without the script: the plan as it is, under "Cały plan". */-->
     <!--/* the plan changed since this page was drawn (the poll's X-Plan-Tonight, plan-card.js): say so, the DJ reloads */-->
     <th:block th:if="${planTonightVersion != null}">
         <input type="hidden" id="planTonightVersion" th:value="${planTonightVersion}">
         <p id="planChanged" class="s2p-plan-changed" role="status" hidden><span th:text="#{eventplan.card.changed}">📋 Tonight's plan has changed.</span>
             <button type="button" class="btn btn-sm btn-outline-light" data-plan-reload th:text="#{eventplan.card.reload}">Reload</button></p>
     </th:block>
-    <section th:if="${planTonight != null}" id="planCard" class="s2p-plan-card mb-3" aria-labelledby="planCardTitle"
+    <section th:if="${planTonight != null and planTonight.planned()}" id="planCard" class="s2p-plan-card mb-3" aria-labelledby="planCardTitle"
              th:attr="data-plan-event=${planTonight.eventId()},data-text-in=#{eventplan.card.in},data-text-in-hours=#{eventplan.card.in_hours},data-text-now=#{eventplan.card.now},data-text-done=#{eventplan.card.all_done}">
         <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
             <h2 id="planCardTitle" class="s2p-plan-card-title"><span th:text="#{eventplan.card.title}">📋 Tonight’s plan</span> <span
@@ -352,13 +351,6 @@
             <a th:href="@{/dj/wishes/{id}/plan(id=${planTonight.eventId()},party=${partyCode})}" id="planCardOpen"
                class="btn btn-sm btn-link px-0" th:text="#{eventplan.card.open}">The whole plan →</a>
         </div>
-        <form th:if="${planListsOff}" th:action="@{/dj/wishes/{id}/plan/use-lists(id=${planTonight.eventId()})}" method="POST"
-              id="planListsOff" class="s2p-plan-lists-off" th:attr="data-confirm=#{eventplan.use.confirm}">
-            <input type="hidden" name="partyCode" th:value="${partyCode}">
-            <input type="hidden" name="back" value="panel">
-            <span th:text="#{eventplan.card.lists_off}">The plan's lists are not the party's yet</span>
-            <button type="submit" id="planListsUse" class="btn btn-sm btn-outline-warning text-nowrap" th:text="#{eventplan.card.lists_use}">Use them</button>
-        </form>
         <p id="planNext" class="s2p-plan-next mb-2" hidden aria-live="polite">
             <span class="s2p-plan-next-when" data-plan-next-when>za 12 min</span>
             <b data-plan-next-label>Tort</b><span class="text-secondary" data-plan-next-song></span>
@@ -648,13 +640,17 @@
                                   th:title="#{dashboard.kiosk.mark.title}" th:text="#{dashboard.kiosk.mark}">🖥 kiosk</span>
                             <!--/* on the hosts' "nie grać" list: only a song the DJ added anyway (the guests' are refused), or one asked
                                  for before the list said so — marked, not stopped: the DJ decides */-->
-                            <span th:if="${blockedSongs != null and blockedSongs.matches(req.songName)}"
+                            <span th:if="${eveningLists != null and eveningLists.blocks(req.songName)}"
                                   class="badge text-bg-danger align-self-start s2p-host-blocked"
                                   th:title="#{dashboard.host.blocked.title}" th:text="#{dashboard.host.blocked}">🚫 Hosts: do not play</span>
                             <!--/* on the hosts' "koniecznie zagrać" list (V29) */-->
-                            <span th:if="${wantedSongs != null and wantedSongs.matches(req.songName)}"
+                            <span th:if="${eveningLists != null and eveningLists.wants(req.songName)}"
                                   class="badge text-bg-info align-self-start s2p-host-wanted"
                                   th:title="#{dashboard.host.wanted.title}" th:text="#{dashboard.host.wanted}">⭐ The hosts want it</span>
+                            <!--/* one the DJ picked before the party from what the guests of tonight's event wrote */-->
+                            <span th:if="${eveningLists != null and eveningLists.picks(req.songName)}"
+                                  class="badge text-bg-dark border border-warning text-warning align-self-start s2p-dj-picked"
+                                  th:title="#{dashboard.picked.title}" th:text="#{dashboard.picked}">★ Picked</span>
                             <!--/* a song of tonight's party plan (V77): the hosts put it in a moment of the evening */-->
                             <span th:if="${planSongs != null and planSongs.matches(req.songName)}"
                                   class="badge text-bg-dark border border-info text-info align-self-start s2p-plan-song"
