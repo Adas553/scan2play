@@ -6,7 +6,7 @@
 <!--/* The head of an event's three pages (WishEventHead): its name, day and state, its guests' link to send or print, the way between
      "Piosenki gości", "Plan" and "Ustawienia". The guests' link is sent by the phone's own window of sharing, else copied (dj-nav.js). */-->
 <div th:fragment="head" class="d-flex flex-column gap-3" id="wishEventHead"
-     th:with="days=${T(com.scan2play.service.WishService).daysTo(wishEvent.date())},own=@{/dj/wishes(party=${partyCode},event=${wishEvent.id()})}">
+     th:with="days=${T(com.scan2play.service.WishService).daysTo(wishEvent.date())},past=${wishEvent.date().isBefore(T(com.scan2play.service.WishService).today())},own=@{/dj/wishes(party=${partyCode},event=${wishEvent.id()})}">
     <div>
         <div class="d-flex align-items-start justify-content-between gap-2">
             <h1 class="h3 text-white mb-1 text-break" id="wishEventName"><span th:text="${wishEvent.name()}">Wesele Ani i Kuby</span><th:block
@@ -16,9 +16,9 @@
         </div>
         <p class="s2p-event-when m-0"><span><span id="wishEventDate" th:text="${wishDate}">14 czerwca 2027</span><th:block th:if="${days >= 0}"> · <span
                 th:replace="~{fragments/wish-event :: when(${days})}"></span></th:block></span>
-            <span th:replace="~{fragments/wish-event :: state(${wishEvent.closed()}, ${days})}"></span></p>
+            <span th:replace="~{fragments/wish-event :: state(${wishEvent.closed() or past}, ${days})}"></span></p>
     </div>
-    <div th:unless="${plan.pro('WISHES') or days < 0}" class="s2p-event-actions">
+    <div th:unless="${plan.pro('WISHES') or past}" class="s2p-event-actions">
         <th:block th:unless="${wishEvent.closed()}">
         <button type="button" id="wishSendBtn" class="btn btn-action" data-share
                 th:attr="data-copy-text=${wishLink},data-share-title=${wishEvent.name()},data-copied=#{wishes.send.copied}" th:text="#{wishes.send}">Send the guests the link</button>

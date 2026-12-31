@@ -1,6 +1,10 @@
 package com.scan2play.service;
 
+import com.scan2play.util.Times;
 import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,5 +40,19 @@ class WishServiceTest {
         assertThat(WishService.tidyName("x".repeat(200))).hasSize(WishService.NAME_MAX);
         assertThat(WishService.tidyName("   ")).isNull();
         assertThat(WishService.tidyName(null)).isNull();
+    }
+
+    /** After midnight the event being played is still today's until 6:00, as in the panel; the next day's is today's too. */
+    @Test
+    void theEventOfTheNightStillGoingOn_isTodays_untilSix() {
+        LocalDate wedding = LocalDate.of(2027, 6, 12);
+        Instant halfPastMidnight = wedding.plusDays(1).atTime(0, 30).atZone(Times.DISPLAY_ZONE).toInstant();
+        Instant six = wedding.plusDays(1).atTime(6, 0).atZone(Times.DISPLAY_ZONE).toInstant();
+
+        assertThat(WishService.daysTo(wedding, halfPastMidnight)).isZero();
+        assertThat(WishService.daysTo(wedding.plusDays(1), halfPastMidnight)).isZero();
+        assertThat(WishService.daysTo(wedding.plusDays(2), halfPastMidnight)).isEqualTo(1);
+        assertThat(WishService.daysTo(wedding.minusDays(1), halfPastMidnight)).isEqualTo(-2);
+        assertThat(WishService.daysTo(wedding, six)).isEqualTo(-1);
     }
 }

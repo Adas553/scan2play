@@ -293,7 +293,7 @@ class WishesPageRenderTest {
                 .doesNotContain("wishSendBtn", "wishPrintBtn");
         assertThat(settings(Plans.off(), Map.of())).doesNotContain("wishCloseBtn");
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(new WishService.Event(7L, PARTY, event.token(), event.name(),
-                WishService.today().minusDays(1), false, 23, event.createdAt(), event.theme(), 3, false)));
+                WishService.today().minusDays(2), false, 23, event.createdAt(), event.theme(), 3, false)));
         assertThat(render(Plans.off(), 7L, Map.of())).contains(">po imprezie<").doesNotContain("wishSendBtn", "wishReopenBtn");
         assertThat(settings(Plans.off(), Map.of())).as("a party moved to a later day collects again").contains("wishDetailsForm", "wishDeleteBtn")
                 .doesNotContain("wishDetailsTheme", "wishLinkCard", "wishVoteCard", "wishCloseBtn");

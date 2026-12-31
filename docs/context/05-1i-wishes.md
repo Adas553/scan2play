@@ -100,7 +100,8 @@ page is the offer, and an event made before can still be seen and deleted.
 
 **The list of events** (`DjWishesController`, `wishes.html`, `/dj/wishes?party=`): a card for each — the nearest first —: its name, date and "za 16
 dni", "zbiera piosenki" / "zbieranie zakończone" / "po imprezie", how many songs, and "✎ zmiany od gospodarzy" when they changed its plan (below); the
-whole card leads to its songs. The past ones are folded under "Minione (1) — znikają 7 dni po dacie". "+ Nowe" (`&new=true`) opens the form: name, date, the look, "Piosenek na
+whole card leads to its songs. After midnight the event being played is still "dziś" until 6:00, as in the panel, its collecting ended (`WishService.daysTo`).
+The past ones are folded under "Minione (1) — znikają 7 dni po dacie". "+ Nowe" (`&new=true`) opens the form: name, date, the look, "Piosenek na
 gościa", whether the guests see the list, "Utwórz link dla gości"; refused, it is back as it was filled in, the fields to correct marked;
 five open, or 20 kept: no form, what to do instead. With no event yet: four steps say how it goes (`#wishSteps`, texts `wishes.steps.*`),
 the form under them.

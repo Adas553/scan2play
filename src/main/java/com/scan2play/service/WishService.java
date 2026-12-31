@@ -206,19 +206,28 @@ public class WishService {
         return LocalDate.now(Times.DISPLAY_ZONE);
     }
 
-    /** How many days there are to that day (Polish time): 0 is today, less than 0 a past one. */
+    /**
+     * How many days there are to that day (Polish time): 0 is today, less than 0 a past one. The event of the night still going on is
+     * today's until 6:00, as in the panel ({@link #tonight}) — its guests stop writing at midnight all the same ({@link Event#open}).
+     */
     public static long daysTo(LocalDate date) {
-        return ChronoUnit.DAYS.between(today(), date);
+        return daysTo(date, Instant.now());
+    }
+
+    static long daysTo(LocalDate date, Instant now) {
+        return date.equals(EveningSummaryService.eveningOf(now)) ? 0
+                : ChronoUnit.DAYS.between(now.atZone(Times.DISPLAY_ZONE).toLocalDate(), date);
     }
 
     /**
-     * The party's events for its DJ's page: the ones whose date has not passed first, the nearest first, then the past ones still
-     * kept (a week after their date), the latest first.
+     * The party's events for its DJ's page: the ones whose evening has not passed (6:00 the day after) first, the nearest first, then
+     * the past ones still kept (a week after their date), the latest first.
      */
     public List<Event> eventsOf(String partyCode) {
+        Date evening = Date.valueOf(EveningSummaryService.eveningOf(Instant.now()));
         return jdbc.query("SELECT " + EVENT_COLUMNS + " FROM wish_event WHERE party_code = ?"
                 + " ORDER BY (event_date < ?), CASE WHEN event_date < ? THEN NULL ELSE event_date END, event_date DESC, id LIMIT ?",
-                EVENT, partyCode, Date.valueOf(today()), Date.valueOf(today()), MAX_EVENTS);
+                EVENT, partyCode, evening, evening, MAX_EVENTS);
     }
 
     /** The party's event of that id; another party's is none. */

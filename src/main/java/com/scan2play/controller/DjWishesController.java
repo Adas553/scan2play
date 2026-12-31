@@ -109,8 +109,9 @@ public class DjWishesController {
     }
 
     /**
-     * One event on the list: its name and day ({@code days} from today), its songs, how many of them came without the artist, the
-     * moments of its plan (null: no plan), and whether the hosts changed it since the DJ's side opened it.
+     * One event on the list: its name and day ({@code days} from today), whether its guests may write no more, its songs, how many of
+     * them came without the artist, the moments of its plan (null: no plan), and whether the hosts changed it since the DJ's side
+     * opened it.
      */
     public record Card(long id, String name, String date, long days, boolean closed, WishService.Counts songs, Integer moments,
                        boolean hostsChanged) {
@@ -164,7 +165,8 @@ public class DjWishesController {
                 : Set.of();
         Map<Boolean, List<Card>> cards = events.stream().map(one -> new Card(one.id(), one.name(),
                         WishController.dateText(one.date(), LocaleContextHolder.getLocale()), WishService.daysTo(one.date()),
-                        one.closed(), songs.getOrDefault(one.id(), WishService.Counts.NONE), moments.get(one.id()), hostsChanged.contains(one.id())))
+                        !one.open(WishService.today()), songs.getOrDefault(one.id(), WishService.Counts.NONE), moments.get(one.id()),
+                        hostsChanged.contains(one.id())))
                 .collect(Collectors.partitioningBy(card -> card.days() < 0));
         model.addAttribute(WISH_EVENTS, cards.get(false));
         model.addAttribute(WISH_PAST_EVENTS, cards.get(true));
