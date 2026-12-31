@@ -430,36 +430,44 @@ public class DjWishesController {
      * "☆" / "★" of a song, and "★ Wybierz 10 najczęstszych": the songs named ({@code song}) picked for the event's evening, or no longer
      * picked ({@code on=false}). "Wybierz 10" sends the songs its question named, not "the ten most wished" counted again here: guests
      * writing meanwhile would make them others than the DJ said yes to. The songs are read from the whole form: Spring splits a single
-     * value of a {@code List<String>} at its commas ("Earth, Wind & Fire - September").
+     * value of a {@code List<String>} at its commas ("Earth, Wind & Fire - September"). A song corrected or removed meanwhile is said
+     * as gone.
      */
     @PostMapping("/{id}/star")
     public String star(@PathVariable long id, @RequestParam String partyCode, @RequestParam boolean on,
                        @RequestParam MultiValueMap<String, String> form, OAuth2AuthenticationToken authentication, HttpSession session,
                        RedirectAttributes redirectAttributes) {
         List<String> songs = form.getOrDefault("song", List.of());
-        int changed = pick(id, partyCode, on, songs, authentication, session);
-        if (songs.size() == 1) {
+        int picked = pick(id, partyCode, on, songs, authentication, session);
+        if (songs.size() == 1 && picked == 0) {
+            done(redirectAttributes, "check_gone");
+        } else if (songs.size() == 1) {
             done(redirectAttributes, on ? "starred" : "unstarred", WishService.tidySong(songs.getFirst()));
         } else {
-            done(redirectAttributes, "starred_top", String.valueOf(changed));
+            done(redirectAttributes, "starred_top", String.valueOf(picked));
         }
         return back(partyCode, id);
     }
 
-    /** {@link #star} sent by the page's script (wishes-list.js): nothing to load, a DJ picks thirty songs in a row. */
+    /**
+     * {@link #star} sent by the page's script (wishes-list.js): nothing to load, a DJ picks thirty songs in a row. 404 for a song not
+     * there any more: the script sends the form then, and the page says so.
+     */
     @PostMapping(path = "/{id}/star", headers = "X-Requested-With=fetch")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void starInPlace(@PathVariable long id, @RequestParam String partyCode, @RequestParam boolean on,
                             @RequestParam MultiValueMap<String, String> form, OAuth2AuthenticationToken authentication, HttpSession session) {
-        pick(id, partyCode, on, form.getOrDefault("song", List.of()), authentication, session);
+        if (pick(id, partyCode, on, form.getOrDefault("song", List.of()), authentication, session) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 
     private int pick(long id, String partyCode, boolean on, List<String> songs, OAuth2AuthenticationToken authentication, HttpSession session) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
-        int changed = wishService.setStarred(partyCode, id, songs, on).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        int picked = wishService.setStarred(partyCode, id, songs, on).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         eventPlanService.forgetTonight(partyCode);
-        log.info("Party [{}]: {} song(s) of wishes event {} {}", partyCode, changed, id, on ? "picked" : "no longer picked");
-        return changed;
+        log.info("Party [{}]: {} song(s) of wishes event {} {}", partyCode, picked, id, on ? "picked" : "no longer picked");
+        return picked;
     }
 
     /**

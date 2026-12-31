@@ -797,6 +797,19 @@ class WishesPageRenderTest {
                 new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
+    /** A ☆ of a song corrected or removed meanwhile: said as gone, never "★" — the script's answer makes it load the page that says so. */
+    @Test
+    void aStar_ofASongNotThereAnyMore_saysSo() {
+        when(wishes.setStarred(eq(PARTY), eq(7L), any(), anyBoolean())).thenReturn(Optional.of(0));
+        DjWishesController controller = controller(Plans.off());
+        RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+        controller.star(7L, PARTY, true, songs("Wilki - Baśka"), user("owner"), new MockHttpSession(), answer);
+        assertThat(render(Plans.off(), 7L, new java.util.HashMap<>(answer.getFlashAttributes())))
+                .contains("Tego wpisu już tu nie ma").doesNotContain("★ Na wieczór:");
+        assertThatThrownBy(() -> controller.starInPlace(7L, PARTY, true, songs("Wilki - Baśka"), user("owner"), new MockHttpSession()))
+                .hasMessageContaining("404");
+    }
+
     @Test
     void theCsv_hasEverySong_andTheLibrarysMark() {
         when(wishes.wishes(eq(7L), any(Integer.class))).thenReturn(VOTED);

@@ -121,7 +121,8 @@ once it is closed; then "Piosenki gości (30)" · "Plan (6)" · "Ustawienia".
 - **★** (V97, `guest_wish.starred`, `WishService.setStarred`, POST `/dj/wishes/{id}/star`) is of the event, not of the party: only the event's named
   songs, never another text; a song corrected into a picked one, or a picked one corrected, stays picked; none on an event past. The same
   button gives it and takes it back; the script sends it in place (204; the button turns back and a bar says so when it is refused), without the
-  script it is a form and a page load. "★ Wybierz 10 najczęstszych" (only over ten songs) asks first, naming the songs it picks — the guests
+  script it is a form and a page load; a song corrected or removed meanwhile is said as gone (404 to the script, which
+  then loads the page). "★ Wybierz 10 najczęstszych" (only over ten songs) asks first, naming the songs it picks — the guests
   wrote them and a ★ lets them past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the
   guests or on the event's "Nie grać"; gone when they are all picked. The hosts do not see a ★. The party's "⭐ Koniecznie zagrać" stays for
   what holds at every party.

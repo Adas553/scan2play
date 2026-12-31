@@ -138,9 +138,10 @@ class WishServiceIT extends PostgresIntegrationTest {
         add(event.token(), "baśka");
         assertThat(wishes.setStarred("ZZZZZ", event.id(), List.of("Wilki - Baśka"), true)).as("another party's").isEmpty();
         assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka", "Kult - Arahja"), true)).contains(2);
-        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka"), true)).as("picked already").contains(0);
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka"), true)).as("picked already: it is there").contains(1);
         assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Kult - Arahja"), false)).contains(1);
         assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of(), true)).contains(0);
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Nie ma - Takiej"), true)).as("not there any more").contains(0);
 
         assertThat(wishes.correct(event.partyCode(), event.id(), "baśka", "Wilki - Baśka")).isPresent();
         assertThat(wishes.namedWishes(event.id())).extracting(WishService.Wish::songName, WishService.Wish::wrote, WishService.Wish::starred)

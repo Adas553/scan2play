@@ -383,7 +383,8 @@ public class WishService {
     /**
      * "★": songs named "Artist - Title" picked for the event's evening, or no longer picked — the AI lets a guest's request for one
      * through then, the queue marks it, and the evening's list has it ticked ({@link EventPlanService#tonight}, which is to be told to
-     * forget the event it keeps). How many changed; empty for no such event. Under the event's lock, as whatever changes several songs.
+     * forget the event it keeps). How many of them the event has, picked already or not: none of one corrected or removed meanwhile; empty
+     * for no such event. Under the event's lock, as whatever changes several songs.
      */
     @Transactional
     public Optional<Integer> setStarred(String partyCode, long id, Collection<String> songs, boolean starred) {
@@ -393,11 +394,10 @@ public class WishService {
         String[] keys = songs.stream().map(song -> keyOf(tidySong(song))).filter(key -> !key.startsWith(UNNAMED)).distinct().toArray(String[]::new);
         return Optional.of(jdbc.update(connection -> {
             PreparedStatement update = connection.prepareStatement(
-                    "UPDATE guest_wish SET starred = ? WHERE event_id = ? AND starred <> ? AND wish_key = ANY (?)");
+                    "UPDATE guest_wish SET starred = ? WHERE event_id = ? AND wish_key = ANY (?)");
             update.setBoolean(1, starred);
             update.setLong(2, id);
-            update.setBoolean(3, starred);
-            update.setArray(4, connection.createArrayOf("varchar", keys));
+            update.setArray(3, connection.createArrayOf("varchar", keys));
             return update;
         }));
     }
