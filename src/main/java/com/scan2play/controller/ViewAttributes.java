@@ -384,13 +384,11 @@ public final class ViewAttributes {
     public static final String PLAN_TONIGHT_VERSION = "planTonightVersion";
     /** The list of events: the moments of each event's plan, by the event's id (none: no plan). */
     public static final String PLAN_COUNTS = "planCounts";
-    /** The panel: tonight's event above the queue, with its plan ({@code EventPlanService.Tonight}), null for none or without Pro. */
-    public static final String PLAN_TONIGHT = "planTonight";
+    /** The panel: this evening's events above the queue ({@link EveningCard}): the plan and the guests' songs; empty for none or without Pro. */
+    public static final String EVENING_CARDS = "eveningCards";
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
     public static final String PLAN_SONGS = "planSongs";
-    /** The panel: tonight's events' wishes to put into the queue ({@code WishService.Tonight}, V92); empty for none. */
-    public static final String WISHES_TONIGHT = "wishesTonight";
-    /** The wishes unfolded on that card ({@code DjWishQueueController.Row}), and what the last "Dodaj zaznaczone" did. */
+    /** The wishes unfolded on that card ({@code WishPickList.Row}), and what the last "Dodaj zaznaczone" did. */
     public static final String WISH_QUEUE_ROWS = "wishQueueRows";
     public static final String WISH_QUEUE_MAX = "wishQueueMax";
     public static final String WISH_QUEUE_LEFT = "wishQueueLeft";

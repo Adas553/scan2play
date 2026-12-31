@@ -90,7 +90,8 @@ final class WishControllers {
                 new com.scan2play.service.SongRequestCommandService.WishesAdded(0, 0, 0, 0));
         com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
         when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
-        return new DjWishQueueController(wishes, helper, plans, commands, mock(com.scan2play.service.DeckSetService.class), eventPlans);
+        return new DjWishQueueController(new com.scan2play.service.WishPickList(wishes, plans, commands,
+                mock(com.scan2play.service.DeckSetService.class), eventPlans), helper, plans, commands);
     }
 
     static DjWishesController djWishes(WishService wishes, DjSessionHelper helper, PlanService plans, MessageSource messages) {

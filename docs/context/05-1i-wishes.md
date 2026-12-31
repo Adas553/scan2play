@@ -160,34 +160,36 @@ whose transaction started before the page was opened stays new) — only events 
 one query, `idx_wish_event_party_date`), with Pro and WISHES. Said as "✏️ nowe od gospodarzy" beside the event on the list of
 events (a link to its plan), "✏️" beside "Życzenia i plan imprezy" in the party's settings, and above the queue in the panel
 (`#planHostChanges`, at most `EventPlanService.MAX_HOST_CHANGES` = 3, the latest first: "✏️ Gospodarze zmienili plan „…” · 05.12
-21:14" with "Zobacz plan →"); tonight's event not as a line but in the card "Plan wieczoru" (`#planCardHostsChanged`). Opening the
+21:14" with "Zobacz plan →"); tonight's event not as a line but on its card (`#planCardHostsChanged`). Opening the
 plan's page (`DjEventPlanController.page`, anyone of the party with WISHES — one "seen" for the party, the organiser and the staff
 alike) marks it seen (`markSeen`: one `UPDATE`, written only while it was new) and says it once at the top: "✏️ Nowe zmiany
 gospodarzy, …" (`#planHostsNew`); not over a refused save's draft (`planDraft`: the form shows what the DJ typed, not the hosts'
 plan). The DJ's own save is nothing to see. The panel says it at the page's load, not by the queue's poll (tonight's plan has its
-own "Plan wieczoru się zmienił"); no e-mail, no push.
+own "Plan na dziś się zmienił"); no e-mail, no push.
 
-**"Plan wieczoru" in the panel** (variant B, Pro, whoever has WISHES — the notes hold names): on the evening of an event with moments
-(`EventPlanService.tonight`: the event dated `EveningSummaryService.eveningOf(now)` — until 6:00 the night is the day before's —;
+**This evening's event in the panel** (Pro, whoever has WISHES — the plan's notes hold names): one card above the queue for the plan and
+the guests' songs, "Dziś: Sylwester w Klubie Fala" (`dashboard.html` `[data-evening-card]`, `EveningCard`), for an event of the evening with moments, lists,
+★ or songs (`EventPlanService.tonight`: the event dated `EveningSummaryService.eveningOf(now)` — until 6:00 the night is the day before's —;
 two on one day: the one started last, its first time at most an hour from now, else the first to start, else one with moments, one with a list,
-the first made — `EventPlanService.choose`) a card above the queue (`dashboard.html` `#planCard`, `js/dashboard/plan-card.js`): the event's name,
-"Cały plan →", the next moment — the first not ticked off — with its time and "za 12 min" / "za 1 h 05 min" / "teraz", counted to
+the first made — `EventPlanService.choose`; the other events of the day have a card with their songs alone). The plan's part (`js/dashboard/plan-card.js`):
+the next moment — the first not ticked off — with its time and "za 12 min" / "za 1 h 05 min" / "teraz", counted to
 `data-at`, the moment worked out by the server in Polish time (a time before 6:00 on the night after the evening's day; a device in
-another zone counts right), every 30 s; the whole evening folded under "Cały wieczór (N)", a ✓ for each moment. The ticks are this
+another zone counts right), every 30 s; under it what works by itself tonight ("🚫 nie grać 2 ⭐ koniecznie 1 ★ wybrane 3"); the whole evening folded under the button
+"Plan (N)", a ✓ for each moment, "Otwórz plan →". The ticks are this
 device's (localStorage `s2p-plan-done-<event>`, by the moment's name and time — a moment added or removed does not move them):
 nothing is sent. `tonight` is kept 30 s by party (the queue's poll asks every 3 s), a save forgets it. The card is drawn with
 the page: every answer of the poll, 304 too, carries tonight's plan's version (`X-Plan-Tonight`, `DjDashboardController.planVersion`;
-"-" for none), and one other than the page's (`#planTonightVersion`) shows "📋 Plan wieczoru się zmienił. Odśwież" above the card —
+"-" for none), and one other than the page's (`#planTonightVersion`) shows "📋 Plan na dziś się zmienił. Odśwież" above the card —
 not a reload by itself, the DJ may be typing (scenario `plan-card-changed-notice`). A request for a song of tonight's plan is marked "📋 z planu" in the
 queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's ETag carries the songs' hash and the lists' and the ★ (`EveningLists.version`; the ★ alone are no change of the plan), so a plan
 saved during the party marks the queue as it was (`DjDashboardControllerQueueCacheTest`). Scenario `plan-card-next-and-ticks`.
 
-**"Dodaj życzenia do kolejki" in the panel** (V92, Pro, whoever has WISHES and QUEUE; `DjWishQueueController`,
-`fragments/wishes-queue.html`, `js/dashboard/wishes-card.js`): on the evening of an event with songs named "Artist - Title" — closed or
-not, with a plan or not (`WishService.tonight`, dated `EveningSummaryService.eveningOf(now)`) — a card above the queue: its name, how
-many songs (at most `LIST_MAX` = 500, as many as the list shows), "Dodaj do kolejki…". The list comes when the DJ unfolds it (GET), as it
+**The guests' songs on that card** (V92, Pro, whoever has WISHES and QUEUE; `DjWishQueueController`, `WishPickList`,
+`fragments/wishes-queue.html`, `js/dashboard/wishes-card.js`): for an event with songs named "Artist - Title" — closed or
+not, with a plan or not (`WishService.tonight`, dated `EveningSummaryService.eveningOf(now)`) — the button "Piosenki gości (38)": how many
+may still be added, counted the same way with the page, with the list and after some were added. The list comes when the DJ unfolds it (GET), as it
 stands against the queue then: each song once (`WishQueue.oneOfEachSong`: "Kygo - …" and "Kygo & Selena Gomez - …" are one, with the votes of
-both; the card's number, counted with the page, becomes the list's when it is unfolded), the most wished first, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
+both), "★ Wybrane w domu" on top and ticked, "Pozostałe" under them, the most wished first in both, nothing of them ticked. With no ★ at the event: one list, `TICKED` = 20 ticked, each wished by at least `TICKED_FROM` = 2 guests — a text one
 person wrote waits for the DJ's own tick. One that waits with fewer votes than wishes may be ticked (its votes go up), one that waits with
 as many, or was played or skipped this evening, may not; one on the hosts' "nie grać" (`EveningLists`: the event's own or the party's), or played this evening by the DJ's program without a
 request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), or hidden by the DJ from the event's guests ("🙈 Ukryta przed gośćmi"), is not ticked, but may be. "Zaznacz wszystkie" (the most wished
@@ -198,7 +200,7 @@ ticked after each of the three and how many were left out. While they are sent t
 out (`WishService.namedWishes`). No "add all" without the list: the AI looked at most at whether a wish is a song, and the queue is on the guests' phones and the TV —
 the card says so above its button.
 
-"Dodaj zaznaczone" (POST, at most `WISHES_AT_ONCE` = 50, said when reached; only the event's own wishes, with the votes the server counted,
+"Dodaj do kolejki (3)" (POST, at most `WISHES_AT_ONCE` = 50, said when reached; only the event's own wishes, with the votes the server counted,
 found by the song — `WishQueue.named`: guests writing meanwhile may have given a song of two names its other one) →
 `SongRequestCommandService.addWishes`: under the party's requests' lock, each a row with `added_by_dj` and `from_wishes`, the party's next
 number and as many votes as wishes, a microsecond apart; a song that waits gets its votes raised to that number, never added to — a second

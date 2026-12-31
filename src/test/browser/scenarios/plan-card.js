@@ -1,4 +1,4 @@
-// "Plan wieczoru" above the queue ("Plan imprezy", V77, variant B, js/dashboard/plan-card.js): the next moment is the first not
+// The plan on the evening's card above the queue ("Plan imprezy", V77, variant B, js/dashboard/plan-card.js): the next moment is the first not
 // ticked off, with its time and the countdown to its data-at (the server's moment in Polish time); ✓ ticks a moment off (and back),
 // this device keeps the ticks by the moments' names and times — a tick of a moment gone from the plan is dropped; every moment ticked
 // says so; the queue marks a song of the plan "📋 z planu".
@@ -18,7 +18,7 @@
 
     S2P.scenario({
         name: 'plan-card-next-and-ticks',
-        title: 'the panel\'s "Plan wieczoru": the next moment with its countdown, ✓ ticks off and back, kept on this device, all ticked said',
+        title: 'the evening\'s card: the next moment with its countdown, ✓ ticks off and back, kept on this device, all ticked said',
         page: 'dashboard-plan',
         viewport: '390,844',
         run: async function (t) {
@@ -28,7 +28,13 @@
             t.check('its time and a countdown', /^21:00 · (za \d+ min|za \d+ h \d\d min|teraz)$/
                 .test(document.querySelector('#planNext [data-plan-next-when]').textContent));
             t.step('its song beside it', document.querySelector('#planNext [data-plan-next-song]').textContent, ' · Wilki - Baśka');
-            t.check('a ✓ on every moment', Array.from(document.querySelectorAll('[data-plan-tick]')).every(function (b) { return !b.hidden; }));
+            const open = document.querySelector('[data-plan-open]');
+            t.check('the whole plan folded under its button', !moment(0).checkVisibility() && open.getAttribute('aria-expanded') === 'false'
+                && open.getBoundingClientRect().height >= 44);
+            open.click();
+            t.check('unfolded: a ✓ on every moment', open.getAttribute('aria-expanded') === 'true'
+                && Array.from(document.querySelectorAll('[data-plan-tick]')).every(function (b) { return b.checkVisibility(); }));
+            t.check('nothing sideways with it', fits());
 
             tick(0);
             t.step('ticked: the next is the cake', nextLabel(), 'Tort');
@@ -62,7 +68,7 @@
     });
     S2P.scenario({
         name: 'plan-card-changed-notice',
-        title: 'the panel\'s "Plan wieczoru": the poll brings another version of tonight\'s plan — "Plan wieczoru się zmienił — Odśwież"',
+        title: 'the evening\'s card: the poll brings another version of tonight\'s plan — "Plan na dziś się zmienił. Odśwież"',
         page: 'dashboard-plan',
         viewport: '390,844',
         run: async function (t) {
@@ -76,7 +82,7 @@
             t.check('the same plan: still hidden', notice.hidden);
             poll('-');
             t.check('another plan (here: none any more): said', !notice.hidden);
-            t.step('its words', notice.textContent.replace(/\s+/g, ' ').trim(), '📋 Plan wieczoru się zmienił. Odśwież');
+            t.step('its words', notice.textContent.replace(/\s+/g, ' ').trim(), '📋 Plan na dziś się zmienił. Odśwież');
             t.check('"Odśwież" a finger can hit', notice.querySelector('[data-plan-reload]').getBoundingClientRect().height >= 44);
             t.check('nothing sideways', fits());
         }

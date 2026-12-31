@@ -222,8 +222,8 @@ public class WishService {
                 .stream().findFirst();
     }
 
-    /** An event of tonight as the panel offers its wishes for the queue (V92): how many songs {@link #namedWishes} has to pick from. */
-    public record Tonight(long eventId, String name, int songs) {
+    /** An event of tonight whose guests' songs the panel offers for the queue (V92, {@link WishPickList}). */
+    public record Tonight(long eventId, String name) {
     }
 
     /**
@@ -231,9 +231,9 @@ public class WishService {
      * not: the collecting usually ends before the party. The first made first, at most {@value #MAX_TONIGHT}.
      */
     public List<Tonight> tonight(String partyCode, Instant now) {
-        return jdbc.query("SELECT e.id, e.name, LEAST(count(*), " + LIST_MAX + ") FROM wish_event e JOIN guest_wish w ON w.event_id = e.id"
-                        + " WHERE e.party_code = ? AND e.event_date = ? AND left(w.wish_key, 1) <> ? GROUP BY e.id, e.name ORDER BY e.id LIMIT ?",
-                (row, n) -> new Tonight(row.getLong(1), row.getString(2), row.getInt(3)), partyCode,
+        return jdbc.query("SELECT e.id, e.name FROM wish_event e WHERE e.party_code = ? AND e.event_date = ? AND EXISTS (SELECT 1 FROM guest_wish w"
+                        + " WHERE w.event_id = e.id AND left(w.wish_key, 1) <> ?) ORDER BY e.id LIMIT ?",
+                (row, n) -> new Tonight(row.getLong(1), row.getString(2)), partyCode,
                 Date.valueOf(EveningSummaryService.eveningOf(now)), UNNAMED, MAX_TONIGHT);
     }
 

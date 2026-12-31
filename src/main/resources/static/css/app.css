@@ -990,7 +990,7 @@ th[data-sort].sort-desc::after {
        replaced every 3 s; these rules style whatever it brings. --- */
 /* its own colours: Bootstrap's outline button fills white on hover and focus, and on a phone the tap leaves it so until the next
    tap elsewhere; the keyboard's focus ring stays */
-.s2p-settings-toggle {
+.s2p-settings-toggle, .s2p-evening-open .btn {
     --bs-btn-hover-bg: transparent;
     --bs-btn-hover-color: var(--s2p-light);
     --bs-btn-hover-border-color: var(--s2p-light);
@@ -2164,19 +2164,27 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
     .s2p-plan-row-top { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); }
     .s2p-plan-tools { grid-column: 1 / -1; justify-self: end; }
 }
-/* "Plan wieczoru" above the queue (dashboard.html, plan-card.js): the next moment on one line, the whole plan folded under it; a
-   moment ticked off greyed and struck through, its ✓ filled */
+/* This evening's event above the queue (dashboard.html, plan-card.js, wishes-card.js): the next moment on one line, the whole plan and the
+   guests' songs folded under two buttons that share the row; a moment ticked off greyed and struck through, its ✓ filled */
 .s2p-plan-card { background: var(--s2p-bg-card); border: 1px solid var(--s2p-border); border-left: 3px solid var(--s2p-action); border-radius: 0.5rem; padding: 0.6rem 0.9rem; }
 .s2p-plan-card-title { font-size: 1rem; font-weight: 600; color: var(--s2p-white); margin: 0; }
 .s2p-plan-next { font-size: 1.05rem; color: var(--s2p-white); overflow-wrap: anywhere; }
 .s2p-plan-next-when { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
-.s2p-plan-all > summary { color: var(--s2p-text-muted); cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.s2p-evening-open { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.s2p-evening-open .btn { flex: 1 1 auto; min-height: 44px; }
+.s2p-evening-open .btn::after { content: " \25BE"; }
+.s2p-evening-open .btn[aria-expanded="true"]::after { content: " \25B4"; }
+.s2p-evening-link { min-height: 44px; display: inline-flex; align-items: center; }
+@media (min-width: 768px) {
+    .s2p-evening-open .btn { flex: 0 0 auto; min-width: 12rem; }
+}
 /* the event's wishes to pick into the queue (wishes-card.js): a box of its own, the button under it always in reach */
-.s2p-wishes-open, .s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
+.s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
 .s2p-wishes-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* a narrow phone (320 px): the two buttons in halves of one row, not one under another */
 @media (max-width: 399.98px) {
-    .s2p-wishes-pick .btn { flex: 1 1 0; padding-inline: 0.25rem; font-size: 0.8rem; white-space: nowrap; }
+    .s2p-wishes-pick { gap: 0.35rem; }
+    .s2p-wishes-pick .btn { flex: 1 1 0; padding-inline: 0; font-size: 0.78rem; white-space: nowrap; }
 }
 /* Shift + click is said where there is a keyboard and a mouse: the same screens as .s2p-bingo-artists above */
 .s2p-wishes-shift { display: none; }
@@ -2184,10 +2192,15 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
     .s2p-wishes-shift { display: inline; }
 }
 .s2p-wishes-list { max-height: min(24rem, 55vh); overflow-y: auto; border: 1px solid var(--s2p-border); border-radius: 0.5rem; }
+/* the two groups' names stay over their songs while the box scrolls */
+.s2p-wishes-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: 0.5rem 0.6rem; background: var(--s2p-bg-card); font-size: 0.95rem;
+    font-weight: 700; color: var(--s2p-white); }
+.s2p-wishes-picked { color: var(--s2p-warning); }
 .s2p-wishes-full:not(:empty) { margin-bottom: 0.5rem; }
 /* on their way: the ticks stay as sent */
 .s2p-wishes-sending .s2p-wishes-list { opacity: 0.6; }
 .s2p-wishes-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.3rem 0.6rem; cursor: pointer; }
+.s2p-wishes-row .badge { flex: 0 0 auto; min-width: 2.25rem; }   /* the songs one under another, whatever the number */
 .s2p-wishes-row .form-check-input { flex: 0 0 auto; margin: 0; width: 1.25rem; height: 1.25rem; }
 .s2p-wishes-row-off { color: var(--s2p-text-muted); cursor: default; }
 .s2p-plan-moment { display: flex; align-items: flex-start; gap: 0.5rem; }

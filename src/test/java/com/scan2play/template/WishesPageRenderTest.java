@@ -277,7 +277,7 @@ class WishesPageRenderTest {
         assertThat(html.split("życzeń: 25<", -1)).as("on the list of events and over the songs").hasSize(3);
         assertThat(html).contains("głosy 👍: 29<", "życzeń: 4<");
         String wilki = html.substring(html.indexOf(">Wilki - Baśka<"), html.indexOf(">Sanah - Szampan<"));
-        assertThat(wilki).as("whose idea it was, and who only tapped").contains(">wpisało: 3 · 👍 12<");
+        assertThat(wilki).as("whose idea it was, and who only tapped").contains(">wpisało: 3 · poparło: 12<");
         assertThat(html).contains("data-votes=\"15\"");
         assertThat(wilki).contains(">Ukryj<", "aria-label=\"Ukryj przed gośćmi: Wilki - Baśka\"", "name=\"shown\" value=\"false\"").doesNotContain("data-guests-see");
         String sanah = html.substring(html.indexOf(">Sanah - Szampan<"), html.indexOf(">Akcent - Przekorny los<"));

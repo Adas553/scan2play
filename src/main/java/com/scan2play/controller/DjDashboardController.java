@@ -27,6 +27,7 @@ import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.StaffInvitationService;
 import com.scan2play.service.QrCodeService;
+import com.scan2play.service.WishPickList;
 import com.scan2play.service.WishService;
 import com.scan2play.service.PollService;
 import com.scan2play.model.PlanFeature;
@@ -106,6 +107,8 @@ public class DjDashboardController {
     private final PollService pollService;
     /** "Plan imprezy" (V77): tonight's plan above the queue, and "📋 z planu" on a request for one of its songs. */
     private final EventPlanService eventPlanService;
+    /** The guests' songs of this evening's events, on the same card above the queue as the plan. */
+    private final WishPickList wishPickList;
 
     /**
      * On every answer of the queue poll, 304 too: the warnings above the queue that hold now, comma-separated —
@@ -240,10 +243,9 @@ public class DjDashboardController {
         // (WISHES): the plan's notes hold names, and the privacy policy says who sees them
         boolean plans = planService.allows(settings, PlanFeature.WISHES) && access.may(StaffPermission.WISHES);
         EventPlanService.Tonight tonight = plans ? evening.orElse(null) : null;
-        model.addAttribute(PLAN_TONIGHT, tonight);
-        // tonight's event's wishes, to put into the queue (V92, DjWishQueueController): whoever may see them and work the queue
-        model.addAttribute(WISHES_TONIGHT, plans && access.may(StaffPermission.QUEUE)
-                ? wishService.tonight(partyCode, Instant.now()) : List.of());
+        // with it tonight's guests' songs, to put into the queue (V92, DjWishQueueController): whoever may see them and work the queue
+        model.addAttribute(EVENING_CARDS, EveningCard.of(tonight, plans && access.may(StaffPermission.QUEUE)
+                ? wishPickList.tonight(settings, Instant.now()) : List.of()));
         model.addAttribute(PLAN_SONGS, plans ? SongList.of(eventPlanService.tonightSongs(partyCode, Instant.now())) : null);
         model.addAttribute(PLAN_TONIGHT_VERSION, plans ? planVersion(tonight) : null);
         // the hosts saved an event's plan the DJ's side has not opened since (V91): said above the queue at the page's load, not by
