@@ -162,7 +162,7 @@ def evaluate(devtools, expression):
 
 
 def audit(chrome, port, names, widths, no_sandbox, shots, day=False):
-    profile = tempfile.mkdtemp(prefix='s2p-audit-')
+    profile = run.new_profile()
     flags = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
              '--disable-background-networking', '--disable-component-update', '--disable-sync', '--mute-audio', '--hide-scrollbars',
              '--remote-debugging-port=0', '--user-data-dir=' + profile,
@@ -223,7 +223,7 @@ def audit(chrome, port, names, widths, no_sandbox, shots, day=False):
         if devtools:
             devtools.close()
         run.kill(process)
-        shutil.rmtree(profile, ignore_errors=True)
+        run.delete_profile(profile)
     if small:
         print('small targets (< %d px, phones): %d' % (TARGET, len(small)))
         for target, seen in sorted(small.items(), key=lambda kv: -len(kv[1]))[:20]:

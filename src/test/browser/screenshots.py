@@ -44,7 +44,7 @@ QUALITY = 82
 
 
 def shoot(chrome, port, page, width, height, scale, phone, target, no_sandbox=False):
-    profile = tempfile.mkdtemp(prefix='s2p-shot-')
+    profile = run.new_profile()
     flags = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
              '--disable-background-networking', '--disable-component-update', '--disable-sync', '--mute-audio',
              '--hide-scrollbars', '--remote-debugging-port=0', '--window-size=%d,%d' % (max(width, 800), height),
@@ -71,7 +71,7 @@ def shoot(chrome, port, page, width, height, scale, phone, target, no_sandbox=Fa
         if devtools:
             devtools.close()
         run.kill(process)
-        shutil.rmtree(profile, ignore_errors=True)
+        run.delete_profile(profile)
 
 
 def main():
