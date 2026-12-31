@@ -1,4 +1,4 @@
-# Session Handoff — 2026-12-12
+# Session Handoff — 2026-12-31
 
 The current state only: the branch, what waits for the owner, what comes next. **Kept short: the whole file ≤ 15 KB, "Start here"
 ≤ 4 KB, an item ≤ 4 lines.** After each release move to `docs/history/session-handoff-<date>.md`, word for word: the released
@@ -7,31 +7,24 @@ words behind a decision — keep here only `main` and its deploy, open PRs and b
 The owner's numbered ideas ("item N") are in `docs/ideas.md`; traps seen before in `CLAUDE.md` ("Mind").
 
 **The history** (decisions, the owner's words, what was tried) is in `docs/history/session-handoff-<date>.md`, one file for each
-tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-12-12.md`: #321 … #362 (the guests' games, "⇄ Wymień", the
-code typed by hand, "Twoje konto", djay Pro, the AI's prompt, the full review's fixes, the hosts' plan changes V91, the DJ's day
-theme) and every deploy since 11-28; before it `-2026-11-29.md` (#319 / #320, "Teraz leci"), `-2026-11-27.md` (#272 … #318).
+tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-12-31.md`: #363 … #381 (the wishes before a party V92 – V96,
+the songs iTunes's search hides, the browser tests that filled a table of Windows) and every deploy since 12-12; before it
+`-2026-12-12.md` (#321 … #362: the guests' games, "⇄ Wymień", the code typed by hand, "Twoje konto", djay Pro, the AI's prompt, the full
+review's fixes, the hosts' plan changes V91, the DJ's day theme), `-2026-11-29.md` (#319 / #320, "Teraz leci"), `-2026-11-27.md`
+(#272 … #318).
 Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. Reviews: `docs/history/review-*.md` (the latest
 `review-2026-12-29-wishes-queue-per-guest.md`).
 
 ## Start here
 
-- **2026-12-12 — the state.** `main` = `51cfe89` (#362: the guide, `/pro` and the legal pages in the DJ's day theme), `dev` = `205fcc4`
-  (#361); every PR up to #362 merged, the only open one is #259 (the guide's videos, old). The deploy: 2026-12-10 16:33 UTC
-  SUCCESS, Flyway at v91, started in 8.7 s, 0 WARN, 0 × 5xx in 48 h. Every release #321 … #362 and the old "Start here":
-  `docs/history/session-handoff-2026-12-12.md`. Next: the owner's pick (below, `docs/ideas.md`).
-- **2026-12-29 — the wishes, merged to `dev` and `main`** (#367 … #372; `05-1i-wishes.md`): "Dodaj życzenia do kolejki" (V92), "Piosenek na
-  gościa" (V93), the review's eleven points (`docs/history/review-2026-12-29-wishes-queue-per-guest.md`), the card's "Zaznacz / Odznacz
-  wszystkie" and Shift + click. The deploys not looked at yet; waits for a look on a phone.
-- **2026-12-30 — the wishes, released** (#374, #376; `main` = `f3e8f580`): "Do sprawdzenia" with "Popraw" and "Usuń", the guests see each
-  other's wishes and vote 👍 (V94, V95; events made before have it off). The deploy 21:28 UTC SUCCESS, Flyway at v95, no error in the
-  log. No deploy on New Year's Eve (a restart also clears what waits over 24 h). Not tried: a real phone, the real AI.
-- **2026-12-31 — released** (#377 and #378 to `dev`, #379; `main` = `d4d173c5`): whether the guests see the list of wishes is asked when
-  an event is made, "wpisało: 3 · 👍 12" (V96, `05-1i-wishes.md`); the songs iTunes's search hides, and a line that any song may be typed
-  (`docs/ideas.md`, item 14). The deploy 10:20 UTC SUCCESS, Flyway at v96, no error in the log. Tried on the owner's phone: the
-  suggestions. Not tried: a screen reader, a venue's Wi-Fi, a new event of wishes on production.
-- **The song iTunes hides comes sooner** — `claude/late-song-sooner`, its PR to `dev`: on the owner's phone it came 2.5–3 s after the list,
-  so at its end once the list was scrolled; now an artist's first 50 songs are asked for (~0.8 s), all 200 only when it is not there. And
-  the browser tests no longer fill Windows's table of global atoms (no program could copy a picture until a restart) or the temp folder.
+- **2026-12-31 — the state.** `main` = `e0d629e4` (#381), `dev` = `9880472c` (#380), the same code; every PR up to #381 merged, the only
+  open one is #259 (the guide's videos, old). The deploy: 2026-12-31 12:20 UTC SUCCESS, Flyway at v96, started in 11.4 s, no error in the
+  log. Every release #363 … #381 and their items: `docs/history/session-handoff-2026-12-31.md`. Next: the owner's pick (below,
+  `docs/ideas.md`).
+- **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31): the wishes (`05-1i-wishes.md`) — "Dodaj życzenia do kolejki"
+  (V92), "Piosenek na gościa" (V93), "Do sprawdzenia" with "Popraw" and "Usuń", the guests' votes 👍 (V94, V95) and the question about them
+  when an event is made (V96), with the real AI; the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader. Seen on the
+  owner's phone 12-31: a guest's wish written and saved (the number of songs left no longer alone on a line: #382, #383).
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the
@@ -41,8 +34,7 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   in djay TIDAL / local files, decks 3/4, Automix.
 - **The full review 2026-12-05** (`docs/history/review-2026-12-05-full/README.md`): P1, the owner's picks, P2, the browser's and
   deck-agent's points fixed and released (#351 … #354). Left on purpose: 4-B2 / 5-J2, 3-B1, 3-B2, 3-S1 (the prompt, with a measure on
-  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J. The "already played" list
-  reads the last 12 h only (`findRecentlyPlayed`, on `claude/quirky-pascal-7ca3cm`, waits for a PR).
+  Gemini), 2-W*, 5-W*, 6-W*, 8-W2/W3, the rest of J.
 - **Waits for the owner (other):** a registration with a password on production (Brevo must send); on an iPhone Enter ("Idź") on
   `/login`, "⭐" and "Nowy link" in "Obsługa"; `TRENDS_EXCLUDE_PARTIES` on Railway (optional), then "Trendy" decide the DJs' card; P6
   (codes on the TV), P14 ("Nowości", landing pages); the three Polish texts with "DJ" and a masculine verb (`ImpersonalPolishTextsTest`).
