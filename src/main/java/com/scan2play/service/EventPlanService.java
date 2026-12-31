@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * "Plan imprezy" (V77, Pro, docs/ideas.md item 17): the plan of one wishes' event ({@link WishService.Event}) — the evening's
@@ -124,6 +125,9 @@ public class EventPlanService {
             .expireAfterWrite(Duration.ofMinutes(HOST_SAVE_WINDOW_MINUTES)).maximumSize(10_000).build();
     /** Tonight's plan by party, with the moment it was chosen: see {@link #TONIGHT_KEPT}. */
     private final Cache<String, Kept> tonights = Caffeine.newBuilder().expireAfterWrite(TONIGHT_KEPT).maximumSize(10_000).build();
+
+    /** How many times an evening was forgotten, any party's: {@link #tonight} does not keep what it read while one was. */
+    private final AtomicLong forgotten = new AtomicLong();
 
     /** Tonight's plan as it was chosen at {@code at} (the choice depends on the hour: {@link #choose}). */
     private record Kept(Instant at, Optional<Tonight> tonight) {
@@ -243,7 +247,7 @@ public class EventPlanService {
      * plan still committed and keep it for {@code TONIGHT_KEPT}.
      */
     private void forgetTonightAfterCommit(String partyCode) {
-        AfterCommit.run(() -> tonights.invalidate(partyCode));
+        AfterCommit.run(() -> forgetTonight(partyCode));
     }
 
     /**
@@ -251,6 +255,7 @@ public class EventPlanService {
      * deleted), and that is committed.
      */
     public void forgetTonight(String partyCode) {
+        forgotten.incrementAndGet();
         tonights.invalidate(partyCode);
     }
 
@@ -355,6 +360,7 @@ public class EventPlanService {
         if (kept != null && kept.holdsFor(now)) {
             return kept.tonight();
         }
+        long before = forgotten.get();
         List<Tonight> events = jdbc.query("SELECT id, name, plan_blocked, plan_wanted FROM wish_event WHERE party_code = ? AND event_date = ?"
                         + " ORDER BY id LIMIT ?",
                 (row, n) -> new Tonight(row.getLong(1), row.getString(2), evening, List.of(), SongList.tidy(row.getString(3)),
@@ -364,6 +370,9 @@ public class EventPlanService {
                 .map(event -> new Tonight(event.eventId(), event.name(), evening, event.moments(), event.blocked(), event.wanted(),
                         picked(event.eventId())));
         tonights.put(partyCode, new Kept(now, tonight));
+        if (forgotten.get() != before) {
+            tonights.invalidate(partyCode);   // read before the change, perhaps, and put after it was forgotten
+        }
         return tonight;
     }
 
