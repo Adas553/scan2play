@@ -36,8 +36,7 @@
          ✕ closes it, a success goes by itself after a few seconds (data-toast-hide, dj-nav.js) — the page comes back where the DJ was,
          so the "⭐" just tapped may be under it; a refusal stays until read */-->
     <div th:if="${wishDone != null}" id="wishDone" class="s2p-undo-toast s2p-done-toast" role="status"
-         th:with="refused=${wishDone == 'invalid' or wishDone == 'too_many' or wishDone == 'too_many_kept' or wishDone == 'reopen_too_many'
-                          or wishDone == 'must_play_full' or wishDone == 'correct_not_named' or wishDone == 'check_gone'}"
+         th:with="refused=${T(com.scan2play.controller.DjWishesController).REFUSALS.contains(wishDone)}"
          th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
         <span th:text="${#messages.msgWithParams('wishes.done.' + wishDone, wishDoneArg)}">Saved</span>
         <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
@@ -146,7 +145,8 @@
             <a id="wishEventClose" th:href="@{/dj/wishes(party=${partyCode})}" class="btn btn-sm btn-outline-secondary text-nowrap"
                th:text="#{wishes.event.close}">Fold</a>
         </div>
-        <p class="small text-secondary mb-2" th:text="${wishDate}">14 czerwca 2027</p>
+        <p class="small text-secondary mb-2"><span id="wishEventDate" th:text="${wishDate}">14 czerwca 2027</span>
+            <a th:unless="${plan.pro('WISHES')}" href="#wishDetailsForm" id="wishDetailsLink" class="ms-2" th:text="'✎ ' + #{wishes.details.edit}">✎ Change the name and date</a></p>
         <!--/* "Plan imprezy" (V77): the evening's moments and this event's lists, shared with the hosts — its own page */-->
         <a class="btn btn-sm btn-outline-light align-self-start mb-3" id="wishPlanBtn"
            th:href="@{/dj/wishes/{id}/plan(id=${wishEvent.id()},party=${partyCode})}" th:text="#{eventplan.open}">📋 Party plan</a>
@@ -177,6 +177,27 @@
                         th:text="${wishEvent.closed()} ? #{wishes.reopen} : #{wishes.close}">Stop collecting</button>
             </form>
         </div>
+        </th:block>
+        <!--/* its name and day, a past one's too: a party moved to a later day collects again */-->
+        <form th:unless="${plan.pro('WISHES')}" th:action="@{/dj/wishes/{id}/details(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishDetailsForm">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <div class="s2p-wish-fields">
+                <div>
+                    <label for="wishDetailsName" class="form-label small text-secondary mb-1" th:text="#{wishes.new.name}">Name (the guests see it)</label>
+                    <input type="text" id="wishDetailsName" name="name" required th:attr="maxlength=${wishNameMax}" autocomplete="off"
+                           th:value="${wishEvent.name()}" class="form-control form-control-sm bg-black text-light border-secondary">
+                </div>
+                <div>
+                    <label for="wishDetailsDate" class="form-label small text-secondary mb-1" th:text="#{wishes.new.date}">Party date</label>
+                    <input type="date" id="wishDetailsDate" name="date" required th:value="${wishEvent.date()}"
+                           th:attr="min=${past ? wishEvent.date() : wishDateMin},max=${wishEvent.latestDate()}"
+                           class="form-control form-control-sm bg-black text-light border-secondary">
+                </div>
+            </div>
+            <p class="small text-secondary mt-1 mb-2" th:text="#{wishes.details.help}">The guests see the new name and date at once…</p>
+            <button type="submit" id="wishDetailsBtn" class="btn btn-sm btn-outline-light" th:text="#{wishes.details.save}">Save the name and date</button>
+        </form>
+        <th:block th:unless="${plan.pro('WISHES') or past}">
         <!--/* how many songs one guest may write to this event (V93); a line of its own, labelled, as the look below */-->
         <form th:action="@{/dj/wishes/{id}/per-guest(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishPerGuestForm">
             <input type="hidden" name="partyCode" th:value="${partyCode}">

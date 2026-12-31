@@ -246,6 +246,11 @@ public class EventPlanService {
         AfterCommit.run(() -> tonights.invalidate(partyCode));
     }
 
+    /** The party's plan of tonight chosen anew: its event was changed outside this service (another name or day, deleted), and committed. */
+    public void forgetTonight(String partyCode) {
+        tonights.invalidate(partyCode);
+    }
+
     /**
      * "Wyczyść plan" (the DJ's page): the moments, both lists and the last save gone — the plan as never written, the templates offered
      * again; the hosts' link stays (it has its own "Wyłącz link"). A page opened before saves nothing over it (its version is not "").

@@ -375,6 +375,34 @@ class WishesPageRenderTest {
                 .contains("Limit zmieniony — piosenek na gościa: 8. Wpisane życzenia zostają.");
     }
 
+    /** The event's name and day changed: the form filled in with the ones it has, what became of it said, the tonight's plan chosen anew. */
+    @Test
+    void theNameAndTheDay_areChanged_andARefusalSaysWhy() {
+        String html = render(Plans.off(), 7L, Map.of());
+        String form = html.substring(html.indexOf("id=\"wishDetailsForm\""), html.indexOf("id=\"wishDetailsBtn\""));
+        assertThat(html).contains("action=\"/dj/wishes/7/details\"", "href=\"#wishDetailsForm\"", "✎ Zmień nazwę i datę");
+        assertThat(form).contains("value=\"Wesele Ani i Kuby\"", "value=\"" + event.date() + "\"", "min=\"" + WishService.today() + "\"",
+                "max=\"" + event.latestDate() + "\"");
+        assertThat(render(Plans.enforced(), 7L, Map.of())).doesNotContain("wishDetailsForm");
+
+        java.time.LocalDate day = java.time.LocalDate.of(2090, 6, 14);
+        when(wishes.changeDetails(PARTY, 7L, "Wesele Ani i Jakuba", day)).thenReturn(WishService.Changed.CHANGED);
+        assertThat(doneAfter(answer -> controller(Plans.off()).details(7L, PARTY, " Wesele Ani  i Jakuba ", "2090-06-14", user("owner"), new MockHttpSession(), answer)))
+                .contains("Zapisane: „Wesele Ani i Jakuba”, 14 czerwca 2090. Linki działają dalej.", "data-toast-hide");
+
+        when(wishes.changeDetails(PARTY, 7L, "Wesele", day)).thenReturn(WishService.Changed.WRONG_DAY, WishService.Changed.TOO_MANY);
+        for (String said : List.of("Nic się nie zmieniło: wpisz nazwę i datę imprezy", "otwartych wydarzeń jest już 5")) {
+            assertThat(doneAfter(answer -> controller(Plans.off()).details(7L, PARTY, "Wesele", "2090-06-14", user("owner"), new MockHttpSession(), answer)))
+                    .contains(said, "s2p-done-toast-warning").doesNotContain("data-toast-hide");
+        }
+        for (String[] typed : new String[][]{{" ", "2090-06-14"}, {"Wesele", "jutro"}, {null, null}}) {
+            RedirectAttributesModelMap answer = new RedirectAttributesModelMap();
+            controller(Plans.off()).details(7L, PARTY, typed[0], typed[1], user("owner"), new MockHttpSession(), answer);
+            assertThat(answer.getFlashAttributes().get(ViewAttributes.WISH_DONE)).isEqualTo("details_invalid");
+        }
+        verify(wishes, org.mockito.Mockito.times(3)).changeDetails(eq(PARTY), eq(7L), any(), any());
+    }
+
     /** The options of the select of that id, the picked one with a "*". */
     private static List<String> options(String html, String select) {
         String from = html.substring(html.indexOf("<select id=\"" + select + "\""));

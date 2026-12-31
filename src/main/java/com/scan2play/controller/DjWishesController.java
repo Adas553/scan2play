@@ -79,6 +79,10 @@ public class DjWishesController {
     public static final int SHOWN = 10;
     public static final int STEP = 10;
 
+    /** What {@link #done} says of a form that changed nothing: a warning, which stays on the page until it is read. */
+    public static final Set<String> REFUSALS = Set.of("invalid", "too_many", "too_many_kept", "reopen_too_many", "must_play_full",
+            "correct_not_named", "check_gone", "details_invalid", "details_too_many");
+
     private final WishService wishService;
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
@@ -271,6 +275,30 @@ public class DjWishesController {
         });
     }
 
+    /** The event's new name and day: a party moved, a name misspelled. Its links stay, and what the guests wrote. Pro, as making it. */
+    @PostMapping("/{id}/details")
+    public String details(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) String name,
+                          @RequestParam(required = false) String date, OAuth2AuthenticationToken authentication, HttpSession session,
+                          RedirectAttributes redirectAttributes) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        WishService.Event event = wishService.event(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Locale locale = LocaleContextHolder.getLocale();
+        String kept = WishService.tidyName(name);
+        LocalDate day = dayOf(date);
+        WishService.Changed changed = kept == null || day == null ? WishService.Changed.WRONG_DAY
+                : wishService.changeDetails(partyCode, id, kept, day);
+        switch (changed) {
+            case CHANGED -> {
+                eventPlanService.forgetTonight(partyCode);
+                done(redirectAttributes, "details", kept, WishController.dateText(day, locale));
+            }
+            case WRONG_DAY -> done(redirectAttributes, "details_invalid", WishController.dateText(event.latestDate(), locale));
+            case TOO_MANY -> done(redirectAttributes, "details_too_many", String.valueOf(WishService.MAX_OPEN_EVENTS));
+            case NOT_FOUND -> found(false);
+        }
+        return back(partyCode, id);
+    }
+
     /**
      * "Zakończ zbieranie" ({@code closed=true}) or "Wznów zbieranie" — reopened only with Pro, and only while fewer than
      * {@value WishService#MAX_OPEN_EVENTS} are open (the page says so otherwise).
@@ -368,6 +396,7 @@ public class DjWishesController {
                          HttpSession session, RedirectAttributes redirectAttributes) {
         sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
         found(wishService.delete(partyCode, id));
+        eventPlanService.forgetTonight(partyCode);
         log.info("Party [{}]: wishes event {} deleted", partyCode, id);
         done(redirectAttributes, "deleted");
         return back(partyCode, null);

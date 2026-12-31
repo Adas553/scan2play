@@ -336,7 +336,8 @@ body::before {
 #queue-content,
 #history-content,
 #partyCard,
-#wishEvent { scroll-margin-top: 4rem; }
+#wishEvent,
+#wishDetailsForm { scroll-margin-top: 4rem; }
 
 /* --- Table border --- */
 .table { border-color: var(--s2p-border); }

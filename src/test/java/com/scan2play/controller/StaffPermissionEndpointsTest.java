@@ -147,6 +147,7 @@ class StaffPermissionEndpointsTest {
                         .param("date", com.scan2play.service.WishService.today().plusDays(1).toString())),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/closed").param("partyCode", PUB).param("closed", "true")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/closed").param("partyCode", PUB).param("closed", "false")),
+                Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/details").param("partyCode", PUB).param("name", "Wesele").param("date", "2090-06-14")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/link").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
                 Arguments.of(StaffPermission.WISHES, post("/dj/wishes/1/per-guest").param("partyCode", PUB).param("perGuest", "3")),

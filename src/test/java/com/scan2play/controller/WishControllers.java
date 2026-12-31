@@ -42,6 +42,8 @@ final class WishControllers {
         when(wishes.close(partyCode, EVENT)).thenReturn(true);
         when(wishes.reopen(partyCode, EVENT)).thenReturn(WishService.Reopened.REOPENED);
         when(wishes.newLink(partyCode, EVENT)).thenReturn(true);
+        when(wishes.changeDetails(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString(), any()))
+                .thenReturn(WishService.Changed.CHANGED);
         when(wishes.setTheme(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), any())).thenReturn(true);
         when(wishes.setPerGuest(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
         when(wishes.setGuestsVote(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(true);

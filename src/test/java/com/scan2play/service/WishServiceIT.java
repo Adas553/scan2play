@@ -677,6 +677,41 @@ class WishServiceIT extends PostgresIntegrationTest {
         assertThat(wishes.openEvents(party)).isEqualTo(WishService.MAX_OPEN_EVENTS);
     }
 
+    /** A new name and day: the links and the wishes as they were, a wrong day refused, and a past event moved ahead counted as reopened. */
+    @Test
+    void theNameAndTheDay_areChanged_withTheLinksKept_andTheLimitOfOpenEvents() {
+        String party = party();
+        WishService.Event event = event(party);
+        add(event.token(), "Wilki - Baśka");
+        java.time.LocalDate later = WishService.today().plusDays(90);
+
+        assertThat(wishes.changeDetails(party, event.id(), "Wesele Ani i Jakuba", later)).isEqualTo(WishService.Changed.CHANGED);
+        WishService.Event moved = wishes.byToken(event.token()).orElseThrow();
+        assertThat(moved.name()).isEqualTo("Wesele Ani i Jakuba");
+        assertThat(moved.date()).isEqualTo(later);
+        assertThat(moved.wishCount()).isEqualTo(1);
+
+        for (java.time.LocalDate wrong : List.of(WishService.today().minusDays(1), event.latestDate().plusDays(1))) {
+            assertThat(wishes.changeDetails(party, event.id(), "Inna", wrong)).isEqualTo(WishService.Changed.WRONG_DAY);
+        }
+        assertThat(wishes.changeDetails(party(), event.id(), "Inna", later)).as("another party's event").isEqualTo(WishService.Changed.NOT_FOUND);
+        assertThat(wishes.event(party, event.id()).orElseThrow().name()).isEqualTo("Wesele Ani i Jakuba");
+
+        // yesterday's party: its name may be corrected, its day moved ahead only while there is room for one more open event
+        java.time.LocalDate yesterday = WishService.today().minusDays(1);
+        jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", java.sql.Date.valueOf(yesterday), event.id());
+        assertThat(wishes.changeDetails(party, event.id(), "Poprawiny", yesterday)).isEqualTo(WishService.Changed.CHANGED);
+        List<WishService.Event> open = new ArrayList<>();
+        for (int i = 0; i < WishService.MAX_OPEN_EVENTS; i++) {
+            open.add(event(party));
+        }
+        assertThat(wishes.changeDetails(party, event.id(), "Poprawiny", later)).isEqualTo(WishService.Changed.TOO_MANY);
+        assertThat(wishes.changeDetails(party, open.get(0).id(), "Przełożone", later)).as("open already: nothing to count").isEqualTo(WishService.Changed.CHANGED);
+        wishes.close(party, open.get(0).id());
+        assertThat(wishes.changeDetails(party, event.id(), "Poprawiny", later)).isEqualTo(WishService.Changed.CHANGED);
+        assertThat(wishes.openEvents(party)).isEqualTo(WishService.MAX_OPEN_EVENTS);
+    }
+
     @Test
     void aParty_keepsAtMostTwentyEvents_closedOrNot_andListsEachOfThem() {
         String party = party();

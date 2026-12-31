@@ -87,6 +87,11 @@ public class WishService {
             return !closed && !date.isBefore(today);
         }
 
+        /** The latest day it may be moved to: the purge deletes it {@value #MAX_DAYS_AHEAD} days after it was made, whatever its date. */
+        public LocalDate latestDate() {
+            return createdAt.atZone(Times.DISPLAY_ZONE).toLocalDate().plusDays(MAX_DAYS_AHEAD);
+        }
+
         /** Whether it took as many wishes as one event may. */
         public boolean full() {
             return wishCount >= MAX_WISHES;
@@ -130,6 +135,9 @@ public class WishService {
 
     /** What became of "Wznów zbieranie". */
     public enum Reopened { REOPENED, NOT_FOUND, TOO_MANY }
+
+    /** What became of a new name and day of an event. */
+    public enum Changed { CHANGED, NOT_FOUND, WRONG_DAY, TOO_MANY }
 
     /** What became of "Popraw" of a wish to check. */
     public enum Corrected { CORRECTED, NOT_NAMED, GONE }
@@ -282,6 +290,32 @@ public class WishService {
         }
         jdbc.update("UPDATE wish_event SET closed = false WHERE party_code = ? AND id = ?", partyCode, id);
         return Reopened.REOPENED;
+    }
+
+    /**
+     * A new name and day for the event, its links as they were: a party moved, a name misspelled. A day of today or later, up to
+     * {@link Event#latestDate}, or the one it has ({@code WRONG_DAY} otherwise). A past event moved ahead collects again, unless the
+     * party has {@value #MAX_OPEN_EVENTS} open already, counted as {@link #reopen} counts them.
+     *
+     * @param name a name {@link #tidyName} kept
+     */
+    @Transactional
+    public Changed changeDetails(String partyCode, long id, String name, LocalDate date) {
+        lockParty(partyCode);
+        Event event = event(partyCode, id).orElse(null);
+        if (event == null) {
+            return Changed.NOT_FOUND;
+        }
+        LocalDate today = today();
+        if (!date.equals(event.date()) && (date.isBefore(today) || date.isAfter(event.latestDate()))) {
+            return Changed.WRONG_DAY;
+        }
+        boolean opens = !event.closed() && event.date().isBefore(today) && !date.isBefore(today);
+        if (opens && openEvents(partyCode) >= MAX_OPEN_EVENTS) {
+            return Changed.TOO_MANY;
+        }
+        jdbc.update("UPDATE wish_event SET name = ?, event_date = ? WHERE party_code = ? AND id = ?", name, Date.valueOf(date), partyCode, id);
+        return Changed.CHANGED;
     }
 
     /** The party's row locked for this transaction: what counts its events and then adds to them is one at a time. */
