@@ -254,7 +254,7 @@
             const asked = iTunes({ 'green day american idiot': [HOLIDAY] }, IDS);
             const described = field().getAttribute('aria-describedby').split(' ').map(function (id) { return document.getElementById(id).textContent; });
             t.step('the field\'s own help, then the line', [described[0], described[1]],
-                [document.getElementById('songInputHelp').textContent, 'Nie ma Twojej piosenki? Wpisz: Wykonawca – Tytuł']);
+                [document.getElementById('songInputHelp').textContent, 'Nie ma jej? Wpisz: Wykonawca – Tytuł']);
             t.step('the list\'s name', list().getAttribute('aria-label'), 'Podpowiedzi piosenek');
             const said = function () { return document.querySelector('.song-autocomplete-wrapper [role="status"]').textContent; };
             type('green day american idiot');
@@ -390,7 +390,9 @@
         await t.waitFor(open, 'the list', 3000);
         const hint = document.querySelector('.song-autocomplete-hint');
         t.check('there is the line, with words', !!hint && hint.textContent.trim().length > 10);
-        for (const text of ['Nie ma Twojej piosenki? Wpisz: Wykonawca – Tytuł', 'Your song is not here? Type: Artist – Title']) {
+        const lines = Math.round((hint.clientHeight - parseFloat(getComputedStyle(hint).paddingTop) * 2) / parseFloat(getComputedStyle(hint).lineHeight));
+        if (innerWidth >= 360) t.step('one line: ' + hint.textContent, lines, 1);
+        for (const text of [hint.textContent, 'Not here? Type: Artist – Title', 'Nie ma Twojej piosenki na tej liście? Wpisz: Wykonawca – Tytuł']) {
             hint.textContent = text;
             const range = document.createRange();
             const lineOf = function (at) {
@@ -435,5 +437,20 @@
         page: 'guest',
         viewport: '320,640',
         run: hintInSight
+    });
+
+    S2P.scenario({
+        name: 'song-suggestions-hint-alone',
+        title: 'nothing found, on a phone: the line alone does not cover the button that sends the wish',
+        page: 'wish',
+        viewport: '390,844',
+        run: async function (t) {
+            iTunes({}, IDS);
+            type('zxqv nieznana');
+            await t.waitFor(open, 'the line', 3000);
+            t.step('no song, the line', [shown().length, !!document.querySelector('.song-autocomplete-hint')], [0, true]);
+            const button = field().form.querySelector('button[type="submit"]').getBoundingClientRect();
+            t.check('above the button', list().getBoundingClientRect().bottom <= button.top);
+        }
     });
 })();

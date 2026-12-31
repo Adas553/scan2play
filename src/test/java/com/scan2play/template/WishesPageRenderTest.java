@@ -603,12 +603,16 @@ class WishesPageRenderTest {
         assertThat(form).contains("value=\"Wesele &quot;Ani&quot; i Kuby\"", "value=\"" + day + "\"").doesNotContain("checked");
         assertThat(form).contains("value=\"WEDDING\" selected=\"selected\"").doesNotContain("value=\"CLASSIC\" selected");
         assertThat(options(html, "wishPerGuest")).contains("8*", "5");
+        assertThat(wrongFields(form)).containsExactly("wishNewVote", "wishNewVoteYes", "wishNewVoteNo");
         write("wishes-refused.html", html);
 
         for (boolean answer : new boolean[]{true, false}) {
             RedirectAttributesModelMap past = new RedirectAttributesModelMap();
             controller(Plans.off()).create(PARTY, "  ", "2020-02-03", null, 5, answer, user("owner"), new MockHttpSession(), past);
-            String back = newForm(render(Plans.off(), null, (Map<String, Object>) past.getFlashAttributes()));
+            String page = render(Plans.off(), null, (Map<String, Object>) past.getFlashAttributes());
+            write("wishes-refused-fields.html", page);
+            String back = newForm(page);
+            assertThat(wrongFields(back)).containsExactly("wishName", "wishDate");
             assertThat(back).contains("value=\"2020-02-03\"").containsPattern("id=\"wishName\"[^>]* value=\"\"")
                     .containsPattern("value=\"" + answer + "\"[^>]* checked").doesNotContainPattern("value=\"" + !answer + "\"[^>]* checked");
         }
@@ -616,6 +620,15 @@ class WishesPageRenderTest {
         controller(Plans.off()).create(PARTY, "Wesele", "jutro", null, 5, true, user("owner"), new MockHttpSession(), noDay);
         assertThat(newForm(render(Plans.off(), null, (Map<String, Object>) noDay.getFlashAttributes()))).contains("value=\"Wesele\"")
                 .containsPattern("id=\"wishDate\"[^>]* value=\"\"").doesNotContain("jutro");
+        assertThat(wrongFields(newForm(render(Plans.off(), null, (Map<String, Object>) noDay.getFlashAttributes())))).containsExactly("wishDate");
+        assertThat(wrongFields(newForm(render(Plans.off(), null, Map.of())))).isEmpty();
+    }
+
+    /** The ids of the fields marked as the ones to correct: to the eye, and to a screen reader (the two answers by their group). */
+    private static List<String> wrongFields(String form) {
+        return java.util.regex.Pattern.compile("<(?:input|fieldset)\\b[^>]*>").matcher(form).results().map(java.util.regex.MatchResult::group)
+                .filter(tag -> tag.contains("is-invalid") || tag.contains("aria-invalid=\"true\""))
+                .map(tag -> tag.replaceAll("(?s).*\\bid=\"(\\w+)\".*", "$1")).toList();
     }
 
     private static String newForm(String html) {

@@ -186,6 +186,8 @@
 
     /** When iTunes may be asked again after it refused (ITUNES_PAUSE_MS). */
     let itunesQuietUntil = 0;
+    /** When an ask of iTunes failed with no answer to read, none read since; 0 = the last one was answered. */
+    let itunesFailedAt = 0;
 
     // -------------------------------------------------------------------------
     // Module-level result cache  (query string → results array)
@@ -458,12 +460,14 @@
 
     /** iTunes's answer from the Polish store; null when it refused or failed. Throws only when cancelled. */
     async function askITunes(address, params, signal) {
-        if (Date.now() < itunesQuietUntil) return null;   // iTunes refused a moment ago
+        const askedAt = Date.now();
+        if (askedAt < itunesQuietUntil) return null;   // iTunes refused a moment ago
         const url = new URL(address);
         Object.keys(params).forEach(function (name) { url.searchParams.set(name, String(params[name])); });
         url.searchParams.set('country', STORE);
         try {
             const response = await fetch(url, { signal: signal });
+            itunesFailedAt = 0;
             if (!response.ok) {
                 if (response.status === 403 || response.status === 429) itunesQuietUntil = Date.now() + ITUNES_PAUSE_MS;
                 return null;
@@ -473,6 +477,10 @@
         } catch (err) {
             if (err.name === 'AbortError') throw err;
             console.warn('[Autocomplete] iTunes API error:', err);
+            // its refusal (429) comes without the CORS header: the browser tells only that the ask failed, as when the Wi-Fi drops for a
+            // moment. So it counts as refused when what the guest types next fails too, not the asks of the same words (they come at once)
+            if (itunesFailedAt && askedAt > itunesFailedAt + DEBOUNCE_MS) itunesQuietUntil = Date.now() + ITUNES_PAUSE_MS;
+            else if (!itunesFailedAt) itunesFailedAt = Date.now();
             return null;
         }
     }

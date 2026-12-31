@@ -29,7 +29,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   (V96, `05-1i-wishes.md`); an independent review's nine points. Not tried: a real phone.
 - **The song suggestions: the songs iTunes's search hides, and a line that any song may be typed** — `claude/explicit-suggestions`, from
   `dev`, its PR #378 to `dev` (`docs/ideas.md`, item 14). An independent review's seven points fixed (2026-12-31: a cover hid the
-  song, `feat.`, a screen reader, the privacy policy's line on Apple). Not tried: a real phone or screen reader, a venue's Wi-Fi.
+  song, `feat.`, a screen reader, the privacy policy's line on Apple), and iTunes's real refusal, which
+  the page could not read, now stops the asking for a minute. Not tried: a real phone or screen reader, a venue's Wi-Fi.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

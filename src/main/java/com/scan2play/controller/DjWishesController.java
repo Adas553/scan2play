@@ -215,23 +215,30 @@ public class DjWishesController {
     }
 
     /**
-     * A new event's form as the DJ filled it in, null for what they left out. It waits in the session, which is kept in the database, for the
-     * page to come back: Java's own types only, since a class the version before does not have would break the DJ's every page after a rollback.
+     * A new event's form as the DJ filled it in, null for what they left out, with the names of the fields to correct ({@code wrong}).
+     * It waits in the session, which is kept in the database, for the page to come back: Java's own types only, since a class the version
+     * before does not have would break the DJ's every page after a rollback.
      */
-    private static Map<String, Object> filledIn(String name, LocalDate date, GuestTheme theme, int perGuest, Boolean guestsVote) {
+    private static Map<String, Object> filledIn(String name, LocalDate date, boolean dateFits, GuestTheme theme, int perGuest,
+                                                Boolean guestsVote) {
+        List<String> wrong = new ArrayList<>();
+        if (name == null) wrong.add("name");
+        if (!dateFits) wrong.add("date");
+        if (guestsVote == null) wrong.add("guestsVote");
         Map<String, Object> form = new HashMap<>();
         form.put("name", name);
         form.put("date", date);
         form.put("theme", theme.name());
         form.put("perGuest", perGuest);
         form.put("guestsVote", guestsVote);
+        form.put("wrong", wrong);
         return form;
     }
 
     /**
      * "Utwórz": a new event with its guests' link — its name and day as the guests read them, how many songs each may write, and whether
      * they see each other's: asked, with no answer picked beforehand, and refused without one — the hosts may plan a surprise the list
-     * would give away. A refused form comes back as it was filled in.
+     * would give away. A refused form comes back as it was filled in, the fields to correct marked.
      */
     @PostMapping("/create")
     public String create(@RequestParam String partyCode, @RequestParam(required = false) String name,
@@ -243,10 +250,11 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         String kept = WishService.tidyName(name);
         LocalDate day = dayOf(date);
-        if (kept == null || guestsVote == null || day == null || day.isBefore(WishService.today())
-                || day.isAfter(WishService.today().plusDays(WishService.MAX_DAYS_AHEAD))) {
+        boolean dayFits = day != null && !day.isBefore(WishService.today())
+                && !day.isAfter(WishService.today().plusDays(WishService.MAX_DAYS_AHEAD));
+        if (kept == null || guestsVote == null || !dayFits) {
             done(redirectAttributes, "invalid");
-            redirectAttributes.addFlashAttribute(WISH_NEW, filledIn(kept, day, GuestTheme.of(theme), perGuest, guestsVote));
+            redirectAttributes.addFlashAttribute(WISH_NEW, filledIn(kept, day, dayFits, GuestTheme.of(theme), perGuest, guestsVote));
             return back(partyCode, null);
         }
         return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest, guestsVote).map(made -> {
