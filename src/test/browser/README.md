@@ -34,6 +34,7 @@ run.py ── copy of the repo ── mvnw test -Dtest=DashboardPageRenderTest,�
    ├─ server.py (stand-in, 127.0.0.1:<free port>) serves those pages, the real src/main/resources/static/{js,css},
    │     Bootstrap's webjar (/webjars/bootstrap/...), this directory (/harness/...), and answers the endpoints the scripts call
    └─ for each scenario: a headless Chrome with a fresh profile opens  /dj/dashboard?scenario=NAME
+          (`new_profile`: the directory's name always the same — why, there; a script of your own that starts Chrome: use it too)
           the page loads harness.js (head) and scenarios/*.js (end of body); on `load` the scenario runs:
           POST /__reset, POST /__config (its `setup`), then run(t)
           clicks the real buttons, records steps, POSTs the verdict to /__result ── the stand-in writes results/NAME.json

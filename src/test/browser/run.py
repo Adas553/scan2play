@@ -279,13 +279,33 @@ def kill(process):
         process.kill()
 
 
+def new_profile():
+    """A fresh profile directory for one browser (delete_profile). Its own name is always the same, only its parent's is new: on
+    Windows every Chrome leaves "Chrome.<the profile directory's name>.Default" in the table of global atoms, which has 16384 places
+    for all the user's programs and is emptied only by a sign-out or a restart. A new name per scenario fills it in some twenty whole
+    runs, and then no program can copy a picture."""
+    profile = os.path.join(tempfile.mkdtemp(prefix='s2p-chrome-'), 's2p-tests')
+    os.mkdir(profile)
+    return profile
+
+
+def delete_profile(profile):
+    """On Windows a Chrome just killed may hold its files a moment longer: a file in use is not deleted, so again until it is."""
+    folder = os.path.dirname(profile)
+    for _ in range(30):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder):
+            return
+        time.sleep(0.1)
+
+
 def run_scenario(stand, port, name, chrome, timeout, no_sandbox=False, window=DEFAULT_WINDOW, pdf=None):
     """Opens the scenario in a fresh headless Chrome and waits for its verdict; None when none came (or the browser is gone). With
     pdf, the page is printed once it has its verdict (print_pdf)."""
     event = stand.event(name)
     event.clear()
     stand.result_data.pop(name, None)
-    profile = tempfile.mkdtemp(prefix='s2p-chrome-')
+    profile = new_profile()
     flags = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
              '--disable-background-networking', '--disable-component-update', '--disable-sync', '--mute-audio',
              '--window-size=' + window, '--user-data-dir=' + profile]
@@ -326,7 +346,7 @@ def run_scenario(stand, port, name, chrome, timeout, no_sandbox=False, window=DE
         if devtools:
             devtools.close()
         kill(process)
-        shutil.rmtree(profile, ignore_errors=True)
+        delete_profile(profile)
     return stand.result_data.get(name)
 
 
