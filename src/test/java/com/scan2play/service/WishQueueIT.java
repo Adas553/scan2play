@@ -53,7 +53,7 @@ class WishQueueIT extends PostgresIntegrationTest {
     }
 
     private static Wish wish(String name, int count) {
-        return new Wish(name, count, true);
+        return new Wish(name, count, 0, true);
     }
 
     /** The party's rows as "name decision votes", in the order the queue is read. */
@@ -429,14 +429,14 @@ class WishQueueIT extends PostgresIntegrationTest {
     @Test
     void theNamedWishes_areTheMostWished_andTheCardCountsAsMany() {
         String party = newParty();
-        WishService.Event event = wishes.create(party, "Bal", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event event = wishes.create(party, "Bal", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id = ?", Date.valueOf(EveningSummaryService.eveningOf(Instant.now())), event.id());
-        jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name, wishes) SELECT ?, 'title' || i || '|artist' || i,"
-                + " 'Artist ' || i || ' - Title ' || i, 700 - i FROM generate_series(1, 600) i", event.id());
+        jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name, wishes, votes) SELECT ?, 'title' || i || '|artist' || i,"
+                + " 'Artist ' || i || ' - Title ' || i, 1, 699 - i FROM generate_series(1, 600) i", event.id());
         jdbc.update("INSERT INTO guest_wish (event_id, wish_key, song_name, wishes) VALUES (?, '?cos', 'coś od zenka', 999)", event.id());
 
         List<Wish> named = wishes.namedWishes(event.id());
-        assertThat(named).hasSize(WishService.LIST_MAX).startsWith(new Wish("Artist 1 - Title 1", 699, true)).allMatch(Wish::named);
+        assertThat(named).hasSize(WishService.LIST_MAX).startsWith(new Wish("Artist 1 - Title 1", 1, 698, true)).allMatch(Wish::named);
         assertThat(wishes.tonight(party, Instant.now())).containsExactly(new WishService.Tonight(event.id(), "Bal", WishService.LIST_MAX));
     }
 
@@ -444,9 +444,9 @@ class WishQueueIT extends PostgresIntegrationTest {
     void tonight_isTheEventOfThisEvening_closedToo_withItsNamedSongs() {
         String party = newParty();
         Instant now = Instant.now();
-        WishService.Event event = wishes.create(party, "Sylwester", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event later = wishes.create(party, "Wesele", WishService.today().plusDays(5), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event empty = wishes.create(party, "Pusta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event event = wishes.create(party, "Sylwester", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event later = wishes.create(party, "Wesele", WishService.today().plusDays(5), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event empty = wishes.create(party, "Pusta", WishService.today(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         for (String song : List.of("Wilki - Baśka", "Kult - Arahja", "wilki – baśka", "coś od zenka")) {
             wishes.add(event.token(), song, com.scan2play.model.WishVisibility.DJ_ONLY, java.util.UUID.randomUUID().toString().replace("-", ""));
             wishes.add(later.token(), song, com.scan2play.model.WishVisibility.DJ_ONLY, java.util.UUID.randomUUID().toString().replace("-", ""));

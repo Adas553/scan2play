@@ -68,9 +68,9 @@ class DjWishQueueControllerTest {
 
     @Test
     void aSongThatTookItsOtherName_sinceTheListWasDrawn_isStillAdded_withAllItsVotes() {
-        assertThat(added(List.of(new Wish("Kygo & Selena Gomez - It Ain't Me", 8, true), new Wish("Kygo - It Ain't Me", 6, true),
-                new Wish("Kult - Arahja", 5, true)), "Kygo - It Ain't Me"))
-                .containsExactly(new Wish("Kygo & Selena Gomez - It Ain't Me", 14, true));
+        assertThat(added(List.of(new Wish("Kygo & Selena Gomez - It Ain't Me", 3, 5, true), new Wish("Kygo - It Ain't Me", 6, 0, true),
+                new Wish("Kult - Arahja", 5, 0, true)), "Kygo - It Ain't Me"))
+                .containsExactly(new Wish("Kygo & Selena Gomez - It Ain't Me", 9, 5, true));
     }
 
     /** The card is this evening's: another day's event opened by hand (its number in the address) is a 404, the list and the adding. */
@@ -97,7 +97,7 @@ class DjWishQueueControllerTest {
     /** The other way round: both artists ticked, and by now two songs of that title, one of each — one box is one song. */
     @Test
     void oneTickedSong_isNeverTwo_andTwoNamesOfOne_areOne() {
-        List<Wish> wishes = List.of(new Wish("Kygo - Lost", 9, true), new Wish("Selena Gomez - Lost", 7, true));
+        List<Wish> wishes = List.of(new Wish("Kygo - Lost", 9, 0, true), new Wish("Selena Gomez - Lost", 7, 0, true));
         assertThat(added(wishes, "Kygo & Selena Gomez - Lost")).containsExactly(wishes.get(0));
         assertThat(added(wishes, "Kygo - Lost", "Kygo - Lost (Live)")).containsExactly(wishes.get(0));
         assertThat(added(wishes, "Selena Gomez - Lost", "Kygo - Lost")).as("the most wished first, whatever the form's order").isEqualTo(wishes);

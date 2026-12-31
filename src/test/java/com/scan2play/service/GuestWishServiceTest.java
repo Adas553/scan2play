@@ -21,8 +21,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -70,7 +70,7 @@ class GuestWishServiceTest {
     }
 
     private void aiSays(String typed, String named, WishVisibility visibility) {
-        when(check.check(EVENT, typed, PL)).thenReturn(Optional.of(new WishCheck.Checked(named, visibility)));
+        when(check.check(any(), eq(typed), eq(PL))).thenReturn(Optional.of(new WishCheck.Checked(named, visibility)));
     }
 
     /** The refusal's message and what it names. */
@@ -97,8 +97,8 @@ class GuestWishServiceTest {
     @Test
     void aSongOnTheList_getsTheGuestsVote_withoutTheAi_andTakesNoneOfTheirSongs() {
         assertThat(write("Wilki – baska (Live)")).isEqualTo(new Written.Voted("Wilki - Baśka"));
-        verify(wishes).vote(EVENT, 1, true, GUEST);
-        verify(check, never()).check(EVENT, "Wilki - baska (Live)", PL);
+        verify(wishes).wroteListed(EVENT, 1, GUEST);
+        verify(check, never()).check(any(), eq("Wilki - baska (Live)"), eq(PL));
         assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
         assertRefused(write("Wilki - Baśka"), "wish.note.voted", "Wilki - Baśka");
         assertThat(write("Kygo - It Ain't Me")).as("one artist of a duet").isEqualTo(new Written.Voted("Kygo & Selena Gomez - It Ain't Me"));
@@ -113,7 +113,7 @@ class GuestWishServiceTest {
     @Test
     void aSongTheHostsDoNotWant_isRefused_alsoWhenOnlyTheAiKnowsIt() {
         assertRefused(write("Akcent - Przekorny los"), "wish.note.blocked");
-        verify(check, never()).check(anyLong(), anyString(), any());
+        verify(check, never()).check(any(), anyString(), any());
         aiSays("przekorny los", "Akcent - Przekorny los", WishVisibility.SHOWN);
         assertRefused(write("przekorny los"), "wish.note.blocked");
         verify(wishes, never()).add(anyString(), anyString(), any(), any());
@@ -121,7 +121,7 @@ class GuestWishServiceTest {
 
     @Test
     void noSong_isNotKept_andGivesTheGuestsWordsBack() {
-        when(check.check(EVENT, "dj jest słaby", PL)).thenReturn(Optional.empty());
+        when(check.check(any(), eq("dj jest słaby"), eq(PL))).thenReturn(Optional.empty());
         assertThat(write("dj jest słaby")).isEqualTo(new Written.NotASong("dj jest słaby"));
         verify(wishes, never()).add(anyString(), anyString(), any(), any());
         assertThat(service.left(event(3, true), GUEST)).isEqualTo(3);
@@ -132,7 +132,7 @@ class GuestWishServiceTest {
         assertThat(service.write(event(1, false), "Wilki - Baśka", GUEST, IP, PL))
                 .isEqualTo(new Written.Kept("Wilki - Baśka", WishVisibility.DJ_ONLY));
         verify(wishes).add(TOKEN, "Wilki - Baśka", WishVisibility.DJ_ONLY, GUEST);
-        verify(check, never()).check(anyLong(), anyString(), any());
+        verify(check, never()).check(any(), anyString(), any());
         assertRefused(service.write(event(1, false), "Kult - Arahja", GUEST, IP, PL), "wish.note.per_guest", 1);
     }
 
@@ -161,7 +161,7 @@ class GuestWishServiceTest {
                 GuestTheme.CLASSIC, 3, true);
         assertRefused(service.write(full, "Kult - Arahja", GUEST, IP, PL), "wish.note.full");
         assertThat(service.write(full, "Wilki - Baśka", GUEST, IP, PL)).as("a vote needs no room").isEqualTo(new Written.Voted("Wilki - Baśka"));
-        verify(check, never()).check(anyLong(), anyString(), any());
+        verify(check, never()).check(any(), anyString(), any());
         verify(wishes, never()).add(anyString(), anyString(), any(), any());
     }
 
@@ -183,7 +183,7 @@ class GuestWishServiceTest {
     void aSecondSong_whileTheAiLooksAtTheFirst_isRefused() throws Exception {
         CountDownLatch asked = new CountDownLatch(1);
         CountDownLatch answer = new CountDownLatch(1);
-        when(check.check(EVENT, "Kult - Arahja", PL)).thenAnswer(call -> {
+        when(check.check(any(), eq("Kult - Arahja"), eq(PL))).thenAnswer(call -> {
             asked.countDown();
             assertThat(answer.await(10, TimeUnit.SECONDS)).isTrue();
             return Optional.of(new WishCheck.Checked("Kult - Arahja", WishVisibility.SHOWN));
@@ -203,7 +203,7 @@ class GuestWishServiceTest {
         assertThat(write("Dżem - Whisky")).as("the first answered").isInstanceOf(Written.Kept.class);
 
         // the AI's failure lets the next one through too
-        when(check.check(EVENT, "Kult - Celina", PL)).thenThrow(new IllegalStateException("boom"));
+        when(check.check(any(), eq("Kult - Celina"), eq(PL))).thenThrow(new IllegalStateException("boom"));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> write("Kult - Celina")).isInstanceOf(IllegalStateException.class);
         aiSays("Kult - Polska", "Kult - Polska", WishVisibility.SHOWN);
         assertThat(write("Kult - Polska")).isInstanceOf(Written.Kept.class);

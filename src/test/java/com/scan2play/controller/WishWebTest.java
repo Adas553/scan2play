@@ -244,8 +244,8 @@ class WishWebTest {
      */
     @Test
     void aDuet_byOneArtistAndThenTheOther_countsOnce() throws Exception {
-        when(wishService.namedWishes(event.id())).thenReturn(List.of(new WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 1, true),
-                new WishService.Wish("Kygo - It Ain't Me", 1, true)));
+        when(wishService.namedWishes(event.id())).thenReturn(List.of(new WishService.Wish("Kygo & Selena Gomez - It Ain't Me", 1, 0, true),
+                new WishService.Wish("Kygo - It Ain't Me", 1, 0, true)));
         MockHttpSession session = new MockHttpSession();
         String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
         send(session, token, "Kygo - It Ain't Me")
@@ -284,7 +284,8 @@ class WishWebTest {
                 .header("X-Requested-With", "fetch")).andExpect(status().isOk()).andReturn();
         jakarta.servlet.http.Cookie cookie = voted.getResponse().getCookie(WishGuest.COOKIE_PREFIX + event.id());
         assertThat(cookie.getValue()).matches("[0-9a-f]{32}").doesNotContain(session.getId());
-        assertThat(voted.getResponse().getHeader("Set-Cookie")).contains("Path=/w;", "HttpOnly", "SameSite=Lax");
+        assertThat(voted.getResponse().getHeader("Set-Cookie")).contains("Path=/w;", "HttpOnly", "SameSite=Lax")
+                .as("said by the settings, not by this request, which is http").contains("Secure");
         java.time.Duration left = java.time.Duration.between(Instant.now(),
                 event.date().plusDays(1).atStartOfDay(com.scan2play.util.Times.DISPLAY_ZONE));
         assertThat((long) cookie.getMaxAge()).as("until the end of the event's day").isBetween(left.toSeconds() - 60, left.toSeconds() + 1);
@@ -308,6 +309,21 @@ class WishWebTest {
                 .contains("Do wpisania zostało: 5.");
     }
 
+    /** A cookie that is no number of ours is not a guest's name: the guest gets a number as any new one. */
+    @Test
+    void aCookieThatIsNoNumberOfOurs_isReplaced() throws Exception {
+        letVote(12);
+        for (String forged : List.of("1", "'; DROP TABLE guest_wish; --", "0123456789ABCDEF0123456789ABCDEF", "g".repeat(32), "0".repeat(33))) {
+            MockHttpSession session = new MockHttpSession();
+            String token = csrf(html(mockMvc.perform(get(PAGE).session(session)).andReturn()));
+            MvcResult voted = mockMvc.perform(post(PAGE + "/vote").session(session).param("_csrf", token).param("id", "2")
+                    .cookie(new jakarta.servlet.http.Cookie(WishGuest.COOKIE_PREFIX + event.id(), forged))
+                    .header("X-Requested-With", "fetch")).andExpect(status().isOk()).andReturn();
+            assertThat(voted.getResponse().getCookie(WishGuest.COOKIE_PREFIX + event.id()).getValue()).as(forged)
+                    .matches("[0-9a-f]{32}").isNotEqualTo(forged);
+        }
+    }
+
     /**
      * A room full of guests writing at once while the AI is slow: their wishes wait on threads of their own — not the app's, which the
      * requests at a party going on now need —, and the next one is answered all the same.
@@ -318,7 +334,7 @@ class WishWebTest {
         java.util.concurrent.CountDownLatch asked = new java.util.concurrent.CountDownLatch(WishCheck.AT_ONCE);
         java.util.concurrent.CountDownLatch answered = new java.util.concurrent.CountDownLatch(1);
         List<String> threads = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-        when(wishCheck.check(eq(event.id()), anyString(), any())).thenAnswer(call -> {
+        when(wishCheck.check(eq(event), anyString(), any())).thenAnswer(call -> {
             threads.add(Thread.currentThread().getName());
             asked.countDown();
             if (threads.size() <= WishCheck.AT_ONCE) {
@@ -334,7 +350,7 @@ class WishWebTest {
             assertThat(asked.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             assertThat(threads).hasSize(WishCheck.AT_ONCE).allMatch(name -> name.startsWith("wish-"));
             mockMvc.perform(asyncDispatch(sent(WishCheck.AT_ONCE))).andExpect(redirectedUrl(PAGE))
-                    .andExpect(flash().attribute(ViewAttributes.WISH_ADDED_SEEN, "WAITING"));
+                    .andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, "wish.added.later"));
         } finally {
             answered.countDown();
         }
@@ -428,7 +444,7 @@ class WishWebTest {
     }
 
     private void aiSays(String typed, String named, com.scan2play.model.WishVisibility visibility) {
-        when(wishCheck.check(eq(event.id()), eq(typed), any()))
+        when(wishCheck.check(eq(event), eq(typed), any()))
                 .thenReturn(Optional.of(new WishCheck.Checked(named, visibility)));
     }
 
@@ -448,7 +464,7 @@ class WishWebTest {
         String token = csrf(first);
         aiSays("Dżem - Whiskey", "Dżem - Whisky", com.scan2play.model.WishVisibility.SHOWN);
         send(session, token, "Dżem - Whiskey").andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_VOTED, "Dżem - Whisky"));
-        verify(wishService).vote(eq(event.id()), eq(5L), eq(true), anyString());
+        verify(wishService).wroteListed(eq(event.id()), eq(5L), anyString());
         String voted = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
         assertThat(voted).contains("„Dżem - Whisky” jest już na liście — dodaliśmy Twój głos.", "Do wpisania zostało: 5.");
         assertThat(voted.split("aria-pressed=\"true\"", -1)).hasSize(2);
@@ -458,7 +474,7 @@ class WishWebTest {
         when(wishService.shown(event.id())).thenReturn(List.of());
         aiSays("baska", "Wilki - Baśka", com.scan2play.model.WishVisibility.SHOWN);
         send(session, token, "baska").andExpect(flash().attribute(ViewAttributes.WISH_ADDED, "Wilki - Baśka"))
-                .andExpect(flash().attribute(ViewAttributes.WISH_ADDED_SEEN, "SHOWN"));
+                .andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, (Object) null));
         letVote(13);
         assertThat(html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn()))
                 .contains("✓ Zapisane: Wilki - Baśka").doesNotContain("wishAddedLater");
@@ -524,7 +540,7 @@ class WishWebTest {
         assertThat(empty).contains("Twoja piosenka będzie pierwsza!").doesNotContain("data-guest-queue-refresh", "Co wybrali goście", "voteHint");
         write("wish-vote-empty.html", empty);
         String token = csrf(empty);
-        when(wishCheck.check(eq(event.id()), eq("dj jest \"słaby\""), any())).thenReturn(Optional.empty());
+        when(wishCheck.check(eq(event), eq("dj jest \"słaby\""), any())).thenReturn(Optional.empty());
         send(session, token, "dj jest \"słaby\"").andExpect(flash().attribute(ViewAttributes.WISH_TYPED, "dj jest \"słaby\""))
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_NOTE));
         String again = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
@@ -532,16 +548,21 @@ class WishWebTest {
         write("wish-vote-refused.html", again);
 
         aiSays("Kult - Arahja", "Kult - Arahja", com.scan2play.model.WishVisibility.WAITING);
-        send(session, token, "Kult - Arahja").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_SEEN, "WAITING"));
+        send(session, token, "Kult - Arahja").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, "wish.added.later"));
         String waits = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
         assertThat(waits).contains("✓ Zapisane: Kult - Arahja", "Innym gościom pokażemy ją, gdy ją sprawdzimy.");
         write("wish-vote-waits.html", waits);
 
         aiSays("coś od zenka", "coś od zenka", com.scan2play.model.WishVisibility.DJ_ONLY);
-        send(session, token, "coś od zenka").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_SEEN, "DJ_ONLY"));
+        send(session, token, "coś od zenka").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, "wish.added.dj"));
         assertThat(html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn())).as("no artist: nobody but the DJ checks it")
                 .contains("✓ Zapisane: coś od zenka", "Na razie widzi ją tylko DJ. Gdy dopisze wykonawcę, zobaczą ją też inni goście.")
                 .doesNotContain("gdy ją sprawdzimy");
+
+        aiSays("Kult - Polska", "Kult - Polska", com.scan2play.model.WishVisibility.DJ_ONLY);
+        send(session, token, "Kult - Polska");
+        assertThat(html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn())).as("the artist is there already")
+                .contains("✓ Zapisane: Kult - Polska", ">Na razie widzi ją tylko DJ.<").doesNotContain("dopisze wykonawcę");
     }
 
     /** A page left open longer than the session (its CSRF token gone): back to the page, saying to send it again — not a 403. */

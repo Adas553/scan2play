@@ -132,6 +132,8 @@
         t.check('whole on the screen', buttons.every(function (b) {
             return !b || (b.getBoundingClientRect().right <= document.documentElement.clientWidth && b.scrollWidth <= b.clientWidth + 1);
         }));
+        const split = document.querySelector('#wishRows [data-wish-split]').getBoundingClientRect();
+        t.check('how many wrote the song and how many voted, on one line', split.height <= 30 && split.right <= document.documentElement.clientWidth);
     };
 
     S2P.scenario({
@@ -148,6 +150,42 @@
         page: 'wishes-vote',
         viewport: '1280,900',
         run: voteOnTheDjsPage
+    });
+
+    /** A new event: whether its guests see the list is asked, no answer picked, and nothing is sent without one. */
+    const newEventAsks = async function (t) {
+        const form = document.getElementById('wishNewForm');
+        const answers = Array.from(form.querySelectorAll('input[name="guestsVote"]'));
+        t.step('two answers, none picked', answers.map(function (a) { return a.value + ':' + a.checked; }), ['true:false', 'false:false']);
+        const rows = answers.map(function (a) { return a.parentElement.getBoundingClientRect(); });
+        t.check('a finger\'s size on a phone', window.innerWidth >= 768 || rows.every(function (r) { return r.height >= 44; }));
+        t.check('above the button', rows[1].bottom <= document.getElementById('wishCreateBtn').getBoundingClientRect().top);
+        t.check('nothing sideways', fits());
+        const sent = [];
+        form.addEventListener('submit', function (e) { e.preventDefault(); sent.push(new FormData(form).get('guestsVote')); });
+        document.getElementById('wishName').value = 'Wesele';
+        document.getElementById('wishDate').value = document.getElementById('wishDate').min;
+        document.getElementById('wishCreateBtn').click();
+        t.step('without an answer nothing is sent', sent, []);
+        form.querySelector('label[for="wishNewVoteNo"]').click();
+        document.getElementById('wishCreateBtn').click();
+        t.step('"Nie", tapped by its words, is sent', sent, ['false']);
+    };
+
+    S2P.scenario({
+        name: 'wishes-new-asks-320',
+        title: 'the DJ\'s page of wishes (320 × 640): a new event asks whether the guests see the list, and is not made without the answer',
+        page: 'wishes',
+        viewport: '320,640',
+        run: newEventAsks
+    });
+
+    S2P.scenario({
+        name: 'wishes-new-asks-1280',
+        title: 'the DJ\'s page of wishes (1280 × 900): the same',
+        page: 'wishes',
+        viewport: '1280,900',
+        run: newEventAsks
     });
 
     S2P.scenario({
@@ -200,7 +238,7 @@
                 return Array.from(new Set(rows.map(function (row) { return Math.round(row.querySelector(selector).getBoundingClientRect().left); })));
             };
             t.step('the numbers one under another, the votes one under another', [lefts('.s2p-wish-rank').length, lefts('.s2p-wish-votes').length], [1, 1]);
-            t.check('the heading\'s "Głosy" over the badges', Math.abs(document.querySelector('#wishHead .s2p-wish-votes').getBoundingClientRect().left
+            t.check('the heading\'s "Osób" over the badges', Math.abs(document.querySelector('#wishHead .s2p-wish-votes').getBoundingClientRect().left
                 - rows[0].querySelector('.s2p-wish-votes').getBoundingClientRect().left) <= 2);
         }
     });

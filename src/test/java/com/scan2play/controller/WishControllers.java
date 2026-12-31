@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -37,7 +38,7 @@ final class WishControllers {
                 WishService.today().plusDays(30), false, 0, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
         when(wishes.event(partyCode, EVENT)).thenReturn(Optional.of(event));
         when(wishes.eventsOf(partyCode)).thenReturn(List.of(event));
-        when(wishes.create(anyString(), anyString(), any(), any(), anyInt())).thenReturn(Optional.of(event));
+        when(wishes.create(anyString(), anyString(), any(), any(), anyInt(), anyBoolean())).thenReturn(Optional.of(event));
         when(wishes.close(partyCode, EVENT)).thenReturn(true);
         when(wishes.reopen(partyCode, EVENT)).thenReturn(WishService.Reopened.REOPENED);
         when(wishes.newLink(partyCode, EVENT)).thenReturn(true);

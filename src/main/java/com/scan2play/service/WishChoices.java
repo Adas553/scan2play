@@ -47,15 +47,19 @@ class WishChoices {
                 .stream().findFirst();
     }
 
-    /** The song is the guest's choice from now on; false when it was already. */
-    boolean add(long eventId, long wishId, String guest, boolean wrote) {
-        return jdbc.update("INSERT INTO guest_wish_choice (event_id, guest, wish_id, wrote) VALUES (?, ?, ?, ?)"
-                + " ON CONFLICT (wish_id, guest) DO NOTHING", eventId, guest, wishId, wrote) == 1;
+    /**
+     * The song is the guest's choice from now on; false when it was already.
+     *
+     * @param wrote their wish; else a 👍, {@code typed} when they gave it by writing the song
+     */
+    boolean add(long eventId, long wishId, String guest, boolean wrote, boolean typed) {
+        return jdbc.update("INSERT INTO guest_wish_choice (event_id, guest, wish_id, wrote, typed) VALUES (?, ?, ?, ?, ?)"
+                + " ON CONFLICT (wish_id, guest) DO NOTHING", eventId, guest, wishId, wrote, typed) == 1;
     }
 
     /** The guest's 👍 on the song is their wish from now on. */
     void voteBecomesWish(long wishId, String guest) {
-        jdbc.update("UPDATE guest_wish_choice SET wrote = true WHERE wish_id = ? AND guest = ?", wishId, guest);
+        jdbc.update("UPDATE guest_wish_choice SET wrote = true, typed = false WHERE wish_id = ? AND guest = ?", wishId, guest);
     }
 
     void removeVote(long wishId, String guest) {

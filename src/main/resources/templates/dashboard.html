@@ -457,7 +457,8 @@
                 <div class="song-autocomplete-wrapper flex-grow-1">
                     <input type="text" id="addSongInput" name="song" required maxlength="150" autocomplete="off" data-autocomplete="songs"
                            class="form-control form-control-sm bg-black text-light border-secondary"
-                           th:placeholder="#{home.form.input.placeholder}">
+                           th:placeholder="#{home.form.input.placeholder}" th:data-suggestions-hint="#{suggestions.hint}"
+                           th:data-suggestions-label="#{suggestions.label}">
                 </div>
                 <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{dashboard.add_song.submit}">Add</button>
             </div>

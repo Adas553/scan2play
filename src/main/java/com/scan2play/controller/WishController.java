@@ -13,6 +13,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.task.support.TaskExecutorAdapter;
@@ -56,6 +57,10 @@ public class WishController {
     private final PlanService planService;
     private final GuestRequestLimiter guestRequestLimiter;
     private final MessageSource messageSource;
+
+    /** The guest's cookie as the session's: over HTTPS only, but on a developer's machine ({@link WishGuest#kept}). */
+    @Value("${server.servlet.session.cookie.secure:true}")
+    private boolean secureCookies;
 
     /**
      * The wishes' own threads, on which their guests wait for the AI: on the app's shared ones a hundred wishes at once would take the
@@ -103,7 +108,7 @@ public class WishController {
                                       HttpServletResponse response, RedirectAttributes redirectAttributes) {
         WishService.Event event = event(token);
         party(event);
-        String guest = WishGuest.kept(request, response, event);
+        String guest = WishGuest.kept(request, response, event, secureCookies);
         String clientIp = guestRequestLimiter.clientIp(request);
         Locale locale = LocaleContextHolder.getLocale();
         return new WebAsyncTask<>(null, new TaskExecutorAdapter(threads), () -> {
@@ -112,7 +117,7 @@ public class WishController {
                 case Written.Kept kept -> {
                     redirectAttributes.addFlashAttribute(WISH_ADDED, kept.songName());
                     if (event.guestsVote()) {
-                        redirectAttributes.addFlashAttribute(WISH_ADDED_SEEN, kept.visibility().name());
+                        redirectAttributes.addFlashAttribute(WISH_ADDED_LATER, kept.laterKey());
                     }
                 }
                 case Written.Voted voted -> redirectAttributes.addFlashAttribute(WISH_VOTED, voted.songName());
@@ -163,7 +168,7 @@ public class WishController {
                        HttpServletRequest request, HttpServletResponse response, RedirectAttributes redirectAttributes) {
         WishService.Event event = event(token);
         party(event);
-        String guest = WishGuest.kept(request, response, event);
+        String guest = WishGuest.kept(request, response, event, secureCookies);
         boolean open = event.open(WishService.today());
         boolean takesVotes = open && event.guestsVote();
         String note = !open ? "wish.closed" : !takesVotes ? "wish.vote.gone"   // the DJ has just taken the whole list away

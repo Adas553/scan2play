@@ -40,6 +40,8 @@ public final class RememberedChoices {
                 remembered.add(call.getArgument(0), call.getArgument(1), call.getArgument(3)));
         when(wishes.vote(anyLong(), anyLong(), anyBoolean(), any())).thenAnswer(call ->
                 remembered.vote(call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
+        when(wishes.wroteListed(anyLong(), anyLong(), any())).thenAnswer(call ->
+                remembered.vote(call.getArgument(0), call.getArgument(1), true, call.getArgument(2)));
         return remembered;
     }
 

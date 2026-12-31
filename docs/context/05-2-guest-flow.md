@@ -7,7 +7,9 @@
 of its lyrics — the AI still tries, the field takes any text; song suggestions from
 iTunes, asked by the browser; with the DJ's library (V58, Pro, "Podpowiedzi gości" on — the default) the songs of them the DJ has
 come first, "✓ DJ ma": `GET /p/{partyCode}/library/has?song=…` for the suggestions shown, at most 10, "✓" only — never "?", never the
-library listed —, at most 120 asks a minute of an address and a party (`LibraryHintService.ASKS_A_MINUTE`, a 429 past it), waited for at most 600 ms, else the list as iTunes gave it; nothing is refused by it, `LibraryHintService`) →
+library listed —, at most 120 asks a minute of an address and a party (`LibraryHintService.ASKS_A_MINUTE`, a 429 past it), waited for at most 600 ms, else the list as iTunes gave it; nothing is refused by it, `LibraryHintService`; a song iTunes's
+search hides (marked explicit) comes a moment later from its artist's songs, and a line under the suggestions, or alone when there
+are none, says that any song may be typed, "Wykonawca – Tytuł") →
 `POST /p/{partyCode}/request` (`songName`; an async `Callable`) → the result page (decision, the AI's
 comment, the votes). A request the AI reads as a mood is not saved: the guest is back at the form with the text and
 `guest.error.song_only` (the DJ sets the mood) — with the dedication too — and, while the DJ takes dedications, a second line

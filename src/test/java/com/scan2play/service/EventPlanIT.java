@@ -35,7 +35,7 @@ class EventPlanIT extends PostgresIntegrationTest {
     private WishService.Event event() {
         String code = newPartyCode('E');
         parties.saveAndFlush(PartySettingsEntity.builder().partyCode(code).ownerId("plan-" + code).active(true).build());
-        return wishes.create(code, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        return wishes.create(code, "Wesele Ani i Kuby", WishService.today().plusDays(30), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
     }
 
     private static Moment moment(String label) {
@@ -162,9 +162,9 @@ class EventPlanIT extends PostgresIntegrationTest {
     @Test
     void theHostsChanges_areThePartys_latestFirst_atMostTheLimit() {
         WishService.Event first = event();
-        WishService.Event second = wishes.create(first.partyCode(), "Osiemnastka Oli", WishService.today().plusDays(20), GuestTheme.CLASSIC, WishService.PER_GUEST)
+        WishService.Event second = wishes.create(first.partyCode(), "Osiemnastka Oli", WishService.today().plusDays(20), GuestTheme.CLASSIC, WishService.PER_GUEST, true)
                 .orElseThrow();
-        WishService.Event third = wishes.create(first.partyCode(), "Chrzciny", WishService.today().plusDays(10), GuestTheme.CLASSIC, WishService.PER_GUEST)
+        WishService.Event third = wishes.create(first.partyCode(), "Chrzciny", WishService.today().plusDays(10), GuestTheme.CLASSIC, WishService.PER_GUEST, true)
                 .orElseThrow();
         WishService.Event elsewhere = event();
         for (WishService.Event e : List.of(second, first, third, elsewhere)) {
@@ -244,7 +244,7 @@ class EventPlanIT extends PostgresIntegrationTest {
     @Test
     void tonight_isTheEventOfTheEvening_withMoments_untilSixInTheMorning() {
         WishService.Event event = event();   // dated 30 days ahead
-        WishService.Event empty = wishes.create(event.partyCode(), "Bez planu", event.date(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event empty = wishes.create(event.partyCode(), "Bez planu", event.date(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         java.time.Instant evening = event.date().atTime(22, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
         assertThat(plans.tonight(event.partyCode(), evening)).as("no moments yet: no plan tonight").isEmpty();
         assertThat(plans.tonightSongs(event.partyCode(), evening)).isNull();
@@ -343,8 +343,8 @@ class EventPlanIT extends PostgresIntegrationTest {
     @Test
     void twoPlansOnOneDay_tonightsIsTheOneUnderWay_andTheListShowsWhichHaveAPlan() {
         WishService.Event christening = event();
-        WishService.Event wedding = wishes.create(christening.partyCode(), "Wesele", christening.date(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
-        WishService.Event none = wishes.create(christening.partyCode(), "Bez planu", christening.date(), GuestTheme.CLASSIC, WishService.PER_GUEST).orElseThrow();
+        WishService.Event wedding = wishes.create(christening.partyCode(), "Wesele", christening.date(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
+        WishService.Event none = wishes.create(christening.partyCode(), "Bez planu", christening.date(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         plans.save(christening.id(), List.of(new Moment("Obiad", LocalTime.of(14, 0), "Ktoś - Chrzciny", null)), null, null, EventPlanService.BY_DJ);
         plans.save(wedding.id(), List.of(new Moment("Wejście pary", LocalTime.of(19, 0), "Zespół - Wesele", null), moment("Tort")),
                 "Disco polo", null, EventPlanService.BY_DJ);

@@ -32,9 +32,9 @@
         <!--/* what became of the guest's last wish */-->
         <div th:if="${wishAdded != null}" id="wishAdded" class="alert alert-success text-center py-2" role="status">
             <span class="fw-bold" th:text="#{wish.added(${wishAdded})}">✓ Saved: Wilki - Baśka</span><br>
-            <!--/* WAITING: the AI will be asked; DJ_ONLY: it has no artist, and only the DJ can write one */-->
-            <th:block th:if="${wishAddedSeen != null and wishAddedSeen != 'SHOWN'}"><span id="wishAddedLater"
-                    th:text="${wishAddedSeen == 'WAITING'} ? #{wish.added.later} : #{wish.added.dj}">The other guests will see it once it is checked.</span><br></th:block>
+            <!--/* when the other guests will see it, for a song they do not see yet (GuestWishService.Written.Kept.laterKey) */-->
+            <th:block th:if="${wishAddedLater != null}"><span id="wishAddedLater"
+                    th:text="#{${wishAddedLater}}">The other guests will see it once it is checked.</span><br></th:block>
             <span th:text="${wishLeft > 0} ? #{wish.added.more(${wishLeft})} : #{wish.added.last}">You can add 4 more songs.</span>
         </div>
         <div th:if="${wishVoted != null}" id="wishVoted" class="alert alert-success text-center py-2" role="status"
@@ -48,7 +48,8 @@
                 <div class="song-autocomplete-wrapper">
                     <!--/* the suggestions of the party page (song-autocomplete.js): "Artist – Title", which the DJ's page counts as one song */-->
                     <input type="text" id="songInput" name="song" class="form-control form-control-lg" required maxlength="150"
-                           th:value="${wishTyped}" data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off">
+                           th:value="${wishTyped}" data-autocomplete="songs" th:placeholder="#{home.form.input.placeholder}" autocomplete="off"
+                           aria-describedby="songInputHelp" th:data-suggestions-hint="#{suggestions.hint}" th:data-suggestions-label="#{suggestions.label}">
                 </div>
                 <div id="songInputHelp" class="form-text text-secondary mt-2" th:text="#{wish.help(${wishLeft})}">Pick it from the suggestions…</div>
             </div>

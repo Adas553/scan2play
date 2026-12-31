@@ -238,7 +238,8 @@ piece of work or when a task names an item. A finished item stays here until its
    to iTunes's answer, never from the DJ's library; with it each song's versions once and no padding without the typed words. The
    list's review every few months (next 2027-02, `tools/check_artists.py`) and **the learning to come** — an endpoint of the
    artists guests asked for across parties, after a few dozen real parties: `docs/song-suggestions-artists.md`.
-   **iTunes's search hides explicit-only songs — measured, nothing built** (the owner, 2026-12-03: "safaera" gave only "Party Tyme
+   **iTunes's search hides explicit-only songs — (1) below built on `claude/explicit-suggestions`** (the owner, 2026-12-30, after
+   "american idiot green day" on a list of wishes; with a line that any song may be typed) — measured first (the owner, 2026-12-03: "safaera" gave only "Party Tyme
    Karaoke", "American Idiot" not there). `/search` returns no song marked explicit, whatever the store (PL, US) or `explicit=Yes`;
    a song with a clean version on Apple Music is found (WAP, Lose Yourself, HUMBLE.). `/lookup?id=<artist>&entity=song` does return
    them (Green Day: "American Idiot", explicit). Of 42 party songs 4 are missing for this reason (~10%: American Idiot, Safaera,
@@ -247,8 +248,10 @@ piece of work or when a task names an item. A finished item stays here until its
    artist typed, and one more ask against iTunes's ~20 a minute per address (a venue's shared Wi-Fi); (2) the title read from a
    karaoke version ("Safaera (made popular by Bad Bunny, …)") — **rejected**: a karaoke version only for 1 of the 4, guessed
    names; (3) another source on the server (Deezer: explicit songs, popularity) — a new dependency, its terms and one Railway
-   address's limit. The owner's pick: **nothing now**; the better answer is "Later" A in `SESSION_HANDOFF.md` (the DJ's library
-   first in the suggestions — a song the DJ has is found whatever iTunes hides); (1) if guests or DJs complain.
+   address's limit. The owner's pick then: nothing; the better answer is "Later" A in `SESSION_HANDOFF.md` (the DJ's library
+   first in the suggestions — a song the DJ has is found whatever iTunes hides). (3) is out: Deezer's terms (2026-10-27) allow no
+   commercial use and none with AI without its written consent. Built, (1) finds American Idiot also without the artist (by the
+   album's name) and Patointeligencja, for which the search has only a remix; not Safaera or SICKO MODE typed alone.
 
 15. **"Pytanie do gości" — the DJ's own question to the room** (the owner, 2026-11-19: "DJ miałby możliwość zamiany strony gościa na
    swoje pytanie … TAK/NIE … wyniki, wykres"; then 2–4 answers "od razu", a new permission, the plan and the results to the guest
