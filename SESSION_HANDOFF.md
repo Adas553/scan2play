@@ -25,12 +25,13 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 - **2026-12-30 — the wishes, released** (#374, #376; `main` = `f3e8f580`): "Do sprawdzenia" with "Popraw" and "Usuń", the guests see each
   other's wishes and vote 👍 (V94, V95; events made before have it off). The deploy 21:28 UTC SUCCESS, Flyway at v95, no error in the
   log. No deploy on New Year's Eve (a restart also clears what waits over 24 h). Not tried: a real phone, the real AI.
-- **On `dev` only** (#377, `dev` = `0145572b`): whether the guests see the list is asked when an event is made; "wpisało: 3 · 👍 12"
-  (V96, `05-1i-wishes.md`); an independent review's nine points. Not tried: a real phone.
-- **The song suggestions: the songs iTunes's search hides, and a line that any song may be typed** — `claude/explicit-suggestions`, from
-  `dev`, its PR #378 to `dev` (`docs/ideas.md`, item 14). An independent review's seven points fixed (2026-12-31: a cover hid the
-  song, `feat.`, a screen reader, the privacy policy's line on Apple), and iTunes's real refusal, which
-  the page could not read, now stops the asking for a minute. Not tried: a real phone or screen reader, a venue's Wi-Fi.
+- **2026-12-31 — released** (#377 and #378 to `dev`, #379; `main` = `d4d173c5`): whether the guests see the list of wishes is asked when
+  an event is made, "wpisało: 3 · 👍 12" (V96, `05-1i-wishes.md`); the songs iTunes's search hides, and a line that any song may be typed
+  (`docs/ideas.md`, item 14). The deploy 10:20 UTC SUCCESS, Flyway at v96, no error in the log. Tried on the owner's phone: the
+  suggestions. Not tried: a screen reader, a venue's Wi-Fi, a new event of wishes on production.
+- **The song iTunes hides comes sooner** — `claude/late-song-sooner`, its PR to `dev`: on the owner's phone it came 2.5–3 s after the list,
+  so at its end once the list was scrolled; now an artist's first 50 songs are asked for (~0.8 s), all 200 only when it is not there. And
+  the browser tests no longer fill Windows's table of global atoms (no program could copy a picture until a restart) or the temp folder.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
   "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the

@@ -77,6 +77,47 @@
     });
 
     S2P.scenario({
+        name: 'song-suggestions-catalogue-first-songs',
+        title: 'an artist\'s first 50 songs are asked for, all of them only when the song is not there and there are more: not when these are all, when the ask failed, or when the guest has gone on',
+        page: 'guest',
+        run: async function (t) {
+            const others = function (artist, count) {
+                return Array.from({ length: count }, function (_, i) { return [artist, 'Song ' + (i + 1)]; });
+            };
+            const asked = iTunes({ 'green day american idiot': [HOLIDAY], 'queen killer': QUEENS.slice(0, 2), 'wilki eli': [['Wilki', 'Baśka']],
+                'kult arahja': [['Kult', 'Polska']] }, IDS);
+            const asks = function () {
+                return asked.artists.map(function (ask) { return ask.id + ': ' + ask.url.searchParams.get('limit'); });
+            };
+            type('green day american idiot');
+            await t.waitFor(function () { return asked.artists.length === 1; }, 'the artist\'s songs asked for', 3000);
+            t.step('the first ones, which iTunes gives sooner', asks(), ['954266: 50']);
+            asked.artists[0].answer(others('Green Day', 50));
+            await t.waitFor(function () { return asked.artists.length === 2; }, 'not there: all of them asked for', 3000);
+            t.step('as many as iTunes gives', asks()[1], '954266: 200');
+            asked.artists[1].answer(others('Green Day', 60).concat([ORIGINAL]));
+            await t.waitFor(function () { return shown().length === 2; }, 'the song', 3000);
+            t.step('the song first', shown(), ['Green Day – American Idiot', 'Green Day – Holiday']);
+
+            type('queen killer');
+            await t.waitFor(function () { return asked.artists.length === 3; }, 'the next artist asked', 3000);
+            asked.artists[2].answer(others('Queen', 49));
+            await t.sleep(300);
+            type('wilki eli');
+            await t.waitFor(function () { return asked.artists.length === 4; }, 'the next artist asked', 3000);
+            asked.artists[3].answer([], 500);
+            await t.sleep(300);
+            type('kult arahja');
+            await t.waitFor(function () { return asked.artists.length === 5; }, 'the next artist asked', 3000);
+            type('');
+            await t.sleep(400);
+            asked.artists[4].answer(others('Kult', 50));
+            await t.sleep(400);
+            t.step('no more asked for: 49 are all there are; an error; the field emptied meanwhile', asks().slice(2), ['19: 50', '7: 50', '14: 50']);
+        }
+    });
+
+    S2P.scenario({
         name: 'song-suggestions-catalogue-album',
         title: 'the title alone, found as a cover and as an album: the album\'s artist is asked for the title song, and only an explicit one comes — what is not explicit the search had',
         page: 'guest',
