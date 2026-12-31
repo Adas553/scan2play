@@ -502,7 +502,7 @@ public class DjWishesController {
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename("scan2play-zyczenia-" + event.date() + ".csv").build().toString())
+                        ContentDisposition.attachment().filename("scan2play-piosenki-" + event.date() + ".csv").build().toString())
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 

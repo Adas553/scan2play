@@ -79,6 +79,7 @@
     --s2p-border-light:   #dee2e6;                   /* the edge of the small QR code */
     --s2p-black:          #000;                      /* the shadow of the 👍 count's text */
     --s2p-warning:        #ffc107;                   /* a skip (⏭), "Pomiń" under the pointer, a warning's words */
+    --s2p-star:           #ffc107;                   /* a picked song's ★: filled in this yellow by day too, where the warning's is a brown */
     --s2p-action-45:      rgba(13, 202, 240, 0.45);
     --s2p-action-28:      rgba(13, 202, 240, 0.28);
     --s2p-action-20:      rgba(13, 202, 240, 0.2);
@@ -1952,12 +1953,19 @@ span.s2p-wish-more { flex: none; }
 .s2p-wish-star { --bs-btn-color: var(--s2p-warning); --bs-btn-border-color: var(--s2p-warning); --bs-btn-hover-color: var(--s2p-warning);
     --bs-btn-hover-border-color: var(--s2p-warning); --bs-btn-active-color: var(--s2p-warning); --bs-btn-active-border-color: var(--s2p-warning);
     --bs-btn-disabled-color: var(--s2p-warning); --bs-btn-disabled-border-color: var(--s2p-warning); font-size: 1.35rem; }
-.s2p-wish-star[aria-pressed="true"] { --bs-btn-color: #212529; --bs-btn-bg: rgb(var(--bs-warning-rgb)); --bs-btn-hover-color: #212529; --bs-btn-hover-bg: rgb(var(--bs-warning-rgb));
-    --bs-btn-active-color: #212529; --bs-btn-active-bg: rgb(var(--bs-warning-rgb)); --bs-btn-disabled-color: #212529; --bs-btn-disabled-bg: rgb(var(--bs-warning-rgb)); }
+.s2p-wish-star[aria-pressed="true"] { --bs-btn-color: var(--s2p-ink); --bs-btn-bg: var(--s2p-star); --bs-btn-hover-color: var(--s2p-ink); --bs-btn-hover-bg: var(--s2p-star);
+    --bs-btn-active-color: var(--s2p-ink); --bs-btn-active-bg: var(--s2p-star); --bs-btn-disabled-color: var(--s2p-ink); --bs-btn-disabled-bg: var(--s2p-star); }
 /* which songs show: a row of pills, wrapping on a phone */
 .s2p-wish-filter { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
 .s2p-wish-filter[hidden] { display: none; }
 .s2p-wish-filter > .btn { border-radius: 999px; min-height: 44px; padding-inline: 0.6rem; border-color: var(--s2p-border-strong); white-space: nowrap; }
+/* how the events work, in four steps, while there is none (wishes.html): the number in a ring, as the guide's steps */
+.s2p-event-steps { list-style: none; counter-reset: s2p-step; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.s2p-event-steps li { counter-increment: s2p-step; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 0.75rem; }
+.s2p-event-steps li::before { content: counter(s2p-step); grid-row: 1 / span 2; display: grid; place-items: center; width: 2rem; height: 2rem;
+    border-radius: 50%; font-weight: 700; color: var(--s2p-action-text, var(--s2p-action)); background: var(--s2p-action-12); border: 1px solid var(--s2p-action-28); }
+.s2p-event-steps strong { grid-column: 2; color: var(--s2p-light); font-weight: 600; line-height: 1.3; }
+.s2p-event-steps span { grid-column: 2; color: var(--s2p-text-muted); font-size: 0.9rem; line-height: 1.35; }
 /* "Wydarzenia" (wishes.html): each event a card, the whole of it a link; its name, its day with its state, then its numbers */
 .s2p-event-card { position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
 .s2p-event-card::after { content: "›"; color: var(--s2p-text-muted); font-size: 1.3rem; line-height: 1; flex: none; }

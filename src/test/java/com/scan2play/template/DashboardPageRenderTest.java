@@ -416,14 +416,14 @@ class DashboardPageRenderTest {
         assertThat(list.split("checked=\"checked\"", -1)).as("the 20 most wished that can be added").hasSize(21);
         assertThat(wishRow(list, "Ich Troje")).contains("data-wish-state=\"WAITING\"", "disabled=\"disabled\"", ">już w kolejce<")
                 .as("nobody voted: the badge says it all").doesNotContain("data-wish-split");
-        assertThat(wishRow(list, "Enej")).contains("data-wish-state=\"FEWER_VOTES\"", "checked=\"checked\"", ">98<", ">wpisało: 8 · poparło: 90<");
+        assertThat(wishRow(list, "Enej")).contains("data-wish-state=\"FEWER_VOTES\"", "checked=\"checked\"", ">98<", ">wpisało:\u00a08 · poparło:\u00a090<");
         assertThat(wishRow(list, "Akcent")).contains("data-wish-state=\"OVER\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Boys")).contains("data-wish-state=\"NEW\"", ">🚫 Gospodarze: nie grać<")
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 2 -")).as("on the event's own list")
                 .contains(">🚫 Gospodarze: nie grać<").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 3 -")).as("the DJ hid it from the guests")
-                .contains(">🙈 Ukryta przed gośćmi<", "data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+                .contains(">🙈 ukryta przed gośćmi<", "data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 4 -")).as("only waits for the AI").contains("checked=\"checked\"").doesNotContain("Ukryta");
         assertThat(wishRow(list, "Whisky")).as("played by the DJ's program: the DJ may add it all the same")
                 .contains("data-wish-state=\"PLAYED_BY_DECK\"", "data-wish-free=\"true\"", ">dziś już grane z programu DJ-a<")
@@ -559,7 +559,7 @@ class DashboardPageRenderTest {
             eventPlans = mock(com.scan2play.service.EventPlanService.class);
         }
         assertThat(html).doesNotContain("??").contains("id=\"planHostChanges\"", "data-event-id=\"7\"", "data-event-id=\"9\"",
-                ">✏️ Gospodarze zmienili plan „Wesele Ani i Kuby” · " + when + "<",
+                ">✎ Gospodarze zmienili plan „Wesele Ani i Kuby” · " + when + "<",
                 "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Zobacz plan →<")
                 .doesNotContain("id=\"planCardHostsChanged\"");
         assertThat(html.indexOf("id=\"planHostChanges\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
@@ -568,7 +568,7 @@ class DashboardPageRenderTest {
                 .doesNotContain("id=\"planHostChanges\"", "id=\"planCardHostsChanged\"");
 
         // tonight's event: in its card, the other event still a line
-        assertThat(tonight).contains("data-evening-card", "id=\"planCardHostsChanged\"", ">✏️ Gospodarze zmienili plan →<",
+        assertThat(tonight).contains("data-evening-card", "id=\"planCardHostsChanged\"", ">✎ Gospodarze zmienili plan →<",
                 "data-event-id=\"9\"", "Gospodarze zmienili plan „Osiemnastka Oli”")
                 .doesNotContain("data-event-id=\"7\"", "Gospodarze zmienili plan „Wesele Ani i Kuby”");
         assertThat(tonight.indexOf("id=\"planCardHostsChanged\"")).isGreaterThan(tonight.indexOf("id=\"eveningCardTitle7\""))
@@ -600,8 +600,8 @@ class DashboardPageRenderTest {
 
         assertWhatTheScriptsNeed(html);
         assertThat(html).contains("id=\"newsCard\"", ">Nowości w Scan2Play<", "data-news-close", "aria-label=\"Zamknij nowości\"",
-                "href=\"/jak-to-dziala#deck\"", "href=\"/jak-to-dziala#guidePolls\"", "href=\"/jak-to-dziala#guidePlan\"",
-                ">🎧 Zagrane samo.<", ">🗳 Pytanie do gości.<", ">📋 Plan imprezy.<",
+                "href=\"/jak-to-dziala#deck\"", "href=\"/jak-to-dziala#guidePolls\"", "href=\"/jak-to-dziala#before\"",
+                ">🎧 Zagrane samo.<", ">🗳 Pytanie do gości.<", ">📅 Wydarzenia.<",
                 "id=\"newsEmailsAsk\"", "id=\"newsEmailsOn\"", ">Wysyłaj mi nowości mailem<", "id=\"newsEmailsDone\"",
                 "Wyłączysz to w każdej chwili w Ustawieniach imprezy albo linkiem w mailu.",
                 "id=\"newsEmailsPolicy\"", "href=\"/privacy#dataUse\"", ">Zasady: Polityka prywatności, pkt 3<");
@@ -685,7 +685,9 @@ class DashboardPageRenderTest {
 
         assertWhatTheScriptsNeed(html);
         assertThat(html).contains("id=\"welcomeCard\"", ">Pierwszy raz? Napisz do nas<", "id=\"welcomeWrite\"", "data-welcome-close",
-                "data-bs-target=\"#feedbackModal\"", "id=\"welcomeGuide\"", "href=\"/jak-to-dziala\"");
+                "data-bs-target=\"#feedbackModal\"", "id=\"welcomeGuide\"", "href=\"/jak-to-dziala\"",
+                "id=\"welcomeEvents\"", ">Zbierz piosenki gości przed imprezą →<", "id=\"eventsLink\"", ">📅 Wydarzenia<",
+                "href=\"/dj/wishes?party=" + PARTY + "\"");
         assertThat(html.indexOf("id=\"welcomeCard\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         String card = html.substring(html.indexOf("id=\"welcomeCard\""), html.indexOf("id=\"queueList\""));
         assertThat(card).as("an outline: the view's one action stays \"Drukuj\"").doesNotContain("btn-action");
@@ -1038,6 +1040,7 @@ class DashboardPageRenderTest {
                 .doesNotContain("action=\"/dj/dashboard/vibe\"", "action=\"/dj/dashboard/limits\"", "id=\"hostListsCard\"",
                         "action=\"/dj/dashboard/dj-links\"", "action=\"/dj/dashboard/tip-link\"",
                         "Inv_123-xyz", "id=\"hostLinkInput\"", "/h/", "data-open-settings");
+        assertThat(html).as("the events need their own permission").doesNotContain("id=\"eventsLink\"");
     }
 
     /** "Podgląd" (V32): the queue and the history to look at — no button that changes anything. */
@@ -1264,6 +1267,7 @@ class DashboardPageRenderTest {
         assertThat(html).as("the account menu: the plan and the pricing page").contains("id=\"pricingMenuLink\"", "Twój plan: Free · Cennik");
         assertThat(html).as("\"Zagrane samo\" (DECK): nothing of it in the queue, no offer either — /pro names it")
                 .doesNotContain("id=\"deckToggle\"", "id=\"deckReader\"", "releases/download/zagrane");
+        assertThat(html).as("the events are Pro: the settings' row offers them, the panel does not").doesNotContain("id=\"eventsLink\"");
         write("dashboard-free.html", html);
     }
 

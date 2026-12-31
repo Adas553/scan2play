@@ -37,7 +37,7 @@
             t.step('"Obsługa", "Życzenia", "Pytanie" lines like them, leading to their pages', ['staffRow', 'wishesRow', 'pollsRow'].map(function (id) {
                 const row = document.getElementById(id);
                 return [text(row.querySelector('.s2p-fold-name')), row.getAttribute('href')];
-            }), [['Obsługa', '/dj/staff?party=HARN1'], ['Życzenia i plan imprezy', '/dj/wishes?party=HARN1'], ['Pytanie do gości', '/dj/polls?party=HARN1']]);
+            }), [['Obsługa', '/dj/staff?party=HARN1'], ['Wydarzenia', '/dj/wishes?party=HARN1'], ['Pytanie do gości', '/dj/polls?party=HARN1']]);
             const rows = ['staffRow', 'wishesRow', 'pollsRow'].map(function (id) { return document.getElementById(id); });
             const lines = folds().map(function (fold) { return fold.querySelector('summary'); }).concat(rows);
             t.step('the page\'s first heading its h1 — the "party closed" banner above it is no heading (dj-nav)',
@@ -243,7 +243,7 @@
 
     S2P.scenario({
         name: 'settings-back-where-it-was',
-        title: 'the page "Ustawienia imprezy" left and opened again in the tab ("← Ustawienia imprezy" of "Życzenia przed imprezą"): the cards '
+        title: 'the page "Ustawienia imprezy" left and opened again in the tab ("← Ustawienia imprezy" of "Wydarzenia"): the cards '
             + 'unfolded then are unfolded again and the page is where it was — no jump to a card, nor to the top',
         page: 'settings',
         viewport: '390,844',
@@ -251,7 +251,7 @@
             const src = document.querySelector('script[src*="folds"]').src;
             t.check('the page remembers its scroll (scroll-restore.js)', !!document.querySelector('script[src*="scroll-restore"]'));
             document.querySelector('#linksCard > summary').click();
-            window.dispatchEvent(new Event('pagehide'));   // the DJ follows the row "Życzenia przed imprezą" (all an iPhone's Safari says)
+            window.dispatchEvent(new Event('pagehide'));   // the DJ follows the row "Wydarzenia" (all an iPhone's Safari says)
             document.getElementById('linksCard').open = false;   // the page as it loads again: every card folded
             const again = document.createElement('script');   // folds.js once more, as on a page load
             again.src = src;

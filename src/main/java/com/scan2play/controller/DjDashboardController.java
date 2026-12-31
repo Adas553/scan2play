@@ -288,7 +288,7 @@ public class DjDashboardController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         addSettings(model, settings, access.owner());
-        // "✏️" beside "Życzenia i plan imprezy": the hosts save their plan before the party, when the DJ is not in the panel, and this
+        // "✎" beside "Wydarzenia": the hosts save their plan before the party, when the DJ is not in the panel, and this
         // row is the way to the list of events (V91) — for whoever may see the events, with Pro (the hosts cannot save without it)
         model.addAttribute(PLAN_HOSTS_CHANGED_ANY, planService.allows(settings, PlanFeature.WISHES) && access.may(StaffPermission.WISHES)
                 && !eventPlanService.hostChanges(settings.getPartyCode(), Instant.now(), 1).isEmpty());

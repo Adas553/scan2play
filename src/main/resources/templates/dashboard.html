@@ -227,6 +227,8 @@
                              TV or a laptop by a projector, no login there */-->
                         <a th:href="@{/p/{code}/tv(code=${partyCode},lang=${#locale.language == 'pl' ? 'pl' : 'en'})}" target="_blank" rel="noopener" id="tvScreenLink"
                            class="btn btn-sm btn-outline-light" th:text="#{dashboard.qr.tv}">Screen for a TV</a>
+                        <a th:if="${access.may('WISHES') and (plan == null or plan.allows('WISHES'))}" th:href="@{/dj/wishes(party=${partyCode})}"
+                           id="eventsLink" class="btn btn-sm btn-outline-light" th:text="#{dashboard.qr.events}">📅 Events</a>
                         <!--/* "Pytanie do gości" (V74): the DJ's question to the room and its results live — during the party, so here,
                              beside the code the guests scan for it (whoever has POLLS, with the plan for it) */-->
                         <a th:if="${access.may('POLLS') and (plan == null or plan.allows('POLLS'))}" th:href="@{/dj/polls(party=${partyCode})}"
@@ -251,6 +253,9 @@
         <h2 id="welcomeTitle" class="s2p-welcome-title" th:text="#{dashboard.welcome.title}">First time? Write to us</h2>
         <button type="button" class="btn-close btn-close-white" data-welcome-close th:attr="aria-label=#{dashboard.welcome.close}"></button>
         <p class="text-secondary mb-2" th:text="#{dashboard.welcome.text}">We'll help you set up your first party.</p>
+        <!--/* what is ready before a party: a new DJ would not look for it in the settings */-->
+        <p class="mb-2" th:if="${plan == null or plan.allows('WISHES')}"><span class="text-secondary" th:text="#{dashboard.welcome.events}">Playing a wedding?</span>
+            <a id="welcomeEvents" class="link-info" th:href="@{/dj/wishes(party=${partyCode})}" th:text="#{dashboard.welcome.events.link}">Collect the guests' songs before the party →</a></p>
         <div class="d-flex flex-wrap align-items-center gap-2 s2p-welcome-ways">
             <button type="button" id="welcomeWrite" class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#feedbackModal"
                     data-welcome-close th:attr="data-party-code=${partyCode}" th:text="#{dashboard.welcome.write}">Write to us</button>
@@ -273,8 +278,8 @@
             <li><b th:text="#{dashboard.news.polls.name}">🗳 A question for the guests</b> <span th:text="#{dashboard.news.polls.text}">…</span>
                 <a th:href="#{help.guide.href} + '#guidePolls'" href="/how-it-works#guidePolls" class="text-nowrap" id="newsPolls"
                    th:text="#{dashboard.news.more}">How →</a></li>
-            <li><b th:text="#{dashboard.news.plan.name}">📋 The party plan</b> <span th:text="#{dashboard.news.plan.text}">…</span>
-                <a th:href="#{help.guide.href} + '#guidePlan'" href="/how-it-works#guidePlan" class="text-nowrap" id="newsPlan"
+            <li><b th:text="#{dashboard.news.plan.name}">📅 Events</b> <span th:text="#{dashboard.news.plan.text}">…</span>
+                <a th:href="#{help.guide.href} + '#before'" href="/how-it-works#before" class="text-nowrap" id="newsPlan"
                    th:text="#{dashboard.news.more}">How →</a></li>
         </ul>
         <div th:unless="${newsEmails}" class="s2p-news-emails" id="newsEmailsAsk">
@@ -323,7 +328,7 @@
     <ul th:if="${planHostChanges != null and !#lists.isEmpty(planHostChanges)}" id="planHostChanges"
         class="list-unstyled s2p-plan-host-changes mb-3" th:attr="aria-label=#{wishes.plan.hosts_changed}">
         <li th:each="c : ${planHostChanges}" th:attr="data-event-id=${c.eventId()}">
-            <span class="text-break" th:text="#{eventplan.hosts_changed(${c.name()}, ${T(com.scan2play.util.Times).day(c.savedAt()) + ' ' + T(com.scan2play.util.Times).clock(c.savedAt())})}">✏️ The hosts changed the plan of “Wesele Ani i Kuby” · 05.12 21:14</span>
+            <span class="text-break" th:text="#{eventplan.hosts_changed(${c.name()}, ${T(com.scan2play.util.Times).day(c.savedAt()) + ' ' + T(com.scan2play.util.Times).clock(c.savedAt())})}">✎ The hosts changed the plan of “Wesele Ani i Kuby” · 05.12 21:14</span>
             <a th:href="@{/dj/wishes/{id}/plan(id=${c.eventId()},party=${partyCode})}" class="btn btn-sm btn-link px-0 ms-2 text-nowrap"
                th:text="#{eventplan.hosts_changed.open}">See the plan →</a>
         </li>
@@ -347,7 +352,7 @@
         <h2 th:id="${'eveningCardTitle' + card.eventId()}" class="s2p-plan-card-title text-break" th:text="#{dashboard.evening.title(${card.name()})}">Tonight: Wesele Ani i Kuby</h2>
         <!--/* the hosts changed it since nobody of the party opened it (V91): said here, not as a line of its own above */-->
         <a th:if="${card.plan() != null and planTonightHostsChanged == true}" id="planCardHostsChanged" class="btn btn-sm btn-link px-0 s2p-plan-host-new s2p-evening-link"
-           th:href="@{/dj/wishes/{id}/plan(id=${card.eventId()},party=${partyCode})}" th:text="#{dashboard.evening.hosts_changed}">✏️ The hosts changed the plan →</a>
+           th:href="@{/dj/wishes/{id}/plan(id=${card.eventId()},party=${partyCode})}" th:text="#{dashboard.evening.hosts_changed}">✎ The hosts changed the plan →</a>
         <p th:if="${card.hasMoments()}" id="planNext" class="s2p-plan-next mb-0 mt-1" hidden aria-live="polite">
             <span class="s2p-plan-next-when" data-plan-next-when>za 12 min</span>
             <b data-plan-next-label>Tort</b><span class="text-secondary" data-plan-next-song></span>

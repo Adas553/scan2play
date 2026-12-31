@@ -159,7 +159,7 @@ class QrPrintPageTest {
                 .instagramUrl("https://www.instagram.com/dj.koko/").build();
         for (String layout : List.of("cards", "poster")) {
             String html = render(layout, Locale.forLanguageTag("pl"), party, new PartyStaffService.Access(party, true, StaffPermission.all()), 7L);
-            assertThat(html).contains("<title>Wydruk kodu QR</title>", ">Zaproszenie: życzenia muzyczne<", ">Powrót do życzeń<",
+            assertThat(html).contains("<title>Wydruk kodu QR</title>", ">Zaproszenie: piosenki gości<", ">Powrót do wydarzenia<",
                     "href=\"/dj/wishes?party=PRNT1&amp;event=7\"",
                     "<span>www.scan2play.com.pl/w/</span><wbr><span class=\"link-code\">Wish_tok3n-AbCdEfGhIjKl</span>",
                     "lang=\"pl\">Jaką piosenkę chcesz usłyszeć?</span>", "class=\"second\">Which song do you want to hear?</span>",

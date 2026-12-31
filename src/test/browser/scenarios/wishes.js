@@ -7,7 +7,7 @@
         return document.documentElement.scrollWidth <= document.documentElement.clientWidth;
     };
 
-    /** The guests' page on a phone: the event, the field and "Wyślij życzenie" on the first screen, tappable, nothing sideways. */
+    /** The guests' page on a phone: the event, the field and "Wyślij piosenkę" on the first screen, tappable, nothing sideways. */
     const phonePage = async function (t) {
         const field = document.getElementById('songInput');
         const send = document.getElementById('wishSubmit');
@@ -15,12 +15,12 @@
         t.check('the event named', document.getElementById('wishEventName').textContent.trim() === 'Wesele Ani i Kuby');
         t.check('the field and the button at least 44 px high',
             field.getBoundingClientRect().height >= 44 && send.getBoundingClientRect().height >= 44);
-        t.check('"Wyślij życzenie" on the first screen', send.getBoundingClientRect().bottom <= window.innerHeight);
+        t.check('"Wyślij piosenkę" on the first screen', send.getBoundingClientRect().bottom <= window.innerHeight);
     };
 
     S2P.scenario({
         name: 'wish-page-phone-390',
-        title: 'the guests\' page of wishes on a phone (390 × 844): the event, the field and "Wyślij życzenie" on the first screen, tappable, nothing sideways',
+        title: 'the guests\' page of wishes on a phone (390 × 844): the event, the field and "Wyślij piosenkę" on the first screen, tappable, nothing sideways',
         page: 'wish',
         viewport: '390,844',
         run: phonePage
@@ -39,7 +39,7 @@
         const box = document.getElementById('guestQueueBox');
         const card = document.querySelector('#wishForm').closest('.card').getBoundingClientRect();
         t.check('nothing sideways', fits());
-        t.check('"Wyślij życzenie" on the first screen', document.getElementById('wishSubmit').getBoundingClientRect().bottom <= window.innerHeight);
+        t.check('"Wyślij piosenkę" on the first screen', document.getElementById('wishSubmit').getBoundingClientRect().bottom <= window.innerHeight);
         t.check('the list under the card, as wide', box.getBoundingClientRect().top >= card.bottom
             && Math.abs(box.getBoundingClientRect().width - card.width) <= 1);
         const rows = Array.from(box.querySelectorAll('li[data-song-id]'));
@@ -190,6 +190,37 @@
         document.getElementById('wishCreateBtn').click();
         t.step('"Nie", tapped by its words, is sent', sent, ['false']);
     };
+
+    /** The page of a DJ with no event yet: what will happen, in four steps, each beside its number, then the form. */
+    const firstEvent = async function (t) {
+        t.check('nothing sideways', fits());
+        const steps = Array.from(document.querySelectorAll('#wishSteps > li'));
+        t.step('four steps', steps.length, 4);
+        t.check('each with its title and what it means', steps.every(function (li) {
+            return li.querySelector('strong').textContent.trim() && li.querySelector('span').textContent.trim();
+        }));
+        t.check('one under another', steps.every(function (li, i) {
+            return i === 0 || li.getBoundingClientRect().top >= steps[i - 1].getBoundingClientRect().bottom;
+        }));
+        t.check('the form under them, open at once', document.getElementById('wishName').getBoundingClientRect().height >= 38
+            && document.getElementById('wishName').getBoundingClientRect().top > steps[3].getBoundingClientRect().bottom);
+    };
+
+    S2P.scenario({
+        name: 'wishes-first-320',
+        title: 'no event yet (320 × 640): four steps say how it goes, the form under them, nothing sideways',
+        page: 'wishes-first',
+        viewport: '320,640',
+        run: firstEvent
+    });
+
+    S2P.scenario({
+        name: 'wishes-first-1280',
+        title: 'no event yet (1280 × 900): the same',
+        page: 'wishes-first',
+        viewport: '1280,900',
+        run: firstEvent
+    });
 
     S2P.scenario({
         name: 'wishes-new-asks-320',

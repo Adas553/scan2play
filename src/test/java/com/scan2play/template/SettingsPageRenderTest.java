@@ -232,7 +232,7 @@ class SettingsPageRenderTest {
         write("settings-hours-answer-refused.html", refused);
     }
 
-    /** "✏️" beside "Życzenia i plan imprezy" while the hosts changed a plan nobody of the party has opened since (V91); Pro only. */
+    /** "✎" beside "Wydarzenia" while the hosts changed a plan nobody of the party has opened since (V91); Pro only. */
     @Test
     void theHostsChange_isMarkedBesideTheWishes() {
         com.scan2play.service.EventPlanService changed = mock(com.scan2play.service.EventPlanService.class);
@@ -248,8 +248,8 @@ class SettingsPageRenderTest {
             eventPlans = mock(com.scan2play.service.EventPlanService.class);
         }
         String row = html.substring(html.indexOf("id=\"wishesRow\""), html.indexOf("id=\"pollsRow\""));
-        assertThat(row).contains("id=\"wishesHostsChanged\"", "title=\"✏️ nowe od gospodarzy\"",
-                "class=\"visually-hidden\">✏️ nowe od gospodarzy</span>");
+        assertThat(row).contains("id=\"wishesHostsChanged\"", "title=\"✎ zmiany od gospodarzy\"",
+                "class=\"visually-hidden\">✎ zmiany od gospodarzy</span>");
         assertThat(free).as("without Pro the hosts cannot save").doesNotContain("id=\"wishesHostsChanged\"");
         assertThat(render(owner(), new GuestRequestLimiter(30, 10, 300, ""), PL)).as("no change: nothing")
                 .doesNotContain("id=\"wishesHostsChanged\"");
@@ -302,7 +302,7 @@ class SettingsPageRenderTest {
                 .doesNotContain("id=\"wishesCard\"", "id=\"pollsCard\"");
         assertThat(html).as("the hosts' lists (V29): both in one form, the hosts' link to copy, a new one asks first")
                 .contains("id=\"hostListsCard\"", "action=\"/dj/dashboard/host-lists\"", "id=\"hostBlockedInput\"", "name=\"blocked\"",
-                        ">Hej sokoły</textarea>", ">Lista gospodarzy<", "jeden utwór lub wykonawca w linii.",
+                        ">Hej sokoły</textarea>", ">Listy gospodarzy<", "jeden utwór lub wykonawca w linii.",
                         "value=\"http://localhost:8080/h/AbC_123-xyzAbC_123-xyz\" id=\"hostLinkInput\"", "data-copy-target=\"hostLinkInput\"",
                         "action=\"/dj/dashboard/host-link\"", ">Nowy link<", "data-confirm=\"Utworzyć nowy link? Stary przestanie działać.\"",
                         "id=\"hostLinkOffBtn\"", ">Wyłącz<", "Link dla gospodarzy — wypełnią listy bez konta",

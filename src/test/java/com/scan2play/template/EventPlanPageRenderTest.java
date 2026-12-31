@@ -154,7 +154,7 @@ class EventPlanPageRenderTest {
                 ViewAttributes.PLAN_DONE_ARG, new String[] {"30", "100"}));
 
         assertThat(html).doesNotContain("??");
-        assertThat(html).contains("<title>Plan imprezy - Scan2Play</title>", ">Wesele Ani i Kuby<", ">Plan (3)<", ">Wyślij link gościom<",
+        assertThat(html).contains("<title>Plan - Scan2Play</title>", ">Wesele Ani i Kuby<", ">Plan (3)<", ">Wyślij link gościom<",
                 "href=\"/dj/wishes?party=PLAN1&amp;event=7\"", "href=\"/dj/wishes?party=PLAN1&amp;event=7&amp;tab=settings\"", ">✓ Plan zapisany<");
         // the hosts' link, to copy, with "Nowy link" and "Wyłącz link" asking first
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/h/e/Host_tok3n-AbCdEfGhIjKl\"", ">Nowy link<", ">Wyłącz link<",
@@ -185,7 +185,7 @@ class EventPlanPageRenderTest {
         when(plans.markSeen(7L)).thenReturn(true);
         String html = page(Plans.off(), StaffPermission.all(), Map.of());
         verify(plans).markSeen(7L);
-        assertThat(html).contains("id=\"planHostsNew\"", ">✏️ Nowe zmiany gospodarzy, 20.11.2026 19:03:00<");
+        assertThat(html).contains("id=\"planHostsNew\"", ">✎ Nowe zmiany gospodarzy, 20.11.2026 19:03:00<");
         assertThat(html.indexOf("id=\"planHostsNew\"")).as("above the plan").isLessThan(html.indexOf("id=\"planForm\""));
         write("event-plan-hosts-new.html", html);
 

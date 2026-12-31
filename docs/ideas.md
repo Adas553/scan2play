@@ -293,8 +293,8 @@ piece of work or when a task names an item. A finished item stays here until its
    "Użyj ich" on the card, ticks by name, the countdown in Polish time, two plans a day, the settings' row "Życzenia i plan imprezy".
    **Known limits of B:** one is left — the ticks are kept on the device that made them (the DJ's phone does not see the
    computer's). The countdown counts in Polish time already (the server's `data-at`), and the queue's poll every 3 s is answered from
-   30 s in memory (#295). **"Życzenia" → "Wydarzenia":** half done — the settings' row says "Życzenia i plan imprezy", the DJ's page,
-   the panel's card and the guests' texts still say "Życzenia"; open whether to rename the rest. **Later, only if DJs ask:** C a push 10 minutes before a moment; D the DJ's own templates; E the
+   30 s in memory (#295). **"Życzenia" → "Wydarzenia":** done — the page is "Wydarzenia", what the guests wrote "Piosenki gości", the plan "Plan"
+   (`05-1i-wishes.md`, "The words"); an event's own lists work by themselves on its day, "Użyj list na imprezie" is gone. **Later, only if DJs ask:** C a push 10 minutes before a moment; D the DJ's own templates; E the
    plan in the hosts' evening summary. **Rejected:** a chat or comments, contracts and payments, a form builder first, the AI checking
    the plan.
 

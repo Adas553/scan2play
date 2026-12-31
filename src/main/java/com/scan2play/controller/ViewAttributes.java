@@ -401,11 +401,11 @@ public final class ViewAttributes {
      * null without Pro or WISHES.
      */
     public static final String PLAN_HOST_CHANGES = "planHostChanges";
-    /** The panel: tonight's event's plan is one of those changes — said in its card ("✏️ nowe od gospodarzy"), not as a line. */
+    /** The panel: tonight's event's plan is one of those changes — said in its card ("✎ zmiany od gospodarzy"), not as a line. */
     public static final String PLAN_TONIGHT_HOSTS_CHANGED = "planTonightHostsChanged";
-    /** Party settings: some event's plan has a hosts' change not seen yet — "✏️" beside "Życzenia i plan imprezy". */
+    /** Party settings: some event's plan has a hosts' change not seen yet — "✎" beside "Wydarzenia". */
     public static final String PLAN_HOSTS_CHANGED_ANY = "planHostsChangedAny";
-    /** The plan's page: the hosts' last save was not seen before this page was opened (V91) — "✏️ Nowe zmiany gospodarzy". */
+    /** The plan's page: the hosts' last save was not seen before this page was opened (V91) — "✎ Nowe zmiany gospodarzy". */
     public static final String PLAN_HOSTS_NEW = "planHostsNew";
 
     // --- "Pytanie do gości" (V74) ---

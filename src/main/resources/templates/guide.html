@@ -6,7 +6,7 @@
     <!-- a dark page already: a browser's own dark mode (Samsung Internet) must not darken it again — it greyed our logo -->
     <meta name="color-scheme" content="dark">
     <title>How Scan2Play works</title>
-    <th:block th:replace="~{fragments/components :: seo('/jak-to-dziala', 'How Scan2Play works', 'A guide for DJs: the QR code, the guests\' request queue, the AI, questions for the guests, wishes and the party plan, the history, the party\'s staff.')}"></th:block>
+    <th:block th:replace="~{fragments/components :: seo('/jak-to-dziala', 'How Scan2Play works', 'A guide for DJs: the QR code, the guests\' request queue, the AI, questions for the guests, events before the party, the history, the party\'s staff.')}"></th:block>
     <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
     <!--/* the DJ's day theme, when this device chose it (no switch here): "Jak to działa" and the pricing open from the panel */-->
@@ -48,7 +48,7 @@
             <li><a href="#guidePrint"><strong>Show the guests the QR code</strong>
                 <span>A poster and table cards to print, or a big code on the TV screen.</span></a></li>
             <li><a href="#before"><strong>Prepare a wedding or an 18th</strong>
-                <span>Optional: the guests' wishes and the evening's plan with the hosts, before you play.</span></a></li>
+                <span>Optional: the guests pick songs and the hosts make the plan.</span></a></li>
             <li><a href="#party"><strong>Play from the queue</strong>
                 <span>You see the requests the AI let through: "Played" or "Skip" — or a program that marks them by itself.</span></a></li>
             <li><a href="#after"><strong>Look at the summary</strong>
@@ -89,9 +89,9 @@
                 <summary>What is in each group</summary>
                 <ul>
                     <li><strong>The party:</strong> Party hours, Guest limits (2 requests per guest, then a 3-minute wait, by default),
-                        The hosts' list (🚫 do not play, ⭐ must play; the people you play for can fill it in themselves through their
+                        The hosts' lists (🚫 do not play, ⭐ must play; the people you play for can fill them in themselves through their
                         own link) and Guest kiosk.</li>
-                    <li><strong>For the guests:</strong> Guest theme, Wishes and party plan, Question for the guests.</li>
+                    <li><strong>For the guests:</strong> Guest theme, Events (the guests' songs and the plan), Question for the guests.</li>
                     <li><strong>You as the DJ:</strong> Profiles, contact and tips (Instagram, an e-mail and a phone for bookings, a tip
                         link), Your logo (your guests see it instead of Scan2Play's), Your library (at each request you see "✓ In library",
                         "? Similar" or "✗ Not in library", and the button "Hide “Not in library”" hides the ones you don't have) and Morning summary.</li>
@@ -104,31 +104,46 @@
 
     <section id="before">
         <h2>Before the party</h2>
-        <div class="s2p-guide-row s2p-guide-text"><p>A wedding, an 18th, a company party: before you play, you can gather the guests'
-            wishes and agree the evening's plan with the hosts. Both are in Party settings → For the guests → <strong>Wishes and party
-            plan</strong> (Pro), at an event with a name and a date (e.g. "Anna and Jake's wedding", 14 June).</p></div>
+        <div class="s2p-guide-row s2p-guide-text">
+            <p>A wedding, an 18th, a company party: before you play, the guests can pick songs and the hosts can make the plan. The page
+                <strong>Events</strong> (Pro) does it — from “📅 Events” by the QR code in the panel, or from Settings.</p>
+            <ol id="guideEventSteps">
+                <li><strong>Create an event:</strong> a name and a date are enough, e.g. “Anna and Jake’s wedding”.</li>
+                <li><strong>Send the guests the link</strong>, or print it on the invitations. Each writes up to 5 songs (you can pick 1 to 10).</li>
+                <li><strong>Send the hosts the plan’s link.</strong> They fill it in themselves, without an account.</li>
+                <li><strong>On the day of the party</strong> the guests’ songs and the plan are above the queue, on the card “Tonight: …”.</li>
+            </ol>
+        </div>
         <div class="s2p-guide-row" id="guideWishes">
-            <span class="btn btn-sm btn-outline-secondary" aria-hidden="true">Print invitations</span>
-            <p><strong>Wishes before the party:</strong> "Create the guests' link" gives the event's link — send it with the invitation
-                or print its QR code on cards for the invitations. Each guest writes up to 5 songs — or as many as you pick under
-                "Songs per guest", 1 to 10. When you create the event, you choose whether the guests see the list and give a 👍 to each
-                other's songs — ask the hosts, as the list may give a surprise away; the switch "Guests see the list and vote 👍" changes it
-                later. When they vote, the AI checks each song written before the others see it: insults and jokes never reach the list, and
-                "Hide" takes a song you do not want off it. You see how many people want each song — how many wrote it and how many gave it
-                a 👍 —, the most wished first, with "✓ In library" from your library, and mark the ones you pick
-                with ★ for the evening: when a guest asks for one, it always comes through, marked "★ Picked". Lines without an artist are listed apart, "To check":
-                "Correct" adds the artist and moves the line to the list with its votes, "Remove" deletes it. On the day of the party the card "Tonight: …" above the
-                queue has the button "Guests’ songs": the ones you marked ★ are on top, ticked already, and "Add to the queue" puts them into it with their votes — then the guests and the TV see them. You collect wishes for up to 5 events at once; a
-                week after the party they are deleted by themselves.</p>
+            <span class="btn btn-sm btn-outline-secondary" aria-hidden="true">Guests’ songs</span>
+            <div>
+            <p>The most wanted are on top. At each you see how many people want it and whether it is in your library. Tap ☆ beside the ones
+                you want to play.</p>
+            <p>On the day of the party open “Guests’ songs” on the card “Tonight: …”: the ones you picked ★ are on top, ticked already.
+                “Add to the queue” puts them into it with their votes — then the guests and the TV see them.</p>
+            <details class="s2p-guide-more">
+                <summary>More about the guests’ songs</summary>
+                <ul>
+                    <li><strong>Voting:</strong> when you create the event, you choose whether the guests see the list and give a 👍 to each
+                        other’s songs. Ask the hosts, as the list may give a surprise away. The event’s settings change it.</li>
+                    <li><strong>Insults and jokes:</strong> when the guests vote, the AI checks each song before the others see it. “⋯” beside a
+                        song hides one you do not want there.</li>
+                    <li><strong>Without the artist:</strong> lines with a title alone. “Correct” adds the artist, and the votes stay.</li>
+                    <li><strong>★ Picked:</strong> when a guest asks for it at the party, the request always comes through.</li>
+                    <li><strong>How many events:</strong> you collect songs for 5 at once. A week after the party an event is deleted by itself,
+                        with its songs and its plan.</li>
+                </ul>
+            </details>
+            </div>
         </div>
         <div class="s2p-guide-row" id="guidePlan">
-            <span class="btn btn-sm btn-outline-secondary" aria-hidden="true">📋 Party plan</span>
-            <p>Every event has a <strong>party plan</strong> — the evening’s moments (the
-                couple’s entrance, the first dance, the cake…) with a time, a song and notes, and the event’s “don’t play” and “must
-                play” lists. Start from a template (wedding, 18th, birthday, company party) and send the hosts their link: they fill in
-                the plan themselves, without an account, and you see the changes at once. On the day of the party the event’s lists
-                work by themselves, and “Print the plan” gives you a sheet for the console. That evening the card “Tonight: …” above the queue shows the next moment
-                and the time to it, all of them under “Plan”, and a request for a song of the plan is marked “📋 In the plan”.</p>
+            <span class="btn btn-sm btn-outline-secondary" aria-hidden="true">Plan</span>
+            <div>
+            <p>The evening’s moments (the couple’s entrance, the first dance, the cake…) with a time, a song and notes, and the “don’t play” and
+                “must play” lists for this event. Start from a template and send the hosts their link; you see their changes at once.</p>
+            <p>On the day of the party the event’s lists work by themselves, the next moment shows above the queue, and a request for a song
+                of the plan is marked “📋 In the plan”. “Print the plan” gives you a sheet for the console.</p>
+            </div>
         </div>
     </section>
 
@@ -409,8 +424,8 @@
         </div>
         <div class="s2p-guide-row">
             <span class="s2p-guide-row-name" aria-hidden="true">Co-organiser</span>
-            <p>The same, and the party's settings too: the vibe, the hosts' list, the guest limits, the guest kiosk, the wishes and
-                party plan, and the questions for the guests.</p>
+            <p>The same, and the party's settings too: the vibe, the hosts' lists, the guest limits, the guest kiosk, the events
+                and the questions for the guests.</p>
         </div>
         <div class="s2p-guide-row">
             <span class="s2p-guide-row-name" aria-hidden="true">Custom</span>

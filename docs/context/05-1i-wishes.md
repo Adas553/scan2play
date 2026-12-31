@@ -1,19 +1,25 @@
 > Part of `PROJECT_CONTEXT.md` (the index, at the repo root: what is in each part) — Section 5.1 (cont.). Keep it to what is true now.
 
-**"Życzenia przed imprezą"** (V68, Pro, the permission WISHES; for any event, not only weddings): before an event the guests open its own link — on the invitation, in an
-e-mail from HR, in a chat — and write the songs they want to hear; the DJ sees them counted, marked by the library, and moves the
-ones to play to the hosts' "⭐ Koniecznie zagrać" (V29). The guests may see each other's songs and vote (V94, below). Of the guest
-nothing is kept but a random number's hash with the songs they chose (V95, "Who a guest is" below).
+**"Wydarzenia"** (V68, Pro, the permission WISHES; for any event, not only weddings): what a DJ prepares before one party — the guests' songs and
+the plan. The guests open the event's own link — on the invitation, in an e-mail from HR, in a chat — and write the songs they want to
+hear; the DJ sees them counted, marked by the library, and picks ★ the ones for the evening. The guests may see each other's songs and
+vote (V94, below). Of the guest nothing is kept but a random number's hash with the songs they chose (V95, "Who a guest is" below).
+
+**The words** (one thing, one name, in every text): "Wydarzenia" the page, "wydarzenie" one of them; "Piosenki gości" what the guests wrote
+(the code says wish); "Plan" the moments and the event's two lists; "Listy gospodarzy na to wydarzenie" those two, "Listy gospodarzy" the
+party's own in the settings, for every party; ★ the DJ's pick of the guests' songs, ⭐ what the hosts want. A number beside a song is how
+many people want it: those who wrote it ("wpisało") and those who gave it a 👍 ("poparło") together; 👍 alone is only what a guest taps.
 
 **An event** (`wish_event`, `WishService.Event`): a party has one code for every event, so the wishes belong to an event of their own —
 a name the guests read (≤ 80, `WishService.tidyName`) and the party's date (today … `MAX_DAYS_AHEAD` = 2 × 366 days ahead), its guests'
 link `/w/{token}` (128 bits, as the hosts' — "Nowy link" makes the old one dead, the wishes stay), `closed` ("Zakończ zbieranie" /
 "Wznów zbieranie", the latter Pro), `wish_count`, `guest_theme` (V69: the look of its guests' page — its own, picked when it is
-made, Klasyczny first, and changed on its card, Pro; never the party's "Motyw dla gości", which a DJ changes during a party),
+made, Klasyczny first, and changed in its settings, Pro; never the party's "Motyw dla gości", which a DJ changes during a party),
 `per_guest` (V93: how many songs one guest writes, 1 … `MAX_PER_GUEST` = 10; `PER_GUEST` = 5 picked first and for every event made
-before; changed on its card, Pro), `guests_vote` (V94: "Czy goście mają widzieć listę i głosować?", asked when the event is made, no answer
+before; changed in its settings, Pro), `guests_vote` (V94: "Czy goście mają widzieć listę i głosować?", asked when the event is made, no answer
 picked first and refused without one — the list may give a surprise away, so the hosts are to be asked; off for the events made before V94,
-whose guests were told that only the DJ reads them; the switch on its card, Pro). A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
+whose guests were told that only the DJ reads them; the switch in its settings, Pro). The name and the date change in its settings too (`WishService.changeDetails`, in one form with
+the look and the limit): the date to any day a new event may have, the links stay, the guests see the change at once. A party has at most `MAX_OPEN_EVENTS` = 5 open at once (not closed, the date today or
 later; counted under the party row's lock, by "Utwórz" and by "Wznów zbieranie" alike — `WishService.reopen`) and keeps at most
 `MAX_EVENTS` = 20, open, closed or past — every one on its page, where it can be closed or deleted. An event takes wishes while it is open (its day ends at midnight Polish time) and below
 `MAX_WISHES` = 2 000 — counted under the lock of the event's row that `WishService.add` takes first, so guests writing at once never
@@ -23,7 +29,7 @@ pass it (`WishServiceIT`). Deleted `KEPT_DAYS_AFTER` = 7 days after its date, or
 **A wish** (`guest_wish`): one row per song of the event — `wish_key` "title|artists" by `LibraryKey` when it was written "Artist -
 Title" (the same song typed two ways, "Wilki – Baśka" and "wilki - baska (Radio Edit)", is one row; a change of `LibraryKey` — V60,
 V79 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
-(`SongNames.comparable`): such a line is listed apart, "Do sprawdzenia" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
+(`SongNames.comparable`): such a line is listed apart, "Bez wykonawcy" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
 `song_name` as the first guest wrote it (≤ 150, `SongNames.tidy`), `wishes` how many wrote it (`INSERT … ON CONFLICT DO UPDATE`), `votes`
 how many gave it a 👍 (what the lists go by, the guests read and the queue takes is the two together; `wish_count` and the event's ceiling
 count only `wishes`),
@@ -63,10 +69,10 @@ kept as `WAITING`, the guest told the others will see it later. Those are asked 
 (`WishCheck.checkWaiting`; no song then → `HIDDEN`), as the event's checks of the day too: past them its wishes wait for the next day
 (`askLater`). One the AI does not answer about goes behind the others and is asked about after 5, 10, 20 … minutes, ten times in all, then it
 is the DJ's (`DJ_ONLY`; `guest_wish.ai_tries`, `ai_after`); two unanswered in a row end the run — the AI is down.
-Songs written before the switch are never sent to the AI: "Piosenki, które widzisz tylko Ty: N — Pokaż je gościom" shows them all (asks
-first), or their row does. "Popraw" of a line to check shows the song: the words are the DJ's.
+Songs written before the switch are never sent to the AI: "Piosenki, które widzisz tylko Ty: N — Pokaż je gościom" in the event's settings shows them
+all (asks first), or their row's "⋯" does. "Popraw" of a line to check shows the song: the words are the DJ's.
 
-**"Do sprawdzenia"**: each line has two buttons. "Popraw" (Pro; `POST …/check/correct`, `WishService.correct`) puts the page's one form
+**"Bez wykonawcy"** (under the songs, or alone by its filter): each line has "Popraw" and "⋯" with "Usuń". "Popraw" (Pro; `POST …/check/correct`, `WishService.correct`) puts the page's one form
 into the line (`js/wishes-list.js`), the guest's words in its field and the suggestions for them open at once; sent, the line goes to the
 songs with its votes — added to that song's when the event has it, under that one's name. Without an artist and a title ("Wykonawca -
 Tytuł") it is refused. "Usuń" (any plan, asks first; `POST …/check/remove`) deletes the line and takes its votes from `wish_count`, so a
@@ -75,7 +81,7 @@ way round they deadlock (`WishServiceIT`). A line that is gone (another tab) is 
 
 **The guests' page** (`WishController`, `wish.html`; public, `noindex`, `no-referrer`; an unknown token, or a party without Pro, a 404):
 the DJ's logo or ours, "🎧 Gra: …", the event's name and day ("14 czerwca 2027", `WishController.dateText`), "Jaką piosenkę chcesz
-usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `song-autocomplete.js`; no "✓ DJ ma"), "Wyślij życzenie",
+usłyszeć na imprezie?" with the song suggestions of the party page (iTunes, `song-autocomplete.js`; no "✓ DJ ma"), "Wyślij piosenkę",
 and after a wish "✓ Zapisane: …" and how many are left; the guests' list under it when they vote (above). Who reads the wishes is said
 under the button (`wish.privacy`, `wish.privacy.vote`). Limits: the event's `per_guest` a guest
 (lowered, a guest who wrote more writes no more and nothing written goes; raised, the field is back at their next look), each song once —
@@ -88,28 +94,44 @@ guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
 (`GuestFormExpiredHandler`). Closed, past or full: no field, a farewell. The log has the event's id, never the song.
 
-**The DJ's page** (`DjWishesController`, `wishes.html`, `/dj/wishes?party=&event=`; the row "Życzenia przed imprezą" on "Ustawienia
-imprezy" leads to it, its state the events collecting now; without Pro the offer, and an event made before can still be deleted):
-"Nowe wydarzenie" (name, date, the look, "Piosenek na gościa", whether the guests see the list, "Utwórz link dla gości"; refused, the form is back as it was filled in, the fields to correct marked; "Otwarte: 2 z 5"; at 20 kept no form, "usuń któreś"), "Twoje wydarzenia" ("Zobacz życzenia" goes to the event it opens, `#wishEvent` — drawn under the whole list, off a phone's screen; the opened one's button "Zwiń życzenia", as "Zwiń" in its heading — the page without it; the ones ahead first, the nearest first,
-then the past ones still kept; each its date, "życzeń: N" and "zbiera" / "zakończone" / "po imprezie"), and the event opened: its link
-to copy and open with "Nowy link" (asks first) beside it, "Drukuj zaproszenia", "Zakończ zbieranie", "Piosenek na gościa" (1 … 10) with "Zmień limit"
-(`POST …/per-guest`) and the look of its guests' page, each on a line of its own ("Wygląd strony dla gości", the select and "Zmień wygląd"), the switch "Goście widzą
-listę i głosują 👍" (`POST …/guests-vote`, sent as switched), "życzeń: N · głosy 👍: V · piosenek: M · nie masz w
-bibliotece: K" (a song written though listed is in N, not in V), the songs the most wished first (at most `LIST_MAX` = 500; the CSV has every one; the first `DjWishesController.SHOWN` = 10
-shown, "Pokaż więcej (N)" 10 more each time, "Pokaż mniej" back to 10 — `js/wishes-list.js`, how many shown remembered across a page
-load, each list by its name; the page grows, no box scrolls on its own (a scroll in a scroll on a phone, and a "⭐" loads the page again); the same for
-"Do sprawdzenia") — each numbered, its votes (how many wrote it or gave it a 👍) in a badge as the queue's, warm from two, in a column under "Nr · Osób ·
-Piosenka" (as the CSV's "Ile osób": "głosy 👍" over the list are the 👍 alone), under its name the two apart once it has a 👍 ("wpisało: 3 · 👍 12", `Wish.wrote` / `votes`; on the evening's card too), the library's mark and
-tempo as the queue shows them (Pro, a library uploaded), "⭐ Chcą jej gospodarze" when the event's or the party's wish list names it (`SongList.matches`:
-"Akcent" names every song of Akcent), ☆ / ★ — the DJ's own pick for the evening, given and taken back with the same button — and "★ Wybierz 10 najczęstszych" (only over ten songs; asks first, naming the songs it picks — the guests wrote them and a ★ lets them
-past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the guests or on the event's "Nie grać"; gone when they are all picked), "Do sprawdzenia", "Pobierz
-CSV" (`Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece`), "Usuń wydarzenie" (asks first). **★** (V97, `guest_wish.starred`, `WishService.setStarred`, POST `/dj/wishes/{id}/star`) is of the
-event, not of the party: only the event's named songs, never another text; no limit of lines; a song corrected into a picked one, or a picked one
-corrected, stays picked; none on an event past. The hosts do not see it. The party's "⭐ Koniecznie zagrać" stays for what holds at every party. Plain forms, a page load each,
-the page back where the DJ was (`scroll-restore.js`, no anchor: a button never makes it jump; remembered on `pagehide` too, which is
-all Safari on an iPhone says), what was done said in a bar at the bottom of the screen (`.s2p-done-toast`, ✕ closes it, a success goes
-by itself after 4 s — `data-toast-hide`, `dj-nav.js` —, a refusal stays). "← Ustawienia imprezy" goes back to the settings as they were
-left: the scroll (`scroll-restore.js`) and the cards unfolded then (`folds.js`, the tab's session storage).
+**The way in**: "📅 Wydarzenia" by the QR code in the panel (`#eventsLink`, WISHES and the plan with it), the row "Wydarzenia" on "Ustawienia
+imprezy" (its state how many collect songs now), and a new DJ's welcome card ("Zbierz piosenki gości przed imprezą →"). Without Pro the
+page is the offer, and an event made before can still be seen and deleted.
+
+**The list of events** (`DjWishesController`, `wishes.html`, `/dj/wishes?party=`): a card for each — the nearest first —: its name, date and "za 16
+dni", "zbiera piosenki" / "zbieranie zakończone" / "po imprezie", how many songs, and "✎ zmiany od gospodarzy" when they changed its plan (below); the
+whole card leads to its songs. The past ones are folded under "Minione (1) — znikają 7 dni po dacie". "+ Nowe" (`&new=true`) opens the form: name, date, the look, "Piosenek na
+gościa", whether the guests see the list, "Utwórz link dla gości"; refused, it is back as it was filled in, the fields to correct marked;
+five open, or 20 kept: no form, what to do instead. With no event yet: four steps say how it goes (`#wishSteps`, texts `wishes.steps.*`),
+the form under them.
+
+**An event is three pages under one head** (`WishEventHead`, `fragments/wish-event.html`): its name (✎ leads to the settings), its day, "Wyślij link
+gościom" — the phone's own window of sharing, a copy where there is none (`data-share`, `dj-nav.js`) — and "Drukuj", or "Wznów zbieranie"
+once it is closed; then "Piosenki gości (30)" · "Plan (6)" · "Ustawienia".
+
+- **"Piosenki gości"** (`wish-event.html`, `&event=`): the songs the most wanted first (at most `LIST_MAX` = 500; the CSV has every one), a low row each: how many want
+  it in a badge as the queue's, warm from two; its name; under it "wpisało: 3 · poparło: 12" (`Wish.wrote` / `votes`, once it has a 👍), the
+  library's mark and tempo as the queue shows them (Pro, a library uploaded), "⭐ chcą jej gospodarze" when the event's or the party's wish list names
+  it (`SongList.matches`: "Akcent" names every song of Akcent) and whether the guests do not see it; ☆; "⋯" with "Ukryj" / "Pokaż gościom".
+  Over them, with the script alone (`js/wishes-list.js`): the filters "Wszystkie", "★ Wybrane", "Bez wykonawcy", "Nie masz" (the library) with
+  their numbers and, over ten songs, a search. They look through every song of the page, not only through those shown; without either the first
+  `DjWishesController.SHOWN` = 10 are shown, "Pokaż więcej (N)" 10 more each time, "Pokaż mniej" back to 10, how many remembered for the tab — the
+  page grows, no box scrolls on its own (a scroll in a scroll on a phone). "Pobierz CSV" (`Piosenka;Ile osób;Wpisało;Poparło;W bibliotece`) under them.
+- **★** (V97, `guest_wish.starred`, `WishService.setStarred`, POST `/dj/wishes/{id}/star`) is of the event, not of the party: only the event's named
+  songs, never another text; a song corrected into a picked one, or a picked one corrected, stays picked; none on an event past. The same
+  button gives it and takes it back; the script sends it in place (204; the button turns back and a bar says so when it is refused), without the
+  script it is a form and a page load. "★ Wybierz 10 najczęstszych" (only over ten songs) asks first, naming the songs it picks — the guests
+  wrote them and a ★ lets them past the AI —, and sends those songs, not "the ten" counted again at the click; never one hidden from the
+  guests or on the event's "Nie grać"; gone when they are all picked. The hosts do not see a ★. The party's "⭐ Koniecznie zagrać" stays for
+  what holds at every party.
+- **"Plan"**: below. **"Ustawienia"** (`&tab=settings`): name, date, look and limit in one form (`POST …/details`); the switch "Goście widzą listę i
+  głosują" (sent as switched); the guests' link with "Kopiuj", "Otwórz" and "Nowy link" (asks first); "Zakończ zbieranie", "Usuń wydarzenie"
+  (asks first, saying what goes with it and that it cannot be undone).
+
+Plain forms, a page load each but ★, the page back where the DJ was (`scroll-restore.js`, no anchor: a button never makes it jump; remembered on
+`pagehide` too, which is all Safari on an iPhone says), what was done said in a bar at the bottom of the screen (`.s2p-done-toast`, ✕ closes
+it, a success goes by itself after 4 s — `data-toast-hide`, `dj-nav.js` —, a refusal stays). "← Ustawienia imprezy" goes back to the settings as they
+were left: the scroll (`scroll-restore.js`) and the cards unfolded then (`folds.js`, the tab's session storage).
 
 **The invitation** (`/dj/qr-print?party=&wish=&layout=cards`, `DjDashboardController.qrPrint`): the QR print of the event's link —
 the cards by default (eight on a sheet, the size of an invitation's insert), the poster and the tent too; its own heading "Jaką
@@ -120,10 +142,10 @@ saved" note, no question on leaving; scenario `qr-print-invitation-saves-nothing
 the pictures for social media work as on the party's print. Its line "Strona gościa: …" names the event's look and "Zmień" leads to
 the event (`QrPrintPageTest`), never the party's "Motyw dla gości", which acts on the party's page tonight.
 
-**"Plan imprezy"** (V77, Pro, the permission WISHES; `docs/ideas.md` item 17): the plan of one event's evening, shared by the DJ and the
+**"Plan"** (V77, Pro, the permission WISHES; `docs/ideas.md` item 17): the plan of one event's evening, shared by the DJ and the
 hosts — its moments in their order (`event_plan_item`: a name ≤ 60, a time or none, a song ≤ 150, a note ≤ 300; at most
 `EventPlanService.MAX_MOMENTS` = 30) and the event's own "🚫 Nie grać" / "⭐ Koniecznie zagrać" (`wish_event.plan_blocked` /
-`plan_wanted`, tidied as the party's, `SongList`). The DJ opens it from the event ("📋 Plan imprezy", `/dj/wishes/{id}/plan`,
+`plan_wanted`, tidied as the party's, `SongList`). The DJ opens it from the event (its page "Plan", `/dj/wishes/{id}/plan`,
 `DjEventPlanController`, `event-plan.html`); while it has no moments both sides may start from a template (wesele, osiemnastka,
 urodziny, impreza firmowa — the names only, `eventplan.template.*` in the page's language). **The hosts' link** of the event
 (`wish_event.host_token`, 128 bits; "Utwórz link", "Nowy link" kills the old one, "Wyłącz link"; it works while the event is kept and
@@ -150,19 +172,18 @@ on white) — a wedding's plan is one or two
 pages. "Wyczyść plan" (`…/plan/clear`, the DJ's page only, asks first, shown while the plan has something): the moments, both lists and
 the last save gone — the templates come back —, the hosts' link kept (its own "Wyłącz link"); a page opened before saves nothing over
 it (`EventPlanIT`). Without Pro the DJ's page shows the plan read only (a disabled fieldset) and the hosts' link is a 404. Nothing of the plan goes
-to the guests, the TV or the AI (a guest who wishes a song of its "Nie grać" hears that the hosts do not want it, V94); it is deleted with the event (7 days after its date) — the privacy policy says so. **Where:** Ustawienia → "Życzenia i plan imprezy" (`settings.wishes.title`) → the event's
-"📋 Plan imprezy"; the list of events says which have a plan ("📋 plan (6)", `EventPlanService.momentCounts`, one query). The
-hosts' link of the plan says it is not the party's "Lista gospodarzy" link.
+to the guests, the TV or the AI (a guest who wishes a song of its "Nie grać" hears that the hosts do not want it, V94); it is deleted with the event (7 days after its date) — the privacy policy says so. The event's head says
+how many moments it has ("Plan (6)", `EventPlanService.momentCounts`, one query).
 
 **The hosts' changes the DJ has not seen** (V91, `wish_event.plan_seen_at`): a hosts' save (`plan_saved_by` 'hosts') other than
 the one the DJ's side last saw on the plan's page is new (`plan_seen_at` keeps that save's `plan_saved_at`, not the clock: a save
 whose transaction started before the page was opened stays new) — only events of this evening on (`EventPlanService.hostChanges`,
-one query, `idx_wish_event_party_date`), with Pro and WISHES. Said as "✏️ nowe od gospodarzy" beside the event on the list of
-events (a link to its plan), "✏️" beside "Życzenia i plan imprezy" in the party's settings, and above the queue in the panel
-(`#planHostChanges`, at most `EventPlanService.MAX_HOST_CHANGES` = 3, the latest first: "✏️ Gospodarze zmienili plan „…” · 05.12
+one query, `idx_wish_event_party_date`), with Pro and WISHES. Said as "✎ zmiany od gospodarzy" on the event's card on the list of
+events (a link to its plan), "✎" beside "Wydarzenia" in the party's settings, and above the queue in the panel
+(`#planHostChanges`, at most `EventPlanService.MAX_HOST_CHANGES` = 3, the latest first: "✎ Gospodarze zmienili plan „…” · 05.12
 21:14" with "Zobacz plan →"); tonight's event not as a line but on its card (`#planCardHostsChanged`). Opening the
 plan's page (`DjEventPlanController.page`, anyone of the party with WISHES — one "seen" for the party, the organiser and the staff
-alike) marks it seen (`markSeen`: one `UPDATE`, written only while it was new) and says it once at the top: "✏️ Nowe zmiany
+alike) marks it seen (`markSeen`: one `UPDATE`, written only while it was new) and says it once at the top: "✎ Nowe zmiany
 gospodarzy, …" (`#planHostsNew`); not over a refused save's draft (`planDraft`: the form shows what the DJ typed, not the hosts'
 plan). The DJ's own save is nothing to see. The panel says it at the page's load, not by the queue's poll (tonight's plan has its
 own "Plan na dziś się zmienił"); no e-mail, no push.
@@ -196,7 +217,7 @@ request (`DeckSetService.playedSince`: "dziś już grane z programu DJ-a"), or h
 first, up to 50) and Shift + click (every song from the one clicked last, ticked or unticked as the one clicked; said beside the buttons
 where there is a mouse; in a row up to the 50, never the far one past a gap) leave those three kinds to their own box too
 (`Row.goesWithTheRest`); "Odznacz wszystkie" unticks every one. Under the list the card says, and a screen reader reads, how many are
-ticked after each of the three and how many were left out. While they are sent the ticks stay as they were. The wishes "Do sprawdzenia" are left
+ticked after each of the three and how many were left out. While they are sent the ticks stay as they were. The songs "Bez wykonawcy" are left
 out (`WishService.namedWishes`). No "add all" without the list: the AI looked at most at whether a wish is a song, and the queue is on the guests' phones and the TV —
 the card says so above its button.
 

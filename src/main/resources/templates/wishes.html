@@ -36,7 +36,14 @@
         <a th:unless="${wishForm or plan.pro('WISHES')}" th:href="@{/dj/wishes(party=${partyCode},new=true)}" id="wishNewBtn"
            class="btn btn-action text-nowrap" th:text="#{wishes.new}">+ New</a>
         </div>
-        <p class="s2p-card-help mb-0"><span th:text="#{wishes.help}">Before the party the guests write songs and the hosts fill in the plan.</span>
+        <!--/* no event yet: what it is for and how it goes, in four steps; later the one line */-->
+        <ol th:unless="${listed}" class="s2p-event-steps" id="wishSteps" role="list" th:attr="aria-label=#{wishes.steps}">
+            <li th:each="step : ${#messages.listMsg({'wishes.steps.1', 'wishes.steps.2', 'wishes.steps.3', 'wishes.steps.4'})}"
+                th:with="says=${#strings.arraySplit(step, '|')}"><strong th:text="${says[0]}">Create an event</strong> <span th:text="${says[1]}">A name and a date are enough.</span></li>
+        </ol>
+        <p th:unless="${listed}" class="s2p-card-help mt-2 mb-0"><a th:href="${#messages.msg('help.guide.href') + '#before'}" class="link-info" id="wishesGuideFirst"
+            th:text="#{dashboard.news.more}">How it works →</a></p>
+        <p th:if="${listed}" class="s2p-card-help mb-0"><span th:text="#{wishes.help}">Before the party the guests write songs and the hosts fill in the plan.</span>
             <a id="wishesGuide" th:href="${#messages.msg('help.guide.href') + '#before'}" class="link-info text-nowrap" th:text="#{wishes.help.more}">How it works</a></p>
     </div>
     <div th:replace="~{fragments/wish-event :: done}"></div>
@@ -100,7 +107,7 @@
             </fieldset>
             <button type="submit" id="wishCreateBtn" class="btn btn-action w-100 mt-3" th:text="#{wishes.new.create}">Create the link</button>
         </form>
-        <p class="small text-secondary mt-2 mb-0" id="wishOpenCount"
+        <p th:if="${wishOpen > 0 or wishKeptFull}" class="small text-secondary mt-2 mb-0" id="wishOpenCount"
            th:text="${wishKeptFull} ? #{wishes.done.too_many_kept(${wishMaxEvents})}
                     : (${wishOpen < wishMaxOpen} ? #{wishes.new.kept(${wishOpen}, ${wishMaxOpen})} : #{wishes.new.full(${wishMaxOpen})})">Open: 2 of 5.</p>
     </section>

@@ -234,7 +234,9 @@ class WishesPageRenderTest {
 
         when(wishes.eventsOf(PARTY)).thenReturn(List.of());
         String first = render(Plans.off(), null, Map.of());
-        assertThat(first).doesNotContain("??").contains("id=\"wishNewForm\"", ">Wydarzenia<", "id=\"backToSettings\"");
+        assertThat(first).doesNotContain("??").contains("id=\"wishNewForm\"", ">Wydarzenia<", "id=\"backToSettings\"", "id=\"wishSteps\"",
+                "<strong>Utwórz wydarzenie</strong> <span>Wystarczy nazwa i data.</span>", "<strong>W dniu imprezy</strong>");
+        assertThat(html).as("known once there is an event").doesNotContain("id=\"wishSteps\"");
         write("wishes-first.html", first);
     }
 
@@ -341,7 +343,7 @@ class WishesPageRenderTest {
                 .as("what the switch would do, not what it does").contains(">Teraz listę widzisz tylko Ty. Po włączeniu ")
                 .containsPattern("<input class=\"form-check-input\" type=\"checkbox\" role=\"switch\" id=\"wishGuestsVote\" name=\"on\" value=\"true\"\\s+aria");
         String unseen = render(Plans.off(), 7L, Map.of());
-        assertThat(unseen).doesNotContain("/dj/wishes/7/visibility", "poparło");
+        assertThat(unseen).doesNotContain("/dj/wishes/7/visibility", "poparło:");
         assertThat(unseen.split("data-guests-see", -1)).as("only what the hosts do not want played").hasSize(2);
         assertThat(unseen.substring(unseen.indexOf(">Akcent - Przekorny los<"))).contains(">🚫 Gospodarze: nie grać<");
 
@@ -361,7 +363,7 @@ class WishesPageRenderTest {
         assertThat(html).contains("data-votes=\"15\"");
         assertThat(wilki).contains(">Ukryj przed gośćmi<", "aria-label=\"Więcej: Wilki - Baśka\"", "name=\"shown\" value=\"false\"").doesNotContain("data-guests-see");
         String sanah = html.substring(html.indexOf(">Sanah - Szampan<"), html.indexOf(">Akcent - Przekorny los<"));
-        assertThat(sanah).as("nobody voted").contains(">wpisało:\u00a04<").doesNotContain("poparło");
+        assertThat(sanah).as("nobody voted").contains(">wpisało:\u00a04<").doesNotContain("poparło:");
         assertThat(sanah).contains(">Pokaż gościom<", ">🙈 ukryta przed gośćmi<", "name=\"shown\" value=\"true\"");
         String akcent = html.substring(html.indexOf(">Akcent - Przekorny los<"), html.indexOf(">Dawid Podsiadło - Mało"));
         assertThat(akcent).as("on the event's \"Nie grać\"").contains("🚫 na liście „Nie grać”").doesNotContain("/visibility");
@@ -606,7 +608,7 @@ class WishesPageRenderTest {
     @Test
     void withoutPro_thePageOffersIt_andMakesNothing() throws IOException {
         String html = render(Plans.enforced(), 7L, Map.of());
-        assertThat(html).contains("data-pro-offer", "Życzenia gości przed imprezą — w planie Pro.")
+        assertThat(html).contains("data-pro-offer", "Piosenki gości przed imprezą i plan z gospodarzami są w Pro.")
                 .doesNotContain("id=\"wishSendBtn\"", "s2p-wish-star");
         assertThat(render(Plans.enforced(), null, null, true, Map.of())).contains("data-pro-offer").doesNotContain("id=\"wishNewForm\"");
         assertThat(settings(Plans.enforced(), Map.of())).as("an event made before may be deleted").contains(">Usuń wydarzenie<")
@@ -800,8 +802,8 @@ class WishesPageRenderTest {
         when(wishes.wishes(eq(7L), any(Integer.class))).thenReturn(VOTED);
         var response = controller(Plans.off()).csv(7L, PARTY, user("owner"), new MockHttpSession(), PL);
         String csv = new String(response.getBody(), StandardCharsets.UTF_8);
-        assertThat(csv).startsWith("﻿Piosenka;Ile osób;Wpisało;Dało głos;W bibliotece\r\n")
+        assertThat(csv).startsWith("﻿Piosenka;Ile osób;Wpisało;Poparło;W bibliotece\r\n")
                 .contains("\"Wilki - Baśka\";15;3;12;\"tak\"\r\n", "\"Sanah - Szampan\";4;4;0;\"nie\"\r\n", "\"coś od zenka\";2;2;0;\r\n");
-        assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("scan2play-zyczenia-" + event.date() + ".csv");
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).isEqualTo("scan2play-piosenki-" + event.date() + ".csv");
     }
 }
