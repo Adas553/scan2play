@@ -525,6 +525,8 @@ class Handler(BaseHTTPRequestHandler):
                     '/dj/library/hints', '/dj/dashboard/news-emails'):   # by fetch (V55, V59, V64, V58, V80)
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
+        if re.match(r'/dj/wishes/\d+/star$', path):   # ☆ sent by fetch (wishes-list.js)
+            fields['X-Requested-With'] = self.headers.get('X-Requested-With')
         if re.match(r'/dj/wishes/\d+/queue$', path):   # by fetch; the songs ticked are many fields of one name: their number
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
             fields['songs'] = str(body.count(b'name="song"'))
@@ -552,6 +554,8 @@ class Handler(BaseHTTPRequestHandler):
                 # either can be put back ("Cofnij", "↩ Przywróć" — a "Zagrane" too since 2026-10-10)
                 state.setdefault('skipped', []).extend(leaving)
             return self._json({})
+        if re.match(r'/dj/wishes/\d+/star$', path):   # ☆ or ★ of an event's song: kept, nothing to load
+            return self._send(204)
         if path == '/dj/devices/code':                 # a new pairing code (V78)
             return self._json({'code': 'K7RM4XQP', 'minutes': '10'})
         if path == '/dj/devices/silence':              # "Ostrzeż po" (V81): kept, as the real server

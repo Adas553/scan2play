@@ -315,8 +315,15 @@ public final class ViewAttributes {
     public static final String WISH_LIST = "wishList";
     /** Whether the event's guests have that list now: the DJ's page has "Ukryj" and "Pokaż gościom" then. */
     public static final String WISH_GUESTS_SEE = "wishGuestsSee";
-    /** The party's events on the DJ's page ({@code WishService.Event}). */
+    /** The party's events on the DJ's page ({@code DjWishesController.Card}): the ones to come, and the past ones still kept. */
     public static final String WISH_EVENTS = "wishEvents";
+    public static final String WISH_PAST_EVENTS = "wishPastEvents";
+    /** The page of events shows the form of a new one: asked for ("+ Nowe"), refused before, or there is no event yet. */
+    public static final String WISH_FORM = "wishForm";
+    /** Which of the event's three pages is shown ({@link WishEventHead}). */
+    public static final String WISH_TAB = "wishTab";
+    /** How many moments the event's plan has; null for none. */
+    public static final String PLAN_MOMENTS = "planMoments";
     /** Whether the party keeps as many events as it may ({@code WishService.MAX_EVENTS}): no new one until one is deleted. */
     public static final String WISH_KEPT_FULL = "wishKeptFull";
     public static final String WISH_MAX_EVENTS = "wishMaxEvents";
@@ -333,10 +340,6 @@ public final class ViewAttributes {
     /** How many songs the event's wishes are, and how many of them the DJ's library has not. */
     public static final String WISH_SONGS = "wishSongs";
     public static final String WISH_MISSING = "wishMissing";
-    /** How many wishes the guests wrote to each event of the list, by its id, the songs its guests' list had already among them (V96). */
-    public static final String WISH_COUNTS = "wishCounts";
-    /** The guests' 👍 on the event's songs together (V94), but for the ones given by writing a song: those are among its wishes. */
-    public static final String WISH_VOTES = "wishVotes";
     /** How many of the event's songs only the DJ sees while its guests have a list. */
     public static final String WISH_EARLIER = "wishEarlier";
     /** The event's guests' link, to copy and to print. */
@@ -382,8 +385,6 @@ public final class ViewAttributes {
     public static final String PLAN_VERSION = "planVersion";
     /** The panel: tonight's plan's version as the page was drawn ({@code DjDashboardController.planVersion}); null: no plan card here. */
     public static final String PLAN_TONIGHT_VERSION = "planTonightVersion";
-    /** The list of events: the moments of each event's plan, by the event's id (none: no plan). */
-    public static final String PLAN_COUNTS = "planCounts";
     /** The panel: this evening's events above the queue ({@link EveningCard}): the plan and the guests' songs; empty for none or without Pro. */
     public static final String EVENING_CARDS = "eveningCards";
     /** The queue: tonight's plan's songs ({@code SongList}) — a request for one is marked "📋 z planu"; null for none. */
@@ -402,8 +403,6 @@ public final class ViewAttributes {
     public static final String PLAN_HOST_CHANGES = "planHostChanges";
     /** The panel: tonight's event's plan is one of those changes — said in its card ("✏️ nowe od gospodarzy"), not as a line. */
     public static final String PLAN_TONIGHT_HOSTS_CHANGED = "planTonightHostsChanged";
-    /** The list of events: the ids ({@code Set<Long>}) of the events whose plan the hosts changed since; empty without Pro. */
-    public static final String PLAN_HOST_CHANGED_IDS = "planHostChangedIds";
     /** Party settings: some event's plan has a hosts' change not seen yet — "✏️" beside "Życzenia i plan imprezy". */
     public static final String PLAN_HOSTS_CHANGED_ANY = "planHostsChangedAny";
     /** The plan's page: the hosts' last save was not seen before this page was opened (V91) — "✏️ Nowe zmiany gospodarzy". */

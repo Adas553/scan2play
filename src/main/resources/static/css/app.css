@@ -1937,25 +1937,66 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-back-link { display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; color: var(--s2p-text-muted);
     text-decoration: none; }
 .s2p-back-link:hover, .s2p-back-link:focus-visible { color: var(--s2p-light); }
-/* The wishes' songs as the panel's queue (wishes.html): the number and the votes' badge in columns of their own, one under another in
-   every row and under the heading's "Nr" / "Głosy" — the song takes the rest and wraps */
-.s2p-wish-rank { flex: 0 0 2.25rem; text-align: end; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; }
-.s2p-wish-votes { flex: 0 0 3rem; text-align: center; font-variant-numeric: tabular-nums; }
-.s2p-wish-head { padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
-/* ☆ picks the song for the evening, ★ is a picked one: a square of a finger's size, the star the warning's yellow as the hosts' ⭐ */
-.s2p-wish-star { width: 44px; min-height: 44px; padding: 0; font-size: 1.35rem; line-height: 1; color: var(--s2p-text-muted);
-    border-color: transparent; }
-.s2p-wish-star:hover, .s2p-wish-starred { color: var(--s2p-warning); }
-/* a phone of 320 px: the two columns narrower */
-@media (max-width: 359.98px) {
-    .s2p-wish-rank { flex-basis: 1.75rem; }
-    .s2p-wish-votes { flex-basis: 2.5rem; }
+/* An event's songs (wish-event.html): low rows — how many want it, the song with its details under it, ☆, "⋯" —, each in its column */
+.s2p-wish-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--s2p-border); }
+.s2p-wish-votes { flex: 0 0 2.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.s2p-wish-song { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; color: var(--s2p-light); line-height: 1.3; }
+.s2p-wish-details { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; margin-top: 0.1rem; font-size: 0.85rem; color: var(--s2p-text-muted); }
+.s2p-wish-row > form, .s2p-wish-row > .dropdown { flex: none; }
+/* "Popraw"'s one form takes a line of its own under the row it is put into */
+.s2p-wish-check { flex-wrap: wrap; }
+.s2p-wish-check > .btn { min-height: 44px; }
+/* ☆ picks the song for the evening, ★ is a picked one: a square of a finger's size, filled once picked */
+.s2p-wish-star, .s2p-wish-more { width: 44px; min-height: 44px; padding: 0; line-height: 1; }
+span.s2p-wish-more { flex: none; }
+.s2p-wish-star { --bs-btn-color: var(--s2p-warning); --bs-btn-border-color: var(--s2p-warning); --bs-btn-hover-color: var(--s2p-warning);
+    --bs-btn-hover-border-color: var(--s2p-warning); --bs-btn-active-color: var(--s2p-warning); --bs-btn-active-border-color: var(--s2p-warning);
+    --bs-btn-disabled-color: var(--s2p-warning); --bs-btn-disabled-border-color: var(--s2p-warning); font-size: 1.35rem; }
+.s2p-wish-star[aria-pressed="true"] { --bs-btn-color: #212529; --bs-btn-bg: rgb(var(--bs-warning-rgb)); --bs-btn-hover-color: #212529; --bs-btn-hover-bg: rgb(var(--bs-warning-rgb));
+    --bs-btn-active-color: #212529; --bs-btn-active-bg: rgb(var(--bs-warning-rgb)); --bs-btn-disabled-color: #212529; --bs-btn-disabled-bg: rgb(var(--bs-warning-rgb)); }
+/* which songs show: a row of pills, wrapping on a phone */
+.s2p-wish-filter { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.s2p-wish-filter[hidden] { display: none; }
+.s2p-wish-filter > .btn { border-radius: 999px; min-height: 44px; padding-inline: 0.6rem; border-color: var(--s2p-border-strong); white-space: nowrap; }
+/* "Wydarzenia" (wishes.html): each event a card, the whole of it a link; its name, its day with its state, then its numbers */
+.s2p-event-card { position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
+.s2p-event-card::after { content: "›"; color: var(--s2p-text-muted); font-size: 1.3rem; line-height: 1; flex: none; }
+.s2p-event-name { display: block; color: var(--s2p-white); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.s2p-event-name:focus-visible { outline: none; }
+.s2p-event-name:focus-visible::after { outline: 2px solid var(--s2p-cyan); outline-offset: -2px; border-radius: var(--s2p-radius-card); }
+@media (hover: hover) {
+    .s2p-event-card:hover { border-color: var(--s2p-border-strong) !important; }
+    .s2p-event-card:hover::after { color: var(--s2p-light); }
 }
-/* The event opened (wishes.html): its guests' link takes the line, "Nowy link" beside it or under it on a phone; the look's select
-   as wide as its longest name — in a row of buttons a phone of 390 px squeezed it to its arrow */
-.s2p-wish-link { flex: 1 1 16rem; min-width: 0; }
-.s2p-wish-theme { flex: 0 1 12rem; min-width: 10rem; }
-.s2p-wish-per-guest { flex: 0 0 5rem; }
+.s2p-event-when { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; color: var(--s2p-text-muted); }
+.s2p-event-card .s2p-event-when { font-size: 0.9rem; margin: 0.15rem 0; }
+.s2p-event-counts { display: block; font-size: 0.9rem; color: var(--s2p-light); }
+.s2p-event-counts > span { white-space: nowrap; }
+/* the event's state: green while its guests may write, yellow for the hosts' change (a link to the plan, over the card's own) */
+.s2p-event-state { border: 1px solid var(--s2p-border-strong); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.8rem;
+    color: var(--s2p-text-muted); white-space: nowrap; }
+.s2p-event-state-open { color: var(--s2p-green); border-color: currentColor; }
+.s2p-event-state-hosts { position: relative; z-index: 2; color: var(--s2p-warning); border-color: currentColor; text-decoration: none; }
+.s2p-event-state-hosts:hover { color: var(--s2p-warning); text-decoration: underline; }
+.s2p-event-past { color: var(--s2p-text-muted); min-height: 44px; padding: 0.6rem 0; cursor: pointer; }
+/* An event's page (fragments/wish-event.html): the guests' link the main button, the three pages a row under it */
+.s2p-event-edit { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+.s2p-event-actions { display: flex; gap: 0.5rem; }
+.s2p-event-actions > * { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.s2p-event-actions > form { display: block; }
+.s2p-event-tabs > .btn { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+    padding-inline: 0.5rem; border-color: var(--s2p-border-strong); }
+@media (min-width: 768px) {
+    .s2p-event-actions { justify-content: flex-start; }
+    .s2p-event-actions > * { flex: 0 0 auto; min-width: 12rem; }
+}
+@media (max-width: 359.98px) {
+    .s2p-event-tabs > .btn { font-size: 0.8rem; padding-inline: 0.3rem; }
+}
+/* one thing to do at the event's settings: what it does, and its button beside it, under it on a phone */
+.s2p-event-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0; }
+.s2p-event-act > span { flex: 1 1 16rem; }
+.s2p-event-act > .btn { min-height: 44px; }
 /* a new event's four fields: one under another on a phone, two and two on a tablet, on one line on a computer, the name taking the room
    the others leave — a wrapping row left the last field alone on a line */
 .s2p-wish-fields { display: grid; gap: 0.5rem; }

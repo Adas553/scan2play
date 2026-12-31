@@ -206,6 +206,11 @@ public class WishService {
         return LocalDate.now(Times.DISPLAY_ZONE);
     }
 
+    /** How many days there are to that day (Polish time): 0 is today, less than 0 a past one. */
+    public static long daysTo(LocalDate date) {
+        return ChronoUnit.DAYS.between(today(), date);
+    }
+
     /**
      * The party's events for its DJ's page: the ones whose date has not passed first, the nearest first, then the past ones still
      * kept (a week after their date), the latest first.
@@ -608,22 +613,18 @@ public class WishService {
         return Vote.COUNTED;
     }
 
-    /**
-     * How many 👍 were given by writing the song ({@link #wroteListed}), by the event's id; none of an event without one. They are in
-     * {@link #votes}, not in {@link Event#wishCount}, which counts what fills the event.
-     */
-    public Map<Long, Integer> typedVotes(String partyCode) {
-        Map<Long, Integer> typed = new HashMap<>();
-        jdbc.query("SELECT c.event_id, count(*) FROM wish_event e JOIN guest_wish_choice c ON c.event_id = e.id"
-                + " WHERE e.party_code = ? AND c.typed AND NOT c.wrote GROUP BY c.event_id",
-                row -> { typed.put(row.getLong(1), row.getInt(2)); }, partyCode);
-        return typed;
+    /** The songs of an event, and how many of them were written without their artist. */
+    public record Counts(int songs, int unnamed) {
+        public static final Counts NONE = new Counts(0, 0);
     }
 
-    /** The 👍 of the event's songs together: what the lists' numbers have over the wishes written ({@link Event#wishCount}). */
-    public int votes(long eventId) {
-        Integer votes = jdbc.queryForObject("SELECT coalesce(sum(votes), 0) FROM guest_wish WHERE event_id = ?", Integer.class, eventId);
-        return votes == null ? 0 : votes;
+    /** The {@link Counts} of the party's events, by the event's id; none of an event nobody wrote to. */
+    public Map<Long, Counts> counts(String partyCode) {
+        Map<Long, Counts> counts = new HashMap<>();
+        jdbc.query("SELECT w.event_id, count(*), count(*) FILTER (WHERE left(w.wish_key, 1) = ?) FROM wish_event e"
+                + " JOIN guest_wish w ON w.event_id = e.id WHERE e.party_code = ? GROUP BY w.event_id",
+                row -> { counts.put(row.getLong(1), new Counts(row.getInt(2), row.getInt(3))); }, UNNAMED, partyCode);
+        return counts;
     }
 
     /** Who sees each of the songs {@link #namedWishes} lists, by the song's name. */
@@ -692,12 +693,6 @@ public class WishService {
     /** {@link #wishes} up to {@code limit} — the CSV takes every one ({@value #MAX_WISHES} at most). */
     public List<Wish> wishes(long eventId, int limit) {
         return jdbc.query(SONGS_AS_THE_DJ_READS + " ORDER BY w.wishes + w.votes DESC, w.first_at, w.wish_key LIMIT ?", WISH, eventId, eventId, limit);
-    }
-
-    /** How many songs the event's wishes are. */
-    public int songs(long eventId) {
-        Integer songs = jdbc.queryForObject("SELECT count(*) FROM guest_wish WHERE event_id = ?", Integer.class, eventId);
-        return songs == null ? 0 : songs;
     }
 
     /**

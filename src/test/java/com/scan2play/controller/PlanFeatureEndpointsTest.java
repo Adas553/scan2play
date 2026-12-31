@@ -210,8 +210,6 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/closed").param("partyCode", PUB).param("closed", "false")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/details").param("partyCode", PUB).param("name", "Wesele").param("date", "2090-06-14")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/link").param("partyCode", PUB)),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/per-guest").param("partyCode", PUB).param("perGuest", "3")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/guests-vote").param("partyCode", PUB).param("on", "true")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/visibility").param("partyCode", PUB).param("song", "Wilki - Baśka")
                         .param("shown", "false")),

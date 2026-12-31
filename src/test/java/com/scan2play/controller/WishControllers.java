@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
  * "Życzenia przed imprezą" (V68) for the endpoint-wide tests ({@link StaffPermissionEndpointsTest}, {@link PlanFeatureEndpointsTest}):
  * a {@link WishService} whose party has the event {@value #EVENT}, and the real {@link DjWishesController} over it.
  */
-final class WishControllers {
+public final class WishControllers {
 
     /** The id of the party's one event. */
     static final long EVENT = 1;
@@ -68,7 +68,8 @@ final class WishControllers {
         when(eventPlans.startFrom(anyLong(), any(), anyString())).thenReturn(true);
         when(eventPlans.clear(anyLong())).thenReturn(true);
         when(eventPlans.save(anyLong(), any(), any(), any(), any(), any())).thenReturn(com.scan2play.service.EventPlanService.Saved.SAVED);
-        DjEventPlanController controller = new DjEventPlanController(wishes, eventPlans, helper, plans, messages);
+        DjEventPlanController controller = new DjEventPlanController(wishes, eventPlans, helper, plans, messages,
+                head(wishes, eventPlans, "http://localhost:8080"));
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080");
         return controller;
     }
@@ -99,8 +100,14 @@ final class WishControllers {
         when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
         when(wishes.setStarred(anyString(), anyLong(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(Optional.of(1));
         DjWishesController controller = new DjWishesController(wishes, helper, plans, mock(DjService.class), mock(DjLibraryService.class),
-                messages, eventPlans);
-        ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080");
+                messages, eventPlans, head(wishes, eventPlans, "http://localhost:8080"));
         return controller;
+    }
+
+    /** The head of an event's pages, its guests' link at that address. */
+    public static WishEventHead head(WishService wishes, com.scan2play.service.EventPlanService eventPlans, String baseUrl) {
+        WishEventHead head = new WishEventHead(wishes, eventPlans);
+        ReflectionTestUtils.setField(head, "rawBaseUrl", baseUrl);
+        return head;
     }
 }

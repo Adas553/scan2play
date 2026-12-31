@@ -16,11 +16,9 @@ import com.scan2play.service.PlanService;
 import com.scan2play.service.WishService;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongList;
-import com.scan2play.util.Texts;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ContentDisposition;
@@ -37,6 +35,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -56,9 +55,10 @@ import java.util.stream.Collectors;
 import static com.scan2play.controller.ViewAttributes.*;
 
 /**
- * The DJ's page of "Życzenia przed imprezą" (V68, Pro; whoever has the permission WISHES): the party's events, each with its guests'
- * link to send or print as an invitation ({@code /dj/qr-print?wish=}), and the wishes of the one opened — counted, the most wished
- * first, each marked by the DJ's library when there is one, each with a ☆ to pick it for the evening ({@link WishService#setStarred}).
+ * The DJ's pages "Wydarzenia" (V68, Pro; whoever has the permission WISHES): the list of the party's events and the form of a new one
+ * ({@code wishes.html}), and an event's own page ({@code wish-event.html}) — its guests' songs, the most wished first, each marked by the
+ * DJ's library when there is one, each with a ☆ to pick it for the evening ({@link WishService#setStarred}), and its settings; its
+ * plan is the third tab ({@link DjEventPlanController}). Above them its guests' link to send or print ({@link WishEventHead}).
  * A full page load after each form, the page back where it was (scroll-restore.js), what was done said at the bottom of the screen.
  * <p>
  * Without Pro the page offers it: no event is made and the guests' links open nothing ({@link WishController}); an event made before
@@ -92,8 +92,7 @@ public class DjWishesController {
     /** "Plan imprezy" (V77): which events have a plan, on the list of events. */
     private final EventPlanService eventPlanService;
 
-    @Value("${scan2play.guest-url}")
-    private String rawBaseUrl;
+    private final WishEventHead eventHead;
 
     /**
      * One song of the event as the page lists it: how many wrote it and how many gave it a 👍 — a guest's own idea says more than a tap on
@@ -109,10 +108,22 @@ public class DjWishesController {
         }
     }
 
-    /** The page: the events, and the one {@code event} names opened with its wishes. */
+    /**
+     * One event on the list: its name and day ({@code days} from today), its songs, how many of them came without the artist, the
+     * moments of its plan (null: no plan), and whether the hosts changed it since the DJ's side opened it.
+     */
+    public record Card(long id, String name, String date, long days, boolean closed, WishService.Counts songs, Integer moments,
+                       boolean hostsChanged) {
+    }
+
+    /**
+     * The party's events; with {@code event}, that one's page — the guests' songs, or its settings ({@code tab}) —; with {@code new},
+     * the form of a new one. An event deleted meanwhile leads to the list.
+     */
     @GetMapping
-    public String page(@RequestParam(required = false) String party, @RequestParam(required = false) Long event, Model model,
-                       OAuth2AuthenticationToken authentication, HttpSession session) {
+    public String page(@RequestParam(required = false) String party, @RequestParam(required = false) Long event,
+                       @RequestParam(required = false) String tab, @RequestParam(name = "new", defaultValue = "false") boolean asksNew,
+                       Model model, OAuth2AuthenticationToken authentication, HttpSession session) {
         PartyStaffService.Access access = sessionHelper.access(party, authentication, session);
         PartySettingsEntity settings = sessionHelper.require(access.party().getPartyCode(), StaffPermission.WISHES, authentication, session);
         String partyCode = settings.getPartyCode();
@@ -122,39 +133,66 @@ public class DjWishesController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
-        List<WishService.Event> events = wishService.eventsOf(partyCode);
-        model.addAttribute(WISH_EVENTS, events);
-        Map<Long, Integer> typedVotes = wishService.typedVotes(partyCode);
-        model.addAttribute(WISH_COUNTS, events.stream().collect(Collectors.toMap(WishService.Event::id,
-                one -> one.wishCount() + typedVotes.getOrDefault(one.id(), 0))));
-        model.addAttribute(PLAN_COUNTS, eventPlanService.momentCounts(partyCode));   // "📋 plan (6)" beside an event
-        // "✏️ nowe od gospodarzy" beside an event whose plan the hosts saved since the DJ's side last opened it (V91); without Pro
-        // the hosts cannot save, and a change left from before is not said, as in the panel
-        model.addAttribute(PLAN_HOST_CHANGED_IDS, planService.allows(settings, PlanFeature.WISHES)
-                ? eventPlanService.hostChanges(partyCode, Instant.now(), WishService.MAX_EVENTS).stream()
-                        .map(EventPlanService.HostChange::eventId).collect(Collectors.toSet())
-                : Set.of());
-        // eventsOf lists MAX_EVENTS at most, which is all a party keeps: as many listed is as many kept
-        model.addAttribute(WISH_KEPT_FULL, events.size() >= WishService.MAX_EVENTS);
-        model.addAttribute(WISH_MAX_EVENTS, WishService.MAX_EVENTS);
         model.addAttribute(GUEST_THEMES, GuestTheme.values());   // the look of an event's guests' page (V69)
-        model.addAttribute(WISH_OPEN, wishService.openEvents(partyCode));
-        model.addAttribute(WISH_MAX_OPEN, WishService.MAX_OPEN_EVENTS);
         model.addAttribute(WISH_NAME_MAX, WishService.NAME_MAX);
         model.addAttribute(WISH_DATE_MIN, WishService.today().toString());
-        model.addAttribute(WISH_DATE_MAX, WishService.today().plusDays(WishService.MAX_DAYS_AHEAD).toString());
-        if (event != null) {
-            wishService.event(partyCode, event).ifPresent(opened ->
-                    addEvent(model, settings, opened, typedVotes.getOrDefault(opened.id(), 0)));
+        WishService.Event opened = event == null ? null : wishService.event(partyCode, event).orElse(null);
+        if (opened != null) {
+            boolean ofSettings = WishEventHead.SETTINGS.equals(tab);
+            eventHead.addTo(model, partyCode, opened, ofSettings ? WishEventHead.SETTINGS : WishEventHead.SONGS, LocaleContextHolder.getLocale());
+            if (ofSettings) {
+                addSettings(model, opened);
+            } else {
+                addSongs(model, settings, opened);
+            }
+            return "wish-event";
         }
+        addEvents(model, settings, asksNew);
         return "wishes";
     }
 
-    /** The opened event: its wishes, the named ones and the ones to check apart, each marked by the library; {@code typedVotes} of its 👍. */
-    private void addEvent(Model model, PartySettingsEntity settings, WishService.Event event, int typedVotes) {
+    /** The list of events — the past ones apart — and the form of a new one. */
+    private void addEvents(Model model, PartySettingsEntity settings, boolean asksNew) {
+        String partyCode = settings.getPartyCode();
+        List<WishService.Event> events = wishService.eventsOf(partyCode);
+        Map<Long, WishService.Counts> songs = wishService.counts(partyCode);
+        Map<Long, Integer> moments = eventPlanService.momentCounts(partyCode);
+        // without Pro the hosts cannot save, and a change left from before is not said, as in the panel
+        Set<Long> hostsChanged = planService.allows(settings, PlanFeature.WISHES)
+                ? eventPlanService.hostChanges(partyCode, Instant.now(), WishService.MAX_EVENTS).stream()
+                        .map(EventPlanService.HostChange::eventId).collect(Collectors.toSet())
+                : Set.of();
+        Map<Boolean, List<Card>> cards = events.stream().map(one -> new Card(one.id(), one.name(),
+                        WishController.dateText(one.date(), LocaleContextHolder.getLocale()), WishService.daysTo(one.date()),
+                        one.closed(), songs.getOrDefault(one.id(), WishService.Counts.NONE), moments.get(one.id()), hostsChanged.contains(one.id())))
+                .collect(Collectors.partitioningBy(card -> card.days() < 0));
+        model.addAttribute(WISH_EVENTS, cards.get(false));
+        model.addAttribute(WISH_PAST_EVENTS, cards.get(true));
+        model.addAttribute(WISH_FORM, asksNew || model.containsAttribute(WISH_NEW) || events.isEmpty());
+        // eventsOf lists MAX_EVENTS at most, which is all a party keeps: as many listed is as many kept
+        model.addAttribute(WISH_KEPT_FULL, events.size() >= WishService.MAX_EVENTS);
+        model.addAttribute(WISH_MAX_EVENTS, WishService.MAX_EVENTS);
+        model.addAttribute(WISH_OPEN, wishService.openEvents(partyCode));
+        model.addAttribute(WISH_MAX_OPEN, WishService.MAX_OPEN_EVENTS);
+        model.addAttribute(WISH_DATE_MAX, WishService.today().plusDays(WishService.MAX_DAYS_AHEAD).toString());
+    }
+
+    /** "Ustawienia" of an event: the event itself, and how many of its songs its guests do not see since they were written before. */
+    private void addSettings(Model model, WishService.Event event) {
+        model.addAttribute(WISH_EARLIER, !guestsSee(event) ? 0L
+                : wishService.visibilities(event.id()).values().stream().filter(WishVisibility.DJ_ONLY::equals).count());
+    }
+
+    /** Whether the event's guests have the list of each other's songs now. */
+    private static boolean guestsSee(WishService.Event event) {
+        return event.guestsVote() && event.open(WishService.today());
+    }
+
+    /** "Piosenki gości" of an event: the named ones and the ones without an artist apart, each marked by the library. */
+    private void addSongs(Model model, PartySettingsEntity settings, WishService.Event event) {
         List<WishService.Wish> wishes = wishService.wishes(event.id());
         Map<LibraryKey, DjLibraryService.Match> matches = libraryMatches(settings, wishes);
-        boolean guestsSee = event.guestsVote() && event.open(WishService.today());
+        boolean guestsSee = guestsSee(event);
         Map<String, WishVisibility> visibilities = wishService.visibilities(event.id());
         EventPlanService.Plan hosts = eventPlanService.plan(event.id());
         EveningLists lists = EveningLists.of(planService.asPlanned(settings), hosts);
@@ -174,14 +212,9 @@ public class DjWishesController {
                 missing++;
             }
         }
-        model.addAttribute(WISH_EVENT, event);
         model.addAttribute(WISH_GUESTS_SEE, guestsSee);
-        model.addAttribute(WISH_DATE, WishController.dateText(event.date(), LocaleContextHolder.getLocale()));
         model.addAttribute(WISH_ROWS, named);
         model.addAttribute(WISH_CHECK, check);
-        model.addAttribute(WISH_SONGS, wishService.songs(event.id()));
-        model.addAttribute(WISH_VOTES, wishService.votes(event.id()) - typedVotes);
-        model.addAttribute(WISH_EARLIER, guestsSee ? visibilities.values().stream().filter(WishVisibility.DJ_ONLY::equals).count() : 0L);
         model.addAttribute(WISH_MISSING, matches.isEmpty() ? null : missing);
         model.addAttribute(WISH_STARS, planService.allows(settings, PlanFeature.WISHES)
                 && !event.date().isBefore(EveningSummaryService.eveningOf(Instant.now())));
@@ -190,7 +223,6 @@ public class DjWishesController {
         model.addAttribute(WISH_TOP, named.size() <= TOP ? List.of() : named.stream()
                 .filter(row -> !row.blocked() && row.visibility() != WishVisibility.HIDDEN).limit(TOP)
                 .filter(row -> !row.starred()).map(Row::songName).toList());
-        model.addAttribute(WISH_LINK, linkOf(event));
         model.addAttribute(WISH_SHOWN, SHOWN);   // the songs listed at first, and "Pokaż więcej"'s step (wishes-list.js)
         model.addAttribute(WISH_STEP, STEP);
     }
@@ -262,7 +294,7 @@ public class DjWishesController {
         if (kept == null || guestsVote == null || !dayFits) {
             done(redirectAttributes, "invalid");
             redirectAttributes.addFlashAttribute(WISH_NEW, filledIn(kept, day, dayFits, GuestTheme.of(theme), perGuest, guestsVote));
-            return back(partyCode, null);
+            return "redirect:/dj/wishes?party=" + partyCode + "&new=true";
         }
         return wishService.create(partyCode, kept, day, GuestTheme.of(theme), perGuest, guestsVote).map(made -> {
             eventPlanService.forgetTonight(partyCode);   // made for today: the panel has it at once
@@ -279,10 +311,15 @@ public class DjWishesController {
         });
     }
 
-    /** The event's new name and day: a party moved, a name misspelled. Its links stay, and what the guests wrote. Pro, as making it. */
+    /**
+     * The event as it was made, changed: its name and day (a party moved, a name misspelled), the look of its guests' page — its own, not
+     * the party's "Motyw dla gości", which a DJ changes during a party — and how many songs one guest may write from now on. Its links
+     * stay, and what the guests wrote. A past event's form has no look and no number: left out, they stay. Pro, as making it.
+     */
     @PostMapping("/{id}/details")
     public String details(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) String name,
-                          @RequestParam(required = false) String date, OAuth2AuthenticationToken authentication, HttpSession session,
+                          @RequestParam(required = false) String date, @RequestParam(required = false) String theme,
+                          @RequestParam(required = false) Integer perGuest, OAuth2AuthenticationToken authentication, HttpSession session,
                           RedirectAttributes redirectAttributes) {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         WishService.Event event = wishService.event(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -293,6 +330,12 @@ public class DjWishesController {
                 : wishService.changeDetails(partyCode, id, kept, day);
         switch (changed) {
             case CHANGED -> {
+                if (theme != null) {
+                    wishService.setTheme(partyCode, id, GuestTheme.of(theme));
+                }
+                if (perGuest != null) {
+                    wishService.setPerGuest(partyCode, id, perGuest);
+                }
                 eventPlanService.forgetTonight(partyCode);
                 done(redirectAttributes, "details", kept, WishController.dateText(day, locale));
             }
@@ -300,7 +343,7 @@ public class DjWishesController {
             case TOO_MANY -> done(redirectAttributes, "details_too_many", String.valueOf(WishService.MAX_OPEN_EVENTS));
             case NOT_FOUND -> found(false);
         }
-        return back(partyCode, id);
+        return backToSettings(partyCode, id);
     }
 
     /**
@@ -317,7 +360,7 @@ public class DjWishesController {
         if (closed) {
             found(wishService.close(partyCode, id));
             done(redirectAttributes, "closed");
-            return back(partyCode, id);
+            return backToSettings(partyCode, id);
         }
         WishService.Reopened reopened = wishService.reopen(partyCode, id);
         found(reopened != WishService.Reopened.NOT_FOUND);
@@ -336,32 +379,7 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         found(wishService.newLink(partyCode, id));
         done(redirectAttributes, "new_link");
-        return back(partyCode, id);
-    }
-
-    /**
-     * The look of the event's guests' page (V69): its own, not the party's "Motyw dla gości" — which a DJ changes during a party. Pro,
-     * as making the event; anything but a look of the guests' pages is the classic one.
-     */
-    @PostMapping("/{id}/theme")
-    public String theme(@PathVariable long id, @RequestParam String partyCode, @RequestParam(required = false) String theme,
-                        OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
-        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
-        found(wishService.setTheme(partyCode, id, GuestTheme.of(theme)));
-        done(redirectAttributes, "theme");
-        return back(partyCode, id);
-    }
-
-    /**
-     * "Piosenek na gościa" (V93): how many songs one guest may write, from now on — the wishes written stay. Pro, as making the event.
-     */
-    @PostMapping("/{id}/per-guest")
-    public String perGuest(@PathVariable long id, @RequestParam String partyCode, @RequestParam int perGuest,
-                           OAuth2AuthenticationToken authentication, HttpSession session, RedirectAttributes redirectAttributes) {
-        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
-        found(wishService.setPerGuest(partyCode, id, perGuest));
-        done(redirectAttributes, "per_guest", String.valueOf(WishService.allowedPerGuest(perGuest)));
-        return back(partyCode, id);
+        return backToSettings(partyCode, id);
     }
 
     /** "Goście widzą listę i głosują" (V94): whether the event's guests see each other's songs, from now on. Pro, as making the event. */
@@ -371,7 +389,7 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         found(wishService.setGuestsVote(partyCode, id, on));
         done(redirectAttributes, on ? "guests_vote_on" : "guests_vote_off");
-        return back(partyCode, id);
+        return backToSettings(partyCode, id);
     }
 
     /** "Ukryj" or "Pokaż gościom" of one song; its votes stay either way. Pro. */
@@ -391,7 +409,7 @@ public class DjWishesController {
         planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         int shown = wishService.showEarlier(partyCode, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         done(redirectAttributes, "earlier_shown", String.valueOf(shown));
-        return back(partyCode, id);
+        return backToSettings(partyCode, id);
     }
 
     /** "Usuń": the event and its wishes, at once — any plan, as the library and the logo. */
@@ -416,17 +434,30 @@ public class DjWishesController {
     public String star(@PathVariable long id, @RequestParam String partyCode, @RequestParam boolean on,
                        @RequestParam MultiValueMap<String, String> form, OAuth2AuthenticationToken authentication, HttpSession session,
                        RedirectAttributes redirectAttributes) {
-        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
         List<String> songs = form.getOrDefault("song", List.of());
-        int changed = wishService.setStarred(partyCode, id, songs, on).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        eventPlanService.forgetTonight(partyCode);
-        log.info("Party [{}]: {} song(s) of wishes event {} {}", partyCode, changed, id, on ? "picked" : "no longer picked");
+        int changed = pick(id, partyCode, on, songs, authentication, session);
         if (songs.size() == 1) {
             done(redirectAttributes, on ? "starred" : "unstarred", WishService.tidySong(songs.getFirst()));
         } else {
             done(redirectAttributes, "starred_top", String.valueOf(changed));
         }
         return back(partyCode, id);
+    }
+
+    /** {@link #star} sent by the page's script (wishes-list.js): nothing to load, a DJ picks thirty songs in a row. */
+    @PostMapping(path = "/{id}/star", headers = "X-Requested-With=fetch")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void starInPlace(@PathVariable long id, @RequestParam String partyCode, @RequestParam boolean on,
+                            @RequestParam MultiValueMap<String, String> form, OAuth2AuthenticationToken authentication, HttpSession session) {
+        pick(id, partyCode, on, form.getOrDefault("song", List.of()), authentication, session);
+    }
+
+    private int pick(long id, String partyCode, boolean on, List<String> songs, OAuth2AuthenticationToken authentication, HttpSession session) {
+        planService.require(sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session), PlanFeature.WISHES);
+        int changed = wishService.setStarred(partyCode, id, songs, on).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        eventPlanService.forgetTonight(partyCode);
+        log.info("Party [{}]: {} song(s) of wishes event {} {}", partyCode, changed, id, on ? "picked" : "no longer picked");
+        return changed;
     }
 
     /**
@@ -475,11 +506,6 @@ public class DjWishesController {
                 .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** The guests' link of the event: {@code https://…/w/{token}}. */
-    private String linkOf(WishService.Event event) {
-        return Texts.withoutTrailingSlash(rawBaseUrl) + "/w/" + event.token();
-    }
-
     private static LocalDate dayOf(String date) {
         try {
             return date == null || date.isBlank() ? null : LocalDate.parse(date.strip());
@@ -503,5 +529,9 @@ public class DjWishesController {
     private static String back(String partyCode, Long event) {
         // no anchor: the page loads again where the DJ was (scroll-restore.js), the answer at the bottom of the screen
         return "redirect:/dj/wishes?party=" + partyCode + (event == null ? "" : "&event=" + event);
+    }
+
+    private static String backToSettings(String partyCode, long event) {
+        return back(partyCode, event) + "&tab=" + WishEventHead.SETTINGS;
     }
 }

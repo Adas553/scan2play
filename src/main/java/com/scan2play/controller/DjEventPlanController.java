@@ -51,6 +51,7 @@ public class DjEventPlanController {
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
     private final MessageSource messageSource;
+    private final WishEventHead eventHead;
 
     @Value("${scan2play.guest-url}")
     private String rawBaseUrl;
@@ -68,8 +69,7 @@ public class DjEventPlanController {
         model.addAttribute(ACCESS, access);
         model.addAttribute(PARTY_NAME, PartyStaffService.nameOf(settings));
         model.addAttribute(PLAN, planService.view(settings, access.owner()));
-        model.addAttribute(WISH_EVENT, event);
-        model.addAttribute(WISH_DATE, WishController.dateText(event.date(), locale));
+        eventHead.addTo(model, partyCode, event, WishEventHead.PLAN_TAB, locale);
         // the hosts' last save seen now: the list of events and the panel stop saying "✏️ nowe od gospodarzy"; this page says it once.
         // Not over a refused save's draft (planDraft): the form shows what the DJ typed, not the hosts' plan — it is seen once the
         // page is reloaded

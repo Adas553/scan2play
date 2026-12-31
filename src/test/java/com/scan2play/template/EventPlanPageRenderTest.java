@@ -101,6 +101,7 @@ class EventPlanPageRenderTest {
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(event));
         when(plans.save(any(Long.class), any(), any(), any(), any(), any())).thenReturn(EventPlanService.Saved.SAVED);
         when(plans.plan(7L)).thenReturn(plan);
+        when(plans.momentCounts(PARTY)).thenReturn(Map.of(7L, 3));
         when(plans.hostToken(PARTY, 7L)).thenReturn(Optional.of("Host_tok3n-AbCdEfGhIjKl"));
         when(plans.picked(7L)).thenReturn(List.of("sanah - Szampan", "Wilki - Baśka"));
     }
@@ -119,7 +120,8 @@ class EventPlanPageRenderTest {
         for (StaffPermission permission : may) {
             when(sessionHelper.require(eq(PARTY), eq(permission), any(), any())).thenReturn(party);
         }
-        DjEventPlanController controller = new DjEventPlanController(wishes, plans, sessionHelper, planService, messages);
+        DjEventPlanController controller = new DjEventPlanController(wishes, plans, sessionHelper, planService, messages,
+                com.scan2play.controller.WishControllers.head(wishes, plans, "https://www.scan2play.com.pl/"));
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "https://www.scan2play.com.pl/");
         return controller;
     }
@@ -152,8 +154,8 @@ class EventPlanPageRenderTest {
                 ViewAttributes.PLAN_DONE_ARG, new String[] {"30", "100"}));
 
         assertThat(html).doesNotContain("??");
-        assertThat(html).contains("<title>Plan imprezy - Scan2Play</title>", ">Plan imprezy<", "Wesele Ani i Kuby · ",
-                "href=\"/dj/wishes?party=PLAN1&amp;event=7\"", ">✓ Plan zapisany<");
+        assertThat(html).contains("<title>Plan imprezy - Scan2Play</title>", ">Wesele Ani i Kuby<", ">Plan (3)<", ">Wyślij link gościom<",
+                "href=\"/dj/wishes?party=PLAN1&amp;event=7\"", "href=\"/dj/wishes?party=PLAN1&amp;event=7&amp;tab=settings\"", ">✓ Plan zapisany<");
         // the hosts' link, to copy, with "Nowy link" and "Wyłącz link" asking first
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/h/e/Host_tok3n-AbCdEfGhIjKl\"", ">Nowy link<", ">Wyłącz link<",
                 "Obecny link przestanie działać. Utworzyć nowy?");
