@@ -335,7 +335,8 @@ body::before {
 /* A jump to an anchor (a link to a part of the panel) must not leave the top of the target under the bar. */
 #queue-content,
 #history-content,
-#partyCard { scroll-margin-top: 4rem; }
+#partyCard,
+#wishEvent { scroll-margin-top: 4rem; }
 
 /* --- Table border --- */
 .table { border-color: var(--s2p-border); }

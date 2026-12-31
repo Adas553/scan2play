@@ -416,6 +416,11 @@ class WishWebTest {
         String html = html(mockMvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn());
         assertThat(html).contains("id=\"wishClosed\"", "Zbieranie życzeń zakończone.").doesNotContain("id=\"wishForm\"");
         write("wish-closed.html", html);
+        letVote(3);
+        event = new WishService.Event(event.id(), "WSH01", TOKEN, event.name(), event.date(), true, 40, event.createdAt(), event.theme(),
+                WishService.PER_GUEST, true);
+        assertThat(html(mockMvc.perform(get(PAGE).header("Accept-Language", "pl-PL")).andReturn())).as("nothing is checked or seen here any more")
+                .contains("Usuwamy je 7 dni po imprezie.").doesNotContain("sprawdza najpierw AI", "guestQueueBox");
     }
 
     @Test
@@ -552,6 +557,8 @@ class WishWebTest {
         send(session, token, "Kult - Arahja").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, "wish.added.later"));
         String waits = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
         assertThat(waits).contains("✓ Zapisane: Kult - Arahja", "Innym gościom pokażemy ją, gdy ją sprawdzimy.");
+        assertThat(waits).as("the list is empty, though not because nobody picked a song").contains(">Na razie nie ma tu piosenek do głosowania.<")
+                .doesNotContain("Twoja piosenka będzie pierwsza!");
         write("wish-vote-waits.html", waits);
 
         aiSays("coś od zenka", "coś od zenka", com.scan2play.model.WishVisibility.DJ_ONLY);

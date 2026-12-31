@@ -286,6 +286,20 @@ class EventPlanPageRenderTest {
         write("event-plan-print.html", html);
     }
 
+    /** A first link for the hosts ends no other: only a new one says so. */
+    @Test
+    void theHostsLink_madeAgain_saysTheOldOneIsOver_theFirstOneDoesNot() {
+        when(plans.newHostLink(PARTY, 7L)).thenReturn(true);
+        when(plans.hostToken(PARTY, 7L)).thenReturn(Optional.empty(), Optional.of("Host_tok3n-AbCdEfGhIjKl"));
+        for (String said : List.of("link", "link_again")) {
+            RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+            controller(Plans.off(), StaffPermission.all()).hostLink(7L, PARTY, true, user(), new MockHttpSession(), flash);
+            assertThat(flash.getFlashAttributes().get(ViewAttributes.PLAN_DONE)).isEqualTo(said);
+        }
+        assertThat(page(Plans.off(), StaffPermission.all(), Map.of(ViewAttributes.PLAN_DONE, "link", ViewAttributes.PLAN_DONE_ARG, new String[0])))
+                .contains("✓ Link dla gospodarzy działa — wyślij go im.").doesNotContain("Poprzedni");
+    }
+
     /** Another party's event (its id in the address, the DJ's own party code): a 404 everywhere, nothing read or written. */
     @Test
     void anotherPartysEvent_isNotFound_andNothingIsWritten() {

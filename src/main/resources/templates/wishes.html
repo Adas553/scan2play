@@ -168,7 +168,7 @@
         </form>
         </div>
         <div class="s2p-btn-row mb-3">
-            <a class="btn btn-sm btn-outline-light text-nowrap" id="wishPrintBtn" target="_blank" rel="noopener"
+            <a th:unless="${wishEvent.closed()}" class="btn btn-sm btn-outline-light text-nowrap" id="wishPrintBtn" target="_blank" rel="noopener"
                th:href="@{/dj/qr-print(party=${partyCode},wish=${wishEvent.id()},layout='cards')}" th:text="#{wishes.print}">Print invitations</a>
             <form th:action="@{/dj/wishes/{id}/closed(id=${wishEvent.id()})}" method="POST" class="m-0">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
@@ -210,7 +210,8 @@
                        th:checked="${wishEvent.guestsVote()}" aria-describedby="wishGuestsVoteHelp" data-auto-submit>
                 <label class="form-check-label text-light" for="wishGuestsVote" th:text="#{wishes.guests_vote}">Guests see the list and vote 👍</label>
             </div>
-            <p class="small text-secondary mb-0" id="wishGuestsVoteHelp" th:text="#{wishes.guests_vote.help}">Guests see the others' songs…</p>
+            <p class="small text-secondary mb-0" id="wishGuestsVoteHelp" 
+               th:text="${wishEvent.guestsVote()} ? #{wishes.guests_vote.help} : #{wishes.guests_vote.help.off}">Guests see the others' songs…</p>
             <noscript><button type="submit" class="btn btn-sm btn-outline-light mt-2" th:text="#{settings.morning.save}">Save</button></noscript>
         </form>
         <form th:if="${wishEarlier > 0}" th:action="@{/dj/wishes/{id}/show-earlier(id=${wishEvent.id()})}" method="POST" id="wishEarlierForm"
@@ -310,7 +311,7 @@
         <div class="s2p-btn-row">
             <a th:unless="${#lists.isEmpty(wishRows) and #lists.isEmpty(wishCheck)}" class="btn btn-sm btn-outline-secondary" id="wishCsv"
                th:href="@{/dj/wishes/{id}/csv(id=${wishEvent.id()},party=${partyCode})}" th:text="#{wishes.csv}">Download CSV</a>
-            <form th:action="@{/dj/wishes/{id}/delete(id=${wishEvent.id()})}" method="POST" class="m-0" th:attr="data-confirm=#{wishes.delete.confirm}">
+            <form th:action="@{/dj/wishes/{id}/delete(id=${wishEvent.id()})}" method="POST" class="m-0" th:attr="data-confirm=#{wishes.delete.confirm(${wishEvent.name()})}">
                 <input type="hidden" name="partyCode" th:value="${partyCode}">
                 <button type="submit" id="wishDeleteBtn" class="btn btn-sm btn-outline-danger" th:text="#{wishes.delete}">Delete the event</button>
             </form>

@@ -207,6 +207,9 @@ class WishesPageRenderTest {
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/w/Wish_tok3n-AbCdEfGhIjKl\"",
                 "href=\"/dj/qr-print?party=WISH1&amp;wish=7&amp;layout=cards\"", ">Zakończ zbieranie<", ">Nowy link<", ">Usuń wydarzenie<",
                 "piosenek: 5", "nie masz w bibliotece: 1");
+        // deleting says what goes with the event, and that it is for good
+        assertThat(html).contains("data-confirm=\"Usunąć „Wesele Ani i Kuby”? Znikną piosenki gości, plan i listy gospodarzy, a linki dla gości i dla "
+                + "gospodarzy przestaną działać. Tego nie da się cofnąć.\"");
         // the most wished first, marked by the library, the tempo beside "✓"; the one the hosts' list names already said so
         assertThat(html.indexOf("Wilki - Baśka")).isLessThan(html.indexOf("Sanah - Szampan"));
         assertThat(html).contains("data-library=\"have\"", ">128 BPM · 5A<", "data-library=\"missing\"", "data-library=\"similar\"",
@@ -278,7 +281,9 @@ class WishesPageRenderTest {
         when(wishes.visibilities(7L)).thenReturn(Map.of("Wilki - Baśka", com.scan2play.model.WishVisibility.SHOWN,
                 "Sanah - Szampan", com.scan2play.model.WishVisibility.HIDDEN, "Akcent - Przekorny los", com.scan2play.model.WishVisibility.SHOWN,
                 "Dawid Podsiadło - Małomiasteczkowy (a long name that wraps on a phone, to see it does)", com.scan2play.model.WishVisibility.WAITING));
+        assertThat(off).as("what the switch would do, not what it does").contains(">Teraz listę widzisz tylko Ty. Po włączeniu ");
         String html = render(Plans.off(), 7L, Map.of());
+        assertThat(html).contains(">Goście widzą piosenki innych i liczbę głosów, bez imion.");
         assertThat(html).doesNotContain("??", "wishEarlierForm").contains("checked=\"checked\"");
         // a song written though the list had it is a wish here, not a 👍: as its row counts it
         assertThat(html.split("życzeń: 25<", -1)).as("on the list of events and over the songs").hasSize(3);
@@ -534,7 +539,7 @@ class WishesPageRenderTest {
                 .doesNotContain("id=\"wishCsv\"", "id=\"wishRows\"");
         write("wishes-empty.html", html);
         assertThat(render(Plans.off(), null, Map.of(ViewAttributes.WISH_DONE, "deleted", ViewAttributes.WISH_DONE_ARG, new String[0])))
-                .contains("Usunięte razem z życzeniami.").doesNotContain("id=\"wishEvent\"");
+                .contains("Wydarzenie usunięte razem z piosenkami i planem.").doesNotContain("id=\"wishEvent\"");
     }
 
     @Test

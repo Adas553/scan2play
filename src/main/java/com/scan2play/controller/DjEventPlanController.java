@@ -136,9 +136,10 @@ public class DjEventPlanController {
         PartySettingsEntity party = sessionHelper.require(partyCode, StaffPermission.WISHES, authentication, session);
         if (on) {
             planService.require(party, PlanFeature.WISHES);
+            boolean again = eventPlanService.hostToken(partyCode, id).isPresent();   // a first link ends no other
             found(eventPlanService.newHostLink(partyCode, id));
             log.info("Party [{}]: hosts' link of wishes event {} made", partyCode, id);
-            done(redirectAttributes, "link");
+            done(redirectAttributes, again ? "link_again" : "link");
         } else {
             found(eventPlanService.removeHostLink(partyCode, id));
             log.info("Party [{}]: hosts' link of wishes event {} taken away", partyCode, id);
