@@ -1047,6 +1047,11 @@ class DashboardPageRenderTest {
                 .doesNotContain("action=\"/dj/dashboard/play\"", "action=\"/dj/dashboard/tip-count\"", "<kbd>Enter</kbd>",
                         "action=\"/dj/dashboard/guest-limit-reset\"");
         write("dashboard-cards-viewer.html", viewer);
+
+        // a remix asked for after the original: the DJ reads it on the folded card too ({@code queue-other-version})
+        SongRequestEntity song = numbered(14, 15, "Skaner - Lato w Kołobrzegu", "lato w kołobrzegu", 3, 0);
+        song.setOtherVersions("Skaner - Lato w Kołobrzegu (DJ Sequence Remix)\nSkaner - Lato w Kołobrzegu (Live)");
+        write("dashboard-other-version.html", renderDashboard(party(), List.of(song), PL));
     }
 
     /**
@@ -1247,8 +1252,11 @@ class DashboardPageRenderTest {
         // and one from the wishes (V92): "📝" alone there too
         HistoryEntry wished = new HistoryEntry(12L, historyAt(1), "Ich Troje - Zawsze z Tobą", "https://www.youtube.com/results?search_query=troje",
                 "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true, false);
+        // and one the app's cleanup cleared (V98): the longest word before a button ({@code history-cleared-restore-aligned})
+        HistoryEntry cleared = new HistoryEntry(13L, historyAt(3), "Boney M. - Rasputin", "https://www.youtube.com/results?search_query=rasputin",
+                "Pop", "rejected", "ok", "rasputin", 5, null, historyAt(3), 8, 0, false, false, false, true);
         when(history.getHistory(PARTY, 50, HistoryFilter.ALL)).thenReturn(new PlayHistoryService.Page(List.of(
-                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished), true));
+                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished, cleared), true));
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         PartyStaffService.Access owner = new PartyStaffService.Access(party(), true, StaffPermission.all());
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
@@ -1260,19 +1268,23 @@ class DashboardPageRenderTest {
         ConcurrentModel model = new ConcurrentModel();
         assertThat(controller.historyView(50, null, PARTY, model, ownerToken(), new MockHttpSession())).isEqualTo("history");
 
-        MockServletContext servletContext = new MockServletContext();
-        WebContext context = new WebContext(
-                JakartaServletWebApplication.buildApplication(servletContext)
-                        .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()), PL);
-        context.setVariables(model.asMap());
-        context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "harness-csrf-token"));
-        String html = engine.process("history", context);
-
+        String html = historyPage(model, PL);
         assertThat(html).contains("id=\"partyCode\"", "value=\"" + PARTY + "\"", "data-history-more", "data-list-filter=\"played\"",
                         "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<", ">📝 od gości, sprzed imprezy<")
                 .doesNotContain("??");
         assertNothingInline(html);
         write("history-page.html", html);
+        write("history-page-en.html", historyPage(model, Locale.ENGLISH));   // other words, other widths before the buttons
+    }
+
+    private static String historyPage(ConcurrentModel model, Locale locale) {
+        MockServletContext servletContext = new MockServletContext();
+        WebContext context = new WebContext(
+                JakartaServletWebApplication.buildApplication(servletContext)
+                        .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()), locale);
+        context.setVariables(model.asMap());
+        context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "harness-csrf-token"));
+        return engine.process("history", context);
     }
 
     // ---------------------------------------------------------------- the plans (V35)

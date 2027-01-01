@@ -1056,7 +1056,7 @@ th[data-sort].sort-desc::after {
     .page-dj #song-list .song-cell > div > span.d-flex { flex-flow: row wrap !important; align-items: center; gap: 0.15rem 0.4rem; }
     .page-dj #song-list .guest-text,
     .page-dj #song-list .s2p-queue-comment,
-    .page-dj #song-list :is(.s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
+    .page-dj #song-list :is(.s2p-other-version, .s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
     /* a waiting request is accepted: its ✔ says nothing */
     .page-dj #song-list td.status-accepted { display: none; }
     .page-dj #song-list td[data-sort-value="votes"] { display: flex; align-items: center; gap: 0.25rem; }
@@ -1133,6 +1133,8 @@ th[data-sort].sort-desc::after {
     }
     .s2p-history-table td[class*="status-"] { color: var(--s2p-text) !important; font-size: 0.8rem; letter-spacing: 0.04em; }
     .s2p-history-table .s2p-decision-word { position: relative; padding-left: 1.4em; }
+    /* "automatycznie" is a second line of the word: the button stands beside both */
+    .s2p-history-table :is(.s2p-decision-word, form[action$="/restore"]) { vertical-align: middle; }
     /* a circle of its own size, not the glyph "●" (7 px, its colour hard to tell — the owner, 2026-10-10): 10 px whatever the font */
     .s2p-history-table .s2p-decision-word::before {
         content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px;

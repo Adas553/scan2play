@@ -94,7 +94,9 @@ DJ's browser opens, no API; a `lyrics` request, and a song with none of the gues
 everything else by the AI's name — decided when saved), `playedAt`
 (V6; set only when the DJ marks it played), `skippedAt` (V20, "Pomiń"), `clearedAt` (V25: cleared from the queue — the AI's
 comment kept, the history says "WYCZYSZCZONE" — on a phone 🧹; unlike a skip, no song kept out and no "↩ Przywróć"), `clearedByApp`
-(V98: the app's own cleanup did it, not the DJ — the history says "automatycznie" under the word, on a phone ⌛), `rejectReason`
+(V98: the app's own cleanup did it, not the DJ — the history says "automatycznie" under the word, on a phone ⌛, and has "↩ Przywróć"),
+`restoredAt` (V99: when the DJ last put it back into the queue — the cleanup counts it as a request), `otherVersions` (V100, 800: the other
+versions later guests asked for, Section 4.1 "Votes"), `rejectReason`
 (V62, `RejectReason`: DUPLICATE — the song was on the recently played list the AI was given —, OFF_VIBE — any other refusal; set by
 `SongEvaluationService.rejectReason` when an AI's rejection is saved, the prompt unchanged; null otherwise and before V62; the evening
 summary counts them). Index `idx_party_decision_time (party_code, decision, requested_at DESC)`. `@PrePersist`
@@ -104,7 +106,11 @@ at for 48 h (`clearOldWaitingRequests` → `SongRequestRepository.clearQuietAndO
 `cleared_by_app`; a row someone is writing at that moment is left for the next run, `SKIP LOCKED`: waiting for it was a deadlock with
 "Dodaj zaznaczone", `WishQueueIT`). By the party's last request — any: the AI's rejections and the DJ's own songs too, a 👍 leaves no
 time —, not by each one's age: a DJ collects requests for days before a party, and by age the list lost its oldest songs, the ones with the
-most votes (`docs/history/review-2027-01-01-first-party-logs.md`). The queue is the party's 400 oldest waiting requests and a DJ keeps one
+most votes (`docs/history/review-2027-01-01-first-party-logs.md`). A request the DJ put back counts as one (`restored_at`): it is an old
+one, and the next night would take it away again. **A quiet party with a date within 30 days keeps what was collected for it** — a planned
+open or close ("Godziny imprezy"), an event of the wishes (`DATE_AHEAD_DAYS`, as long as a request lives) —: the requests since the last
+"Zagrane" there. The ones before are the last party's rest and go, or a DJ with a wedding every Saturday, who always has a date ahead,
+would see last week's again; a DJ who never marks a song played has them until "Wyczyść kolejkę". The queue is the party's 400 oldest waiting requests and a DJ keeps one
 code for every event, so last week's requests stood above tonight's and, past 400, hid them; of a party that goes on, 200 of the
 requests older than a day stay, those with the most votes (the newest among equals), so the evening's own have their place. A DJ who
 plays two evenings in a row sees the first one's requests on the second, until "Wyczyść kolejkę". Both also run after every start (`atStart`, `ApplicationReadyEvent`;

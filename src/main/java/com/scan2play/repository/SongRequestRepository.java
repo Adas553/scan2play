@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -195,6 +196,12 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     @Query("UPDATE SongRequestEntity s SET s.votes = s.votes + 1 WHERE s.id = :id AND s.decision = 'accepted'")
     int addVote(@Param("id") Long id);
 
+    /** The other versions guests asked for of a waiting song (V100), as {@code SongRequestCommandService.noteVersion} worked them out. */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.otherVersions = :versions WHERE s.id = :id")
+    int setOtherVersions(@Param("id") Long id, @Param("versions") String versions);
+
     /**
      * A waiting song has at least as many votes as guests wished for it before the party (V92): raised to that number, never lowered
      * and never added to — the same wishes sent twice count once. Only while it still waits, as {@link #addVote}.
@@ -368,8 +375,14 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * {@code cleared_by_app}: the history does not name the DJ.
      * <p>
      * The party's last request counts, not each one's age: a DJ may collect requests for days before the party, and a list cleared by age
-     * loses the oldest songs, the ones with the most votes. Any request counts, an AI's rejection or the DJ's own song too; a 👍 leaves
-     * no time, so a party with votes alone is a quiet one. One statement over every party, once a night: the waiting rows are few, and
+     * loses the oldest songs, the ones with the most votes. Any request counts, an AI's rejection or the DJ's own song too, and one the DJ
+     * put back ({@code restored_at}); a 👍 leaves no time, so a party with votes alone is a quiet one.
+     * <p>
+     * A quiet party with a date within {@code daysAhead} days — a planned open or close, an event of the wishes — keeps what was collected
+     * for it: the requests since the last song played there. The ones before are what is left of the party before, and a DJ with a wedding
+     * every Saturday always has a date ahead.
+     * <p>
+     * One statement over every party, once a night: the waiting rows are few, and
      * the retention keeps the table to 30 days of requests.
      * <p>
      * Over every party's rows at once, it takes no party's lock ({@link #lockRequests}); a row someone is writing is skipped until the next
@@ -377,21 +390,30 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * The rows are picked in a CTE for the reason at {@code PartySettingsRepository.applyDueSchedule}; their places by votes in one
      * before it, as PostgreSQL locks no rows of a query with a window function.
      *
+     * @param evening the evening it is now: an event of that day is still to come, or going on
      * @return how many were cleared at each party that had any
      */
     @Transactional
-    @Query(value = "WITH waiting AS (SELECT id, row_number() OVER (PARTITION BY party_code"
-            + "         ORDER BY votes DESC, requested_at DESC, id DESC) AS place"
-            + "     FROM song_requests WHERE decision = 'accepted' AND requested_at < :dayAgo),"
+    @Query(value = "WITH waiting AS (SELECT id, party_code, GREATEST(requested_at, restored_at) AS asked_at, row_number() OVER (PARTITION BY"
+            + "         party_code ORDER BY votes DESC, requested_at DESC, id DESC) AS place"
+            + "     FROM song_requests WHERE decision = 'accepted' AND GREATEST(requested_at, restored_at) < :dayAgo),"
+            + " planned AS (SELECT party_code FROM party_settings WHERE next_open_at <= CAST(:clearedAt AS timestamptz) + :daysAhead * INTERVAL '1 day'"
+            + "         OR next_close_at <= CAST(:clearedAt AS timestamptz) + :daysAhead * INTERVAL '1 day'"
+            + "     UNION SELECT party_code FROM wish_event WHERE event_date BETWEEN :evening AND CAST(:evening AS date) + :daysAhead),"
             + " old AS MATERIALIZED (SELECT r.id FROM song_requests r JOIN waiting w ON w.id = r.id"
-            + "     WHERE r.decision = 'accepted' AND (w.place > :kept OR NOT EXISTS (SELECT 1 FROM song_requests latest"
-            + "         WHERE latest.party_code = r.party_code AND latest.requested_at >= :quietSince))"
+            + "     WHERE r.decision = 'accepted' AND (w.place > :kept"
+            + "         OR (NOT EXISTS (SELECT 1 FROM song_requests latest WHERE latest.party_code = w.party_code"
+            + "                 AND (latest.requested_at >= :quietSince OR latest.restored_at >= :quietSince))"
+            + "             AND (w.party_code NOT IN (SELECT party_code FROM planned)"
+            + "                 OR EXISTS (SELECT 1 FROM song_requests played WHERE played.party_code = w.party_code"
+            + "                     AND played.decision = 'played' AND played.played_at >= w.asked_at))))"
             + "     FOR UPDATE OF r SKIP LOCKED),"
             + " cleared AS (UPDATE song_requests s SET decision = 'rejected', cleared_at = :clearedAt, cleared_by_app = true"
             + "     FROM old WHERE s.id = old.id RETURNING s.party_code)"
             + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
     List<ClearedQueue> clearQuietAndOverlongQueues(@Param("quietSince") Instant quietSince, @Param("dayAgo") Instant dayAgo, @Param("kept") int kept,
-                                                   @Param("clearedAt") Instant clearedAt);
+                                                   @Param("clearedAt") Instant clearedAt, @Param("evening") LocalDate evening,
+                                                   @Param("daysAhead") int daysAhead);
 
     /**
      * The DJ clears the history: the party's requests that played or were rejected are deleted, guests' words with them — what the

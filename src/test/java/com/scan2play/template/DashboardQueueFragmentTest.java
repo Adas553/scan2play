@@ -80,6 +80,18 @@ class DashboardQueueFragmentTest {
     }
 
     @Test
+    @DisplayName("a song asked for in another version too names it for the DJ; nobody asked: no such line")
+    void shouldNameTheOtherVersions() {
+        SongRequestEntity song = accepted(1, "Skaner - Lato w Kołobrzegu");
+        song.setOtherVersions("Skaner - Lato w Kołobrzegu (Remix)\nSkaner - Lato w Kołobrzegu <b>(Live)");
+
+        assertThat(render(List.of(song), PL)).contains("s2p-other-version", "title=\"Inny gość poprosił o tę wersję. Głosy liczą się razem\"",
+                "Inna wersja: Skaner - Lato w Kołobrzegu (Remix) · Skaner - Lato w Kołobrzegu &lt;b&gt;(Live)");
+        assertThat(render(List.of(song), Locale.ENGLISH)).contains("Another version: Skaner - Lato w Kołobrzegu (Remix)");
+        assertThat(render(List.of(accepted(2, "Wilki - Baśka")), PL)).doesNotContain("s2p-other-version");
+    }
+
+    @Test
     @DisplayName("V29: a song on the hosts' \"koniecznie zagrać\" list is marked ⭐ in the queue")
     void shouldMarkTheSongsTheHostsWant() {
         String html = render(List.of(accepted(1, "Golec uOrkiestra - Hej sokoły"), accepted(2, "Beta")), PL,

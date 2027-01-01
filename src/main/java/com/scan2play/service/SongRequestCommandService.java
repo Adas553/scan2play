@@ -6,6 +6,7 @@ import com.scan2play.repository.PartySettingsRepository;
 import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.CodeGenerator;
+import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
 import com.scan2play.util.Texts;
 import com.scan2play.util.YouTubeSearchLinks;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 
@@ -74,6 +77,9 @@ public class SongRequestCommandService {
      * lasts beyond the evening.
      */
     static final Duration SKIP_REMEMBERED = Duration.ofHours(2);
+
+    /** How many other versions a song's row names ({@link #noteVersion}): enough to tell the DJ, and a row that stays short. */
+    static final int VERSIONS_NAMED = 3;
 
     /** The longest song the DJ adds in the panel: as long as a guest's words may be. */
     public static final int DJ_SONG_MAX = 150;
@@ -287,6 +293,7 @@ public class SongRequestCommandService {
                     songRequestRepository.markChecked(song.getId());
                     song.setChecked(true);
                 }
+                noteVersion(song, request.getSongName());
                 djService.refreshQueue(request.getPartyCode());
                 log.info("Party [{}]: one more vote for '{}' ({} now)", request.getPartyCode(), song.getSongName(), song.getVotes());
                 return new Saved(Outcome.VOTE, song);
@@ -307,6 +314,21 @@ public class SongRequestCommandService {
             djService.refreshQueue(request.getPartyCode());
         }
         return new Saved(Outcome.NEW, songRequestRepository.save(request));
+    }
+
+    /**
+     * The request that has just become a vote on {@code song} was for another version of it — the remix, or the original where the remix
+     * waits: its name goes to the song's row for the DJ, each version once and at most {@value #VERSIONS_NAMED}.
+     */
+    private void noteVersion(SongRequestEntity song, String askedFor) {
+        List<String> named = song.otherVersionNames();
+        String version = LibraryKey.versionOf(askedFor);
+        if (named.size() >= VERSIONS_NAMED || version.equals(LibraryKey.versionOf(song.getSongName()))
+                || named.stream().map(LibraryKey::versionOf).anyMatch(version::equals)) {
+            return;
+        }
+        song.setOtherVersions(Stream.concat(named.stream(), Stream.of(askedFor)).collect(Collectors.joining("\n")));
+        songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
     }
 
     /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}, as {@link #sameSong} tells it. */

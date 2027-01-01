@@ -73,6 +73,14 @@ public record HistoryEntry(Long id, Instant at, String title, String trackUrl, S
         return clearedAt != null && "rejected".equals(decision);
     }
 
+    /**
+     * Whether the history offers to put it into the queue: skipped, played, rejected by the AI or cleared by the app's cleanup — not one
+     * the DJ cleared ({@code DjService.restoreSong} has the same rule).
+     */
+    public boolean mayGoBack() {
+        return skippedByDj() || "played".equals(decision) || refusedByTheAi() || (cleared() && clearedByApp);
+    }
+
     /** Whether the AI's song has none of the guest's words in it: the history marks it "⚠ Sprawdź" ({@code SongNames.sharesNoWord}). */
     public boolean needsCheck() {
         return SongNames.sharesNoWord(guestText, title);

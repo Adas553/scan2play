@@ -186,7 +186,7 @@ public class DjService {
      * <p>
      * A request the AI rejected goes into the queue the same way ("✓ Przyjmij" in the history: the DJ decides, not the AI), with what an
      * accepted one has: the party's next number, its "Podejrzyj" link. The AI's comment goes: it says no, and the next guest to ask for
-     * the song would hear it beside a yes. Not one cleared with the queue, and only the DJ's own.
+     * the song would hear it beside a yes. So does one the app's cleanup cleared; not one the DJ cleared with the queue, and only the DJ's own.
      * <p>
      * Under the party's lock of the guests' requests ({@code SongRequestCommandService}): when the same song waits in the queue
      * already (asked for again meanwhile), nothing changes — the song is in the queue.
@@ -203,7 +203,8 @@ public class DjService {
         }
         boolean skipped = DECISION_REJECTED.equals(song.getDecision()) && song.getSkippedAt() != null;
         boolean refusedByTheAi = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.getClearedAt() == null;
-        if (!skipped && !refusedByTheAi && !DECISION_PLAYED.equals(song.getDecision())) {
+        boolean clearedByTheApp = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.isClearedByApp();
+        if (!skipped && !refusedByTheAi && !clearedByTheApp && !DECISION_PLAYED.equals(song.getDecision())) {
             return Restored.NOT;
         }
         Optional<SongRequestEntity> waiting = SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName());
@@ -214,6 +215,9 @@ public class DjService {
         song.setDecision(DECISION_ACCEPTED);
         song.setSkippedAt(null);   // with the AI's comment, as before the skip
         song.setPlayedAt(null);    // …or the "Zagrane"
+        song.setClearedAt(null);   // …or the app's cleanup
+        song.setClearedByApp(false);
+        song.setRestoredAt(Instant.now());
         if (refusedByTheAi) {
             log.info("Party [{}]: the DJ takes '{}' the AI rejected ({})", ownerPartyCode, song.getSongName(), song.getRejectReason());
             song.setRejectReason(null);
@@ -226,7 +230,7 @@ public class DjService {
         songRequestRepository.save(song);
         evictDashboardQueueAfterCommit(ownerPartyCode);
         log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
-                skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : "played", ownerPartyCode);
+                skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : clearedByTheApp ? "cleared by the app" : "played", ownerPartyCode);
         return Restored.BACK;
     }
 

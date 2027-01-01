@@ -247,7 +247,7 @@ or skipped one stays without them (`takeTheirVotesFromTheKept`): the same guests
 The queue and the history mark it "📝 Życzenie" (💌 is a dedication). The summary counts all its votes, says "z życzeń przed imprezą: N", and
 leaves the click out of the half-hours, the waits (the CSV's too) and the first request; the morning e-mail, its threshold of 5 and the
 owner's report count it among the guests' requests. The nightly
-clearing (a party quiet for 48 h, Section 4.1) counts the click as a request. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
+clearing (a party quiet for 48 h, Section 4.1) counts the click as a request; an event within 30 days keeps what was asked for since the last "Zagrane". While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
 words too), Enter on a box sends nothing, and the button that sends only says it waits (`aria-disabled`): disabled it lost the focus, and
 a second Enter was the queue's "Zagrane". Read out: the line of what was done, and the one under the list. `WishQueueIT` (two clicks and guests at once, "Zagrane"
 or "Wyczyść kolejkę" in the middle, 6:00, a full queue, cleared and added again), `WishQueueTest`, `DjWishQueueControllerTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.

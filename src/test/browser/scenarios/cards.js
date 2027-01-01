@@ -44,6 +44,26 @@
         }
     });
 
+    // A vote for the remix counts on the original's row: the DJ is to know before "Zagrane" or "Pomiń", and a phone's card is folded then.
+    S2P.scenario({
+        name: 'queue-other-version',
+        title: 'the queue on a phone: a folded card says which other version guests asked for, on a line of its own inside the card',
+        page: 'dashboard-other-version',
+        viewport: '390,844',
+        setup: { updatesStatus: 204 },
+        run: async function (t) {
+            const row = queueRow(14);
+            const line = row.querySelector('.s2p-other-version');
+            t.step('folded: the line shows, the guest\'s words do not', [shows(line), shows(row.querySelector('.guest-text'))], [true, false]);
+            t.step('which versions', line.textContent, 'Inna wersja: Skaner - Lato w Kołobrzegu (DJ Sequence Remix) · Skaner - Lato w Kołobrzegu (Live)');
+            const box = line.getBoundingClientRect();
+            t.check('under the title', box.top >= row.querySelector('.song-title').getBoundingClientRect().bottom - 1);
+            t.check('inside the card', box.right <= row.getBoundingClientRect().right);
+            row.querySelector('.s2p-card-toggle').click();
+            t.step('unfolded: both', [shows(line), shows(row.querySelector('.guest-text'))], [true, true]);
+        }
+    });
+
     S2P.scenario({
         name: 'queue-dedications-wide',
         title: 'the queue on a wide screen: the dedications under the song as before, no "💌 4"',

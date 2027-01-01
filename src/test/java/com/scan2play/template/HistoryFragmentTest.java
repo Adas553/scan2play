@@ -311,7 +311,7 @@ class HistoryFragmentTest {
         assertThat(html.split("action=\"/dj/dashboard/restore\"", -1)).as("three forms: the skip's, the played one's and the rejected one's").hasSize(4);
         String row = html.substring(html.indexOf("data-song-name=\"Skipped\""));
         assertThat(row.substring(0, row.indexOf("</tr>"))).contains("action=\"/dj/dashboard/restore\"",
-                "name=\"id\" value=\"41\"", "↩ Przywróć", "title=\"Z powrotem do kolejki — pominięte albo zagrane przez pomyłkę\"",
+                "name=\"id\" value=\"41\"", "↩ Przywróć", "title=\"Z powrotem do kolejki, razem z głosami gości\"",
                 ">Pominięte<", "title=\"⏭ Pominięta przez DJ-a — przez 2 godziny", "Klasyk wesel!");
         // "Zagrane" by mistake (the owner, 2026-10-10): back to the queue at any time, it then no longer counts as played
         String playedRow = html.substring(html.indexOf("data-song-name=\"Played\""));
@@ -341,9 +341,12 @@ class HistoryFragmentTest {
         String html = render(List.of(byTheApp, byTheDj), false, Locale.forLanguageTag("pl"));
 
         String old = html.substring(html.indexOf("data-song-name=\"Old\""), html.indexOf("data-song-name=\"Cleared\""));
-        assertThat(old).contains("status-skipped", ">Wyczyszczone<", ">automatycznie<", "title=\"⌛ Wyczyszczona automatycznie", ">⌛<")
-                .doesNotContain("przez DJ-a", "🧹", "restore");
-        assertThat(html.substring(html.indexOf("data-song-name=\"Cleared\""))).contains("przez DJ-a", ">🧹<").doesNotContain("automatycznie");
+        assertThat(old).contains("status-skipped", ">Wyczyszczone<", ">automatycznie<", "title=\"⌛ Wyczyszczona automatycznie", ">⌛<",
+                        "action=\"/dj/dashboard/restore\"", "↩ Przywróć", "text-secondary\">automatycznie<").doesNotContain("przez DJ-a", "🧹");
+        assertThat(html.substring(html.indexOf("data-song-name=\"Cleared\""))).as("the DJ meant it").contains("przez DJ-a", ">🧹<")
+                .doesNotContain("text-secondary\">automatycznie<", "Wyczyszczona automatycznie", "restore");
+        assertThat(render(List.of(byTheDj), false, Locale.forLanguageTag("pl"))).as("no room kept for a word nobody sees")
+                .doesNotContain("automatycznie");
     }
 
     @Test

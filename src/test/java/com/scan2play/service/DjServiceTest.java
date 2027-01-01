@@ -177,6 +177,22 @@ class DjServiceTest {
         verify(songRequestRepository).save(song);
     }
 
+    /** What the app's cleanup cleared may be needed after all; it counts as the DJ's sign that the party goes on ({@code restoredAt}). */
+    @Test
+    void restoreSong_putsBackWhatTheAppCleared() {
+        SongRequestEntity song = SongRequestEntity.builder().id(5L).partyCode(PARTY_CODE).songName("Wilki - Baśka").requestNumber(12)
+                .decision(DECISION_REJECTED).djComment("Klasyk wesel!").clearedAt(java.time.Instant.now()).clearedByApp(true).votes(3).build();
+        when(songRequestRepository.findById(5L)).thenReturn(Optional.of(song));
+
+        assertThat(djService.restoreSong(5L, PARTY_CODE).done()).isTrue();
+
+        assertThat(song.getDecision()).isEqualTo(DECISION_ACCEPTED);
+        assertThat(song.getClearedAt()).isNull();
+        assertThat(song.isClearedByApp()).isFalse();
+        assertThat(song.getRestoredAt()).isCloseTo(java.time.Instant.now(), org.assertj.core.api.Assertions.within(5, java.time.temporal.ChronoUnit.SECONDS));
+        assertThat(List.of(song.getDjComment(), song.getVotes(), song.getRequestNumber())).as("as it was before").containsExactly("Klasyk wesel!", 3, 12);
+    }
+
     @Test
     void restoreSong_leavesAnotherPartysSong_aClearedOne_andASongThatWaitsAlready() {
         SongRequestEntity foreign = SongRequestEntity.builder().id(6L).partyCode("OTHER").songName("A")

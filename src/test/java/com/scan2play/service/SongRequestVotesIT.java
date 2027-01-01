@@ -390,6 +390,33 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         }
     }
 
+    /** A remix is a vote on the song that waits, and the DJ reads which version the later guest asked for: once each, at most three. */
+    @Test
+    void anotherVersion_isAVote_andTheRowNamesIt() {
+        String party = newParty();
+        Long song = commands.saveOrVote(request(party, "Skaner - Lato w Kołobrzegu", "accepted", LINK), Set.of()).request().getId();
+        for (String same : List.of("skaner – lato w kolobrzegu", "Skaner & DJ X - Lato w Kołobrzegu", "Skaner - Lato w Kołobrzegu (feat. Ktoś)")) {
+            assertThat(commands.saveOrVote(request(party, same, "accepted", LINK), Set.of()).outcome()).as(same).isEqualTo(Outcome.VOTE);
+        }
+        assertThat(versionsOf(song)).as("the same version by another name").isNull();
+
+        for (String version : List.of("Skaner - Lato w Kołobrzegu (Remix)", "SKANER - Lato w Kołobrzegu - remix", "Skaner - Lato w Kołobrzegu (Live)",
+                "Skaner - Lato w Kołobrzegu (Karaoke)", "Skaner - Lato w Kołobrzegu (Extended Mix)")) {
+            assertThat(commands.saveOrVote(request(party, version, "accepted", LINK), Set.of()).outcome()).as(version).isEqualTo(Outcome.VOTE);
+        }
+        assertThat(versionsOf(song)).isEqualTo("Skaner - Lato w Kołobrzegu (Remix)\nSkaner - Lato w Kołobrzegu (Live)\nSkaner - Lato w Kołobrzegu (Karaoke)");
+
+        Long remix = commands.saveOrVote(request(party, "Modjo - Lady (Remix)", "accepted", LINK), Set.of()).request().getId();
+        assertThat(commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of(remix)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
+        assertThat(versionsOf(remix)).as("no new guest").isNull();
+        commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of());
+        assertThat(versionsOf(remix)).as("the original, where the remix waits").isEqualTo("Modjo - Lady");
+    }
+
+    private String versionsOf(Long id) {
+        return jdbc.queryForObject("SELECT other_versions FROM song_requests WHERE id = ?", String.class, id);
+    }
+
     /**
      * A request the AI did not check (V39) has a guest's own words for a name: only a request of the same name is a vote on it and lets the
      * other guests see it. By the title alone ("Akcent - Gwiazda (…)") the AI's yes to a song would put words it never read on

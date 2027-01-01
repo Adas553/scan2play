@@ -60,6 +60,12 @@ public class SongRequestRetentionService {
      */
     static final int OLD_KEPT = 200;
 
+    /**
+     * How far ahead a party's date (a planned open or close, an event) keeps what was collected for it, however quiet the party is: as long
+     * as a request lives — one made now is gone by a later date.
+     */
+    static final int DATE_AHEAD_DAYS = SongRequestEntity.MAX_AGE_DAYS;
+
     private final SongRequestRepository songRequestRepository;
     private final EveningSummaryRepository eveningSummaryRepository;
     private final DeckSetService deckSetService;
@@ -85,7 +91,8 @@ public class SongRequestRetentionService {
 
     /**
      * Clears the queue of a party that has been {@link #QUIET}, and of one that goes on the old requests past the {@link #OLD_KEPT} most
-     * wanted — as "Wyczyść kolejkę" does: rejected, cleared, kept in the history, which says the app did it. The queue is the party's 400
+     * wanted — as "Wyczyść kolejkę" does: rejected, cleared, kept in the history, which says the app did it and has "↩ Przywróć". A quiet
+     * party with a date ahead ({@link #DATE_AHEAD_DAYS}) loses only what is left of the party before. The queue is the party's 400
      * oldest waiting requests and a DJ keeps one party code for every event, so without "Wyczyść kolejkę" last Saturday's requests stood
      * above tonight's and, past 400, hid them (and a song asked for again among the hidden ones became a second row). Runs daily at
      * 04:40, before the purge.
@@ -95,7 +102,7 @@ public class SongRequestRetentionService {
         Instant now = Instant.now();
         long cleared = 0;
         for (SongRequestRepository.ClearedQueue queue : songRequestRepository.clearQuietAndOverlongQueues(now.minus(QUIET), now.minus(OLD),
-                OLD_KEPT, now)) {
+                OLD_KEPT, now, EveningSummaryService.eveningOf(now), DATE_AHEAD_DAYS)) {
             log.info("Party [{}]: {} waiting request(s) cleared by the app", queue.getPartyCode(), queue.getRequests());
             cleared += queue.getRequests();
         }

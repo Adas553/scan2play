@@ -21,6 +21,21 @@ class LibraryKeyTest {
         return LibraryKey.of(asked).markIn(java.util.Arrays.stream(library).map(LibraryKey::of).toList());
     }
 
+    @ParameterizedTest(name = "\"{0}\" and \"{1}\": the same version {2}")
+    @DisplayName("a version is what the title has beside the song, without its guests")
+    @CsvSource(delimiter = '|', value = {
+            "Modjo - Lady                | Modjo - Lady (Radio Edit)                 | false",
+            "Modjo - Lady (Live)         | Modjo - Lady (Remix)                      | false",
+            "Modjo - Lady - Remix        | MODJO – lady (remix)                      | true",
+            "Modjo - Lady                | Modjo & X - Lady (feat. Y)                | true",
+            "Modjo - Lady (Remix)        | Modjo - Lady feat. Y (Remix)              | true",
+            "Avicii - Livin' On Levels   | Avicii - Living on Levels                 | true",
+            "Pink Floyd - Brick (Part 1) | Pink Floyd - Brick (Part 2)               | false",
+    })
+    void tellsTheVersionsApart(String one, String other, boolean same) {
+        assertThat(LibraryKey.versionOf(one).equals(LibraryKey.versionOf(other))).isEqualTo(same);
+    }
+
     @ParameterizedTest(name = "\"{0}\" is \"{1}\"")
     @DisplayName("the same song: ✓")
     @CsvSource(delimiter = '|', value = {

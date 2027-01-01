@@ -61,7 +61,7 @@ before (no "▾", a click on a row does nothing); its "Kopiuj" and "Podejrzyj" a
 the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zagrane" and "⏭ Pomiń" are what a row shows (2026-10-28,
 `queue-row-quiet-wide`).
 
-**The active queue** has five columns — ID, the time, the song (under it the guest's words, "AI: …" the AI's comment in one line, ⭐ / ⚠),
+**The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a vote was for a remix or a live version, "AI: …" the AI's comment in one line, ⭐ / ⚠),
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
 1280 px screen). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
 jest pusta", the QR code, "Drukuj plakat i karty", "Kopiuj link" and, for the owner, "Ustaw klimat" (`data-open-settings`:

@@ -209,6 +209,35 @@ S2P.scenario({
     }
 });
 
+// The longest word before a button, with "automatycznie" under it — in English the second line is the longer one.
+const clearedLinedUp = function (words) {
+    return async function (t) {
+        const left = function (b) { return Math.round(b.getBoundingClientRect().left); };
+        const middle = function (el) { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+        const buttons = Array.from(document.querySelectorAll('form[action="/dj/dashboard/restore"] button'));
+        const cleared = document.querySelector('tr[data-song-name="Boney M. - Rasputin"] td[class*="status-"]');
+        const word = cleared.querySelector('.s2p-decision-word');
+        t.step('its word', word.innerText.split('\n').slice(0, 2), words);
+        t.step('a button in every row', buttons.length, document.querySelectorAll('tr[data-decision]').length);
+        t.step('one column of buttons', new Set(buttons.map(left)).size, 1);
+        t.check('beside both lines', Math.abs(middle(word) - middle(cleared.querySelector('button'))) <= 2);
+    };
+};
+S2P.scenario({
+    name: 'history-cleared-restore-aligned',
+    title: 'the history on a wide screen with a request the app cleared: its "↩ Przywróć" starts where the others do, beside the middle of both its lines',
+    page: 'history-page',
+    setup: {},
+    run: clearedLinedUp(['WYCZYSZCZONE', 'automatycznie'])
+});
+S2P.scenario({
+    name: 'history-cleared-restore-aligned-en',
+    title: 'the same in English',
+    page: 'history-page-en',
+    setup: {},
+    run: clearedLinedUp(['CLEARED', 'automatically'])
+});
+
 // The AI rejected about one request in fourteen at the first real party, some of them songs the DJ then typed in by hand.
 S2P.scenario({
     name: 'history-accept-rejected',

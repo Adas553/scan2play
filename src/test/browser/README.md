@@ -47,7 +47,7 @@ run.py ── copy of the repo ── mvnw test -Dtest=DashboardPageRenderTest,�
   `history-<filter>.html` / `history-<filter>-more.html` (the History tab's fragment for each of the five filters — the first page, and
   the longer list that "Show more" asks for — built by the real `DjDashboardController.historyFragment` from ten sample entries, with the
   real `HistoryFilter` deciding which of them a filter includes) and `history-page.html` (the standalone history page of a party,
-  `/dj/history-view?party=`, through the real `historyView`). It fails when the page loses something the scripts need.
+  `/dj/history-view?party=`, through the real `historyView`; `history-page-en.html`: in English). It fails when the page loses something the scripts need.
 * **The Content-Security-Policy:** `DashboardPageRenderTest` writes the real server's policy (`SecurityConfig.CONTENT_SECURITY_POLICY`)
   to `csp.txt`, and the stand-in sends it with every page — **enforced**, although the real server only reports until
   `CSP_ENFORCE=true`. `harness.js` listens for `securitypolicyviolation` and ends every scenario with the step `no CSP violation`, so a

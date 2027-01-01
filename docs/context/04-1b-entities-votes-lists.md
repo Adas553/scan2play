@@ -5,7 +5,10 @@ same name by `util/SongNames.comparable` — case, accents, punctuation ignored 
 over `LibraryKey`, as the wishes: a duet by one of its artists and by both is one song, a version in brackets too; the same title of
 another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
-keeps its name, link and first guest's words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
+keeps its name, link and first guest's words. **Another version** of it — the remix, or the original where the remix waits
+(`LibraryKey.versionOf`: the title with its version, without its guests) — goes to the row's `other_versions` (V100, `noteVersion`: each
+once, at most three), and the DJ reads "Inna wersja: …" under the song, on a phone's folded card too (`queue-other-version`); the guests, the
+TV and the demo's visitors never do: it may be a guest's own words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
 back (`DjResponse.ownSong`). Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
 a character, so two parties never share a key: `lockKey`, `RequestsLockKeyTest`), so guests asking at once make one row (`SongRequestVotesIT`,
 20 rounds × 16 guests — red without the lock). A request the AI rejected this time for a song that waits is a vote too, and the
@@ -26,7 +29,7 @@ the request waits again in its old place with its votes, the guest's words and i
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
 had no way back, and the AI then refused the song as played) — unless the same song waits already: then nothing changes and the DJ
 reads which one waits ("Ta piosenka już czeka w kolejce: … (#27)", `DjService.Restored`; from the standalone history page as the
-panel's note). Never one cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+panel's note). One the app's cleanup cleared goes back the same way (`HistoryEntry.mayGoBack`), never one the DJ cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
 the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile

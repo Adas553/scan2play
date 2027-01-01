@@ -155,7 +155,8 @@ class SongRequestRetentionServiceTest {
         ArgumentCaptor<Instant> quietSince = ArgumentCaptor.forClass(Instant.class);
         ArgumentCaptor<Instant> dayAgo = ArgumentCaptor.forClass(Instant.class);
         ArgumentCaptor<Instant> clearedAt = ArgumentCaptor.forClass(Instant.class);
-        verify(repository).clearQuietAndOverlongQueues(quietSince.capture(), dayAgo.capture(), eq(200), clearedAt.capture());
+        verify(repository).clearQuietAndOverlongQueues(quietSince.capture(), dayAgo.capture(), eq(200), clearedAt.capture(),
+                eq(EveningSummaryService.eveningOf(before)), eq(30));
         assertThat(Duration.between(quietSince.getValue(), before.minus(48, ChronoUnit.HOURS)).abs()).isLessThan(Duration.ofMinutes(1));
         assertThat(Duration.between(dayAgo.getValue(), before.minus(24, ChronoUnit.HOURS)).abs()).isLessThan(Duration.ofMinutes(1));
         assertThat(Duration.between(clearedAt.getValue(), before).abs()).isLessThan(Duration.ofMinutes(1));
@@ -164,7 +165,7 @@ class SongRequestRetentionServiceTest {
     @Test
     @DisplayName("the log says how many requests each party lost, and that the cleanup ran when none did")
     void shouldLogWhatEachPartyLost(CapturedOutput output) {
-        when(repository.clearQuietAndOverlongQueues(any(), any(), anyInt(), any()))
+        when(repository.clearQuietAndOverlongQueues(any(), any(), anyInt(), any(), any(), anyInt()))
                 .thenReturn(List.of(cleared("ABCDE", 96), cleared("FGHJK", 4))).thenReturn(List.of());
 
         service.clearOldWaitingRequests();
@@ -220,7 +221,7 @@ class SongRequestRetentionServiceTest {
         service.atStart();
 
         ArgumentCaptor<Instant> cutoff = ArgumentCaptor.forClass(Instant.class);
-        verify(repository).clearQuietAndOverlongQueues(cutoff.capture(), any(), eq(200), any());
+        verify(repository).clearQuietAndOverlongQueues(cutoff.capture(), any(), eq(200), any(), any(), anyInt());
         assertThat(Duration.between(cutoff.getValue(), before.minus(Duration.ofHours(48))).abs())
                 .as("the night's own rule — a deploy clears no list still being collected").isLessThan(Duration.ofMinutes(1));
         verify(repository).deleteRequestedBefore(any(), eq(BATCH_SIZE));
@@ -229,7 +230,7 @@ class SongRequestRetentionServiceTest {
     @Test
     @DisplayName("a failure at start is logged, never stops the start, and the other cleanup still runs")
     void shouldNotStopTheStart_whenACleanupFails() {
-        when(repository.clearQuietAndOverlongQueues(any(), any(), anyInt(), any())).thenThrow(new IllegalStateException("database down"));
+        when(repository.clearQuietAndOverlongQueues(any(), any(), anyInt(), any(), any(), anyInt())).thenThrow(new IllegalStateException("database down"));
         when(repository.deleteRequestedBefore(any(), eq(BATCH_SIZE))).thenReturn(0);
 
         service.atStart();

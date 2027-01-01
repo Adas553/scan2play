@@ -1,7 +1,9 @@
 package com.scan2play.repository;
 
 import com.scan2play.PostgresIntegrationTest;
+import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.entity.SongRequestEntity;
+import com.scan2play.service.EveningSummaryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -9,14 +11,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SongRequestRepositoryIT extends PostgresIntegrationTest {
 
     @Autowired SongRequestRepository requests;
+    @Autowired PartySettingsRepository parties;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
 
@@ -254,7 +261,8 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
     }
 
     private Map<String, Long> clearedByParty(Instant now) {
-        return requests.clearQuietAndOverlongQueues(now.minus(48, ChronoUnit.HOURS), now.minus(24, ChronoUnit.HOURS), 200, now).stream()
+        return requests.clearQuietAndOverlongQueues(now.minus(48, ChronoUnit.HOURS), now.minus(24, ChronoUnit.HOURS), 200, now,
+                        EveningSummaryService.eveningOf(now), 30).stream()
                 .collect(Collectors.toMap(SongRequestRepository.ClearedQueue::getPartyCode, SongRequestRepository.ClearedQueue::getRequests));
     }
 
@@ -339,6 +347,74 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
                 + " VALUES (?, 'one more', 'accepted', 2, now() - interval '25 hours')", party);
         clearQueues(Instant.now());
         assertThat(waiting(party)).hasSize(230).contains("one more", "old 52").doesNotContain("old 51");
+    }
+
+    /**
+     * A list collected until Wednesday for Saturday's party: a planned open or close, or an event of the wishes, keeps it however quiet it
+     * is. What is left of the party before goes all the same: it was asked for before the last song played there.
+     */
+    @Test
+    void aPartyWithADateAhead_keepsWhatWasCollectedForIt_notTheLastPartysRest() {
+        Instant now = Instant.now();
+        LocalDate evening = EveningSummaryService.eveningOf(now);
+        Map<String, Consumer<String>> ahead = Map.of(
+                "opens in 3 days", party -> jdbc.update("UPDATE party_settings SET next_open_at = ? WHERE party_code = ?", in(now, 3), party),
+                "closes in 3 days", party -> jdbc.update("UPDATE party_settings SET next_close_at = ? WHERE party_code = ?", in(now, 3), party),
+                "an event tonight", party -> event(party, evening),
+                "an event in 30 days", party -> event(party, evening.plusDays(30)));
+        Map<String, Consumer<String>> none = Map.of(
+                "nothing planned", party -> { },
+                "opens in 31 days", party -> jdbc.update("UPDATE party_settings SET next_open_at = ? WHERE party_code = ?", in(now, 31), party),
+                "an event in 31 days", party -> event(party, evening.plusDays(31)),
+                "the event was last night", party -> event(party, evening.minusDays(1)));
+
+        ahead.forEach((what, plan) -> assertThat(afterTheCleanup(plan, now)).as(what).containsExactly("collected"));
+        none.forEach((what, plan) -> assertThat(afterTheCleanup(plan, now)).as(what).isEmpty());
+    }
+
+    private List<String> afterTheCleanup(Consumer<String> plan, Instant now) {
+        String party = newPartyCode();
+        parties.save(PartySettingsEntity.builder().partyCode(party).ownerId("owner-" + party).active(true).build());
+        plan.accept(party);
+        save(party, "left of the last party", "accepted", now.minus(8, ChronoUnit.DAYS), null);
+        save(party, "played there", "played", now.minus(9, ChronoUnit.DAYS), now.minus(7, ChronoUnit.DAYS));
+        save(party, "collected", "accepted", now.minus(3, ChronoUnit.DAYS), null);
+        clearQueues(now);
+        return waiting(party);
+    }
+
+    private static Timestamp in(Instant now, int days) {
+        return Timestamp.from(now.plus(days, ChronoUnit.DAYS));
+    }
+
+    private void event(String party, LocalDate date) {
+        jdbc.update("INSERT INTO wish_event (party_code, token, name, event_date) VALUES (?, ?, 'Wesele', ?)", party,
+                UUID.randomUUID().toString().replace("-", ""), date);
+    }
+
+    /** The DJ put a request back: the party is not quiet, or the next night would take it away again, and it is not the last party's rest. */
+    @Test
+    void aRequestPutBack_isNotClearedAgainTheNextNight() {
+        Instant now = Instant.now();
+        Instant old = now.minus(6, ChronoUnit.DAYS);
+        String party = newPartyCode();
+        SongRequestEntity back = save(party, "put back yesterday", "accepted", old, null);
+        back.setRestoredAt(now.minus(30, ChronoUnit.HOURS));
+        requests.save(back);
+
+        clearQueues(now);
+        assertThat(waiting(party)).containsExactly("put back yesterday");
+        clearQueues(now.plus(19, ChronoUnit.HOURS));
+        assertThat(waiting(party)).as("49 h after it the party is quiet again").isEmpty();
+
+        String planned = newPartyCode();
+        parties.save(PartySettingsEntity.builder().partyCode(planned).ownerId("owner-" + planned).nextOpenAt(now.plus(3, ChronoUnit.DAYS)).build());
+        save(planned, "played since", "played", old, now.minus(4, ChronoUnit.DAYS));
+        SongRequestEntity kept = save(planned, "put back after it", "accepted", old, null);
+        kept.setRestoredAt(now.minus(3, ChronoUnit.DAYS));
+        requests.save(kept);
+        clearQueues(now);
+        assertThat(waiting(planned)).containsExactly("put back after it");
     }
 
     /** The DJ's own "Wyczyść kolejkę" stays the DJ's in the history, and a song back in the queue is nobody's clearing. */

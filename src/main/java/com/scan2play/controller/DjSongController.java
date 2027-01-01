@@ -104,8 +104,8 @@ public class DjSongController {
     }
 
     /**
-     * Puts a request the DJ skipped or marked played back in the queue ("Cofnij" right after it, "↩ Przywróć" in the history), or one
-     * the AI rejected into it ("✓ Przyjmij" there). Only the authenticated DJ's own party ({@link DjService#restoreSong}).
+     * Puts a request the DJ skipped or marked played back in the queue ("Cofnij" right after it, "↩ Przywróć" in the history), one the
+     * app's cleanup cleared, or one the AI rejected into it ("✓ Przyjmij" there). Only the authenticated DJ's own party ({@link DjService#restoreSong}).
      *
      * @param id The ID of the song request.
      * @return Redirects back to the dashboard (the standalone history page's form lands there, with the song in the queue — or with a
