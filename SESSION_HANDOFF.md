@@ -1,4 +1,4 @@
-# Session Handoff — 2026-12-31
+# Session Handoff — 2027-01-01
 
 The current state only: the branch, what waits for the owner, what comes next. **Kept short: the whole file ≤ 15 KB, "Start here"
 ≤ 4 KB, an item ≤ 4 lines.** After each release move to `docs/history/session-handoff-<date>.md`, word for word: the released
@@ -7,8 +7,8 @@ words behind a decision — keep here only `main` and its deploy, open PRs and b
 The owner's numbered ideas ("item N") are in `docs/ideas.md`; traps seen before in `CLAUDE.md` ("Mind").
 
 **The history** (decisions, the owner's words, what was tried) is in `docs/history/session-handoff-<date>.md`, one file for each
-tidying, by date (from `-2026-09` on). The latest, `session-handoff-2026-12-31.md`: #363 … #381 (the wishes before a party V92 – V96,
-the songs iTunes's search hides, the browser tests that filled a table of Windows) and every deploy since 12-12; before it
+tidying, by date (from `-2026-09` on). The latest, `session-handoff-2027-01-01.md`: #384 ("Wydarzenia", V97), #385 (the tests' days after
+New Year); before it `-2026-12-31.md` (#363 … #381: the wishes before a party V92 – V96, the songs iTunes's search hides, every deploy since 12-12),
 `-2026-12-12.md` (#321 … #362: the guests' games, "⇄ Wymień", the code typed by hand, "Twoje konto", djay Pro, the AI's prompt, the full
 review's fixes, the hosts' plan changes V91, the DJ's day theme), `-2026-11-29.md` (#319 / #320, "Teraz leci"), `-2026-11-27.md`
 (#272 … #318).
@@ -17,15 +17,11 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 
 ## Start here
 
-- **2026-12-31 — the state.** `main` = `74bbcc46`; the only open PR is #259 (the guide's videos, old). Every release #363 … #381 and their
-  items: `docs/history/session-handoff-2026-12-31.md`.
-- **Waits for the owner — a review and a PR: the branch `claude/dreamy-newton-abfq8w`** (the events seen through a DJ's eyes, one commit a
-  point): "Wydarzenia" a list first, an event on three pages ("Piosenki gości" · "Plan" · "Ustawienia"), its name and date changed
-  later, ★ on the event (V97), its own lists working by themselves on its day, one card "Dziś: …", one name for one thing, four steps for a new DJ
-  (`05-1i-wishes.md`). On the way: V97 marks ★ from the party's "⭐ Koniecznie zagrać" and leaves that list as it is — the lines put
-  there for one event stay for every party until the DJ takes them out, "Nie grać" too. The privacy policy's wording changed; the terms not.
-  PR #384, its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
-  "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script. Not to be merged on an evening with parties.
+- **2027-01-01 — the state.** `main` = `d44717c0`, live 10:05 UTC, Flyway at v97; the only open PR is #259 (the guide's videos, old). `dev` has
+  nothing that `main` has not, and is behind it. #384 ("Wydarzenia", V97), #385 and their checks: `docs/history/session-handoff-2027-01-01.md`.
+- **Waits for the owner — after #384:** in the settings take out of "Listy gospodarzy" the lines meant for one party (they work at every
+  one; the evening's card says so: "Na każdej imprezie: …"); read the privacy policy's new wording, public now; "Wydarzenia" on a real
+  phone and in Safari: ★, "Wyślij link gościom", the plan, the card "Dziś: …" (`05-1i-wishes.md`). Not seen on production logged in.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
