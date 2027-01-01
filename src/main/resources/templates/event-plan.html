@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="en" th:lang="#{html.lang}">
 <head>
     <meta charset="UTF-8">
-    <title th:text="#{eventplan.page.title}">Party plan - Scan2Play</title>
+    <title th:text="#{eventplan.page.title}">Plan - Scan2Play</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- a dark page already: a browser's own dark mode (Samsung Internet) must not darken it again — it greyed our logo -->
     <meta name="color-scheme" content="dark">
@@ -16,26 +16,21 @@
     <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
 </head>
 <!--/* "Plan imprezy" (V77, DjEventPlanController): one wishes' event's plan — its moments and its two lists, written here or by the
-     hosts on the event's own link; the link made and taken away here; "Użyj list na imprezie" puts the event's lists over the party's;
-     a print for the console. Plain forms, a page load each; "Nowy link", "Wyłącz link" and "Użyj" ask first (data-confirm, dj-nav.js). */-->
-<body class="page-dj">
+     hosts on the event's own link; the link made and taken away here; a print for the console. Plain forms, a page load each; "Nowy
+     link", "Wyłącz link" and "Wyczyść plan" ask first (data-confirm, dj-nav.js). */-->
+<body class="page-dj" th:attr="data-scroll-key=${'/dj/wishes/' + wishEvent.id() + '/plan'}">
 <div class="container mt-3 mt-md-5 p-3 p-md-4">
     <div th:replace="~{fragments/components :: dj-nav(activeTab='settings', isActive=${isActive}, partyCode=${partyCode})}"></div>
 
     <div class="s2p-mw-800 s2p-dj-page-body d-flex flex-column gap-3">
-    <a th:href="@{/dj/wishes(party=${partyCode},event=${wishEvent.id()})}" id="backToWishes" class="s2p-back-link"
-       th:text="#{eventplan.back}">← Wishes</a>
-    <div>
-        <h1 class="h3 text-white mb-1"><span th:text="#{eventplan.title}">Party plan</span><th:block
-                th:if="${plan.pro('WISHES')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
-        <p class="text-white fw-bold mb-0 text-break" id="planEventName" th:text="${wishEvent.name()} + ' · ' + ${wishDate}">Wesele Ani i Kuby · 14 czerwca 2027</p>
-        <p class="s2p-card-help mb-0" th:text="#{eventplan.help}">The evening's moments with times, songs and notes…</p>
-    </div>
+    <a th:href="@{/dj/wishes(party=${partyCode})}" id="backToEvents" class="s2p-back-link" th:text="#{wishes.events.back}">← Events</a>
+    <div th:replace="~{fragments/wish-event :: head}"></div>
+    <p class="s2p-card-help mb-0" th:text="#{eventplan.help}">The evening's moments with times, songs and notes…</p>
 
     <!--/* the hosts saved the plan since nobody of the party opened this page (V91): said once, at the top — the plan's last line is
          a whole plan's scroll away, and opening the page is what stops the list of events and the panel saying it */-->
     <p th:if="${planHostsNew == true and eventPlan.savedAt() != null}" id="planHostsNew" class="s2p-plan-host-new fw-bold mb-0"
-       th:text="#{eventplan.saved.hosts_new(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})}">✏️ New changes by the hosts, 12.06.2027 21:03:00</p>
+       th:text="#{eventplan.saved.hosts_new(${T(com.scan2play.util.Times).display(eventPlan.savedAt())})}">✎ New changes by the hosts, 12.06.2027 21:03:00</p>
     <div th:replace="~{fragments/event-plan :: planDone}"></div>
 
     <!--/* without Pro: the offer, the plan as it was, nothing changes */-->
@@ -85,16 +80,11 @@
         </form>
     </section>
 
-    <!--/* on the night: the event's lists as the party's, and the plan on paper */-->
+    <!--/* the plan on paper */-->
     <section class="card bg-dark border-secondary p-3" id="planUseCard">
-        <h2 class="s2p-card-title" th:text="#{eventplan.use.title}">On the night</h2>
-        <p class="s2p-card-help mb-2" th:text="#{eventplan.use.help}">The lists work during the party only as the party's lists…</p>
+        <h2 class="s2p-card-title" th:text="#{eventplan.evening.title}">On the night</h2>
+        <p class="s2p-card-help mb-2" th:text="#{eventplan.evening.help}">On the day of the party the plan is above the queue…</p>
         <div class="s2p-btn-row">
-            <form th:if="${planUseLists}" th:action="@{/dj/wishes/{id}/plan/use-lists(id=${wishEvent.id()})}" method="POST" class="m-0"
-                  th:attr="data-confirm=#{eventplan.use.confirm}">
-                <input type="hidden" name="partyCode" th:value="${partyCode}">
-                <button type="submit" id="planUseLists" class="btn btn-sm btn-outline-warning" th:text="#{eventplan.use}">Use the lists at the party</button>
-            </form>
             <a class="btn btn-sm btn-outline-light" id="planPrint" target="_blank" rel="noopener"
                th:href="@{/dj/wishes/{id}/plan/print(id=${wishEvent.id()},party=${partyCode})}" th:text="#{eventplan.print}">🖨 Print the plan</a>
         </div>

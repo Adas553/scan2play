@@ -32,7 +32,7 @@
             t.step('its heading', card().querySelector('h2').textContent.trim(), 'Nowości w Scan2Play');
             t.check('above the queue', card().getBoundingClientRect().bottom <= document.getElementById('queueList').getBoundingClientRect().top);
             t.step('its lines lead to the guide', Array.from(card().querySelectorAll('li a')).map(function (a) { return a.getAttribute('href'); }),
-                ['/jak-to-dziala#deck', '/jak-to-dziala#guidePolls', '/jak-to-dziala#guidePlan']);
+                ['/jak-to-dziala#deck', '/jak-to-dziala#guidePolls', '/jak-to-dziala#before']);
             t.step('no action of its own: an outline beside the queue\'s', card().querySelectorAll('.btn-action').length, 0);
             t.step('the e-mails offered, "Zapisane" not yet', [shows(document.getElementById('newsEmailsOn')),
                 shows(document.getElementById('newsEmailsDone'))], [true, false]);

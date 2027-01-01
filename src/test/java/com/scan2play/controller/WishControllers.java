@@ -2,7 +2,6 @@ package com.scan2play.controller;
 
 import com.scan2play.service.DjLibraryService;
 import com.scan2play.service.DjService;
-import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.WishService;
 import org.springframework.context.MessageSource;
@@ -24,7 +23,7 @@ import static org.mockito.Mockito.when;
  * "Życzenia przed imprezą" (V68) for the endpoint-wide tests ({@link StaffPermissionEndpointsTest}, {@link PlanFeatureEndpointsTest}):
  * a {@link WishService} whose party has the event {@value #EVENT}, and the real {@link DjWishesController} over it.
  */
-final class WishControllers {
+public final class WishControllers {
 
     /** The id of the party's one event. */
     static final long EVENT = 1;
@@ -42,6 +41,8 @@ final class WishControllers {
         when(wishes.close(partyCode, EVENT)).thenReturn(true);
         when(wishes.reopen(partyCode, EVENT)).thenReturn(WishService.Reopened.REOPENED);
         when(wishes.newLink(partyCode, EVENT)).thenReturn(true);
+        when(wishes.changeDetails(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), anyString(), any()))
+                .thenReturn(WishService.Changed.CHANGED);
         when(wishes.setTheme(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), any())).thenReturn(true);
         when(wishes.setPerGuest(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyInt())).thenReturn(true);
         when(wishes.setGuestsVote(org.mockito.ArgumentMatchers.eq(partyCode), org.mockito.ArgumentMatchers.eq(EVENT), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(true);
@@ -58,8 +59,7 @@ final class WishControllers {
     }
 
     /** "Plan imprezy" (V77) of the party's event: the real {@link DjEventPlanController} over a plan service that finds every change made. */
-    static DjEventPlanController djPlan(WishService wishes, DjSessionHelper helper, PlanService plans, PartySettingsCommandService settings,
-                                        MessageSource messages) {
+    static DjEventPlanController djPlan(WishService wishes, DjSessionHelper helper, PlanService plans, MessageSource messages) {
         com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
         when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
         when(eventPlans.hostToken(anyString(), anyLong())).thenReturn(Optional.empty());
@@ -68,7 +68,8 @@ final class WishControllers {
         when(eventPlans.startFrom(anyLong(), any(), anyString())).thenReturn(true);
         when(eventPlans.clear(anyLong())).thenReturn(true);
         when(eventPlans.save(anyLong(), any(), any(), any(), any(), any())).thenReturn(com.scan2play.service.EventPlanService.Saved.SAVED);
-        DjEventPlanController controller = new DjEventPlanController(wishes, eventPlans, helper, plans, settings, messages);
+        DjEventPlanController controller = new DjEventPlanController(wishes, eventPlans, helper, plans, messages,
+                head(wishes, eventPlans, "http://localhost:8080"));
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080");
         return controller;
     }
@@ -90,14 +91,23 @@ final class WishControllers {
                 new com.scan2play.service.SongRequestCommandService.WishesAdded(0, 0, 0, 0));
         com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
         when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
-        return new DjWishQueueController(wishes, helper, plans, commands, mock(com.scan2play.service.DeckSetService.class), eventPlans);
+        return new DjWishQueueController(new com.scan2play.service.WishPickList(wishes, plans, commands,
+                mock(com.scan2play.service.DeckSetService.class), eventPlans), helper, plans, commands);
     }
 
-    static DjWishesController djWishes(WishService wishes, DjSessionHelper helper, PlanService plans,
-                                       PartySettingsCommandService settings, MessageSource messages) {
+    static DjWishesController djWishes(WishService wishes, DjSessionHelper helper, PlanService plans, MessageSource messages) {
+        com.scan2play.service.EventPlanService eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        when(eventPlans.plan(anyLong())).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), null, null, null, null));
+        when(wishes.setStarred(anyString(), anyLong(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(Optional.of(1));
         DjWishesController controller = new DjWishesController(wishes, helper, plans, mock(DjService.class), mock(DjLibraryService.class),
-                settings, messages, mock(com.scan2play.service.EventPlanService.class));
-        ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080");
+                messages, eventPlans, head(wishes, eventPlans, "http://localhost:8080"));
         return controller;
+    }
+
+    /** The head of an event's pages, its guests' link at that address. */
+    public static WishEventHead head(WishService wishes, com.scan2play.service.EventPlanService eventPlans, String baseUrl) {
+        WishEventHead head = new WishEventHead(wishes, eventPlans);
+        ReflectionTestUtils.setField(head, "rawBaseUrl", baseUrl);
+        return head;
     }
 }

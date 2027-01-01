@@ -190,7 +190,7 @@ class DjDayThemeCssTest {
             assertThat(head).as(page.getFilename() + ": dj-head after app.css").isGreaterThan(app);
             assertThat(app).as(page.getFilename() + ": app.css").isPositive();
         }
-        assertThat(pages).as("the DJ's pages").hasSize(8);
+        assertThat(pages).as("the DJ's pages").hasSize(9);
     }
 
     @Test

@@ -153,6 +153,8 @@ def default_state():
         # The status a POST path answers with instead of its usual answer, e.g. {'/dj/dashboard/host-lists': 403}: the server
         # refused it (the session ran out — CSRF —, the plan, the access); null = the usual answer again
         'postStatus': {},
+        'wishQueueList': 'wishes-queue-list',   # the rendered list of the guests' songs to pick from (or 'wishes-queue-list-picked')
+        'wishesLeft': None,            # how many are left to add after some were added; None: as the rendered answer says
         'wishQueueStatus': None,       # e.g. 403: GET /dj/wishes/<id>/queue (the wishes to pick from, V92) fails; 302: to the login page
         # What GET /p/ABC12/queue ("↻ Odśwież" of the guest page) answers instead of the list (the vote's answer file), e.g. 500
         'guestQueueStatus': None,
@@ -361,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
         if re.match(r'/dj/wishes/\d+/queue$', path):   # tonight's wishes to pick from (V92, wishes-card.js)
             if state['wishQueueStatus']:
                 return self._refuse(state['wishQueueStatus'])
-            with open(os.path.join(stand.rendered, 'wishes-queue-list.html'), encoding='utf-8') as f:
+            with open(os.path.join(stand.rendered, state['wishQueueList'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
         if path == '/login':
             with open(os.path.join(stand.rendered, 'login.html'), encoding='utf-8') as f:
@@ -523,6 +525,8 @@ class Handler(BaseHTTPRequestHandler):
                     '/dj/library/hints', '/dj/dashboard/news-emails'):   # by fetch (V55, V59, V64, V58, V80)
             fields['X-Requested-With'] = self.headers.get('X-Requested-With')
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
+        if re.match(r'/dj/wishes/\d+/star$', path):   # ☆ sent by fetch (wishes-list.js)
+            fields['X-Requested-With'] = self.headers.get('X-Requested-With')
         if re.match(r'/dj/wishes/\d+/queue$', path):   # by fetch; the songs ticked are many fields of one name: their number
             fields['X-CSRF-TOKEN'] = self.headers.get('X-CSRF-TOKEN')
             fields['songs'] = str(body.count(b'name="song"'))
@@ -550,6 +554,8 @@ class Handler(BaseHTTPRequestHandler):
                 # either can be put back ("Cofnij", "↩ Przywróć" — a "Zagrane" too since 2026-10-10)
                 state.setdefault('skipped', []).extend(leaving)
             return self._json({})
+        if re.match(r'/dj/wishes/\d+/star$', path):   # ☆ or ★ of an event's song: kept, nothing to load
+            return self._send(204)
         if path == '/dj/devices/code':                 # a new pairing code (V78)
             return self._json({'code': 'K7RM4XQP', 'minutes': '10'})
         if path == '/dj/devices/silence':              # "Ostrzeż po" (V81): kept, as the real server
@@ -589,7 +595,10 @@ class Handler(BaseHTTPRequestHandler):
             with stand.lock:
                 state['queue'].append({'id': 950, 'name': 'Artysta 1 - Piosenka 1', 'url': ''})
             with open(os.path.join(stand.rendered, 'wishes-queue-done.html'), encoding='utf-8') as f:
-                return self._send(200, f.read(), 'text/html; charset=utf-8')
+                done = f.read()
+            if state['wishesLeft'] is not None:
+                done = re.sub(r'data-wishes-left="\d+"', 'data-wishes-left="%d"' % state['wishesLeft'], done)
+            return self._send(200, done, 'text/html; charset=utf-8')
         if path == '/dj/dashboard/clear-queue':       # every waiting request leaves the queue (as rejected, on the real server)
             with stand.lock:
                 state['queue'] = []

@@ -17,10 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -87,6 +89,11 @@ public class WishService {
             return !closed && !date.isBefore(today);
         }
 
+        /** The latest day it may be moved to: the purge deletes it {@value #MAX_DAYS_AHEAD} days after it was made, whatever its date. */
+        public LocalDate latestDate() {
+            return createdAt.atZone(Times.DISPLAY_ZONE).toLocalDate().plusDays(MAX_DAYS_AHEAD);
+        }
+
         /** Whether it took as many wishes as one event may. */
         public boolean full() {
             return wishCount >= MAX_WISHES;
@@ -96,9 +103,14 @@ public class WishService {
     /**
      * One song of an event: as the first guest wrote it, how many wrote it — also when the guests' list had it already
      * ({@link #wroteListed}) —, how many others gave it a 👍, and whether it was written as "Artist - Title": one without the dash may be
-     * a line of the lyrics or a title alone, so the DJ's page lists it apart, to check.
+     * a line of the lyrics or a title alone, so the DJ's page lists it apart, to check. {@code starred}: the DJ picked it ★ for the
+     * event's evening ({@link #setStarred}).
      */
-    public record Wish(String songName, int wrote, int votes, boolean named) {
+    public record Wish(String songName, int wrote, int votes, boolean named, boolean starred) {
+
+        public Wish(String songName, int wrote, int votes, boolean named) {
+            this(songName, wrote, votes, named, false);
+        }
 
         /** How many guests want the song: what the lists go by, and its votes in the queue. */
         public int wishes() {
@@ -131,6 +143,9 @@ public class WishService {
     /** What became of "Wznów zbieranie". */
     public enum Reopened { REOPENED, NOT_FOUND, TOO_MANY }
 
+    /** What became of a new name and day of an event. */
+    public enum Changed { CHANGED, NOT_FOUND, WRONG_DAY, TOO_MANY }
+
     /** What became of "Popraw" of a wish to check. */
     public enum Corrected { CORRECTED, NOT_NAMED, GONE }
 
@@ -159,11 +174,11 @@ public class WishService {
      * into a wish without clearing it, and a wish is counted among them already.
      */
     private static final String SONGS_AS_THE_DJ_READS = "SELECT w.song_name, w.wishes + coalesce(t.typed, 0), w.votes - coalesce(t.typed, 0),"
-            + " w.wish_key FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
+            + " w.wish_key, w.starred FROM guest_wish w LEFT JOIN (SELECT wish_id, count(*) AS typed FROM guest_wish_choice WHERE event_id = ? AND typed"
             + " AND NOT wrote GROUP BY wish_id) t ON t.wish_id = w.id WHERE w.event_id = ?";
 
     private static final RowMapper<Wish> WISH = (row, n) ->
-            new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED));
+            new Wish(row.getString(1), row.getInt(2), row.getInt(3), !row.getString(4).startsWith(UNNAMED), row.getBoolean(5));
 
     /**
      * How many times the AI is asked in vain about a wish before it stays with the DJ, and the wait after the first time, twice as long
@@ -192,13 +207,27 @@ public class WishService {
     }
 
     /**
-     * The party's events for its DJ's page: the ones whose date has not passed first, the nearest first, then the past ones still
-     * kept (a week after their date), the latest first.
+     * How many days there are to that day (Polish time): 0 is today, less than 0 a past one. The event of the night still going on is
+     * today's until 6:00, as in the panel ({@link #tonight}) — its guests stop writing at midnight all the same ({@link Event#open}).
+     */
+    public static long daysTo(LocalDate date) {
+        return daysTo(date, Instant.now());
+    }
+
+    static long daysTo(LocalDate date, Instant now) {
+        return date.equals(EveningSummaryService.eveningOf(now)) ? 0
+                : ChronoUnit.DAYS.between(now.atZone(Times.DISPLAY_ZONE).toLocalDate(), date);
+    }
+
+    /**
+     * The party's events for its DJ's page: the ones whose evening has not passed (6:00 the day after) first, the nearest first, then
+     * the past ones still kept (a week after their date), the latest first.
      */
     public List<Event> eventsOf(String partyCode) {
+        Date evening = Date.valueOf(EveningSummaryService.eveningOf(Instant.now()));
         return jdbc.query("SELECT " + EVENT_COLUMNS + " FROM wish_event WHERE party_code = ?"
                 + " ORDER BY (event_date < ?), CASE WHEN event_date < ? THEN NULL ELSE event_date END, event_date DESC, id LIMIT ?",
-                EVENT, partyCode, Date.valueOf(today()), Date.valueOf(today()), MAX_EVENTS);
+                EVENT, partyCode, evening, evening, MAX_EVENTS);
     }
 
     /** The party's event of that id; another party's is none. */
@@ -207,8 +236,8 @@ public class WishService {
                 .stream().findFirst();
     }
 
-    /** An event of tonight as the panel offers its wishes for the queue (V92): how many songs {@link #namedWishes} has to pick from. */
-    public record Tonight(long eventId, String name, int songs) {
+    /** An event of tonight whose guests' songs the panel offers for the queue (V92, {@link WishPickList}). */
+    public record Tonight(long eventId, String name) {
     }
 
     /**
@@ -216,9 +245,9 @@ public class WishService {
      * not: the collecting usually ends before the party. The first made first, at most {@value #MAX_TONIGHT}.
      */
     public List<Tonight> tonight(String partyCode, Instant now) {
-        return jdbc.query("SELECT e.id, e.name, LEAST(count(*), " + LIST_MAX + ") FROM wish_event e JOIN guest_wish w ON w.event_id = e.id"
-                        + " WHERE e.party_code = ? AND e.event_date = ? AND left(w.wish_key, 1) <> ? GROUP BY e.id, e.name ORDER BY e.id LIMIT ?",
-                (row, n) -> new Tonight(row.getLong(1), row.getString(2), row.getInt(3)), partyCode,
+        return jdbc.query("SELECT e.id, e.name FROM wish_event e WHERE e.party_code = ? AND e.event_date = ? AND EXISTS (SELECT 1 FROM guest_wish w"
+                        + " WHERE w.event_id = e.id AND left(w.wish_key, 1) <> ?) ORDER BY e.id LIMIT ?",
+                (row, n) -> new Tonight(row.getLong(1), row.getString(2)), partyCode,
                 Date.valueOf(EveningSummaryService.eveningOf(now)), UNNAMED, MAX_TONIGHT);
     }
 
@@ -284,6 +313,32 @@ public class WishService {
         return Reopened.REOPENED;
     }
 
+    /**
+     * A new name and day for the event, its links as they were: a party moved, a name misspelled. A day of today or later, up to
+     * {@link Event#latestDate}, or the one it has ({@code WRONG_DAY} otherwise). A past event moved ahead collects again, unless the
+     * party has {@value #MAX_OPEN_EVENTS} open already, counted as {@link #reopen} counts them.
+     *
+     * @param name a name {@link #tidyName} kept
+     */
+    @Transactional
+    public Changed changeDetails(String partyCode, long id, String name, LocalDate date) {
+        lockParty(partyCode);
+        Event event = event(partyCode, id).orElse(null);
+        if (event == null) {
+            return Changed.NOT_FOUND;
+        }
+        LocalDate today = today();
+        if (!date.equals(event.date()) && (date.isBefore(today) || date.isAfter(event.latestDate()))) {
+            return Changed.WRONG_DAY;
+        }
+        boolean opens = !event.closed() && event.date().isBefore(today) && !date.isBefore(today);
+        if (opens && openEvents(partyCode) >= MAX_OPEN_EVENTS) {
+            return Changed.TOO_MANY;
+        }
+        jdbc.update("UPDATE wish_event SET name = ?, event_date = ? WHERE party_code = ? AND id = ?", name, Date.valueOf(date), partyCode, id);
+        return Changed.CHANGED;
+    }
+
     /** The party's row locked for this transaction: what counts its events and then adds to them is one at a time. */
     private void lockParty(String partyCode) {
         jdbc.queryForObject("SELECT party_code FROM party_settings WHERE party_code = ? FOR UPDATE", String.class, partyCode);
@@ -323,6 +378,28 @@ public class WishService {
         return !key.startsWith(UNNAMED) && jdbc.update("UPDATE guest_wish SET visibility = ? FROM wish_event e WHERE e.id = event_id"
                         + " AND e.party_code = ? AND event_id = ? AND wish_key = ?",
                 (shown ? WishVisibility.SHOWN : WishVisibility.HIDDEN).name(), partyCode, id, key) == 1;
+    }
+
+    /**
+     * "★": songs named "Artist - Title" picked for the event's evening, or no longer picked — the AI lets a guest's request for one
+     * through then, the queue marks it, and the evening's list has it ticked ({@link EventPlanService#tonight}, which is to be told to
+     * forget the event it keeps). How many of them the event has, picked already or not: none of one corrected or removed meanwhile; empty
+     * for no such event. Under the event's lock, as whatever changes several songs.
+     */
+    @Transactional
+    public Optional<Integer> setStarred(String partyCode, long id, Collection<String> songs, boolean starred) {
+        if (!locked(partyCode, id)) {
+            return Optional.empty();
+        }
+        String[] keys = songs.stream().map(song -> keyOf(tidySong(song))).filter(key -> !key.startsWith(UNNAMED)).distinct().toArray(String[]::new);
+        return Optional.of(jdbc.update(connection -> {
+            PreparedStatement update = connection.prepareStatement(
+                    "UPDATE guest_wish SET starred = ? WHERE event_id = ? AND wish_key = ANY (?)");
+            update.setBoolean(1, starred);
+            update.setLong(2, id);
+            update.setArray(3, connection.createArrayOf("varchar", keys));
+            return update;
+        }));
     }
 
     /**
@@ -450,9 +527,10 @@ public class WishService {
             jdbc.update("UPDATE wish_event SET wish_count = greatest(0, wish_count - ?) WHERE id = ?", twice.wishes(), eventId);
         }
         return jdbc.queryForObject("WITH gone AS (DELETE FROM guest_wish WHERE id = ?"
-                + " RETURNING wishes, votes, first_at, last_at, CAST(? AS varchar) AS visibility)"
+                + " RETURNING wishes, votes, first_at, last_at, starred, CAST(? AS varchar) AS visibility)"
                 + " UPDATE guest_wish SET wishes = guest_wish.wishes + gone.wishes - ?, votes = greatest(0, guest_wish.votes + gone.votes - ?),"
                 + " first_at = least(guest_wish.first_at, gone.first_at), last_at = greatest(guest_wish.last_at, gone.last_at),"
+                + " starred = guest_wish.starred OR gone.starred,"
                 + " visibility = " + joinedVisibility("gone") + " FROM gone WHERE guest_wish.id = ? RETURNING song_name", String.class,
                 from, visibility.name(), twice.wishes(), twice.votes(), to);
     }
@@ -544,22 +622,18 @@ public class WishService {
         return Vote.COUNTED;
     }
 
-    /**
-     * How many 👍 were given by writing the song ({@link #wroteListed}), by the event's id; none of an event without one. They are in
-     * {@link #votes}, not in {@link Event#wishCount}, which counts what fills the event.
-     */
-    public Map<Long, Integer> typedVotes(String partyCode) {
-        Map<Long, Integer> typed = new HashMap<>();
-        jdbc.query("SELECT c.event_id, count(*) FROM wish_event e JOIN guest_wish_choice c ON c.event_id = e.id"
-                + " WHERE e.party_code = ? AND c.typed AND NOT c.wrote GROUP BY c.event_id",
-                row -> { typed.put(row.getLong(1), row.getInt(2)); }, partyCode);
-        return typed;
+    /** The songs of an event, and how many of them were written without their artist. */
+    public record Counts(int songs, int unnamed) {
+        public static final Counts NONE = new Counts(0, 0);
     }
 
-    /** The 👍 of the event's songs together: what the lists' numbers have over the wishes written ({@link Event#wishCount}). */
-    public int votes(long eventId) {
-        Integer votes = jdbc.queryForObject("SELECT coalesce(sum(votes), 0) FROM guest_wish WHERE event_id = ?", Integer.class, eventId);
-        return votes == null ? 0 : votes;
+    /** The {@link Counts} of the party's events, by the event's id; none of an event nobody wrote to. */
+    public Map<Long, Counts> counts(String partyCode) {
+        Map<Long, Counts> counts = new HashMap<>();
+        jdbc.query("SELECT w.event_id, count(*), count(*) FILTER (WHERE left(w.wish_key, 1) = ?) FROM wish_event e"
+                + " JOIN guest_wish w ON w.event_id = e.id WHERE e.party_code = ? GROUP BY w.event_id",
+                row -> { counts.put(row.getLong(1), new Counts(row.getInt(2), row.getInt(3))); }, UNNAMED, partyCode);
+        return counts;
     }
 
     /** Who sees each of the songs {@link #namedWishes} lists, by the song's name. */
@@ -628,12 +702,6 @@ public class WishService {
     /** {@link #wishes} up to {@code limit} — the CSV takes every one ({@value #MAX_WISHES} at most). */
     public List<Wish> wishes(long eventId, int limit) {
         return jdbc.query(SONGS_AS_THE_DJ_READS + " ORDER BY w.wishes + w.votes DESC, w.first_at, w.wish_key LIMIT ?", WISH, eventId, eventId, limit);
-    }
-
-    /** How many songs the event's wishes are. */
-    public int songs(long eventId) {
-        Integer songs = jdbc.queryForObject("SELECT count(*) FROM guest_wish WHERE event_id = ?", Integer.class, eventId);
-        return songs == null ? 0 : songs;
     }
 
     /**

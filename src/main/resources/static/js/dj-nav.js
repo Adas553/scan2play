@@ -32,12 +32,22 @@ document.addEventListener('DOMContentLoaded', function () {
 // (the address in "Pomoc i kontakt" and on /pro). "Skopiowano" (data-copied) on the button for a moment — only when it was copied.
 // Without the clipboard (plain HTTP, refused) the text is copied the old way, from a field of its own (the one shown may be folded
 // away, and a hidden selection copies nothing, though the browser says it did); refused that way too, the text shown is selected for
-// the person to copy (the field; the element data-copy-select names, else #helpEmail), and the button says nothing. ----
+// the person to copy (the field; the element data-copy-select names, else #helpEmail), and the button says nothing.
+// data-share on it ("Wyślij link gościom"): a phone opens its own window of sharing with the address instead, under the name
+// data-share-title; closed without sending, nothing happens. A computer copies: there the link goes into a message by pasting. ----
 document.addEventListener('click', function (e) {
     var button = e.target.closest ? e.target.closest('button[data-copy-target], button[data-copy-text]') : null;
     if (!button) return;
     var field = button.hasAttribute('data-copy-target') ? document.getElementById(button.getAttribute('data-copy-target')) : null;
     var text = field ? field.value : button.getAttribute('data-copy-text');
+    if (button.hasAttribute('data-share') && navigator.share && !button.s2pShareRefused && window.matchMedia('(pointer: coarse)').matches) {
+        navigator.share({ title: button.getAttribute('data-share-title') || undefined, url: text }).catch(function (e) {
+            if (e.name === 'AbortError') return;
+            button.s2pShareRefused = true;   // no such window here after all: this tap and the next ones copy
+            button.click();
+        });
+        return;
+    }
     if (button.s2pCopyLabel === undefined) button.s2pCopyLabel = button.textContent;   // a second tap during "Skopiowano"
     var done = function () {
         button.textContent = button.getAttribute('data-copied') || button.s2pCopyLabel;

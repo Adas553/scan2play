@@ -437,7 +437,7 @@ class WishQueueIT extends PostgresIntegrationTest {
 
         List<Wish> named = wishes.namedWishes(event.id());
         assertThat(named).hasSize(WishService.LIST_MAX).startsWith(new Wish("Artist 1 - Title 1", 1, 698, true)).allMatch(Wish::named);
-        assertThat(wishes.tonight(party, Instant.now())).containsExactly(new WishService.Tonight(event.id(), "Bal", WishService.LIST_MAX));
+        assertThat(wishes.tonight(party, Instant.now())).containsExactly(new WishService.Tonight(event.id(), "Bal"));
     }
 
     @Test
@@ -457,6 +457,6 @@ class WishQueueIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE wish_event SET event_date = ? WHERE id IN (?, ?)", Date.valueOf(EveningSummaryService.eveningOf(now)),
                 event.id(), empty.id());
 
-        assertThat(wishes.tonight(party, now)).containsExactly(new WishService.Tonight(event.id(), "Sylwester", 2));
+        assertThat(wishes.tonight(party, now)).containsExactly(new WishService.Tonight(event.id(), "Sylwester"));
     }
 }

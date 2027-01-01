@@ -106,7 +106,7 @@ class ProPageRenderTest {
                 "href=\"mailto:contact@scan2play.com.pl?subject=Scan2Play%20Pro\"", ">Napisz, że chcesz Pro<",
                 "data-copy-text=\"contact@scan2play.com.pl\"", "data-copied=\"Skopiowano\"", ">Kopiuj adres<",
                 "data-plan=\"free\"", "data-plan=\"pro\"", ">Free<", "data-pro-compare", ">Ocena AI prośby<", ">150 na wieczór<", ">każda prośba<", ">300 na dobę<", ">400 na dobę<",
-                ">Lista gospodarzy<", ">Twoje profile i napiwki<", "w 100% dla Ciebie, bez prowizji", ">Podsumowanie wieczoru<", ">Komentarze AI z charakterem<",
+                ">Listy gospodarzy<", ">Twoje profile i napiwki<", "w 100% dla Ciebie, bez prowizji", ">Podsumowanie wieczoru<", ">Komentarze AI z charakterem<",
                 ">Własne limity gości i ocena AI każdej prośby<", ">Obsługa do 10 osób<", ">Twoja biblioteka<", ">Kiosk dla gości<", "rano mail z podsumowaniem",
                 "„✓ DJ ma” w podpowiedziach gości",
                 "data-pro-faq", ">Ile będzie kosztować Pro?<", ">Co, gdy Pro się skończy?<", ">Czy obsługa potrzebuje Pro?<", ">A goście?<",
@@ -139,7 +139,7 @@ class ProPageRenderTest {
 
         assertThat(html).contains("lang=\"en\"", ">Pricing</h1>", ">EARLY ACCESS<", ">Write to us<", ">How much will Pro cost?<", ">150 an evening<", ">every request<", ">300 a day<", "href=\"mailto:contact@scan2play.com.pl?subject=Scan2Play%20Pro\"",
                 ">Tell us you want Pro<", "data-copied=\"Copied\"", ">Copy address<", "data-plan=\"free\"", "data-plan=\"pro\"",
-                "data-pro-compare", ">The hosts’ list<", ">Staff of up to 10<", ">Your library<", ">The guests’ kiosk<", "data-pro-faq", ">What if Pro ends?<")
+                "data-pro-compare", ">The hosts’ lists<", ">Staff of up to 10<", ">Your library<", ">The guests’ kiosk<", "data-pro-faq", ">What if Pro ends?<")
                 .doesNotContain("??");
         assertThat(count(html, "btn-action")).isEqualTo(1);
         assertThat(render(Locale.GERMAN, dj())).contains("lang=\"en\"");
@@ -189,7 +189,7 @@ class ProPageRenderTest {
 
         assertThat(pl).contains("<title>Cennik Scan2Play</title>", ">Cennik</h1>", "data-plan=\"all\"", ">Za darmo</h2>",
                         "<p class=\"s2p-plan-price\" data-plan-price>0 zł</p>", "class=\"s2p-plans s2p-plans-one\"",
-                        "Dla każdego <span class=\"text-nowrap\">DJ-a</span>, na każdą imprezę.", ">Lista gospodarzy:", "obsługa do 10 osób", "kiosk dla gości bez telefonu",
+                        "Dla każdego <span class=\"text-nowrap\">DJ-a</span>, na każdą imprezę.", ">Listy gospodarzy:", "obsługa do 10 osób", "kiosk dla gości bez telefonu",
                         ">Czy tak zostanie?<", "dostaną je na 30 dni bez opłat", "href=\"/terms#plans\"", ">Czy potrzebuję karty?<", ">A goście?<",
                         "href=\"/start\" class=\"btn btn-action w-100\" id=\"freeStart\">Zacznij za darmo<", "id=\"footerPricing\"",
                         "content=\"Scan2Play jest za darmo: kod QR, prośby gości sprawdzane przez AI",

@@ -1,6 +1,6 @@
 /**
- * "Plan wieczoru" above the queue ("Plan imprezy", V77, variant B): the next moment of tonight's plan — the first one not ticked
- * off — with its time counted down ("za 12 min", "za 1 h 05 min", "teraz"), the whole plan under "Cały plan" with a ✓ for each
+ * The plan on the panel's card of the evening ("Plan imprezy", V77, variant B): the next moment of tonight's plan — the first one not
+ * ticked off — with its time counted down ("za 12 min", "za 1 h 05 min", "teraz"), the whole plan under "Plan (5)" with a ✓ for each
  * moment. The ticks are this device's (localStorage, by the event): nothing is sent, a reload keeps them. Every 30 s again.
  *
  * A tick is kept by the moment's name and time (data-key), not by its place: a moment added or removed in the plan meanwhile must
@@ -11,14 +11,14 @@
  * (#planTonightVersion) shows "Plan wieczoru się zmienił — Odśwież" (#planChanged) — the hosts moved the cake, or there is a plan now.
  * Not a reload by itself: the DJ may be typing in the search or have a card open.
  *
- * Dependencies (DOM): #planCard with data-plan-event, data-text-in ("za {0} min"), data-text-in-hours ("za {0} h {1} min"),
+ * Dependencies (DOM): [data-plan-open], the button of #planAll (hidden) with data-plan-event, data-text-in ("za {0} min"), data-text-in-hours ("za {0} h {1} min"),
  * data-text-now, data-text-done; #planNext with [data-plan-next-when], [data-plan-next-label], [data-plan-next-song]; the moments
  * [data-plan-moment] (data-key, data-at — none for a moment without a time —, data-time "HH:mm" or "", data-label, data-song) each with
  * a [data-plan-tick] button.
  */
 import { EVENTS, on } from './events.js';
 
-const card = document.getElementById('planCard');
+const card = document.getElementById('planAll');
 
 /** The ticked moments' keys kept on this device, by the event; none when the storage is not there. */
 function load(key) {
@@ -57,7 +57,6 @@ if (card) {
             const ticked = done.has(moment.dataset.key);
             moment.classList.toggle('s2p-plan-moment-done', ticked);
             const tick = moment.querySelector('[data-plan-tick]');
-            tick.hidden = false;
             tick.setAttribute('aria-pressed', String(ticked));
         });
         const first = moments.find(function (moment) { return !done.has(moment.dataset.key); });
@@ -93,6 +92,12 @@ if (card) {
         Array.from(done).forEach(function (k) { if (!keys.has(k)) done.delete(k); });
         save(key, done);
         show();
+    });
+
+    const open = document.querySelector('[data-plan-open]');
+    open.addEventListener('click', function () {
+        card.hidden = !card.hidden;
+        open.setAttribute('aria-expanded', String(!card.hidden));
     });
 
     show();

@@ -11,7 +11,8 @@ setTimeout(function() { document.documentElement.style.visibility = ''; }, 2000)
 // A browser may refuse the session storage (a private window, storage blocked): the page shows at once, without its scroll memory —
 // it stayed hidden for the 2 s of the safety net, with an error (review 2026-10-14).
 document.addEventListener("DOMContentLoaded", function () {
-    var scrollKey = "scroll_" + window.location.pathname;
+    // pages at one address told apart by what follows it (an event's songs and its settings) name themselves
+    var scrollKey = "scroll_" + (document.body.getAttribute("data-scroll-key") || window.location.pathname);
     var savedScroll = null;
     try {
         savedScroll = sessionStorage.getItem(scrollKey);

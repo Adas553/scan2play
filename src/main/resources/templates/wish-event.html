@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" th:lang="#{html.lang}">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{wishes.page.title}">Events - Scan2Play</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- a dark page already: a browser's own dark mode (Samsung Internet) must not darken it again — it greyed our logo -->
+    <meta name="color-scheme" content="dark">
+    <!-- the guests' links are secrets: no Referer that would carry one to another site -->
+    <meta name="referrer" content="no-referrer">
+    <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <!--/* the menu "Konto" and the window "Pomoc i kontakt" of the heading (dj-nav) */-->
+    <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+    <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <!--/* the page loads again after each form: where the DJ was, not at an anchor — a button never makes the page jump */-->
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
+</head>
+<!--/* One event (V68, DjWishesController), "Piosenki gości" and "Ustawienia" (?tab=settings) — "Plan" is event-plan.html, under the same
+     head. The songs: the most wished first, marked by the DJ's library, each with a ☆ to pick it for the evening. Plain forms, a page
+     load each (the page back where it was, scroll-restore.js; what was done said at the bottom of the screen); "Nowy link", "★ Wybierz
+     10" and "Usuń" ask first (data-confirm, dj-nav.js). */-->
+<body class="page-dj" th:attr="data-scroll-key=${'/dj/wishes?party=' + partyCode + '&event=' + wishEvent.id() + '&tab=' + wishTab}">
+<div class="container mt-3 mt-md-5 p-3 p-md-4">
+    <div th:replace="~{fragments/components :: dj-nav(activeTab='settings', isActive=${isActive}, partyCode=${partyCode})}"></div>
+
+    <div class="s2p-mw-800 s2p-dj-page-body d-flex flex-column gap-3">
+    <a th:href="@{/dj/wishes(party=${partyCode})}" id="backToEvents" class="s2p-back-link" th:text="#{wishes.events.back}">← Events</a>
+    <div th:replace="~{fragments/wish-event :: head}"></div>
+    <div th:replace="~{fragments/wish-event :: done}"></div>
+    <th:block th:if="${plan.pro('WISHES')}"><div th:replace="~{fragments/components :: proOffer(#{plan.wishes.offer})}"></div></th:block>
+
+    <section th:if="${wishTab == 'songs'}" id="wishEvent" th:with="shown=${wishShown},many=${#lists.size(wishRows) + #lists.size(wishCheck) > wishShown}">
+        <p th:if="${#lists.isEmpty(wishRows) and #lists.isEmpty(wishCheck)}" class="text-secondary" id="wishEmpty"
+           th:text="#{wishes.empty}">Nobody has written a song yet…</p>
+
+        <!--/* which songs show, and the one looked for (wishes-list.js): nothing without the script, every song is on the page */-->
+        <div id="wishFilter" class="s2p-wish-filter" role="group" th:attr="aria-label=#{wishes.filter}" hidden
+             th:with="starred=${wishRows.?[starred()].size()}"
+             th:if="${wishStars == true and !#lists.isEmpty(wishRows) or !#lists.isEmpty(wishCheck) or wishMissing != null and wishMissing > 0}">
+            <button type="button" class="btn btn-sm btn-outline-light active" data-wish-filter="all" aria-pressed="true" th:text="#{wishes.filter.all}">All</button>
+            <button th:if="${!#lists.isEmpty(wishRows) and (wishStars == true or starred > 0)}" type="button" class="btn btn-sm btn-outline-light"
+                    data-wish-filter="starred" aria-pressed="false" th:attr="data-none=#{wishes.filter.none.starred}"><span th:text="#{wishes.filter.starred}">★ Picked</span>
+                <span data-wish-starred-count th:text="${starred}">3</span></button>
+            <button th:unless="${#lists.isEmpty(wishCheck)}" type="button" class="btn btn-sm btn-outline-light" data-wish-filter="unnamed"
+                    aria-pressed="false"><span th:text="#{wishes.filter.unnamed}">Without the artist</span> <span th:text="${#lists.size(wishCheck)}">2</span></button>
+            <button th:if="${wishMissing != null and wishMissing > 0}" type="button" class="btn btn-sm btn-outline-light" data-wish-filter="missing"
+                    aria-pressed="false"><span th:text="#{wishes.filter.missing}">Not in your library</span> <span th:text="${wishMissing}">6</span></button>
+        </div>
+        <input th:if="${many}" type="search" id="wishSearch" autocomplete="off" hidden class="form-control bg-black text-light border-secondary mb-2"
+               th:placeholder="#{wishes.search}" th:attr="aria-label=#{wishes.search}">
+        <p id="wishNone" class="text-secondary" role="status" hidden th:attr="data-none=#{wishes.filter.none}"></p>
+
+        <div th:unless="${#lists.isEmpty(wishRows)}" data-wish-section="named">
+        <p th:if="${wishStars == true}" class="small text-secondary mb-1" id="wishStarNote" th:text="#{wishes.star.note}">Tap ☆ beside the songs you want to play…</p>
+        <!--/* the SHOWN most wished; "Pokaż więcej" the next STEP, "Pokaż mniej" back to the first (wishes-list.js, how many remembered across a
+             page load) — the page grows, no box scrolls on its own: a box in the page is a scroll in a scroll on a phone */-->
+        <div data-more-list="wishRows" th:attr="data-shown=${shown}">
+        <!--/* the forms' addresses made once: the app looks for a file of ours under each link the page makes, and there may be 500 rows */-->
+        <ol class="list-unstyled mb-2" id="wishRows"
+            th:with="starUrl=@{/dj/wishes/{id}/star(id=${wishEvent.id()})},visibilityUrl=@{/dj/wishes/{id}/visibility(id=${wishEvent.id()})}">
+            <th:block th:each="row, stat : ${wishRows}"><li th:replace="~{wish-event :: wishRow(${row}, ${stat.index >= shown})}"></li></th:block>
+        </ol>
+        <div th:replace="~{wish-event :: moreButtons(${#lists.size(wishRows) > shown})}"></div>
+        </div>
+        <!--/* asks first, naming the songs it sends: the guests wrote them, and ★ lets them past the AI; gone when they are all picked */-->
+        <form th:unless="${#lists.isEmpty(wishTop) or wishStars != true}" th:action="@{/dj/wishes/{id}/star(id=${wishEvent.id()})}"
+              method="POST" class="m-0 mb-2" id="wishTopForm" th:attr="data-confirm=#{wishes.top.confirm(${#strings.listJoin(wishTop, '; ')})}">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="on" value="true">
+            <!--/* the songs the question names, as this page counted them: guests writing meanwhile change no list the DJ said yes to */-->
+            <input type="hidden" name="song" th:each="one : ${wishTop}" th:value="${one}">
+            <button type="submit" id="wishTopBtn" class="btn btn-sm btn-outline-warning" th:text="#{wishes.top(${T(com.scan2play.controller.DjWishesController).TOP})}">★ Pick the 10 most wished</button>
+        </form>
+        </div>
+
+        <!--/* written without "Artist - Title": a title alone or a line of the lyrics — the DJ reads them, and writes the artist ("Popraw":
+             the one form below, put into the row by wishes-list.js; the song goes to the list above with its votes) or removes them */-->
+        <div th:unless="${#lists.isEmpty(wishCheck)}" data-wish-section="unnamed">
+        <h2 class="h6 text-white mt-3 mb-1" th:text="#{wishes.check.title}">Without the artist</h2>
+        <p class="small text-secondary mb-1" th:text="#{wishes.check.help}">A title alone or a line of the lyrics…</p>
+        <div data-more-list="wishCheck" th:attr="data-shown=${shown}">
+        <ul class="list-unstyled mb-2" id="wishCheck" th:with="removeUrl=@{/dj/wishes/{id}/check/remove(id=${wishEvent.id()})}">
+            <li th:each="row, stat : ${wishCheck}" th:hidden="${stat.index >= shown}" class="s2p-wish-row s2p-wish-check">
+                <span class="s2p-wish-votes"><span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
+                      th:attr="data-votes=${row.wishes()}" th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">2</span></span>
+                <span class="s2p-wish-song" data-wish-song th:text="${row.songName()}">coś od zenka</span>
+                <button th:unless="${plan.pro('WISHES')}" type="button" class="btn btn-sm btn-outline-light" data-wish-correct aria-expanded="false"
+                        aria-controls="wishCorrectForm" th:attr="data-song=${row.songName()},aria-label=#{wishes.check.correct.of(${row.songName()})}"
+                        th:text="#{wishes.check.correct}">Correct</button>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary s2p-wish-more" data-bs-toggle="dropdown" aria-expanded="false"
+                            th:attr="aria-label=#{wishes.row.more.of(${row.songName()})}">⋯</button>
+                    <div class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
+                    <form th:action="${removeUrl}" method="POST" class="m-0" th:attr="data-confirm=#{wishes.check.remove.confirm(${row.songName()})}">
+                        <input type="hidden" name="partyCode" th:value="${partyCode}">
+                        <input type="hidden" name="song" th:value="${row.songName()}">
+                        <button type="submit" class="dropdown-item text-danger" th:text="#{wishes.check.remove}">Remove</button>
+                    </form>
+                    </div>
+                </div>
+            </li>
+        </ul>
+        <!--/* one for every row: a field with suggestions watches the whole page, and there may be hundreds of rows */-->
+        <form th:unless="${plan.pro('WISHES')}" th:action="@{/dj/wishes/{id}/check/correct(id=${wishEvent.id()})}" method="POST" class="m-0 mb-2 w-100"
+              id="wishCorrectForm" hidden>
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="song">
+            <label for="wishCorrectInput" class="form-label small text-secondary mb-1" th:text="#{wishes.check.correct.label}">Artist - Title</label>
+            <div class="d-flex gap-2">
+                <div class="song-autocomplete-wrapper flex-grow-1">
+                    <input type="text" id="wishCorrectInput" name="corrected" required maxlength="150"
+                           autocomplete="off" data-autocomplete="songs" pattern=".*\S\s+[\-–—]\s+\S.*" th:title="#{wishes.done.correct_not_named}"
+                           th:data-suggestions-hint="#{suggestions.hint}" th:data-suggestions-label="#{suggestions.label}"
+                           class="form-control form-control-sm bg-black text-light border-secondary">
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.check.correct.save}">Save</button>
+            </div>
+        </form>
+        <div th:replace="~{wish-event :: moreButtons(${#lists.size(wishCheck) > shown})}"></div>
+        </div>
+        </div>
+
+        <a th:unless="${#lists.isEmpty(wishRows) and #lists.isEmpty(wishCheck)}" class="btn btn-sm btn-outline-secondary mt-2" id="wishCsv"
+           th:href="@{/dj/wishes/{id}/csv(id=${wishEvent.id()},party=${partyCode})}" th:text="#{wishes.csv}">Download CSV</a>
+        <!--/* a ☆ that was not saved: the page stays, the star as it was */-->
+        <div id="wishStarRefused" class="s2p-undo-toast s2p-done-toast s2p-done-toast-warning" role="alert" hidden>
+            <span th:text="#{dashboard.send.refused}">That did not work: try again, or reload the page.</span>
+            <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
+        </div>
+    </section>
+
+    <th:block th:if="${wishTab == 'settings'}" th:with="past=${wishEvent.date().isBefore(T(com.scan2play.service.WishService).today())}">
+    <!--/* the event as it was made; a past one's name and day too: a party moved to a later day collects again */-->
+    <section class="card bg-dark border-secondary p-3" id="wishDetailsCard" th:unless="${plan.pro('WISHES')}">
+        <h2 class="s2p-card-title" th:text="#{wishes.details}">The event</h2>
+        <form th:action="@{/dj/wishes/{id}/details(id=${wishEvent.id()})}" method="POST" class="m-0" id="wishDetailsForm">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <div class="s2p-wish-fields">
+                <div>
+                    <label for="wishDetailsName" class="form-label small text-secondary mb-1" th:text="#{wishes.new.name}">Name (the guests see it)</label>
+                    <input type="text" id="wishDetailsName" name="name" required th:attr="maxlength=${wishNameMax}" autocomplete="off"
+                           th:value="${wishEvent.name()}" class="form-control bg-black text-light border-secondary">
+                </div>
+                <div>
+                    <label for="wishDetailsDate" class="form-label small text-secondary mb-1" th:text="#{wishes.new.date}">Party date</label>
+                    <input type="date" id="wishDetailsDate" name="date" required th:value="${wishEvent.date()}"
+                           th:attr="min=${past ? wishEvent.date() : wishDateMin},max=${wishEvent.latestDate()}"
+                           class="form-control bg-black text-light border-secondary">
+                </div>
+                <!--/* the look of this event's guests' page (V69): its own — the party's "Motyw dla gości" changed during a party leaves it */-->
+                <div th:unless="${past}">
+                    <label for="wishDetailsTheme" class="form-label small text-secondary mb-1" th:text="#{wishes.theme}">Look of the guests' page</label>
+                    <select id="wishDetailsTheme" name="theme" class="form-select bg-black text-light border-secondary">
+                        <option th:each="t : ${guestThemes}" th:value="${t.name()}" th:selected="${t == wishEvent.theme()}"
+                                th:text="#{${t.messageKey()}}">Classic</option>
+                    </select>
+                </div>
+                <div th:unless="${past}">
+                    <label for="wishDetailsPerGuest" class="form-label small text-secondary mb-1" th:text="#{wishes.per_guest}">Songs per guest</label>
+                    <select id="wishDetailsPerGuest" name="perGuest" class="form-select bg-black text-light border-secondary">
+                        <th:block th:replace="~{wishes :: perGuestOptions(${wishEvent.perGuest()})}"></th:block>
+                    </select>
+                </div>
+            </div>
+            <p class="small text-secondary mt-2 mb-2" th:text="#{wishes.details.help}">The guests see the change at once…</p>
+            <button type="submit" id="wishDetailsBtn" class="btn btn-outline-light" th:text="#{wishes.details.save}">Save</button>
+        </form>
+    </section>
+    <th:block th:unless="${plan.pro('WISHES') or past}">
+    <section class="card bg-dark border-secondary p-3" id="wishVoteCard">
+        <h2 class="s2p-card-title" th:text="#{wishes.guests_vote.title}">The guests' list</h2>
+        <!--/* the guests' list (V94): sent as soon as it is switched (wishes-list.js data-auto-submit); under it the songs written before,
+             which their guests wrote for the DJ alone — the DJ shows them all at once, or one by one on the list */-->
+        <form th:action="@{/dj/wishes/{id}/guests-vote(id=${wishEvent.id()})}" method="POST" class="m-0 mb-3" id="wishGuestsVoteForm">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <div class="form-check form-switch m-0 s2p-switch-row">
+                <input class="form-check-input" type="checkbox" role="switch" id="wishGuestsVote" name="on" value="true"
+                       th:checked="${wishEvent.guestsVote()}" aria-describedby="wishGuestsVoteHelp" data-auto-submit>
+                <label class="form-check-label text-light" for="wishGuestsVote" th:text="#{wishes.guests_vote}">Guests see the list and vote 👍</label>
+            </div>
+            <p class="small text-secondary mb-0" id="wishGuestsVoteHelp" 
+               th:text="${wishEvent.guestsVote()} ? #{wishes.guests_vote.help} : #{wishes.guests_vote.help.off}">Guests see the others' songs…</p>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-light mt-2" th:text="#{settings.morning.save}">Save</button></noscript>
+        </form>
+        <form th:if="${wishEarlier > 0}" th:action="@{/dj/wishes/{id}/show-earlier(id=${wishEvent.id()})}" method="POST" id="wishEarlierForm"
+              class="m-0 mb-3 d-flex flex-wrap align-items-center gap-2" th:attr="data-confirm=#{wishes.earlier.confirm(${wishEarlier})}">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <span class="small text-light" th:text="#{wishes.earlier(${wishEarlier})}">Songs only you see: 12</span>
+            <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.earlier.show}">Show them to the guests</button>
+        </form>
+    </section>
+    <section class="card bg-dark border-secondary p-3" id="wishLinkCard">
+        <h2 class="s2p-card-title" th:text="#{wishes.link}">The guests' link</h2>
+        <div class="input-group mb-2">
+            <input type="text" class="form-control bg-dark text-light border-secondary" th:value="${wishLink}" id="wishLinkInput" readonly
+                   th:attr="aria-label=#{wishes.link}">
+            <button class="btn btn-outline-secondary" type="button" data-copy-target="wishLinkInput" th:text="#{dashboard.qr.copy}"
+                    th:attr="data-copied=#{dashboard.qr.copied}">Copy</button>
+            <a class="btn btn-outline-secondary" id="wishLinkOpen" th:href="${wishLink}" target="_blank" rel="noopener"
+               th:text="#{wishes.link.open}">Open</a>
+        </div>
+        <form th:action="@{/dj/wishes/{id}/link(id=${wishEvent.id()})}" method="POST" class="s2p-event-act" th:attr="data-confirm=#{wishes.new_link.confirm}">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <span class="small text-secondary" th:text="#{wishes.new_link.help}">A new link ends the old one…</span>
+            <button type="submit" id="wishNewLinkBtn" class="btn btn-sm btn-outline-secondary text-nowrap" th:text="#{wishes.new_link}">New link</button>
+        </form>
+    </section>
+    </th:block>
+    <section class="card bg-dark border-secondary p-3" id="wishEndCard">
+        <h2 class="s2p-card-title" th:text="#{wishes.end.title}">Ending</h2>
+        <form th:unless="${plan.pro('WISHES') or past or wishEvent.closed()}" th:action="@{/dj/wishes/{id}/closed(id=${wishEvent.id()})}" method="POST" class="s2p-event-act mb-3">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="closed" value="true">
+            <span class="small text-secondary" th:text="#{wishes.close.help}">The guests write no more songs…</span>
+            <button type="submit" id="wishCloseBtn" class="btn btn-sm btn-outline-light text-nowrap" th:text="#{wishes.close}">Stop collecting</button>
+        </form>
+        <form th:action="@{/dj/wishes/{id}/delete(id=${wishEvent.id()})}" method="POST" class="s2p-event-act" th:attr="data-confirm=#{wishes.delete.confirm(${wishEvent.name()})}">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <span class="small text-secondary" th:text="#{wishes.delete.help(${T(com.scan2play.service.WishService).KEPT_DAYS_AFTER})}">It goes by itself 7 days after the party…</span>
+            <button type="submit" id="wishDeleteBtn" class="btn btn-sm btn-outline-danger text-nowrap" th:text="#{wishes.delete}">Delete the event</button>
+        </form>
+    </section>
+    </th:block>
+    </div>
+</div>
+<!--/* One song of the event as the list shows it: how many want it — a badge as the panel's queue has, warm from two on —, its name, under
+     it who wrote it and what else there is to know, ☆ or ★ (a tap picks it for the evening, the next one takes it back, sent without a
+     page load by wishes-list.js), and under "⋯" what is done seldom: "Ukryj przed gośćmi" or "Pokaż gościom", while the guests have a
+     list. Only a fragment: the list above takes it, with the forms' addresses (starUrl, visibilityUrl). */-->
+<th:block th:if="${false}">
+<li th:fragment="wishRow(row, folded)" th:hidden="${folded}" class="s2p-wish-row"
+    th:with="mark=${row.mark() == null ? null : #strings.toLowerCase(row.mark().name())}"
+    th:attr="data-starred=${row.starred()},data-library=${mark}">
+    <span class="s2p-wish-votes"><span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
+          th:attr="data-votes=${row.wishes()}" th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">7</span></span>
+    <span class="s2p-wish-song">
+        <span class="fw-bold" data-wish-song th:text="${row.songName()}">Wilki - Baśka</span>
+        <span class="s2p-wish-details">
+        <span data-wish-split th:text="${row.votes() > 0} ? #{wishes.row.split(${row.wrote()}, ${row.votes()})} : #{wishes.row.wrote(${row.wrote()})}">wrote it: 3 · voted for it: 12</span>
+        <span th:if="${mark != null}" class="badge s2p-library"
+              th:classappend="${mark == 'have'} ? 'text-bg-success' : (${mark == 'similar'} ? 'text-bg-dark border border-warning text-warning' : 'text-bg-dark border border-secondary')"
+              th:title="#{${'dashboard.library.' + mark + '.title'}}"
+              th:text="#{${'dashboard.library.' + mark}}">✓ Masz</span>
+        <span th:if="${row.bpm() != null or row.tonality() != null}"
+              th:text="${row.bpm() == null} ? ${row.tonality()} : (${row.tonality() == null} ? #{dashboard.library.bpm(${row.bpm()})}
+                       : #{dashboard.library.bpm(${row.bpm()})} + ' · ' + ${row.tonality()})">128 BPM · 5A</span>
+        <span th:if="${row.wanted()}" class="text-warning" th:text="#{wishes.row.wanted}">⭐ the hosts want it</span>
+        <!--/* why it is not for the guests (V94; DjWishesController.noteOf) */-->
+        <span th:if="${row.note() != null}" data-guests-see="no" th:text="#{${row.note()}}">the guests do not see it</span>
+        </span>
+    </span>
+    <form th:if="${wishStars == true}" th:action="${starUrl}" method="POST" class="m-0" data-wish-star>
+        <input type="hidden" name="partyCode" th:value="${partyCode}">
+        <input type="hidden" name="song" th:value="${row.songName()}">
+        <input type="hidden" name="on" th:value="${!row.starred()}">
+        <button type="submit" class="btn s2p-wish-star" th:title="#{wishes.row.star}"
+                th:attr="aria-pressed=${row.starred()},aria-label=#{wishes.row.star.of(${row.songName()})}" th:text="${row.starred()} ? '★' : '☆'">☆</button>
+    </form>
+    <th:block th:if="${wishGuestsSee}" th:unless="${plan.pro('WISHES')}">
+    <!--/* a song the hosts do not want is hidden by that: its place stays, the stars one under another */-->
+    <span th:if="${row.visibility() == null or row.blocked()}" class="s2p-wish-more" aria-hidden="true"></span>
+    <div th:unless="${row.visibility() == null or row.blocked()}" class="dropdown" th:with="seen=${row.visibility().name() == 'SHOWN'}">
+        <button type="button" class="btn btn-sm btn-outline-secondary s2p-wish-more" data-bs-toggle="dropdown" aria-expanded="false"
+                th:attr="aria-label=#{wishes.row.more.of(${row.songName()})}">⋯</button>
+        <div class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
+        <form th:action="${visibilityUrl}" method="POST" class="m-0">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="song" th:value="${row.songName()}">
+            <input type="hidden" name="shown" th:value="${!seen}">
+            <button type="submit" class="dropdown-item" th:text="${seen} ? #{wishes.row.hide} : #{wishes.row.show}">Hide from the guests</button>
+        </form>
+        </div>
+    </div>
+    </th:block>
+</li>
+<!--/* "Pokaż więcej" and "Pokaż mniej" under a long list (wishes-list.js): the next STEP shown, how many are left beside it; back to the first
+     SHOWN. Rendered only when the list has more; the script says how many are left and hides what does nothing. */-->
+<div th:fragment="moreButtons(more)" th:if="${more}" class="d-flex flex-wrap gap-2 mb-2 s2p-wish-more-row">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-more-show
+            th:attr="data-step=${wishStep}"><span th:text="#{history.more}">Show more</span>
+        <span class="text-secondary" data-more-left></span></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-more-fold hidden th:text="#{wishes.more.fold}">Show less</button>
+</div>
+</th:block>
+<script src="/js/song-autocomplete.js" th:src="@{/js/song-autocomplete.js}"></script>
+<script src="/js/wishes-list.js" th:src="@{/js/wishes-list.js}"></script>
+<div th:replace="~{fragments/components :: formRefused}"></div>
+<div th:replace="~{fragments/components :: footer}"></div>
+</body>
+</html>

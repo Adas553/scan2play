@@ -87,6 +87,12 @@
                   th:text="${planWantedText}" th:placeholder="#{host.wanted.placeholder}"></textarea>
         <div class="s2p-list-count" data-list-for="planWanted" aria-live="polite"
              th:attr="data-list-max=${songListMax},data-text-count=#{list.count},data-text-over=#{list.over}"><span data-list-count></span> <span class="s2p-list-warning" data-list-over hidden></span></div>
+        <!--/* the DJ's own ★ beside the hosts' ⭐, to read: picked on the guests' songs. Not on the hosts' page — what the DJ picks is
+             the DJ's, and the hosts would take it for their list */-->
+        <div th:if="${partyCode != null and !#lists.isEmpty(planPicked)}" id="planPicked" class="mt-3">
+            <h4 class="h6 fw-bold mb-1" th:text="#{eventplan.picked.title(${#lists.size(planPicked)})}">★ Picked from the guests' songs (3)</h4>
+            <ul class="list-unstyled small text-secondary mb-0"><li th:each="song : ${planPicked}" class="text-break" th:text="${song}">Artist - Title</li></ul>
+        </div>
     </div>
     </fieldset>
     <button th:if="${planEditable}" type="submit" id="planSave" class="btn btn-action w-100" th:text="#{eventplan.save}">Save the plan</button>

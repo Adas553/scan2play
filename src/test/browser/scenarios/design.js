@@ -568,7 +568,7 @@
             const songCell = row.querySelector('td[data-sort-value="song"]').getBoundingClientRect();
             t.step('folded: the badge a small sign, the song most of its cell',
                 [badge.getBoundingClientRect().width <= 40, title.getBoundingClientRect().width >= songCell.width - 60], [true, true]);
-            t.step('the words still for a screen reader and in the title', [badge.textContent.trim(), badge.title], ['📝 Życzenie', 'Z życzeń gości przed imprezą']);
+            t.step('the words still for a screen reader and in the title', [badge.textContent.trim(), badge.title], ['📝 od gości, sprzed imprezy', 'Goście wybrali tę piosenkę przed imprezą']);
             title.click();
             await t.sleep(200);
             t.step('unfolded: the badge says it', badge.getBoundingClientRect().width > 60, true);

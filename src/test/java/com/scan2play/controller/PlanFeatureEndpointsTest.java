@@ -96,7 +96,7 @@ class PlanFeatureEndpointsTest {
         PlayHistoryService history = mock(PlayHistoryService.class);
         when(history.getHistory(any(), org.mockito.ArgumentMatchers.anyInt(), any())).thenReturn(new PlayHistoryService.Page(List.of(), false));
         DjDashboardController dashboard = new DjDashboardController(mock(DjService.class), settings, mock(QrCodeService.class), helper,
-                history, mock(GuestRequestLimiter.class), mock(PushNotificationService.class), staff, mock(StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), wishes, org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
+                history, mock(GuestRequestLimiter.class), mock(PushNotificationService.class), staff, mock(StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), wishes, org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class), org.mockito.Mockito.mock(com.scan2play.service.WishPickList.class));
         ReflectionTestUtils.setField(dashboard, "rawBaseUrl", "http://localhost:8080");
         dashboard.init();
         return MockMvcBuilders.standaloneSetup(
@@ -107,8 +107,8 @@ class PlanFeatureEndpointsTest {
                         new DjLibraryController(mock(com.scan2play.service.DjLibraryService.class), helper, plans, codesAsTexts(),
                                 settings, DjLibraryController.MAX_BYTES),
                         new PartyLogoController(mock(com.scan2play.service.PartyLogoService.class), query, helper, plans, codesAsTexts()),
-                        WishControllers.djWishes(wishes, helper, plans, settings, codesAsTexts()),
-                        WishControllers.djPlan(wishes, helper, plans, settings, codesAsTexts()),
+                        WishControllers.djWishes(wishes, helper, plans, codesAsTexts()),
+                        WishControllers.djPlan(wishes, helper, plans, codesAsTexts()),
                         WishControllers.djQueue(PUB, helper, plans),
                         new DjPollsController(polls, helper, plans, codesAsTexts()),
                         new DjBingoController(bingo, helper, plans),
@@ -208,26 +208,25 @@ class PlanFeatureEndpointsTest {
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/create").param("partyCode", PUB).param("name", "Wesele")
                         .param("date", com.scan2play.service.WishService.today().plusDays(1).toString())),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/closed").param("partyCode", PUB).param("closed", "false")),
+                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/details").param("partyCode", PUB).param("name", "Wesele").param("date", "2090-06-14")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/link").param("partyCode", PUB)),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/theme").param("partyCode", PUB).param("theme", "WEDDING")),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/per-guest").param("partyCode", PUB).param("perGuest", "3")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/guests-vote").param("partyCode", PUB).param("on", "true")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/visibility").param("partyCode", PUB).param("song", "Wilki - Baśka")
                         .param("shown", "false")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/show-earlier").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/check/correct").param("partyCode", PUB).param("song", "baśka")
                         .param("corrected", "Wilki - Baśka")),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/must-play").param("partyCode", PUB).param("song", "Wilki - Baśka")),
+                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/star").param("partyCode", PUB).param("song", "Wilki - Baśka")
+                        .param("on", "true")),
                 Arguments.of(PlanFeature.WISHES, true, get("/dj/qr-print").param("party", PUB).param("wish", "1")),
                 // "Dodaj życzenia do kolejki" (V92): the list, and what is ticked
                 Arguments.of(PlanFeature.WISHES, true, get("/dj/wishes/1/queue").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/queue").param("partyCode", PUB).param("song", "Wilki - Baśka")),
-                // "Plan imprezy" (V77): a save, a template, the hosts' link, the event's lists put over the party's
+                // "Plan imprezy" (V77): a save, a template, the hosts' link
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan").param("partyCode", PUB).param("label", "Tort")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/template").param("partyCode", PUB).param("template", "wedding")),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/clear").param("partyCode", PUB)),
                 Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/host-link").param("partyCode", PUB)),
-                Arguments.of(PlanFeature.WISHES, true, post("/dj/wishes/1/plan/use-lists").param("partyCode", PUB)),
                 // "Pytanie do gości" (V74): a new question, asking one
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/create").param("partyCode", PUB).param("question", "Disco polo?")),
                 Arguments.of(PlanFeature.POLLS, true, post("/dj/polls/1/ask").param("partyCode", PUB)),

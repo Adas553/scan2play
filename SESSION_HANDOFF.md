@@ -17,17 +17,20 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 
 ## Start here
 
-- **2026-12-31 — the state.** `main` = `e0d629e4` (#381), `dev` = `9880472c` (#380), the same code; every PR up to #381 merged, the only
-  open one is #259 (the guide's videos, old). The deploy: 2026-12-31 12:20 UTC SUCCESS, Flyway at v96, started in 11.4 s, no error in the
-  log. Every release #363 … #381 and their items: `docs/history/session-handoff-2026-12-31.md`. Next: the owner's pick (below,
-  `docs/ideas.md`).
-- **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31): the wishes (`05-1i-wishes.md`) — "Dodaj życzenia do kolejki"
-  (V92), "Piosenek na gościa" (V93), "Do sprawdzenia" with "Popraw" and "Usuń", the guests' votes 👍 (V94, V95) and the question about them
-  when an event is made (V96), with the real AI; the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader. Seen on the
-  owner's phone 12-31: a guest's wish written and saved (the number of songs left no longer alone on a line: #382, #383).
+- **2026-12-31 — the state.** `main` = `74bbcc46`; the only open PR is #259 (the guide's videos, old). Every release #363 … #381 and their
+  items: `docs/history/session-handoff-2026-12-31.md`.
+- **Waits for the owner — a review and a PR: the branch `claude/dreamy-newton-abfq8w`** (the events seen through a DJ's eyes, one commit a
+  point): "Wydarzenia" a list first, an event on three pages ("Piosenki gości" · "Plan" · "Ustawienia"), its name and date changed
+  later, ★ on the event (V97), its own lists working by themselves on its day, one card "Dziś: …", one name for one thing, four steps for a new DJ
+  (`05-1i-wishes.md`). On the way: V97 marks ★ from the party's "⭐ Koniecznie zagrać" and leaves that list as it is — the lines put
+  there for one event stay for every party until the DJ takes them out, "Nie grać" too. The privacy policy's wording changed; the terms not.
+  PR #384, its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
+  "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script. Not to be merged on an evening with parties.
+- **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
+  of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
   było?", "Cały set" (#319); "Zgadnij piosenkę", "Bingo muzyczne", "⇄ Wymień" (#323 … #331); the code typed by hand on `/` (#341);
-  "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); "✏️ nowe od gospodarzy" (#355); the day theme — the
+  "Twoje konto", "Zmień hasło", "Usuń konto" asks for the password (#343, #353); the hosts' changes of the plan (#355); the day theme — the
   panel, the way in, the guide and `/pro` (#357 … #362; the emoji on Windows and an iPhone); "Włącz" of the push offer on Android and the iPhone app (P9).
 - **deck-agent built from `main`** (the owner ran "Program DJ-a (deck-agent)", 2026-12-13): djay Pro (#347), the 8-character pairing
   code's hint, the full review's 8-S1, 8-S3, 8-B1, 8-B2, 8-W1. Not tried: a Mac, a real Serato,

@@ -1,8 +1,8 @@
 /**
- * "Dodaj życzenia do kolejki" (V92): the panel's card on the event's evening. "Dodaj do kolejki…" fetches the event's wishes as they
- * stand against the queue at that moment, the DJ ticks up to data-wishes-max of them, "Dodaj zaznaczone" sends them; the list goes, the
- * server's line of what it did is said under the card's name, and the queue is fetched at once. After that nothing is left to press
- * twice: more wishes are added by unfolding the list again.
+ * The guests' songs of this evening's event (V92) on the panel's card: "Piosenki gości (38)" fetches them as they stand against the queue
+ * at that moment, the DJ ticks up to data-wishes-max of them, "Dodaj do kolejki" sends them; the list goes, the server's line of what it
+ * did is said under the card's buttons, and the queue is fetched at once. After that nothing is left to press twice: more songs are added
+ * by unfolding the list again. The number on the button is how many may still be added.
  *
  * Several at once: "Zaznacz wszystkie" (the most wished first, up to the limit), "Odznacz wszystkie", and Shift + click for every song
  * from the one clicked last, in a row up to the limit. A song the hosts do not want, or played already, is ticked only by its own box:
@@ -11,11 +11,11 @@
  *
  * Its own submit listener, on the card: it stops the event's default, so forms.js (which listens on the document) leaves it alone.
  *
- * Dependencies (DOM): [data-wishes-card] with data-wishes-url, [data-wishes-songs] (its number of songs), [data-wishes-open] with
- * data-text-close, [data-wishes-body], [data-wishes-result] (role="status"); the fragments of fragments/wishes-queue.html:
- * [data-wishes-form] with data-wishes-max and data-text-songs, [data-wishes-tick] "all" / "none", its rows .s2p-wishes-row with the
+ * Dependencies (DOM): [data-wishes-card] with data-wishes-url, [data-wishes-open] with data-text ("Piosenki gości ({0})"),
+ * [data-wishes-body], [data-wishes-result] (role="status"); the fragments of fragments/wishes-queue.html: [data-wishes-done] with
+ * data-wishes-left, [data-wishes-form] with data-wishes-max, [data-wishes-tick] "all" / "none", its rows .s2p-wishes-row with the
  * checkboxes "song" (the ones to tick under [data-wish-free], with others at once under [data-wish-with-rest]), [data-wishes-full] with
- * data-text, data-text-ticked, data-text-left-out and data-text-own, [data-wishes-add] with data-text ("Dodaj zaznaczone ({0})").
+ * data-text, data-text-ticked, data-text-left-out and data-text-own, [data-wishes-add] with data-text ("Dodaj do kolejki ({0})").
  */
 import { EVENTS, emit } from './events.js';
 import { csrfHeaders, hideRefused, partyCode, showRefused } from './common.js';
@@ -154,17 +154,13 @@ function initCard(card) {
     const open = card.querySelector('[data-wishes-open]');
     const body = card.querySelector('[data-wishes-body]');
     const result = card.querySelector('[data-wishes-result]');
-    const songs = card.querySelector('[data-wishes-songs]');
-    const openText = open.textContent;
     // the party in the address, not a field of the form: the server takes 50 parts of a form, as many as the songs that may be ticked
     const url = card.dataset.wishesUrl + '?partyCode=' + encodeURIComponent(partyCode());
     let waiting = false;     // for the server's answer: one request at a time
     let setSending = null;   // of the list shown now
 
-    const setOpen = function (isOpen) {
-        open.setAttribute('aria-expanded', String(isOpen));
-        open.textContent = isOpen ? open.dataset.textClose : openText;
-    };
+    const setOpen = function (isOpen) { open.setAttribute('aria-expanded', String(isOpen)); };
+    const setLeft = function (left) { open.textContent = open.dataset.text.replace('{0}', String(left)); };
 
     const failed = function (err, notice) {
         console.error('[Dashboard] Wishes error:', err);
@@ -184,7 +180,7 @@ function initCard(card) {
             result.innerHTML = '';
             body.innerHTML = html;
             const form = body.querySelector('[data-wishes-form]');
-            songs.textContent = form.dataset.textSongs;   // the guests may have written more since the page was opened
+            setLeft(form.querySelectorAll('[data-wish-free]').length);   // the queue is another, the guests may have written more
             setSending = initPick(form);
             setOpen(true);
             hideRefused('load');
@@ -201,6 +197,7 @@ function initCard(card) {
             const atTheCard = card.contains(document.activeElement);   // else the DJ has gone on, to the search box say
             body.innerHTML = '';
             result.innerHTML = html;
+            setLeft(result.querySelector('[data-wishes-done]').dataset.wishesLeft);
             setOpen(false);
             if (atTheCard) open.focus();
             hideRefused();

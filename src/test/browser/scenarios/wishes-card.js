@@ -1,9 +1,9 @@
 // "Dodaj życzenia do kolejki" on the event's evening (V92, js/dashboard/wishes-card.js): the card fetches the wishes when it is
-// unfolded, the 20 most wished ticked; the button counts the ticked ones and at 50 no more can be ticked, which it says; "Dodaj
-// zaznaczone" sends them once, by the card's own fetch — not by forms.js too —, says what it did under the card's name and fetches the
+// unfolded, the 20 most wished ticked; the button counts the ticked ones and at 50 no more can be ticked, which it says; "Dodaj do
+// kolejki" sends them once, by the card's own fetch — not by forms.js too —, says what it did under the card's buttons and fetches the
 // queue. While the list is unfolded the queue's keys (queue-keys.js) do nothing on the card.
 (function () {
-    const card = function () { return document.getElementById('wishesCard5'); };
+    const card = function () { return document.getElementById('eveningCard5'); };
     const open = function () { return card().querySelector('[data-wishes-open]'); };
     const add = function () { return card().querySelector('[data-wishes-add]'); };
     const free = function () {
@@ -33,7 +33,7 @@
                 await t.stand.count('GET /dj/wishes/5/queue')], ['false', 0]);
             await unfold(t);
             t.step('unfolded, 20 counted on the button', [open().getAttribute('aria-expanded'), open().textContent, add().textContent],
-                ['true', 'Zwiń', 'Dodaj zaznaczone (20)']);
+                ['true', 'Piosenki gości (63)', 'Dodaj do kolejki (20)']);
             t.check('nothing sideways', fits());
             const list = card().querySelector('.s2p-wishes-list');
             t.check('the list scrolls in its box, the button under it', list.scrollHeight > list.clientHeight
@@ -45,12 +45,12 @@
             t.step('under the limit nothing is said of it', full(), '');
             tickAll();
             t.step('no more than 50 ticked', [free().filter(function (b) { return b.checked; }).length, add().textContent],
-                [50, 'Dodaj zaznaczone (50)']);
+                [50, 'Dodaj do kolejki (50)']);
             t.check('the others cannot be ticked', free().every(function (b) { return b.checked || b.disabled; }));
             t.check('why is said', /^Zaznaczone 50, więcej naraz się nie da\./.test(full()));
             t.check('nothing sideways with it', fits());
             free().filter(function (b) { return b.checked; }).forEach(function (b) { b.click(); });
-            t.step('none ticked: nothing to send', [add().textContent, add().disabled, full()], ['Dodaj zaznaczone (0)', true, '']);
+            t.step('none ticked: nothing to send', [add().textContent, add().disabled, full()], ['Dodaj do kolejki (0)', true, '']);
             free().slice(0, 3).forEach(function (b) { b.click(); });
 
             let told = 0;   // the poll comes every 3 s anyway: that it is asked for at once shows in the page's event
@@ -148,7 +148,7 @@
             free()[0].click();
             button('Odznacz wszystkie').click();
             t.step('the button waits, and the ticks stay as they were sent', [add().getAttribute('aria-disabled'), add().textContent,
-                ticked(), free()[25].checked, free()[0].checked], ['true', 'Dodaj zaznaczone (20)', 20, false, true]);
+                ticked(), free()[25].checked, free()[0].checked], ['true', 'Dodaj do kolejki (20)', 20, false, true]);
             t.check('and keeps the focus: a second Enter is its own, not the queue\'s "Zagrane"', document.activeElement === add());
             add().click();
             open().click();
@@ -184,16 +184,20 @@
 
     S2P.scenario({
         name: 'wishes-card-number',
-        title: 'the card\'s number of songs is the list\'s once it is unfolded: the guests wrote more since the page was opened',
+        title: 'the button\'s number is how many songs may still be added: the list\'s once it is unfolded, the server\'s after some were added',
         page: 'dashboard-wishes',
         setup: { queue: QUEUE },
         run: async function (t) {
-            const number = function () { return card().querySelector('.small.text-secondary').textContent; };
-            card().querySelector('.small.text-secondary').textContent = 'Piosenki od gości: 1';   // as the page said it then
+            open().textContent = 'Piosenki gości (1)';   // as the page said it then: the guests have written more
             await unfold(t);
-            t.step('as many as the list has', number(), 'Piosenki od gości: ' + card().querySelectorAll('[data-wishes-form] li').length);
+            t.step('as many as the list has to add', open().textContent, 'Piosenki gości (' + free().length + ')');
             open().click();
-            t.step('and so it stays, folded', number(), 'Piosenki od gości: 65');
+            t.step('and so it stays, folded', [open().textContent, open().getAttribute('aria-expanded')], ['Piosenki gości (63)', 'false']);
+            await t.stand.config({ wishesLeft: 26 });
+            await unfold(t);
+            add().click();
+            await t.waitFor(function () { return !!card().querySelector('[data-wishes-done]'); }, 'what it did', 3000);
+            t.step('after they were added: what is left', open().textContent, 'Piosenki gości (26)');
         }
     });
 
@@ -213,7 +217,7 @@
             all.focus();
             all.click();
             t.step('the 50 most wished, and why no more', [ticked(), add().textContent, /^Zaznaczone 50, /.test(full())],
-                [50, 'Dodaj zaznaczone (50)', true]);
+                [50, 'Dodaj do kolejki (50)', true]);
             t.check('and that some were left out — not to tick them now, their boxes are locked too: ' + full(),
                 / Niezaznaczone: 4 — ukryte, /.test(full()) && !/ręcznie/.test(full()));
             t.check('the two buttons beside each other', Math.abs(all.getBoundingClientRect().top - none.getBoundingClientRect().top) < 1);
@@ -229,8 +233,8 @@
             t.check('read out', card().querySelector('[data-wishes-full]').getAttribute('role') === 'status');
             t.check('nothing sideways with it', fits());
             t.check('they are the marked ones', free().filter(function (b) { return !b.checked; }).every(function (b) {
-                return /nie grać|już grane|Ukryta przed gośćmi/.test(b.closest('li').textContent) && !b.disabled; }));
-            free().find(function (b) { return /Ukryta przed gośćmi/.test(b.closest('li').textContent); }).click();
+                return /nie grać|już grane|ukryta przed gośćmi/.test(b.closest('li').textContent) && !b.disabled; }));
+            free().find(function (b) { return /ukryta przed gośćmi/.test(b.closest('li').textContent); }).click();
             t.step('its own box ticks one, the hidden one too', [ticked(), full()], [7, '']);
             t.step('nothing sent by any of it', await t.stand.count('POST /dj/wishes/5/queue'), 0);
         }
@@ -257,7 +261,7 @@
             free().forEach(function (b) { if (b.checked) b.click(); });
             free()[5].click();
             shiftClick(free()[9]);
-            t.step('five down', [which(), add().textContent], [[5, 6, 7, 8, 9], 'Dodaj zaznaczone (5)']);
+            t.step('five down', [which(), add().textContent], [[5, 6, 7, 8, 9], 'Dodaj do kolejki (5)']);
             t.step('how many is said', full(), 'Zaznaczone: 5.');
             t.step('Shift selects no text of the page, a plain press may', [pressKept(name(0), true), pressKept(name(0), false)], [true, false]);
             shiftClick(name(0));
@@ -266,7 +270,7 @@
             t.check('the focus on its box', document.activeElement === free()[0]);
             free()[9].click();
             shiftClick(free()[6]);
-            t.step('and off', [which(), add().textContent], [[0, 3, 5], 'Dodaj zaznaczone (3)']);
+            t.step('and off', [which(), add().textContent], [[0, 3, 5], 'Dodaj do kolejki (3)']);
             shiftClick(free()[1]);
             t.step('the one clicked is the DJ\'s own tick, though marked', which(), [0, 1, 3, 5, 6]);
 
@@ -295,6 +299,30 @@
         }
     });
 
+    S2P.scenario({
+        name: 'wishes-card-picked',
+        title: 'the songs picked ★ at home are on top under their own heading, ticked, and nothing else is: one tap adds them',
+        page: 'dashboard-wishes',
+        viewport: '390,844',
+        setup: { queue: QUEUE, wishQueueList: 'wishes-queue-list-picked' },
+        run: async function (t) {
+            await unfold(t);
+            const groups = Array.from(card().querySelectorAll('.s2p-wishes-group')).map(function (h) { return h.textContent; });
+            t.step('the two groups', groups, ['★ Wybrane w domu (4)', 'Pozostałe (61)']);
+            t.step('only the picked ones ticked', [ticked(), add().textContent, free().filter(function (b) { return b.checked; })
+                .every(function (b) { return !!b.closest('[data-wishes-picked]'); })], [2, 'Dodaj do kolejki (2)', true]);
+            const box = card().querySelector('.s2p-wishes-list').getBoundingClientRect();
+            const first = card().querySelector('[data-wishes-picked] li').getBoundingClientRect();
+            t.check('they are what the box shows first, the button on the screen', first.top >= box.top && first.bottom <= box.bottom
+                && add().getBoundingClientRect().height >= 44);
+            t.check('nothing sideways', fits());
+            add().click();
+            await t.waitFor(function () { return !!card().querySelector('[data-wishes-done]'); }, 'what it did', 3000);
+            const sent = await t.stand.requests('POST /dj/wishes/5/queue');
+            t.step('the two sent', [sent.length, sent[0].q.songs], [1, '2']);
+        }
+    });
+
     const notice = function () { return document.querySelector('[data-form-refused]'); };
     /** The page's notice as it reads now: one of its texts. */
     const said = function () {
@@ -312,9 +340,9 @@
             add().click();
             await t.waitFor(function () { return !notice().hidden; }, 'the notice', 3000);
             t.step('the list as it was, to send again', [add().textContent, add().disabled, add().getAttribute('aria-disabled')],
-                ['Dodaj zaznaczone (20)', false, 'false']);
+                ['Dodaj do kolejki (20)', false, 'false']);
             free()[25].click();
-            t.step('its boxes can be ticked again', [free()[25].checked, add().textContent], [true, 'Dodaj zaznaczone (21)']);
+            t.step('its boxes can be ticked again', [free()[25].checked, add().textContent], [true, 'Dodaj do kolejki (21)']);
             t.check('it says to try again, not to copy a text — nothing is typed here: "' + said() + '"',
                 /jeszcze raz/.test(said()) && !/skopiuj/.test(said()));
             await t.stand.config({ postStatus: { '/dj/wishes/5/queue': null } });
@@ -347,7 +375,7 @@
             add().click();
             await t.waitFor(function () { return !notice().hidden || !add(); }, 'the notice for the wishes sent', 3000);
             t.step('not said to be added, the list as it was, no login in the card', [notice().hidden, !!add() && add().textContent, login(),
-                !!card().querySelector('[data-wishes-result]').textContent.trim()], [false, 'Dodaj zaznaczone (20)', false, false]);
+                !!card().querySelector('[data-wishes-result]').textContent.trim()], [false, 'Dodaj do kolejki (20)', false, false]);
         }
     });
 })();

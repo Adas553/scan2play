@@ -242,11 +242,13 @@ class EventPlanIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void tonight_isTheEventOfTheEvening_withMoments_untilSixInTheMorning() {
+    void tonight_isTheEventOfTheEvening_untilSixInTheMorning() {
         WishService.Event event = event();   // dated 30 days ahead
         WishService.Event empty = wishes.create(event.partyCode(), "Bez planu", event.date(), GuestTheme.CLASSIC, WishService.PER_GUEST, true).orElseThrow();
         java.time.Instant evening = event.date().atTime(22, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
-        assertThat(plans.tonight(event.partyCode(), evening)).as("no moments yet: no plan tonight").isEmpty();
+        EventPlanService.Tonight unplanned = plans.tonight(event.partyCode(), evening).orElseThrow();
+        assertThat(unplanned.eventId()).as("no plan yet: the first made").isEqualTo(event.id());
+        assertThat(unplanned.planned()).isFalse();
         assertThat(plans.tonightSongs(event.partyCode(), evening)).isNull();
 
         plans.save(event.id(), List.of(new Moment("Tort", LocalTime.of(23, 0), "Ktoś - Coś", null), moment("Oczepiny"),
@@ -295,7 +297,7 @@ class EventPlanIT extends PostgresIntegrationTest {
         assertThat(plan.isEmpty()).isTrue();
         assertThat(plan.savedAt()).isNull();
         assertThat(plan.savedBy()).isNull();
-        assertThat(plans.tonight(event.partyCode(), evening.plusSeconds(1))).as("the panel's card gone at once").isEmpty();
+        assertThat(plans.tonight(event.partyCode(), evening.plusSeconds(1)).orElseThrow().planned()).as("the panel's card gone at once").isFalse();
         assertThat(plans.byHostToken(token)).as("the hosts' link stays").isPresent();
         assertThat(plans.saveByHosts(token, List.of(moment("Stara strona")), null, null, before))
                 .as("a page opened before the clearing").isEqualTo(EventPlanService.Saved.CHANGED);
@@ -359,6 +361,25 @@ class EventPlanIT extends PostgresIntegrationTest {
 
         assertThat(plans.momentCounts(christening.partyCode())).containsOnly(java.util.Map.entry(christening.id(), 1),
                 java.util.Map.entry(wedding.id(), 2)).doesNotContainKey(none.id());
+    }
+
+    /** The DJ's ★ are tonight's once the event kept is forgotten, the most wished first; a wish without an artist is never one. */
+    @Test
+    void theSongsPicked_areTonights_theMostWishedFirst() {
+        WishService.Event event = event();
+        java.time.Instant evening = event.date().atTime(20, 0).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        for (String song : List.of("Wilki - Baśka", "sanah - Szampan", "Sanah – Szampan", "coś od zenka", "Kult - Arahja")) {
+            wishes.add(event.token(), song, com.scan2play.model.WishVisibility.SHOWN, java.util.UUID.randomUUID().toString().replace("-", ""));
+        }
+        assertThat(plans.tonight(event.partyCode(), evening).orElseThrow().picked()).isEmpty();
+
+        assertThat(wishes.setStarred(event.partyCode(), event.id(), List.of("Wilki - Baśka", "SANAH - Szampan", "coś od zenka", "Nie ma - Takiej"),
+                true)).contains(2);
+        plans.forgetTonight(event.partyCode());
+
+        assertThat(plans.tonight(event.partyCode(), evening.plusSeconds(1)).orElseThrow().picked())
+                .containsExactly("sanah - Szampan", "Wilki - Baśka");
+        assertThat(plans.picked(event.id())).containsExactly("sanah - Szampan", "Wilki - Baśka");
     }
 
     @Test
