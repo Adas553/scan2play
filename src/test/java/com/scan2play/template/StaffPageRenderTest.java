@@ -10,6 +10,7 @@ import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.StaffInvitationService;
 import com.scan2play.entity.StaffInvitationEntity;
+import com.scan2play.util.Times;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -47,6 +48,10 @@ import static org.mockito.Mockito.when;
 class StaffPageRenderTest {
 
     private static final String PARTY = "HARN1";
+    /** The moments shown by their day: with its year once that is over ({@link Times#day}), so the tests ask it what to expect. */
+    private static final Instant KASIA_JOINED = Instant.parse("2026-10-10T18:00:00Z");
+    private static final Instant OTHER_JOINED = Instant.parse("2026-10-09T18:00:00Z");
+    private static final Instant INVITED = Instant.parse("2026-10-10T08:00:00Z");
     private static final Path OUT = Path.of("target", "browser-harness");
     private static final Locale PL = Locale.forLanguageTag("pl");
 
@@ -95,16 +100,16 @@ class StaffPageRenderTest {
         PartyStaffService staff = mock(PartyStaffService.class);
         when(staff.staffOf(PARTY)).thenReturn(List.of(
                 PartyStaffEntity.builder().id(7L).partyCode(PARTY).memberId("kasia").memberName("Kasia")
-                        .joinedAt(Instant.parse("2026-10-10T18:00:00Z")).permissions(StaffRole.QUEUE.permissions()).build(),
+                        .joinedAt(KASIA_JOINED).permissions(StaffRole.QUEUE.permissions()).build(),
                 PartyStaffEntity.builder().id(8L).partyCode(PARTY).memberId("tomek").memberName(null)
-                        .joinedAt(Instant.parse("2026-10-09T18:00:00Z"))
+                        .joinedAt(OTHER_JOINED)
                         .permissions(EnumSet.of(StaffPermission.QUEUE, StaffPermission.SUMMARY)).build()));
         when(staff.placesTaken(PARTY)).thenReturn(3L);
         when(staff.placesOf(any())).thenReturn(com.scan2play.model.Plan.PRO.staffPlaces());   // the plans not enforced: 10 places (V35)
         StaffInvitationService invitations = mock(StaffInvitationService.class);
         when(invitations.waitingAt(PARTY)).thenReturn(List.of(StaffInvitationEntity.builder().id(3L).partyCode(PARTY)
                 .email("ola.kowalska@gmail.com").emailKey("olakowalska@gmail.com").permissions(StaffRole.CO_ORGANISER.permissions())
-                .invitedAt(Instant.parse("2026-10-10T08:00:00Z")).build()));
+                .invitedAt(INVITED).build()));
         StaffController controller = new StaffController(staff, mock(PartySettingsCommandService.class), helper, invitations, com.scan2play.service.Plans.off());
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("staffSaved", 7L);
@@ -122,7 +127,7 @@ class StaffPageRenderTest {
                 .contains("<details class=\"card bg-dark border-secondary mb-3 s2p-fold\" id=\"staffInviteCard\">",
                         "<details class=\"card bg-dark border-secondary mb-4 s2p-fold\" id=\"staffLinkCard\">",
                         "class=\"s2p-fold-state\">Wolne miejsca: 7 z 10<",
-                        "class=\"s2p-fold-state\">Podgląd · do " + com.scan2play.util.Times.day(Instant.now().plus(java.time.Duration.ofDays(30))) + "<",
+                        "class=\"s2p-fold-state\">Podgląd · do " + Times.day(Instant.now().plus(java.time.Duration.ofDays(30))) + "<",
                         "<script src=\"/js/folds.js\">");
         assertThat(html).as("the heading and the tabs of every DJ's page, the settings' tab lit; above the heading the way back to the settings, a row of which led here")
                 .contains("id=\"djTabBar\"", "href=\"/dj/dashboard?party=HARN1#top\">Panel DJ-a</a>",
@@ -130,7 +135,7 @@ class StaffPageRenderTest {
                 .doesNotContain("id=\"backToPanel\"");
         assertThat(html.split("<script src=\"/js/dj-nav.js\">", -1)).as("dj-nav.js once").hasSize(2);
         assertThat(html).contains("<h1 class=\"h3 text-white mb-1\">Obsługa imprezy</h1>", "Osoby, które pomagają Ci przy imprezie. Każdej wybierasz, co może",
-                ">Kasia<", "w obsłudze od 10.10", ">Bez imienia<", "w obsłudze od 09.10",
+                ">Kasia<", "w obsłudze od " + Times.day(KASIA_JOINED) + "<", ">Bez imienia<", "w obsłudze od " + Times.day(OTHER_JOINED) + "<",
                 "action=\"/dj/staff/permissions\"", "name=\"partyCode\" value=\"HARN1\"", "name=\"id\" value=\"7\"",
                 ">Podgląd<", ">Obsługa kolejki<", ">Współorganizator<", ">Własne<",
                 "data-permissions=\"QUEUE,TIPS,CLEAR_QUEUE,OPEN_CLOSE,HISTORY\"",
@@ -140,13 +145,13 @@ class StaffPageRenderTest {
                 // the invitation follows the panel's address (Google's login works only there)
                 "value=\"http://127.0.0.1:8080/join/Inv_123-xyzInv_123-xyz\"", "data-copy-target=\"staffLinkInput\"",
                 // it works 30 days (V37)
-                "id=\"staffLinkUntil\"", ">Działa do " + com.scan2play.util.Times.day(Instant.now().plus(java.time.Duration.ofDays(30))) + ".<",
+                "id=\"staffLinkUntil\"", ">Działa do " + Times.day(Instant.now().plus(java.time.Duration.ofDays(30))) + ".<",
                 "action=\"/dj/staff/link\"", ">Wyłącz link (osoby z listy zostają)<",
                 "href=\"/dj/dashboard?party=HARN1#top\"", "/js/staff.js", "/js/dj-nav.js",
                 // the invitation by e-mail waiting, folded like a person: the address, the role, since when; unfolded, what it waits for
                 // and "Cofnij zaproszenie" (asks first)
-                "data-invitation-id=\"3\"", ">ola.kowalska<wbr>@gmail.com<", ">Współorganizator<", ">czeka od 10.10<",
-                ">zaproszono 10.10 · czeka na zalogowanie<", "action=\"/dj/staff/invitation/cancel\"",
+                "data-invitation-id=\"3\"", ">ola.kowalska<wbr>@gmail.com<", ">Współorganizator<", ">czeka od " + Times.day(INVITED) + "<",
+                ">zaproszono " + Times.day(INVITED) + " · czeka na zalogowanie<", "action=\"/dj/staff/invitation/cancel\"",
                 "data-confirm=\"Cofnąć zaproszenie: ola.kowalska@gmail.com?\"", ">Cofnij zaproszenie<",
                 // "Zaproś": the address and the role (Obsługa kolejki, as a joiner had it), one action button on the page
                 "action=\"/dj/staff/invite\"", "type=\"email\"", "name=\"email\"", "id=\"role-invite\"", ">Zaproś<",
