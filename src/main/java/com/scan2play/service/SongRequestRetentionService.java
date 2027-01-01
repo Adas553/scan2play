@@ -44,8 +44,21 @@ public class SongRequestRetentionService {
     /** How long the evening summary keeps an evening's songs, its title and its link (V61): a year of parties and a month more. */
     static final int SUMMARY_MONTHS = 13;
 
-    /** How long a request may wait in the queue: past it, it is not the evening's any more (W10). */
-    static final Duration WAITING_KEPT = Duration.ofHours(24);
+    /**
+     * A party nobody asked for a song at for this long is over, and what still waits there is not the next one's. Two days: a list
+     * collected before a party may have a day without a request, and losing it is worse than last night's requests seen again —
+     * "Wyczyść kolejkę" takes those away with one click.
+     */
+    static final Duration QUIET = Duration.ofHours(48);
+
+    /** Waiting longer than this, a request counts to {@link #OLD_KEPT}: never one of this evening's. */
+    static final Duration OLD = Duration.ofHours(24);
+
+    /**
+     * How many requests older than {@link #OLD} stay in the queue of a party that goes on, those with the most votes: the panel shows
+     * the 400 oldest waiting, so a list collected for weeks would leave no place for the evening's own.
+     */
+    static final int OLD_KEPT = 200;
 
     private final SongRequestRepository songRequestRepository;
     private final EveningSummaryRepository eveningSummaryRepository;
@@ -53,8 +66,8 @@ public class SongRequestRetentionService {
 
     /**
      * Both cleanups after a start as well: a night the app was down at 04:40 (a deploy, a crash, a sleeping service) would leave
-     * the old requests a day longer. Only what has waited a day or is a month old is touched — never tonight's queue. A failure is
-     * logged and never stops the start; the night tries again.
+     * the old requests a day longer. By the same rules as at night, so a deploy clears nothing of a list still being collected. A failure
+     * is logged and never stops the start; the night tries again.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void atStart() {
@@ -71,18 +84,19 @@ public class SongRequestRetentionService {
     }
 
     /**
-     * Clears from every queue what has waited more than {@link #WAITING_KEPT} (review 2026-10-14 W10) — as "Wyczyść kolejkę" does:
-     * rejected, cleared, kept in the history. The queue is the party's 400 oldest waiting requests and a DJ keeps one party code for
-     * every event, so without "Wyczyść kolejkę" last Saturday's requests stood above tonight's and, past 400, hid them (and a song
-     * asked for again among the hidden ones became a second row). A day is longer than any evening and shorter than the gap to the
-     * next one. Runs daily at 04:40, before the purge.
+     * Clears the queue of a party that has been {@link #QUIET}, and of one that goes on the old requests past the {@link #OLD_KEPT} most
+     * wanted — as "Wyczyść kolejkę" does: rejected, cleared, kept in the history, which says the app did it. The queue is the party's 400
+     * oldest waiting requests and a DJ keeps one party code for every event, so without "Wyczyść kolejkę" last Saturday's requests stood
+     * above tonight's and, past 400, hid them (and a song asked for again among the hidden ones became a second row). Runs daily at
+     * 04:40, before the purge.
      */
     @Scheduled(cron = "0 40 4 * * *", zone = Times.SCHEDULE_ZONE)
     public void clearOldWaitingRequests() {
         Instant now = Instant.now();
-        int cleared = songRequestRepository.clearWaitingRequestedBefore(now.minus(WAITING_KEPT), now);
-        // a line also for none: the log shows that the cleanup ran (the privacy policy promises it)
-        log.info("Queue cleanup: {} request(s) waiting more than {} h cleared from the queues", cleared, WAITING_KEPT.toHours());
+        int cleared = songRequestRepository.clearQuietAndOverlongQueues(now.minus(QUIET), now.minus(OLD), OLD_KEPT, now);
+        // a line also for none: the log shows that the cleanup ran
+        log.info("Queue cleanup: {} request(s) cleared from the queues of parties quiet for {} h or with more than {} waiting over {} h",
+                cleared, QUIET.toHours(), OLD_KEPT, OLD.toHours());
     }
 
     /** Runs daily at 04:45. */

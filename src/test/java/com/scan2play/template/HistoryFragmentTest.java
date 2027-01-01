@@ -125,7 +125,7 @@ class HistoryFragmentTest {
     @DisplayName("V56: a request sent at the venue's kiosk is marked 🖥, as in the queue")
     void shouldMarkARequestFromTheKiosk() {
         HistoryEntry kiosk = new HistoryEntry(1L, Instant.parse("2026-09-29T18:00:00Z"), "Kult - Arahja", null, "Pop", "played", null,
-                "kult arahja", 1, null, null, 3, 0, false, true, false);
+                "kult arahja", 1, null, null, 3, 0, false, true, false, false);
 
         String html = render(List.of(kiosk, guest(2, "Alpha", "played")), false, PL);
         assertThat(html).containsOnlyOnce("s2p-via-kiosk").contains(">🖥 kiosk<", "title=\"Wysłana z kiosku\"").doesNotContain("??");
@@ -303,6 +303,21 @@ class HistoryFragmentTest {
         String clearedRow = html.substring(html.indexOf("data-song-name=\"Cleared\""));
         assertThat(clearedRow.substring(0, clearedRow.indexOf("</tr>"))).contains("status-skipped", ">Wyczyszczone<", "title=\"🧹 Wyczyszczona przez DJ-a",
                 "Hit na parkiet!").doesNotContain("restore", "Pominięta", "Cleared by the DJ", ">ODRZUCONE<", "✖");
+    }
+
+    @Test
+    @DisplayName("a request the app's own cleanup cleared says so, under the word and in the title; the DJ is not named")
+    void shouldSayWhenTheAppClearedIt() {
+        java.time.Instant at = java.time.Instant.parse("2026-09-29T18:00:00Z");
+        HistoryEntry byTheApp = new HistoryEntry(45L, at, "Old", null, "Pop", "rejected", "Hit!", null, 3, null, at, 7, 0, false, false,
+                false, true);
+        HistoryEntry byTheDj = new HistoryEntry(46L, at, "Cleared", null, "Pop", "rejected", "Hit!", null, 1, null, at);
+        String html = render(List.of(byTheApp, byTheDj), false, Locale.forLanguageTag("pl"));
+
+        String old = html.substring(html.indexOf("data-song-name=\"Old\""), html.indexOf("data-song-name=\"Cleared\""));
+        assertThat(old).contains("status-skipped", ">Wyczyszczone<", ">automatycznie<", "title=\"⌛ Wyczyszczona automatycznie", ">⌛<")
+                .doesNotContain("przez DJ-a", "🧹", "restore");
+        assertThat(html.substring(html.indexOf("data-song-name=\"Cleared\""))).contains("przez DJ-a", ">🧹<").doesNotContain("automatycznie");
     }
 
     @Test

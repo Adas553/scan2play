@@ -1246,7 +1246,7 @@ class DashboardPageRenderTest {
                 "https://www.youtube.com/results?search_query=sanah", "Pop", "played", null, null, 1, null, null, 9, 0, true);
         // and one from the wishes (V92): "📝" alone there too
         HistoryEntry wished = new HistoryEntry(12L, historyAt(1), "Ich Troje - Zawsze z Tobą", "https://www.youtube.com/results?search_query=troje",
-                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true);
+                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true, false);
         when(history.getHistory(PARTY, 50, HistoryFilter.ALL)).thenReturn(new PlayHistoryService.Page(List.of(
                 historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished), true));
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);

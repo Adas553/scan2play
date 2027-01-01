@@ -144,7 +144,7 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
     /**
      * Changes that cancel out in the counts and the sums (review 2026-10-14 W6): between two polls one song played and an older one
      * put back with the same votes, or a 👍 taken back from one song and given to another, or a 💸 moved. The fingerprint moved with
-     * none of them, so the DJ's other windows (304) kept the old list.
+     * none of them, so the DJ's other windows (a poll of an unchanged queue) kept the old list.
      */
     @Test
     void theFingerprintMoves_whenChangesCancelOutInTheCounts() {
@@ -246,32 +246,109 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
                 .containsExactlyInAnyOrder("fresh", "no age");
     }
 
+    /** The cleanup as the service runs it at {@code now}: 48 h without a request, 200 of those waiting over a day. */
+    private int clearQueues(Instant now) {
+        return requests.clearQuietAndOverlongQueues(now.minus(48, ChronoUnit.HOURS), now.minus(24, ChronoUnit.HOURS), 200, now);
+    }
+
     /**
-     * The review of 2026-10-14, W10: the night clears from the queue what has waited more than a day — as "Wyczyść kolejkę": rejected
-     * with {@code cleared_at}, so the history shows it cleared. Only waiting requests older than the cutoff, of every party; a played
-     * one, a skipped one, a fresh one and one without a time stay as they were.
+     * The queue of a party nobody asked at for two days goes, as "Wyczyść kolejkę" takes it: rejected with {@code cleared_at}, marked as
+     * the app's. Only the waiting requests, of every such party: a played one, a skipped one and one without a time stay as they were.
      */
     @Test
-    void theNightClearsOnlyWhatHasWaitedMoreThanADay() {
+    void aPartyQuietForTwoDays_losesWhatWaits_andNothingElse() {
         String party = newPartyCode();
         String other = newPartyCode();
         Instant lastWeek = Instant.now().minus(7, ChronoUnit.DAYS);
         save(party, "waited a week", "accepted", lastWeek, null);
+        save(party, "the last one, 49 h ago", "accepted", Instant.now().minus(49, ChronoUnit.HOURS), null);
         save(other, "another party's, a week", "accepted", lastWeek, null);
         save(party, "played a week ago", "played", lastWeek, lastWeek);
         save(party, "skipped a week ago", "rejected", lastWeek, null, lastWeek);
-        save(party, "tonight", "accepted", Instant.now().minus(3, ChronoUnit.HOURS), null);
         save(party, "no time", "accepted", null, null);
-        Instant now = Instant.now();
 
-        assertThat(requests.clearWaitingRequestedBefore(now.minus(24, ChronoUnit.HOURS), now)).isGreaterThanOrEqualTo(2);
+        assertThat(clearQueues(Instant.now())).isGreaterThanOrEqualTo(3);
 
-        assertThat(jdbc.queryForList("SELECT song_name || ' ' || decision || ' ' || (cleared_at IS NOT NULL) FROM song_requests"
-                + " WHERE party_code IN (?, ?) ORDER BY id", String.class, party, other))
-                .containsExactly("waited a week rejected true", "another party's, a week rejected true", "played a week ago played false",
-                        "skipped a week ago rejected false", "tonight accepted false", "no time accepted false");
-        assertThat(requests.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(party, List.of("accepted")))
-                .extracting(SongRequestEntity::getSongName).containsExactlyInAnyOrder("tonight", "no time");
+        assertThat(jdbc.queryForList("SELECT song_name || ' ' || decision || ' ' || (cleared_at IS NOT NULL) || ' ' || cleared_by_app"
+                + " FROM song_requests WHERE party_code IN (?, ?) ORDER BY id", String.class, party, other))
+                .containsExactly("waited a week rejected true true", "the last one, 49 h ago rejected true true",
+                        "another party's, a week rejected true true", "played a week ago played false false",
+                        "skipped a week ago rejected false false", "no time accepted false false");
+    }
+
+    /**
+     * A list collected for days before the party, as a DJ did before New Year's Eve: the cleanup of each night and of every deploy took
+     * what had waited a day — 243 songs, the ones with the most votes first of all. While anyone asks, all of it stays; the party next to
+     * it, quiet, is cleared all the same.
+     */
+    @Test
+    void aListCollectedForDays_staysWhole_whateverTheNightsAndTheDeploys() {
+        String collecting = newPartyCode();
+        String quiet = newPartyCode();
+        Instant start = Instant.now().minus(80, ChronoUnit.HOURS);
+        save(quiet, "last week's party", "accepted", start, null);
+        for (int hour = 0; hour <= 78; hour += 13) {   // a request every 13 h, the cleanup run after each
+            Instant at = start.plus(hour, ChronoUnit.HOURS);
+            save(collecting, "asked in hour " + hour, "accepted", at, null);
+            clearQueues(at.plus(12, ChronoUnit.HOURS));
+        }
+
+        assertThat(waiting(collecting)).hasSize(7).contains("asked in hour 0", "asked in hour 78");
+        assertThat(waiting(quiet)).isEmpty();
+    }
+
+    /** Not only a waiting request shows that the party goes on: one the AI rejected, one played or one the DJ added does too. */
+    @Test
+    void anyRequest_keepsThePartysQueue() {
+        Instant old = Instant.now().minus(4, ChronoUnit.DAYS);
+        Instant yesterday = Instant.now().minus(30, ChronoUnit.HOURS);
+        for (String decision : List.of("rejected", "played")) {
+            String party = newPartyCode();
+            save(party, "old", "accepted", old, null);
+            save(party, "yesterday's", decision, yesterday, null);
+            clearQueues(Instant.now());
+            assertThat(waiting(party)).as(decision).containsExactly("old");
+        }
+    }
+
+    /**
+     * The panel shows 400 waiting songs, the oldest: of a party that goes on, 200 of those waiting over a day stay — the most wanted, the
+     * newest among equals —, so the evening's own have their place. The evening's are not counted, however many votes they have.
+     */
+    @Test
+    void ofAListGrownTooLong_theMostWantedStay() {
+        String party = newPartyCode();
+        // 250 old songs: 1–50 with one vote, the rest with two; and 30 of tonight with one
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, votes, requested_at) SELECT ?, 'old ' || i, 'accepted',"
+                + " CASE WHEN i <= 50 THEN 1 ELSE 2 END, now() - interval '4 days' + i * interval '1 minute' FROM generate_series(1, 250) i", party);
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, votes, requested_at) SELECT ?, 'tonight ' || i, 'accepted',"
+                + " 1, now() - interval '1 hour' FROM generate_series(1, 30) i", party);
+
+        clearQueues(Instant.now());
+        assertThat(waiting(party)).hasSize(230).contains("old 51", "old 250", "tonight 1", "tonight 30").doesNotContain("old 1", "old 50");
+
+        // one more with two votes: the oldest of the equals goes
+        jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, votes, requested_at)"
+                + " VALUES (?, 'one more', 'accepted', 2, now() - interval '25 hours')", party);
+        clearQueues(Instant.now());
+        assertThat(waiting(party)).hasSize(230).contains("one more", "old 52").doesNotContain("old 51");
+    }
+
+    /** The DJ's own "Wyczyść kolejkę" stays the DJ's in the history, and a song back in the queue is nobody's clearing. */
+    @Test
+    void onlyTheAppsClearing_isMarkedAsTheApps() {
+        String party = newPartyCode();
+        Instant old = Instant.now().minus(3, ChronoUnit.DAYS);
+        Long byTheApp = save(party, "the app's", "accepted", old, null).getId();
+        clearQueues(Instant.now());
+        Long byTheDj = save(party, "the DJ's", "accepted", Instant.now(), null).getId();
+        requests.rejectWaiting(party, Instant.now());
+
+        assertThat(requests.findById(byTheApp).orElseThrow().isClearedByApp()).isTrue();
+        assertThat(requests.findById(byTheDj).orElseThrow().isClearedByApp()).isFalse();
+
+        assertThat(requests.takeBackCleared(byTheApp, 1, Instant.now())).isEqualTo(1);
+        assertThat(requests.findById(byTheApp).orElseThrow().isClearedByApp()).isFalse();
     }
 
     /**
@@ -290,7 +367,7 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         try {
             new TransactionTemplate(transactions).executeWithoutResult(status -> {
                 jdbc.update("UPDATE song_requests SET votes = 5 WHERE id = ?", held);
-                Future<Integer> night = pool.submit(() -> requests.clearWaitingRequestedBefore(now.minus(24, ChronoUnit.HOURS), now));
+                Future<Integer> night = pool.submit(() -> clearQueues(now));
                 assertThat(night).as("not waiting for the row held").succeedsWithin(Duration.ofSeconds(10));
             });
         } finally {
@@ -298,7 +375,7 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         }
         assertThat(waiting(party)).containsExactly("held");
 
-        requests.clearWaitingRequestedBefore(now.minus(24, ChronoUnit.HOURS), now);
+        clearQueues(now);
         assertThat(waiting(party)).isEmpty();
     }
 

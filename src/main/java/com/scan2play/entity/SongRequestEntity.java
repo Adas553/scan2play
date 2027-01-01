@@ -139,10 +139,15 @@ public class SongRequestEntity {
     private Instant skippedAt;
 
     /**
-     * When the DJ cleared the request with the whole queue ("Wyczyść kolejkę", V25); {@code null} for every other request. The AI's
-     * comment stays, the history says it was cleared. Unlike a skip, it keeps no song out of the queue and has no "↩ Przywróć".
+     * When the request was cleared from the queue: by the DJ with the whole of it ("Wyczyść kolejkę", V25), or by the app's own cleanup
+     * ({@link #clearedByApp}); {@code null} for every other request. The AI's comment stays, the history says it was cleared. Unlike a
+     * skip, it keeps no song out of the queue and has no "↩ Przywróć".
      */
     private Instant clearedAt;
+
+    /** Whether the app's cleanup cleared it (V98, {@code SongRequestRetentionService.clearOldWaitingRequests}), not the DJ. */
+    @Column(nullable = false)
+    private boolean clearedByApp;
 
     /** Why the AI rejected it (V62): the song played lately, or against the vibe; {@code null} for every other request. */
     @Enumerated(EnumType.STRING)
