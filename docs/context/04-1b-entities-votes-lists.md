@@ -24,8 +24,9 @@ again. **A skip or a "Zagrane" by mistake is undone** ("Cofnij" in a bar for 8 s
 Przywróć" at the request in the history, at any time; `POST /dj/dashboard/restore`, `DjService.restoreSong`, under the same lock):
 the request waits again in its old place with its votes, the guest's words and its tips, `skipped_at` / `played_at` cleared — a
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
-had no way back, and the AI then refused the song as played) — unless the same song waits already. Never one
-cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+had no way back, and the AI then refused the song as played) — unless the same song waits already: then nothing changes and the DJ
+reads which one waits ("Ta piosenka już czeka w kolejce: … (#27)", `DjService.Restored`; from the standalone history page as the
+panel's note). Never one cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
 the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile
@@ -71,7 +72,8 @@ without a word); the hosts' page after such a save says "Zapisane, ale lista mie
 song when its words stand in the song's name one after another, as people read them (case, accents, "ł" and punctuation ignored;
 whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. In
 `SongEvaluationService`: a request whose guest's words name a blocked one is refused **before the AI is asked**; one the AI worked
-out to a blocked song is refused after it — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie
+out to a blocked song is refused after it, also when the guest picked another name from the suggestions (`picked` comes from the
+guest's browser) — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie
 grać"), the guest's limit given back. A song on the wish list the AI rejected is **accepted** anyway, with `guest.host_wanted` as
 its comment (`withTheHostsWish`) — unless it played within the DJ's duplicate window: then the AI's refusal stands. The DJ's queue
 marks a song of the wish list "⭐ Życzenie gospodarzy" (computed when shown; the poll's version has the list's hash, so a change of it

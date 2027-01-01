@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scan2play.entity.PushSubscriptionEntity;
 import com.scan2play.repository.PushSubscriptionRepository;
+import com.scan2play.util.AccountIds;
 import com.zerodeplibs.webpush.PushSubscription;
 import com.zerodeplibs.webpush.VAPIDKeyPair;
 import com.zerodeplibs.webpush.VAPIDKeyPairs;
@@ -324,14 +325,14 @@ public class PushNotificationService {
             if (status == 404 || status == 410) {
                 // The browser dropped it (the notifications were blocked, the site's data cleared, the app removed)
                 repository.deleteByEndpoint(device.getEndpoint());
-                log.info("Push subscription of DJ {} gone ({}): removed", device.getOwnerId(), status);
+                log.info("Push subscription of DJ {} gone ({}): removed", AccountIds.forLog(device.getOwnerId()), status);
             } else if (status >= 300) {
-                log.warn("Push service answered {} for a device of DJ {}", status, device.getOwnerId());
+                log.warn("Push service answered {} for a device of DJ {}", status, AccountIds.forLog(device.getOwnerId()));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException e) {
-            log.warn("Push notification to a device of DJ {} failed: {}", device.getOwnerId(), e.toString());
+            log.warn("Push notification to a device of DJ {} failed: {}", AccountIds.forLog(device.getOwnerId()), e.toString());
         }
     }
 

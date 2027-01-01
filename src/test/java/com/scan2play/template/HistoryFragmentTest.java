@@ -1,6 +1,9 @@
 package com.scan2play.template;
 
+import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.HistoryEntry;
+import com.scan2play.model.StaffPermission;
+import com.scan2play.service.PartyStaffService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,10 @@ class HistoryFragmentTest {
     private static HistoryEntry guest(int i, String songName, String decision) {
         return new HistoryEntry((long) i, java.time.LocalDateTime.of(2026, 9, 29, 20, i % 60).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant(), songName,
                 "https://www.youtube.com/results?search_query=" + songName.replace(' ', '+'), "Pop", decision, "ok", null);
+    }
+
+    private static PartyStaffService.Access staff(StaffPermission... permissions) {
+        return new PartyStaffService.Access(new PartySettingsEntity(), false, Set.of(permissions));
     }
 
     private static String render(List<HistoryEntry> history, boolean hasMore, Locale locale) {
@@ -163,6 +170,23 @@ class HistoryFragmentTest {
         assertThat(html).contains("id=\"clearHistoryBtn\"", ">Wyczyść historię<");
         assertThat(render(List.of(guest(1, "Alpha", "played")), false, Locale.ENGLISH)).contains(">Clear the history<", "for good");
         assertThat(render(List.of(), false, PL)).doesNotContain("clear-history", "clearHistoryBtn");
+    }
+
+    @Test
+    @DisplayName("↩ Przywróć and ✓ Przyjmij: the DJ's, and of the staff only for whom may work the queue")
+    void theButtonsPuttingARequestIntoTheQueue_areOnlyForWhomMayWorkIt() {
+        List<HistoryEntry> history = List.of(guest(1, "Played", "played"), guest(2, "Rejected by the AI", "rejected"));
+        Context context = new Context(PL);
+        context.setVariable("history", history);
+        context.setVariable("historyHasMore", false);
+        context.setVariable("historyNextLimit", 100);
+
+        assertThat(engine.process("history", Set.of("historyTableContent"), context)).as("the DJ").contains("↩ Przywróć", "✓ Przyjmij");
+        context.setVariable("access", staff(StaffPermission.HISTORY, StaffPermission.QUEUE));
+        assertThat(engine.process("history", Set.of("historyTableContent"), context)).contains("↩ Przywróć", "✓ Przyjmij");
+        context.setVariable("access", staff(StaffPermission.HISTORY));
+        assertThat(engine.process("history", Set.of("historyTableContent"), context))
+                .contains("Rejected by the AI").doesNotContain("↩ Przywróć", "✓ Przyjmij", "/dj/dashboard/restore");
     }
 
     @Test

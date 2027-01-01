@@ -232,3 +232,47 @@ S2P.scenario({
         t.check('the history fetched again', await t.stand.count('GET /dj/history-view/fragment') > fetched);
     }
 });
+
+S2P.scenario({
+    name: 'history-accept-waits-already',
+    title: '"✓ Przyjmij" of a song that waits already: the panel says which one waits, for a few seconds, where "Cofnij" stands and never over it; put back, it says nothing',
+    setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }], restoreWaits: 'Ta piosenka już czeka w kolejce: Golf <b> (#27)' },
+    run: async function (t) {
+        const note = document.getElementById('restoreNote');
+        // the rendered row has the buttons (the stand-in's polled rows do not): kept for the skip below
+        const waiting = document.querySelector('#song-list tr[data-song-id="1"]').cloneNode(true);
+        const button = function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"] form[action="/dj/dashboard/restore"] button'); };
+        document.querySelector('[data-dj-tab="history"]').click();
+        // the history fetched after each click shows its newest entries only
+        const accept = async function (what) {
+            await t.waitFor(function () { return !button() && document.querySelector('#history-content [data-history-more]'); }, 'the history, ' + what, 5000);
+            document.querySelector('#history-content [data-history-more]').click();
+            await t.waitFor(button, 'the older entries, ' + what, 5000);
+            button().click();
+        };
+        t.step('nothing said before', note.hidden, true);
+        await accept('first');
+        await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+        t.step('the server\'s line, as text', [note.textContent, note.querySelector('b')], ['Ta piosenka już czeka w kolejce: Golf <b> (#27)', null]);
+        const place = note.getBoundingClientRect();
+        t.check('on the screen', place.left >= 0 && place.right <= document.documentElement.clientWidth && place.bottom <= window.innerHeight);
+        t.check('not taken for a refusal', document.querySelector('[data-form-refused]').hidden);
+        await t.waitFor(function () { return note.hidden; }, 'gone by itself', 10000);
+
+        await accept('before a skip');
+        await t.waitFor(function () { return !note.hidden; }, 'the line before a skip', 5000);
+        document.querySelector('#song-list').appendChild(waiting);
+        waiting.querySelector('form[action="/dj/dashboard/dismiss"] button').click();
+        await t.waitFor(function () { return !document.getElementById('undoSkip').hidden; }, '"Cofnij" of a song skipped meanwhile', 5000);
+        t.step('"Cofnij" is not covered by the line', note.hidden, true);
+
+        await accept('before one put back');
+        await t.waitFor(function () { return !note.hidden; }, 'the line before one put back', 5000);
+        await t.stand.config({ restoreWaits: null });
+        const sent = await t.stand.count('POST /dj/dashboard/restore');
+        await accept('put back');
+        for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === sent; i++) await t.sleep(100);
+        await t.sleep(300);
+        t.step('put back: no words', note.hidden, true);
+    }
+});

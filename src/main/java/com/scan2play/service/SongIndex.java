@@ -26,6 +26,11 @@ final class SongIndex<T> {
         static Key of(String songName) {
             return new Key(SongNames.comparable(songName), LibraryKey.of(songName));
         }
+
+        /** The name alone, without its title: a song kept under it is found by the same name only. */
+        static Key ofNameAlone(String songName) {
+            return new Key(SongNames.comparable(songName), LibraryKey.of("", ""));
+        }
     }
 
     private record Keyed<T>(LibraryKey key, T song) {

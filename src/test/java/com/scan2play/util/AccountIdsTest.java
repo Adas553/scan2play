@@ -30,7 +30,7 @@ class AccountIdsTest {
     void noLogLineHasAWholeId() throws IOException {
         // the arguments of a log call, up to its ");" — an id in them only inside AccountIds.forLog(…)
         Pattern logCall = Pattern.compile("\\blog\\.(?:info|warn|error|debug)\\((.*?)\\);", Pattern.DOTALL);
-        Pattern wholeId = Pattern.compile("(?<!forLog\\()\\b(?:ownerId|userId|authentication\\.getName\\(\\)|settings\\.getOwnerId\\(\\))(?![\\w={])");
+        Pattern wholeId = Pattern.compile("(?<!forLog\\()\\b(?:ownerId|userId|authentication\\.getName\\(\\)|\\w+\\.(?:getOwnerId|getUserId|getMemberId)\\(\\))(?![\\w={])");
         try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
             List<String> found = sources.filter(path -> path.toString().endsWith(".java")).flatMap(path -> {
                 Matcher calls = logCall.matcher(read(path));

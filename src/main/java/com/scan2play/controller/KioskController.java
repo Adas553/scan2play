@@ -129,8 +129,8 @@ public class KioskController {
      */
     @PostMapping("/{token}/request")
     public Callable<String> request(@PathVariable String token, @RequestParam String songName,
-                                    @RequestParam(required = false) String picked, @RequestParam(required = false) String dedication, Model model, HttpSession session,
-                                    Principal loggedIn, RedirectAttributes redirectAttributes) {
+                                    @RequestParam(required = false) String picked, @RequestParam(required = false) String dedication,
+                                    Model model, HttpSession session, Principal loggedIn, RedirectAttributes redirectAttributes) {
         Locale locale = LocaleContextHolder.getLocale();
         return () -> {
             PartySettingsEntity party = party(token);

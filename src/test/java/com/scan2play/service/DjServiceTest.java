@@ -126,7 +126,7 @@ class DjServiceTest {
         Cache queue = mock(Cache.class);
         when(cacheManager.getCache("dashboardQueue")).thenReturn(queue);
 
-        assertThat(djService.restoreSong(5L, PARTY_CODE)).isTrue();
+        assertThat(djService.restoreSong(5L, PARTY_CODE).done()).isTrue();
 
         assertThat(song.getDecision()).isEqualTo(DECISION_ACCEPTED);
         assertThat(song.getSkippedAt()).isNull();
@@ -146,7 +146,7 @@ class DjServiceTest {
         Cache queue = mock(Cache.class);
         when(cacheManager.getCache("dashboardQueue")).thenReturn(queue);
 
-        assertThat(djService.restoreSong(5L, PARTY_CODE)).isTrue();
+        assertThat(djService.restoreSong(5L, PARTY_CODE).done()).isTrue();
 
         assertThat(song.getDecision()).isEqualTo(DECISION_ACCEPTED);
         assertThat(song.getPlayedAt()).isNull();
@@ -167,7 +167,7 @@ class DjServiceTest {
                 .thenReturn(List.of());
         when(songRequestRepository.nextRequestNumber(PARTY_CODE)).thenReturn(28);
 
-        assertThat(djService.restoreSong(5L, PARTY_CODE)).isTrue();
+        assertThat(djService.restoreSong(5L, PARTY_CODE).done()).isTrue();
 
         assertThat(song.getDecision()).isEqualTo(DECISION_ACCEPTED);
         assertThat(song.getRequestNumber()).isEqualTo(28);
@@ -191,10 +191,12 @@ class DjServiceTest {
         when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
                 .thenReturn(List.of(SongRequestEntity.builder().id(9L).songName("wilki baśka").decision(DECISION_ACCEPTED).build()));
 
-        assertThat(djService.restoreSong(6L, PARTY_CODE)).isFalse();
-        assertThat(djService.restoreSong(7L, PARTY_CODE)).isFalse();
-        assertThat(djService.restoreSong(8L, PARTY_CODE)).isFalse();
-        assertThat(djService.restoreSong(99L, PARTY_CODE)).as("gone").isFalse();
+        assertThat(djService.restoreSong(6L, PARTY_CODE).done()).isFalse();
+        assertThat(djService.restoreSong(7L, PARTY_CODE).done()).isFalse();
+        assertThat(djService.restoreSong(8L, PARTY_CODE).done()).isFalse();
+        assertThat(djService.restoreSong(8L, PARTY_CODE).waiting().getId()).as("the DJ is told which one waits").isEqualTo(9L);
+        assertThat(djService.restoreSong(6L, PARTY_CODE).waiting()).as("nothing of another party's queue").isNull();
+        assertThat(djService.restoreSong(99L, PARTY_CODE).done()).as("gone").isFalse();
 
         assertThat(List.of(foreign, cleared, skipped)).extracting(SongRequestEntity::getDecision).containsOnly(DECISION_REJECTED);
         verify(songRequestRepository, never()).save(any());

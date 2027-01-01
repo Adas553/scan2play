@@ -105,6 +105,8 @@ def default_state():
         'kioskList': 'kiosk-list',
         'kioskVoteAnswer': 'kiosk-list-voted',
         'kioskVoteStatus': None,
+        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back)
+        'restoreWaits': None,
         # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
         # whether the tablet has the kiosk's cookie: without it /k is a 404 (the real KioskController.kioskByCookie)
@@ -599,11 +601,13 @@ class Handler(BaseHTTPRequestHandler):
                         r['tips'] = max(0, r.get('tips', 0) + (-1 if fields.get('add') == 'false' else 1))
             return self._send(302, headers={'Location': '/dj/dashboard'})
         if path == '/dj/dashboard/restore':           # a skipped or played request back in the queue ("Cofnij", "↩ Przywróć")
+            if state.get('restoreWaits'):
+                return self._send(200, state['restoreWaits'], 'text/plain; charset=utf-8')
             with stand.lock:
                 back = [r for r in state.get('skipped', []) if str(r['id']) == str(fields.get('id'))]
                 state['skipped'] = [r for r in state.get('skipped', []) if str(r['id']) != str(fields.get('id'))]
                 state['queue'] = sorted(state['queue'] + back, key=lambda r: int(r['id']))
-            return self._json({})
+            return self._send(204)
         if path == '/dj/dashboard/add-song':          # a song the DJ added (V44): at the end of the queue, and a redirect, as the real server
             with stand.lock:
                 taken = [int(r['id']) for r in state['queue'] + state.get('skipped', [])]

@@ -62,8 +62,8 @@ public final class EveningLists {
     }
 
     /**
-     * The lists as one short text that changes with them ("" for none): a part of the queue's version for the panel's poll — a song gets its mark, or loses it,
-     * with the queue as it was. Without the lists made ready to compare: the queue asks every 3 s.
+     * The lists as one short text that changes with them ("" for none): a part of the queue's version for the panel's poll — a song
+     * gets its mark, or loses it, with the queue as it was. Without the lists made ready to compare: the queue asks every 3 s.
      */
     public static String version(PartySettingsEntity planned, Optional<EventPlanService.Tonight> tonight) {
         return part("-w", planned.getHostWanted()) + part("-b", planned.getHostBlocked())

@@ -142,7 +142,7 @@ public class DjDashboardController {
     /**
      * The queue's version ({@link #queueVersion}): the poll sends the one it shows, and an unchanged queue is a 204 without a body. A
      * header of our own, not {@code ETag} / {@code If-None-Match}: the proxies in front of the server take the {@code ETag} off a page's
-     * answer, so no panel ever had one to send back — every poll carried the whole queue, more than 1 MB with 243 songs waiting. Without
+     * answer, so the panel would have none to send back and every poll would carry the whole queue, megabytes on a big evening. Without
      * an {@code ETag} Tomcat compresses the queue too (it leaves an answer with a strong one as it is).
      */
     static final String QUEUE_VERSION_HEADER = "X-Queue-Version";

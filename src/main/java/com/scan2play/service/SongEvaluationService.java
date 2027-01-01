@@ -270,6 +270,11 @@ public class SongEvaluationService {
             eveningRefusals.count(partyCode, RefusalReason.NOT_A_SONG);
             return aiResponse;
         }
+        // the song the AI worked out from a line of the lyrics or an artist may be one the hosts asked not to play. Asked before the guest's
+        // pick takes its place: "picked" is the word of the guest's browser, and would let any song of the list in under other words
+        if (lists.blocks(aiResponse.songName())) {
+            return blockedByTheHosts(partyCode, aiResponse.songName(), aiResponse.requestKind(), locale);
+        }
         // the guest picked a song that exists: another one in its place is the AI's mistake. The name is then the guest's words, which the
         // AI did not write: unchecked, so the other guests' phones and the TV do not show it
         boolean keptAsPicked = picked && anotherTitle(songName, aiResponse.songName());
@@ -277,10 +282,6 @@ public class SongEvaluationService {
             log.info("Party [{}]: '{}' picked from the suggestions, the AI named '{}' — the guest's pick stays", partyCode, songName,
                     aiResponse.songName());
             aiResponse = aiResponse.withSongName(SongNames.tidy(asTyped(guestText)));
-        }
-        // the song the AI worked out from a line of the lyrics or an artist may be one the hosts asked not to play
-        if (lists.blocks(aiResponse.songName())) {
-            return blockedByTheHosts(partyCode, aiResponse.songName(), aiResponse.requestKind(), locale);
         }
         aiResponse = withTheHostsWish(partyCode, aiResponse, lists, recentlyPlayed, locale);
         // the song the AI worked out ("baśka wilki", a line of the lyrics) may be one of the set too: the guest is told the truth

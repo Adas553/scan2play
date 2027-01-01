@@ -128,10 +128,10 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
     /**
      * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips and
-     * dedications (the DJ's tips change no row count; a guest's dedication on their own waiting song changes no vote, V38). Part of the version the panel's poll compares (a 204 when nothing changed). The hash, not sums of
-     * them (review 2026-10-14 W6): a "Zagrane" and a restore of an older request with as many votes, or a 👍 moved from one song
-     * to another, left the sums as they were and the DJ's other windows on the old list. One pass over the same ≤ 400 rows the
-     * sums read; {@code idx_party_decision_time} finds them.
+     * dedications (the DJ's tips change no row count; a guest's dedication on their own waiting song changes no vote, V38). Part of
+     * the version the panel's poll compares (a 204 when nothing changed). The hash, not sums of them: a "Zagrane" and a restore of an
+     * older request with as many votes, or a 👍 moved from one song to another, leaves the sums as they are and the DJ's other windows
+     * on the old list. One pass over the ≤ 400 rows the queue reads; {@code idx_party_decision_time} finds them.
      *
      * @param partyCode The unique code of the party.
      * @param decisions The list of statuses to include.

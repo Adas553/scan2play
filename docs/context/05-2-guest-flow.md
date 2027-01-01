@@ -14,7 +14,8 @@ are none, says that any song may be typed, "Wykonawca – Tytuł") →
 comment, the votes). While the field still says the suggestion taken from the list, the song keeps its title: when the AI names one of another
 title (none of the picked title's words in it, `SongEvaluationService.anotherTitle` — "Akcent - Gwiazda" became "Przez twe oczy zielone";
 another artist, a version or another alphabet is the AI's to correct), the pick stays, unchecked (`checked` false: the field comes
-from the guest's browser, so its words do not reach the other phones or the TV). A request the AI reads as a mood is not saved: the guest is back at the form with the text and
+from the guest's browser, so its words do not reach the other phones or the TV, and only a request of the very same name joins it) —
+unless the song the AI named is on the hosts' "nie grać" list: then the request is refused. A request the AI reads as a mood is not saved: the guest is back at the form with the text and
 `guest.error.song_only` (the DJ sets the mood) — with the dedication too — and, while the DJ takes dedications, a second line
 under it: "Chcesz coś przekazać DJ-owi? Wpisz piosenkę, a swoje słowa dopisz w „💌 Dodaj dedykację”."
 (`guest.error.song_only.hint`, `ERROR_HINT`; the kiosk too): a wish reaches the DJ as a dedication, checked by the AI — there is no

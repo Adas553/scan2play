@@ -191,24 +191,25 @@ public class DjService {
      * Under the party's lock of the guests' requests ({@code SongRequestCommandService}): when the same song waits in the queue
      * already (asked for again meanwhile), nothing changes — the song is in the queue.
      *
-     * @return whether the request went back to the queue
+     * @return whether the request went back to the queue, and if not, the same song that waits there already
      */
     @Transactional
-    public boolean restoreSong(Long id, String ownerPartyCode) {
+    public Restored restoreSong(Long id, String ownerPartyCode) {
         songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
         SongRequestEntity song = songRequestRepository.findById(id).orElse(null);
         if (song == null || !song.getPartyCode().equals(ownerPartyCode)) {
             log.warn("Restore refused: DJ party {} asked for song {} (not theirs, or gone)", ownerPartyCode, id);
-            return false;
+            return Restored.NOT;
         }
         boolean skipped = DECISION_REJECTED.equals(song.getDecision()) && song.getSkippedAt() != null;
         boolean refusedByTheAi = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.getClearedAt() == null;
         if (!skipped && !refusedByTheAi && !DECISION_PLAYED.equals(song.getDecision())) {
-            return false;
+            return Restored.NOT;
         }
-        if (SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName()).isPresent()) {
+        Optional<SongRequestEntity> waiting = SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName());
+        if (waiting.isPresent()) {
             log.info("Party [{}]: '{}' not restored — the same song waits already", ownerPartyCode, song.getSongName());
-            return false;
+            return new Restored(false, waiting.get());
         }
         song.setDecision(DECISION_ACCEPTED);
         song.setSkippedAt(null);   // with the AI's comment, as before the skip
@@ -226,7 +227,17 @@ public class DjService {
         evictDashboardQueueAfterCommit(ownerPartyCode);
         log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
                 skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : "played", ownerPartyCode);
-        return true;
+        return Restored.BACK;
+    }
+
+    /**
+     * What {@link #restoreSong} did: the request waits in the queue ({@code done}), or nothing changed. {@code waiting}: the same song that
+     * waits already, when that is why — the DJ is told which, as it may be there by another of its names; else null.
+     */
+    public record Restored(boolean done, SongRequestEntity waiting) {
+
+        static final Restored BACK = new Restored(true, null);
+        static final Restored NOT = new Restored(false, null);
     }
 
     /**

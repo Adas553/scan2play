@@ -401,17 +401,18 @@ class SongEvaluationServiceTest {
         assertThat(SongEvaluationService.anotherTitle("Gwiazda", "Akcent - Przez twe oczy zielone")).as("no artist: no suggestion").isFalse();
     }
 
-    /** The hosts' "do not play" is asked about the song that is kept, not about the one the AI put in its place. */
+    /** "Picked" is the word of the guest's browser: the hosts' "do not play" is asked about the song the AI worked out too. */
     @Test
-    void aPickedSong_isNotRefusedForTheOneTheAiNamed_thatTheHostsBlocked() {
+    void aPickedSong_theAiReadsAsOneTheHostsBlocked_isRefused() {
         aParty(0).setHostBlocked("Przez twe oczy zielone");
-        savesWithId();
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
 
         DjResponse response = answering(ANOTHER_SONG_OF_AKCENT)
-                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent - Ta z oczami", "ANY", Set.of(), null, false, true);
 
-        assertThat(response.decision()).isEqualTo("accepted");
-        assertThat(response.songName()).isEqualTo("Akcent - Gwiazda");
+        assertThat(response.decision()).isEqualTo("rejected");
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        verify(songRequestRepository, never()).save(any());
     }
 
     /** What the AI decided is in the log, a line a request — a rejection used to be seen only by counting what was missing. */

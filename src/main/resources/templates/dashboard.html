@@ -854,6 +854,9 @@
         <button type="button" class="btn btn-action flex-shrink-0 ms-auto" data-undo-button
                 th:text="#{dashboard.undo.button}">Undo</button>
     </div>
+    <!--/* "↩ Przywróć", "✓ Przyjmij" or "Cofnij" of a song that waits already: nothing changed, and the server's line says which one
+         waits (forms.js) */-->
+    <div id="restoreNote" class="s2p-undo-toast text-break" role="status" aria-live="polite" hidden></div>
     <div th:replace="~{fragments/components :: formRefused}"></div>
 </div>
 

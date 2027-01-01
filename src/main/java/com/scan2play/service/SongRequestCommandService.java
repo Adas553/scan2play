@@ -324,10 +324,14 @@ public class SongRequestCommandService {
     /**
      * The one of {@code songs} that is {@code name}: the same name, or the same title with an artist in common ({@link SongIndex}) — a
      * duet asked for by one of its artists and by both is one song, and its votes are not split between two rows.
+     * <p>
+     * One the AI did not check is the same by its name alone: that name is a guest's own words, and a request joined to it answers
+     * with them, shows them to the other guests and on the TV ({@link #save}), and is refused when the DJ skipped them.
      */
     static Optional<SongRequestEntity> sameSong(List<SongRequestEntity> songs, String name) {
         SongIndex<SongRequestEntity> index = new SongIndex<>();
-        songs.forEach(song -> index.add(song, SongIndex.Key.of(song.getSongName())));
+        songs.forEach(song -> index.add(song, song.isChecked() ? SongIndex.Key.of(song.getSongName())
+                : SongIndex.Key.ofNameAlone(song.getSongName())));
         return index.find(SongIndex.Key.of(name));
     }
 

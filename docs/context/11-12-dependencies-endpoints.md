@@ -108,7 +108,7 @@ GuestQueueService          → DjService
 | POST | `/dj/devices/code`, `/dj/devices/remove` | "Połącz komputer" → `{code, minutes}`; "Odłącz" (`id`) → 204, 404 for a computer not of the party (V78; QUEUE; CSRF; the code with Pro — `DECK`, "Odłącz" any plan) |
 | POST | `/dj/dashboard/play` | `id`: a request marked played |
 | POST | `/dj/dashboard/dismiss` | `id`: a waiting request skipped by the DJ → rejected, `skipped_at`, the AI's comment kept (the song stays out for 2 h) |
-| POST | `/dj/dashboard/restore` | `id`: a request the DJ skipped or marked played → waiting again ("Cofnij", "↩ Przywróć"), or one the AI rejected → waiting ("✓ Przyjmij"); only the DJ's own, not one cleared with the queue, not when the same song waits |
+| POST | `/dj/dashboard/restore` | `id`: a request the DJ skipped or marked played → waiting again ("Cofnij", "↩ Przywróć"), or one the AI rejected → waiting ("✓ Przyjmij"); only the DJ's own, not one cleared with the queue, not when the same song waits. In the background (`X-Requested-With: fetch`) 204, or 200 with a line of plain text: which song waits already; else a redirect, that line as the panel's note |
 | POST | `/dj/dashboard/clear-queue` | "Wyczyść kolejkę": every waiting request of the DJ's own party → rejected, `cleared_at`, the AI's comment kept (one `UPDATE`, `SongRequestRepository.rejectWaiting`) |
 | POST | `/dj/dashboard/clear-history` | "Wyczyść historię": the DJ's own party's played and rejected requests deleted, except a skip of the last 2 hours (`SongRequestRepository.deleteHistory`); → `/dj/history-view` |
 | GET | `/dj/settings` | `party`: the page "Ustawienia imprezy" (2026-10-10) — its cards by the person's permissions; anyone with access to the party, 403 for another |
