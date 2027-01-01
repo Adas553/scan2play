@@ -271,13 +271,18 @@ class GuestBingoWebTest {
         verify(bingoService, never()).swap(any(), anyString(), eq(4), eq(20));
     }
 
+    /**
+     * A swap from a page open longer than the session: back to the party's page, in the background too — guest-bingo.js then loads the
+     * page again. Never swapped with a new token: the new session has another card, the field and the artist picked are not on it.
+     */
     @Test
-    void aSwap_withoutTheFormsToken_orTheSession_swapsNothing() throws Exception {
+    void aSwap_withoutTheFormsToken_orTheSession_swapsNothing_andBringsThePageBack() throws Exception {
         MvcResult page = mockMvc.perform(get("/p/" + PARTY)).andExpect(status().isOk()).andReturn();
         mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").cookie(page.getResponse().getCookie("SESSION")).param("position", "0")
-                .param("cell", "12")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").param("position", "0").param("cell", "12")
-                .param("_csrf", swapToken(page.getResponse().getContentAsString(StandardCharsets.UTF_8)))).andExpect(status().isForbidden());
+                .param("cell", "12")).andExpect(redirectedUrl("/p/" + PARTY));
+        mockMvc.perform(post("/p/" + PARTY + "/bingo/swap").param("position", "0").param("cell", "12").header("X-Requested-With", "fetch")
+                .param("_csrf", swapToken(page.getResponse().getContentAsString(StandardCharsets.UTF_8))))
+                .andExpect(redirectedUrl("/p/" + PARTY));
         verify(bingoService, never()).swap(any(), anyString(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
     }
 

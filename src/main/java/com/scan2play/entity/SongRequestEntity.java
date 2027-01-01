@@ -6,6 +6,7 @@ import lombok.*;
 import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * A guest's song request.
@@ -36,6 +37,7 @@ public class SongRequestEntity {
     private static final int SONG_NAME_MAX = 255;
     private static final int TRACK_URL_MAX = 500;
     private static final int GUEST_TEXT_MAX = 150;
+    private static final int OTHER_VERSIONS_MAX = 800;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -139,15 +141,38 @@ public class SongRequestEntity {
     private Instant skippedAt;
 
     /**
-     * When the DJ cleared the request with the whole queue ("Wyczyść kolejkę", V25); {@code null} for every other request. The AI's
-     * comment stays, the history says it was cleared. Unlike a skip, it keeps no song out of the queue and has no "↩ Przywróć".
+     * When the request was cleared from the queue: by the DJ with the whole of it ("Wyczyść kolejkę", V25), or by the app's own cleanup
+     * ({@link #clearedByApp}); {@code null} for every other request. The AI's comment stays, the history says it was cleared. Unlike a
+     * skip, it keeps no song out of the queue; "↩ Przywróć" only when the app cleared it.
      */
     private Instant clearedAt;
+
+    /** Whether the app's cleanup cleared it (V98, {@code SongRequestRetentionService.clearOldWaitingRequests}), not the DJ. */
+    @Column(nullable = false)
+    private boolean clearedByApp;
+
+    /**
+     * When the DJ put the request back into the queue (V99, {@code DjService.restoreSong}); {@code null}: never. To the nightly cleanup it is
+     * as good as a new request: the party goes on.
+     */
+    private Instant restoredAt;
+
+    /**
+     * The other versions guests asked for (V100): a request for the remix of a waiting song is a vote on it, and the DJ reads which one was
+     * meant. One name a line ({@link #otherVersionNames()}); a name may be a guest's own words, so only the DJ's panel shows it.
+     */
+    @Column(length = OTHER_VERSIONS_MAX)
+    private String otherVersions;
 
     /** Why the AI rejected it (V62): the song played lately, or against the vibe; {@code null} for every other request. */
     @Enumerated(EnumType.STRING)
     @Column(length = 16)
     private com.scan2play.model.RejectReason rejectReason;
+
+    /** The names in {@link #otherVersions}, the first asked for first. */
+    public List<String> otherVersionNames() {
+        return otherVersions == null ? List.of() : otherVersions.lines().toList();
+    }
 
     /** Whether the AI's song has none of the guest's words in it: the queue marks it "⚠ Sprawdź" ({@code SongNames.sharesNoWord}). */
     public boolean needsCheck() {
@@ -166,6 +191,7 @@ public class SongRequestEntity {
         djComment = truncate(djComment, DJ_COMMENT_MAX);
         trackUrl = truncate(trackUrl, TRACK_URL_MAX);
         guestText = truncate(guestText, GUEST_TEXT_MAX);
+        otherVersions = truncate(otherVersions, OTHER_VERSIONS_MAX);
     }
 
     private static String truncate(String value, int maxLength) {

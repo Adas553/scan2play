@@ -56,7 +56,8 @@ code — the game's `MAX_WINS` given — has no form and no such line) (two list
 fields disabled, "Na wykonawcę z listy DJ-a" — the artists played already last, "Wilki — już zagrane": one will hardly play again
 and a swap for them is lost —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
 card; sent in the background, its button off until the answer, the card back in place, a note when it was not swapped,
-`guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form; the card fetched again — back on the
+`guest.bingo.note.*`; an expired form reloads the page (`GuestFormExpiredHandler`; the card is drawn from the session, a new one has another card, so the
+swap is never sent again by itself), a failure says so under the form; the card fetched again — back on the
 page, "↻" — keeps the form open with its picks, or folded when the field has played or the artist is no longer offered; no card is
 fetched while a swap goes, and one fetched before it never covers its answer; the server reads a card into its memory through the
 cache's loader, so a swap's forgetting never leaves a row from before it). The help says a field may be swapped only

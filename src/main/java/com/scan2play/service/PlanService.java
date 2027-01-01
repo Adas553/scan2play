@@ -8,6 +8,7 @@ import com.scan2play.model.Plan;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.PlanSource;
 import com.scan2play.repository.DjPlanRepository;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.EmailAddresses;
 import com.scan2play.util.AfterCommit;
 import com.scan2play.util.Times;
@@ -261,7 +262,7 @@ public class PlanService {
         }
         String key = trialKeyOf(ownerId);
         if (planRepository.trialUsed(key)) {
-            log.info("DJ {}: had a trial of Pro before (an account deleted since) — none again", ownerId);
+            log.info("DJ {}: had a trial of Pro before (an account deleted since) — none again", AccountIds.forLog(ownerId));
             return;
         }
         Instant now = Instant.now();
@@ -271,7 +272,7 @@ public class PlanService {
                 .validUntil(from.plus(Duration.ofDays(trialDays))).updatedAt(now).build());
         planRepository.markTrialUsed(key);
         AfterCommit.run(() -> cache().evict(ownerId));
-        log.info("DJ {}: a trial of Pro for {} days", ownerId, trialDays);
+        log.info("DJ {}: a trial of Pro for {} days", AccountIds.forLog(ownerId), trialDays);
     }
 
     /**

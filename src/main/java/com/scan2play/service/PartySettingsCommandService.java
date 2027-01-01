@@ -4,6 +4,7 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.PanelNews;
 import com.scan2play.model.VibeType;
 import com.scan2play.repository.PartySettingsRepository;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.AfterCommit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +54,7 @@ public class PartySettingsCommandService {
                 .active(true)
                 .build();
 
-        log.info("Creating new party for owner: {} with code: {}", ownerId, party.getPartyCode());
+        log.info("Creating new party for owner: {} with code: {}", AccountIds.forLog(ownerId), party.getPartyCode());
         PartySettingsEntity saved = partySettingsRepository.save(party);
         planService.startTrial(ownerId);   // only while the plans are enforced (V35); in this transaction, as the party
         // a new DJ (V40) — once the party is there: a first login in two tabs makes it in one, the other rolls back

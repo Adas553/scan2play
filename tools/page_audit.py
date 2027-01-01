@@ -260,7 +260,7 @@ def main():
         shots.mkdir(parents=True, exist_ok=True)
     chrome = run.find_chrome(args.chrome or os.environ.get('S2P_CHROME'))
     stand = server.Stand(str(work), rendered=str(rendered))
-    stand.config({'updatesStatus': 304})   # the panel's poll answers "unchanged": the rendered page stays as it is
+    stand.config({'updatesStatus': 204})   # the panel's poll answers "unchanged": the rendered page stays as it is
     httpd = server.make_server(stand)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     widths = [int(w) for w in args.widths.split(',')]

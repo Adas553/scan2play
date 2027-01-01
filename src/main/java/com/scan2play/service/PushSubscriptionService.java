@@ -2,6 +2,7 @@ package com.scan2play.service;
 
 import com.scan2play.entity.PushSubscriptionEntity;
 import com.scan2play.repository.PushSubscriptionRepository;
+import com.scan2play.util.AccountIds;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -75,14 +76,14 @@ public class PushSubscriptionService {
         if (devices.size() > MAX_DEVICES) {
             repository.deleteAll(devices.subList(MAX_DEVICES, devices.size()));
         }
-        log.info("Push notifications on for DJ {} ({} device(s))", ownerId, Math.min(devices.size(), MAX_DEVICES));
+        log.info("Push notifications on for DJ {} ({} device(s))", AccountIds.forLog(ownerId), Math.min(devices.size(), MAX_DEVICES));
     }
 
     /** Switched off on that device. Only the DJ's own row goes: the address comes from the browser. */
     @Transactional
     public void unsubscribe(String ownerId, String endpoint) {
         if (endpoint != null && repository.deleteByOwnerIdAndEndpoint(ownerId, endpoint) > 0) {
-            log.info("Push notifications off on a device of DJ {}", ownerId);
+            log.info("Push notifications off on a device of DJ {}", AccountIds.forLog(ownerId));
         }
     }
 

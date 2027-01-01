@@ -301,7 +301,7 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
 
     /**
      * "Cofnij" / "↩ Przywróć": a skipped request goes back to the queue, and the song is no longer kept out — the next guest's
-     * request for it is a vote on it. Not a request the AI rejected, not another party's, and not when the same song waits already.
+     * request for it is a vote on it. Not another party's, and not when the same song waits already.
      */
     @Test
     void aSkippedRequestPutBack_waitsAgain_andTheNextRequestIsAVoteOnIt() {
@@ -309,26 +309,149 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         Long wilki = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of()).request().getId();
         dj.dismissSong(wilki, party);
 
-        assertThat(dj.restoreSong(wilki, newPartyCode())).as("another party's DJ").isFalse();
-        assertThat(dj.restoreSong(wilki, party)).isTrue();
+        assertThat(dj.restoreSong(wilki, newPartyCode()).done()).as("another party's DJ").isFalse();
+        assertThat(dj.restoreSong(wilki, party).done()).isTrue();
         assertThat(jdbc.queryForObject("SELECT decision || ' ' || (skipped_at IS NULL) FROM song_requests WHERE id = ?", String.class, wilki))
                 .isEqualTo("accepted true");
         assertThat(commands.saveOrVote(request(party, "wilki baśka", "accepted", LINK), Set.of()).outcome()).isEqualTo(Outcome.VOTE);
-        assertThat(dj.restoreSong(wilki, party)).as("waiting already: nothing to put back").isFalse();
-
-        Long rejectedByTheAi = commands.saveOrVote(request(party, "Kult - Arahja", "rejected", null), Set.of()).request().getId();
-        assertThat(dj.restoreSong(rejectedByTheAi, party)).as("only the DJ's skips").isFalse();
+        assertThat(dj.restoreSong(wilki, party).done()).as("waiting already: nothing to put back").isFalse();
 
         // the same song asked for again once the skip was forgotten, then the old skipped request: the song waits already
         Long sanah = commands.saveOrVote(request(party, "sanah - Szampan", "accepted", LINK), Set.of()).request().getId();
         dj.dismissSong(sanah, party);
         jdbc.update("UPDATE song_requests SET skipped_at = now() - interval '3 hours' WHERE id = ?", sanah);
         commands.saveOrVote(request(party, "sanah - Szampan", "accepted", LINK), Set.of());
-        assertThat(dj.restoreSong(sanah, party)).isFalse();
+        assertThat(dj.restoreSong(sanah, party).done()).isFalse();
 
         assertThat(rows(party)).extracting(row -> row.get("song_name") + " " + row.get("decision") + " " + row.get("votes"))
-                .containsExactly("Wilki - Baśka accepted 2", "Kult - Arahja rejected 1", "sanah - Szampan rejected 1",
-                        "sanah - Szampan accepted 1");
+                .containsExactly("Wilki - Baśka accepted 2", "sanah - Szampan rejected 1", "sanah - Szampan accepted 1");
+    }
+
+    /**
+     * "✓ Przyjmij" in the history: a request the AI rejected waits in the queue, with the party's next number — and the next guest's
+     * request for it, rejected by the AI again, is a vote on it and hears no refusal.
+     */
+    @Test
+    void aRequestTheAiRejected_takenByTheDj_waitsWithANumber_andTheNextRequestIsAVoteOnIt() {
+        String party = newParty();
+        commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of());
+        SongRequestEntity refused = request(party, "Łobuzy & Akcent - Mandacik", "rejected", null);
+        refused.setDjComment("Nie dziś");
+        refused.setRejectReason(com.scan2play.model.RejectReason.OFF_VIBE);
+        Long mandacik = commands.saveOrVote(refused, Set.of()).request().getId();
+        Long again = commands.saveOrVote(request(party, "Akcent - Mandacik", "rejected", null), Set.of()).request().getId();
+
+        assertThat(dj.restoreSong(mandacik, newPartyCode()).done()).as("another party's DJ").isFalse();
+        assertThat(dj.restoreSong(mandacik, party).done()).isTrue();
+        assertThat(dj.restoreSong(again, party).done()).as("the same song, by one of its artists: it waits now").isFalse();
+
+        assertThat(jdbc.queryForMap("SELECT decision, request_number, reject_reason, dj_comment, track_url IS NOT NULL AS link"
+                + " FROM song_requests WHERE id = ?", mandacik).values()).containsExactly("accepted", 2, null, null, true);
+        SongRequestCommandService.Saved vote = commands.saveOrVote(request(party, "Łobuzy - Mandacik", "rejected", null), Set.of());
+        assertThat(vote.outcome()).isEqualTo(Outcome.VOTE);
+        assertThat(vote.request().getId()).isEqualTo(mandacik);
+        assertThat(commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of()).request().getRequestNumber())
+                .as("the number is taken").isEqualTo(3);
+    }
+
+    /**
+     * A duet by one of its artists and by both is one song: one row with everyone's votes, also when the guests ask at the same moment,
+     * and skipped once it stays out under either name. The same title of another artist is a song of its own.
+     */
+    @Test
+    void aDuetAskedForByEitherName_isOneRow_andStaysSkippedUnderBoth() throws Exception {
+        String party = newParty();
+        String[] names = {"Vito Bambino - Zabiorę Cię Tam", "Fukaj & Vito Bambino - Zabiorę Cię Tam"};
+        ExecutorService pool = Executors.newFixedThreadPool(GUESTS);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Outcome>> asks = new ArrayList<>();
+            for (int i = 0; i < GUESTS; i++) {
+                String name = names[i % 2];
+                asks.add(pool.submit(() -> {
+                    start.await();
+                    return commands.saveOrVote(request(party, name, "accepted", LINK), Set.of()).outcome();
+                }));
+            }
+            start.countDown();
+            for (Future<Outcome> ask : asks) {
+                ask.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(rows(party)).singleElement().satisfies(row -> assertThat(row.get("votes")).isEqualTo(GUESTS));
+        assertThat(commands.saveOrVote(request(party, "Kwiat Jabłoni - Zabiorę Cię Tam", "accepted", LINK), Set.of()).outcome())
+                .as("another artist's song of that title").isEqualTo(Outcome.NEW);
+
+        dj.dismissSong(jdbc.queryForObject("SELECT min(id) FROM song_requests WHERE party_code = ?", Long.class, party), party);
+        for (String name : names) {
+            assertThat(commands.saveOrVote(request(party, name, "accepted", LINK), Set.of()).outcome()).as(name).isEqualTo(Outcome.SKIPPED_BY_DJ);
+        }
+    }
+
+    /** A remix is a vote on the song that waits, and the DJ reads which version the later guest asked for: once each, at most three. */
+    @Test
+    void anotherVersion_isAVote_andTheRowNamesIt() {
+        String party = newParty();
+        Long song = commands.saveOrVote(request(party, "Skaner - Lato w Kołobrzegu", "accepted", LINK), Set.of()).request().getId();
+        for (String same : List.of("skaner – lato w kolobrzegu", "Skaner & DJ X - Lato w Kołobrzegu", "Skaner - Lato w Kołobrzegu (feat. Ktoś)")) {
+            assertThat(commands.saveOrVote(request(party, same, "accepted", LINK), Set.of()).outcome()).as(same).isEqualTo(Outcome.VOTE);
+        }
+        assertThat(versionsOf(song)).as("the same version by another name").isNull();
+
+        for (String version : List.of("Skaner - Lato w Kołobrzegu (Remix)", "SKANER - Lato w Kołobrzegu - remix", "Skaner - Lato w Kołobrzegu (Live)",
+                "Skaner - Lato w Kołobrzegu (Karaoke)", "Skaner - Lato w Kołobrzegu (Extended Mix)")) {
+            assertThat(commands.saveOrVote(request(party, version, "accepted", LINK), Set.of()).outcome()).as(version).isEqualTo(Outcome.VOTE);
+        }
+        assertThat(versionsOf(song)).isEqualTo("Skaner - Lato w Kołobrzegu (Remix)\nSkaner - Lato w Kołobrzegu (Live)\nSkaner - Lato w Kołobrzegu (Karaoke)");
+
+        Long remix = commands.saveOrVote(request(party, "Modjo - Lady (Remix)", "accepted", LINK), Set.of()).request().getId();
+        assertThat(commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of(remix)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
+        assertThat(versionsOf(remix)).as("no new guest").isNull();
+        commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of());
+        assertThat(versionsOf(remix)).as("the original, where the remix waits").isEqualTo("Modjo - Lady");
+    }
+
+    private String versionsOf(Long id) {
+        return jdbc.queryForObject("SELECT other_versions FROM song_requests WHERE id = ?", String.class, id);
+    }
+
+    /**
+     * A request the AI did not check (V39) has a guest's own words for a name: only a request of the same name is a vote on it and lets the
+     * other guests see it. By the title alone ("Akcent - Gwiazda (…)") the AI's yes to a song would put words it never read on
+     * every phone and the TV, and the DJ's "Pomiń" of them would keep the song itself out.
+     */
+    @Test
+    void aRequestTheAiDidNotCheck_isJoinedOnlyByItsOwnName() {
+        String party = newParty();
+        SongRequestEntity ownWords = request(party, "Akcent - Gwiazda (pozdro dla Oli)", "accepted", LINK);
+        ownWords.setChecked(false);
+        Long unchecked = commands.saveOrVote(ownWords, Set.of()).request().getId();
+
+        SongRequestCommandService.Saved song = commands.saveOrVote(request(party, "Akcent - Gwiazda", "accepted", LINK), Set.of());
+        assertThat(song.outcome()).as("the song itself, the AI's own name").isEqualTo(Outcome.NEW);
+        assertThat(song.request().getSongName()).isEqualTo("Akcent - Gwiazda");
+        assertThat(jdbc.queryForObject("SELECT checked FROM song_requests WHERE id = ?", Boolean.class, unchecked)).isFalse();
+
+        // the unchecked one the other way round: a vote on the song the AI named, under the AI's name
+        SongRequestEntity another = request(party, "Akcent - Gwiazda (hej)", "accepted", LINK);
+        another.setChecked(false);
+        SongRequestCommandService.Saved vote = commands.saveOrVote(another, Set.of());
+        assertThat(vote.outcome()).isEqualTo(Outcome.VOTE);
+        assertThat(vote.request().getSongName()).isEqualTo("Akcent - Gwiazda");
+
+        dj.dismissSong(unchecked, party);
+        dj.markSongAsPlayed(song.request().getId(), party);
+        assertThat(commands.saveOrVote(request(party, "Akcent - Gwiazda", "accepted", LINK), Set.of()).outcome())
+                .as("the DJ skipped somebody's words, not the song").isEqualTo(Outcome.NEW);
+
+        SongRequestEntity kult = request(party, "Kult - Arahja", "accepted", LINK);
+        kult.setChecked(false);
+        commands.saveOrVote(kult, Set.of());
+        SongRequestCommandService.Saved same = commands.saveOrVote(request(party, "kult – arahja", "accepted", LINK), Set.of());
+        assertThat(same.outcome()).isEqualTo(Outcome.VOTE);
+        assertThat(same.request().isChecked()).as("the same name, let through by the AI").isTrue();
     }
 
     /**
@@ -344,8 +467,8 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE song_requests SET played_at = now() - interval '5 hours' WHERE id = ?", wilki);   // no limit in time
         assertThat(played(party)).containsExactly("Wilki - Baśka");
 
-        assertThat(dj.restoreSong(wilki, newPartyCode())).as("another party's DJ").isFalse();
-        assertThat(dj.restoreSong(wilki, party)).isTrue();
+        assertThat(dj.restoreSong(wilki, newPartyCode()).done()).as("another party's DJ").isFalse();
+        assertThat(dj.restoreSong(wilki, party).done()).isTrue();
         assertThat(jdbc.queryForObject("SELECT decision || ' ' || (played_at IS NULL) FROM song_requests WHERE id = ?", String.class, wilki))
                 .isEqualTo("accepted true");
         assertThat(played(party)).as("the AI no longer reads it as played").isEmpty();
@@ -355,11 +478,11 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         Long sanah = commands.saveOrVote(request(party, "sanah - Szampan", "accepted", LINK), Set.of()).request().getId();
         dj.markSongAsPlayed(sanah, party);
         commands.saveOrVote(request(party, "sanah - Szampan", "accepted", LINK), Set.of());
-        assertThat(dj.restoreSong(sanah, party)).as("the same song waits already").isFalse();
+        assertThat(dj.restoreSong(sanah, party).done()).as("the same song waits already").isFalse();
 
         Long kult = commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of()).request().getId();
         dj.clearQueue(party);
-        assertThat(dj.restoreSong(kult, party)).as("cleared with the queue: not a mistake to put right").isFalse();
+        assertThat(dj.restoreSong(kult, party).done()).as("cleared with the queue: not a mistake to put right").isFalse();
 
         assertThat(rows(party)).extracting(row -> row.get("song_name") + " " + row.get("decision") + " " + row.get("votes"))
                 .containsExactly("Wilki - Baśka rejected 2", "sanah - Szampan played 1", "sanah - Szampan rejected 1",

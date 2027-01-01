@@ -1056,7 +1056,7 @@ th[data-sort].sort-desc::after {
     .page-dj #song-list .song-cell > div > span.d-flex { flex-flow: row wrap !important; align-items: center; gap: 0.15rem 0.4rem; }
     .page-dj #song-list .guest-text,
     .page-dj #song-list .s2p-queue-comment,
-    .page-dj #song-list :is(.s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
+    .page-dj #song-list :is(.s2p-other-version, .s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
     /* a waiting request is accepted: its ✔ says nothing */
     .page-dj #song-list td.status-accepted { display: none; }
     .page-dj #song-list td[data-sort-value="votes"] { display: flex; align-items: center; gap: 0.25rem; }
@@ -1117,8 +1117,8 @@ th[data-sort].sort-desc::after {
 .status-skipped { color: var(--s2p-warning) !important; font-weight: bold; white-space: nowrap; }
 /* one word in capitals, as "ZAGRANE" / "ODRZUCONE" (the owner, 2026-10-08) */
 .s2p-skipped-label { text-transform: uppercase; }
-/* the decision's word on a wide screen: its hidden copies of "ZAGRANE" and "POMINIĘTE" share its cell of the grid, so every word is
-   as wide as the longest of those with "↩ Przywróć" after them — the buttons stand in one column (the owner, 2026-10-10) */
+/* the decision's word on a wide screen: its hidden copies of "ZAGRANE", "POMINIĘTE" and "ODRZUCONE" share its cell of the grid, so every
+   word is as wide as the longest of those with a button after them — the buttons stand in one column (the owner, 2026-10-10) */
 .s2p-decision-word > * { grid-area: 1 / 1; }
 .s2p-decision-word > [aria-hidden="true"] { visibility: hidden; }
 
@@ -1133,6 +1133,8 @@ th[data-sort].sort-desc::after {
     }
     .s2p-history-table td[class*="status-"] { color: var(--s2p-text) !important; font-size: 0.8rem; letter-spacing: 0.04em; }
     .s2p-history-table .s2p-decision-word { position: relative; padding-left: 1.4em; }
+    /* "automatycznie" is a second line of the word: the button stands beside both */
+    .s2p-history-table :is(.s2p-decision-word, form[action$="/restore"]) { vertical-align: middle; }
     /* a circle of its own size, not the glyph "●" (7 px, its colour hard to tell — the owner, 2026-10-10): 10 px whatever the font */
     .s2p-history-table .s2p-decision-word::before {
         content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px;
@@ -1203,6 +1205,7 @@ th[data-sort].sort-desc::after {
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-from-wishes::before { content: "\1F4DD"; font-size: 1rem; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn { width: 44px; padding: 0; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn::before { content: "\21A9"; font-size: 1.1rem; }
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .s2p-accept::before { content: "\2713"; }
     /* the decision, "↩" and "▾" in three fixed columns, "↩"'s empty where there is none: the votes and the signs stand one under
        another down the list (the owner's screenshot, 2026-10-28: they moved with each "↩") */
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) td[class*="status-"] {

@@ -114,13 +114,23 @@ public class KioskController {
     }
 
     /**
+     * The answer to a request stands at the form's own address: a tablet that opens it again (restarted, its tab put away) asks for it
+     * with a GET — the kiosk's page, not a 405 a guest could not leave.
+     */
+    @GetMapping("/{token}/request")
+    public String requestAddressOpened(@PathVariable String token) {
+        party(token);
+        return "redirect:/k/" + token;
+    }
+
+    /**
      * A guest's request at the kiosk, asynchronous as the party page's (the AI takes seconds): the answer on the kiosk's page — its
      * verdict and comment, then "Następny gość". A limit's refusal or a mood: back to the form, saying why.
      */
     @PostMapping("/{token}/request")
     public Callable<String> request(@PathVariable String token, @RequestParam String songName,
-                                    @RequestParam(required = false) String dedication, Model model, HttpSession session,
-                                    Principal loggedIn, RedirectAttributes redirectAttributes) {
+                                    @RequestParam(required = false) String picked, @RequestParam(required = false) String dedication,
+                                    Model model, HttpSession session, Principal loggedIn, RedirectAttributes redirectAttributes) {
         Locale locale = LocaleContextHolder.getLocale();
         return () -> {
             PartySettingsEntity party = party(token);
@@ -128,8 +138,8 @@ public class KioskController {
                 return "redirect:/k/" + token;   // the page says it is closed
             }
             // the guest's limit as the organiser's plan has it (V35), as on the party page
-            Sent sent = guestRequestService.fromKiosk(party.getPartyCode(), planService.asPlanned(party), songName, dedication, session,
-                    locale);
+            Sent sent = guestRequestService.fromKiosk(party.getPartyCode(), planService.asPlanned(party), songName, picked, dedication,
+                    session, locale);
             if (sent instanceof Sent.Refused refused) {
                 redirectAttributes.addFlashAttribute(ERROR_MESSAGE,
                         messageSource.getMessage(refused.messageKey(), refused.args(), locale));

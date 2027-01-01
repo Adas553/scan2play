@@ -6,6 +6,7 @@ import com.scan2play.repository.PartySettingsRepository;
 import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.CodeGenerator;
+import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
 import com.scan2play.util.Texts;
 import com.scan2play.util.YouTubeSearchLinks;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 
@@ -74,6 +77,9 @@ public class SongRequestCommandService {
      * lasts beyond the evening.
      */
     static final Duration SKIP_REMEMBERED = Duration.ofHours(2);
+
+    /** How many other versions a song's row names ({@link #noteVersion}): enough to tell the DJ, and a row that stays short. */
+    static final int VERSIONS_NAMED = 3;
 
     /** The longest song the DJ adds in the panel: as long as a guest's words may be. */
     public static final int DJ_SONG_MAX = 150;
@@ -287,6 +293,7 @@ public class SongRequestCommandService {
                     songRequestRepository.markChecked(song.getId());
                     song.setChecked(true);
                 }
+                noteVersion(song, request.getSongName());
                 djService.refreshQueue(request.getPartyCode());
                 log.info("Party [{}]: one more vote for '{}' ({} now)", request.getPartyCode(), song.getSongName(), song.getVotes());
                 return new Saved(Outcome.VOTE, song);
@@ -309,22 +316,45 @@ public class SongRequestCommandService {
         return new Saved(Outcome.NEW, songRequestRepository.save(request));
     }
 
-    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}: the same name ({@link SongNames#same}). */
-    private Optional<SongRequestEntity> sameSongSkippedByTheDj(SongRequestEntity request) {
-        List<SongRequestEntity> skipped = songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
-                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ));
-        return skipped.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+    /**
+     * The request that has just become a vote on {@code song} was for another version of it — the remix, or the original where the remix
+     * waits: its name goes to the song's row for the DJ, each version once and at most {@value #VERSIONS_NAMED}.
+     */
+    private void noteVersion(SongRequestEntity song, String askedFor) {
+        List<String> named = song.otherVersionNames();
+        String version = LibraryKey.versionOf(askedFor);
+        if (named.size() >= VERSIONS_NAMED || version.equals(LibraryKey.versionOf(song.getSongName()))
+                || named.stream().map(LibraryKey::versionOf).anyMatch(version::equals)) {
+            return;
+        }
+        song.setOtherVersions(Stream.concat(named.stream(), Stream.of(askedFor)).collect(Collectors.joining("\n")));
+        songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
     }
 
-    /** The waiting song of the party that is the same as the request: the same name ({@link SongNames#same}). */
+    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}, as {@link #sameSong} tells it. */
+    private Optional<SongRequestEntity> sameSongSkippedByTheDj(SongRequestEntity request) {
+        return sameSong(songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
+                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ)), request.getSongName());
+    }
+
+    /** The waiting song of the party that is the same as the request, as {@link #sameSong} tells it. */
     private Optional<SongRequestEntity> sameSongWaiting(SongRequestEntity request) {
-        List<SongRequestEntity> waiting = songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                request.getPartyCode(), List.of(DECISION_ACCEPTED));
-        return waiting.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+        return sameSong(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
+                request.getPartyCode(), List.of(DECISION_ACCEPTED)), request.getSongName());
+    }
+
+    /**
+     * The one of {@code songs} that is {@code name}: the same name, or the same title with an artist in common ({@link SongIndex}) — a
+     * duet asked for by one of its artists and by both is one song, and its votes are not split between two rows.
+     * <p>
+     * One the AI did not check is the same by its name alone: that name is a guest's own words, and a request joined to it answers
+     * with them, shows them to the other guests and on the TV ({@link #save}), and is refused when the DJ skipped them.
+     */
+    static Optional<SongRequestEntity> sameSong(List<SongRequestEntity> songs, String name) {
+        SongIndex<SongRequestEntity> index = new SongIndex<>();
+        songs.forEach(song -> index.add(song, song.isChecked() ? SongIndex.Key.of(song.getSongName())
+                : SongIndex.Key.ofNameAlone(song.getSongName())));
+        return index.find(SongIndex.Key.of(name));
     }
 
     /**

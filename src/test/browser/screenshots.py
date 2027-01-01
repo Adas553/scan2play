@@ -100,7 +100,7 @@ def main():
 
     chrome = run.find_chrome(args.chrome)
     stand = server.Stand(str(work), rendered=str(rendered))
-    stand.config({'updatesStatus': 304})   # the panel's poll answers "unchanged": the rendered queue stays
+    stand.config({'updatesStatus': 204})   # the panel's poll answers "unchanged": the rendered queue stays
     httpd = server.make_server(stand)
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()

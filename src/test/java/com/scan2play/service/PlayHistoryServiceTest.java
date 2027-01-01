@@ -97,6 +97,20 @@ class PlayHistoryServiceTest {
     }
 
     @Test
+    @DisplayName("the entry says whether the DJ or the app's own cleanup cleared the request")
+    void shouldSayWhoClearedIt() {
+        SongRequestEntity byTheApp = song(1, "The app", "rejected", NOON.minus(60, ChronoUnit.MINUTES), null);
+        byTheApp.setClearedAt(NOON);
+        byTheApp.setClearedByApp(true);
+        SongRequestEntity byTheDj = song(2, "The DJ", "rejected", NOON.minus(50, ChronoUnit.MINUTES), null);
+        byTheDj.setClearedAt(NOON);
+        givenRequests(PLAYED_AND_REJECTED, 51, byTheApp, byTheDj);
+
+        assertThat(service.getHistory(PARTY, 50).entries()).allMatch(HistoryEntry::cleared)
+                .extracting(HistoryEntry::clearedByApp).containsExactly(true, false);
+    }
+
+    @Test
     @DisplayName("one entry more than asked for is read; it is not shown, but tells there is more")
     void shouldReadOneMoreThanAsked_andSayThereIsMore() {
         givenRequests(PLAYED_AND_REJECTED, 4, IntStream.range(0, 4)

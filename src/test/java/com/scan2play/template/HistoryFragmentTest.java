@@ -1,6 +1,9 @@
 package com.scan2play.template;
 
+import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.HistoryEntry;
+import com.scan2play.model.StaffPermission;
+import com.scan2play.service.PartyStaffService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,10 @@ class HistoryFragmentTest {
     private static HistoryEntry guest(int i, String songName, String decision) {
         return new HistoryEntry((long) i, java.time.LocalDateTime.of(2026, 9, 29, 20, i % 60).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant(), songName,
                 "https://www.youtube.com/results?search_query=" + songName.replace(' ', '+'), "Pop", decision, "ok", null);
+    }
+
+    private static PartyStaffService.Access staff(StaffPermission... permissions) {
+        return new PartyStaffService.Access(new PartySettingsEntity(), false, Set.of(permissions));
     }
 
     private static String render(List<HistoryEntry> history, boolean hasMore, Locale locale) {
@@ -125,7 +132,7 @@ class HistoryFragmentTest {
     @DisplayName("V56: a request sent at the venue's kiosk is marked 🖥, as in the queue")
     void shouldMarkARequestFromTheKiosk() {
         HistoryEntry kiosk = new HistoryEntry(1L, Instant.parse("2026-09-29T18:00:00Z"), "Kult - Arahja", null, "Pop", "played", null,
-                "kult arahja", 1, null, null, 3, 0, false, true, false);
+                "kult arahja", 1, null, null, 3, 0, false, true, false, false);
 
         String html = render(List.of(kiosk, guest(2, "Alpha", "played")), false, PL);
         assertThat(html).containsOnlyOnce("s2p-via-kiosk").contains(">🖥 kiosk<", "title=\"Wysłana z kiosku\"").doesNotContain("??");
@@ -163,6 +170,23 @@ class HistoryFragmentTest {
         assertThat(html).contains("id=\"clearHistoryBtn\"", ">Wyczyść historię<");
         assertThat(render(List.of(guest(1, "Alpha", "played")), false, Locale.ENGLISH)).contains(">Clear the history<", "for good");
         assertThat(render(List.of(), false, PL)).doesNotContain("clear-history", "clearHistoryBtn");
+    }
+
+    @Test
+    @DisplayName("↩ Przywróć and ✓ Przyjmij: the DJ's, and of the staff only for whom may work the queue")
+    void theButtonsPuttingARequestIntoTheQueue_areOnlyForWhomMayWorkIt() {
+        List<HistoryEntry> history = List.of(guest(1, "Played", "played"), guest(2, "Rejected by the AI", "rejected"));
+        Context context = new Context(PL);
+        context.setVariable("history", history);
+        context.setVariable("historyHasMore", false);
+        context.setVariable("historyNextLimit", 100);
+
+        assertThat(engine.process("history", Set.of("historyTableContent"), context)).as("the DJ").contains("↩ Przywróć", "✓ Przyjmij");
+        context.setVariable("access", staff(StaffPermission.HISTORY, StaffPermission.QUEUE));
+        assertThat(engine.process("history", Set.of("historyTableContent"), context)).contains("↩ Przywróć", "✓ Przyjmij");
+        context.setVariable("access", staff(StaffPermission.HISTORY));
+        assertThat(engine.process("history", Set.of("historyTableContent"), context))
+                .contains("Rejected by the AI").doesNotContain("↩ Przywróć", "✓ Przyjmij", "/dj/dashboard/restore");
     }
 
     @Test
@@ -276,7 +300,7 @@ class HistoryFragmentTest {
     }
 
     @Test
-    @DisplayName("a request the DJ skipped or marked played has \"↩ Przywróć\" (back to the queue); one the AI rejected, and one cleared with the queue, have not")
+    @DisplayName("a request the DJ skipped or marked played has \"↩ Przywróć\" (back to the queue), one the AI rejected \"✓ Przyjmij\"; one cleared with the queue has neither")
     void shouldOfferToRestoreWhatTheDjSkippedOrPlayed() {
         java.time.Instant at = java.time.Instant.parse("2026-09-29T18:00:00Z");
         HistoryEntry skipped = new HistoryEntry(41L, at, "Skipped", null, "Pop", "rejected", "Klasyk wesel!", null, 2, at, null);
@@ -284,10 +308,10 @@ class HistoryFragmentTest {
         HistoryEntry cleared = new HistoryEntry(44L, at, "Cleared", null, "Pop", "rejected", "Hit na parkiet!", null, 1, null, at);
         String html = render(List.of(skipped, byTheAi, guest(43, "Played", "played"), cleared), false, Locale.forLanguageTag("pl"));
 
-        assertThat(html.split("action=\"/dj/dashboard/restore\"", -1)).as("two restore forms: the skip's and the played one's").hasSize(3);
+        assertThat(html.split("action=\"/dj/dashboard/restore\"", -1)).as("three forms: the skip's, the played one's and the rejected one's").hasSize(4);
         String row = html.substring(html.indexOf("data-song-name=\"Skipped\""));
         assertThat(row.substring(0, row.indexOf("</tr>"))).contains("action=\"/dj/dashboard/restore\"",
-                "name=\"id\" value=\"41\"", "↩ Przywróć", "title=\"Z powrotem do kolejki — pominięte albo zagrane przez pomyłkę\"",
+                "name=\"id\" value=\"41\"", "↩ Przywróć", "title=\"Z powrotem do kolejki, razem z głosami gości\"",
                 ">Pominięte<", "title=\"⏭ Pominięta przez DJ-a — przez 2 godziny", "Klasyk wesel!");
         // "Zagrane" by mistake (the owner, 2026-10-10): back to the queue at any time, it then no longer counts as played
         String playedRow = html.substring(html.indexOf("data-song-name=\"Played\""));
@@ -295,14 +319,34 @@ class HistoryFragmentTest {
                 "name=\"id\" value=\"43\"", "↩ Przywróć", ">ZAGRANE<");
         String aiRow = html.substring(html.indexOf("data-song-name=\"ByTheAi\""));
         assertThat(aiRow.substring(0, aiRow.indexOf("</tr>"))).as("rejected by the AI, not skipped").doesNotContain("Pominięta")
-                .contains("status-rejected", ">ODRZUCONE<", "✖");
+                .contains("status-rejected", ">ODRZUCONE<", "✖", "name=\"id\" value=\"42\"", "s2p-accept", "✓ Przyjmij",
+                        "title=\"Do kolejki mimo decyzji AI").doesNotContain("↩ Przywróć");
         // the AI took it, the DJ skipped it (the owner, 2026-10-07): "skipped" in place of the verdict, not "rejected", not a ✖
         assertThat(row.substring(0, row.indexOf("</tr>"))).contains("status-skipped")
-                .doesNotContain("status-rejected", ">ODRZUCONE<", "✖", "ZAAKCEPTOWANE");
+                .doesNotContain("status-rejected", "✖", "ZAAKCEPTOWANE", "s2p-accept")
+                .contains("aria-hidden=\"true\">ODRZUCONE<");   // a hidden copy, for the word's width
         // cleared with the whole queue (V25): said in the page's language, the AI's comment kept, no way back to the queue
         String clearedRow = html.substring(html.indexOf("data-song-name=\"Cleared\""));
         assertThat(clearedRow.substring(0, clearedRow.indexOf("</tr>"))).contains("status-skipped", ">Wyczyszczone<", "title=\"🧹 Wyczyszczona przez DJ-a",
-                "Hit na parkiet!").doesNotContain("restore", "Pominięta", "Cleared by the DJ", ">ODRZUCONE<", "✖");
+                "Hit na parkiet!").doesNotContain("restore", "Pominięta", "Cleared by the DJ", "✖");
+    }
+
+    @Test
+    @DisplayName("a request the app's own cleanup cleared says so, under the word and in the title; the DJ is not named")
+    void shouldSayWhenTheAppClearedIt() {
+        java.time.Instant at = java.time.Instant.parse("2026-09-29T18:00:00Z");
+        HistoryEntry byTheApp = new HistoryEntry(45L, at, "Old", null, "Pop", "rejected", "Hit!", null, 3, null, at, 7, 0, false, false,
+                false, true);
+        HistoryEntry byTheDj = new HistoryEntry(46L, at, "Cleared", null, "Pop", "rejected", "Hit!", null, 1, null, at);
+        String html = render(List.of(byTheApp, byTheDj), false, Locale.forLanguageTag("pl"));
+
+        String old = html.substring(html.indexOf("data-song-name=\"Old\""), html.indexOf("data-song-name=\"Cleared\""));
+        assertThat(old).contains("status-skipped", ">Wyczyszczone<", ">automatycznie<", "title=\"⌛ Wyczyszczona automatycznie", ">⌛<",
+                        "action=\"/dj/dashboard/restore\"", "↩ Przywróć", "text-secondary\">automatycznie<").doesNotContain("przez DJ-a", "🧹");
+        assertThat(html.substring(html.indexOf("data-song-name=\"Cleared\""))).as("the DJ meant it").contains("przez DJ-a", ">🧹<")
+                .doesNotContain("text-secondary\">automatycznie<", "Wyczyszczona automatycznie", "restore");
+        assertThat(render(List.of(byTheDj), false, Locale.forLanguageTag("pl"))).as("no room kept for a word nobody sees")
+                .doesNotContain("automatycznie");
     }
 
     @Test

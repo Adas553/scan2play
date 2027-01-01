@@ -39,6 +39,10 @@ const CHANGE_THE_HISTORY = new Set(['/dj/dashboard/restore', '/dj/dashboard/clea
 const NO_FLASH = new Set(['/dj/dashboard/restore', '/dj/dashboard/tip-count', '/dj/dashboard/clear-history', '/dj/end-party',
     '/dj/start-party', '/dj/dashboard/schedule/cancel']);
 
+/** A request back into the queue, or one the AI rejected into it. Sent as a fetch the server can answer with a line (sayWhatWaits). */
+const RESTORE = '/dj/dashboard/restore';
+const IN_PLACE = { 'X-Requested-With': 'fetch' };
+
 /** The form's path ("/dj/dashboard/play"), without the address and the query. */
 function pathOf(form) {
     try {
@@ -73,7 +77,7 @@ function pathOf(form) {
 
         fetch(action, {
             method: 'POST',
-            headers: csrfHeaders(),
+            headers: path === RESTORE ? Object.assign(csrfHeaders(), IN_PLACE) : csrfHeaders(),
             body: withParty(new FormData(form)),
             redirect: 'manual'
         }).then(function(response) {
@@ -98,6 +102,7 @@ function pathOf(form) {
             // A request put back (it is no longer in the history) or the history cleared (what is left of it: a skip that still
             // keeps its song out): the history fetched again
             if (CHANGE_THE_HISTORY.has(path)) emit(EVENTS.HISTORY_CHANGED);
+            if (path === RESTORE) sayWhatWaits(response);
             // A skip or a "Zagrane" that went through: "Cofnij" for a few seconds (the server answers with a redirect, read as
             // opaqueredirect) — "Zagrane" is the button tapped most, so the one tapped by mistake most (the owner, 2026-10-10)
             if (path === '/dj/dashboard/dismiss' || path === '/dj/dashboard/play') {
@@ -198,6 +203,7 @@ function offerUndo(form, kind) {
     });
     bar.querySelector('[data-undo-song]').textContent = row ? row.getAttribute('data-song-name') : '';
     bar.setAttribute('data-undo-id', idInput.value);
+    hideWhatWaits();
     bar.hidden = false;
     clearTimeout(undoTimer);
     undoTimer = setTimeout(hideUndo, UNDO_MS);
@@ -206,6 +212,28 @@ function offerUndo(form, kind) {
 function hideUndo() {
     const bar = document.getElementById('undoSkip');
     if (bar) bar.hidden = true;
+}
+
+let waitsTimer = null;
+
+function hideWhatWaits() {
+    const note = document.getElementById('restoreNote');
+    if (note) note.hidden = true;
+}
+
+/**
+ * Nothing was put into the queue, as the same song waits there already: the server's answer is a line that says which (204: none), shown
+ * where "Cofnij" stands. Only its plain text: a Wi-Fi login page in its place is not a message for the DJ.
+ */
+async function sayWhatWaits(response) {
+    hideWhatWaits();
+    const note = document.getElementById('restoreNote');
+    if (!note || !(response.headers.get('Content-Type') || '').startsWith('text/plain')) return;
+    note.textContent = await response.text();
+    hideUndo();
+    note.hidden = false;
+    clearTimeout(waitsTimer);
+    waitsTimer = setTimeout(hideWhatWaits, UNDO_MS);
 }
 
 const undoButton = document.querySelector('#undoSkip [data-undo-button]');
@@ -217,7 +245,7 @@ if (undoButton) {
         withParty(body);
         clearTimeout(undoTimer);
         hideUndo();
-        fetch('/dj/dashboard/restore', { method: 'POST', headers: csrfHeaders(), body: body, redirect: 'manual' })
+        fetch(RESTORE, { method: 'POST', headers: Object.assign(csrfHeaders(), IN_PLACE), body: body, redirect: 'manual' })
             .then(function (response) {
                 // refused (the session ran out): say so — the song is not back (it said nothing before)
                 if (!accepted(response)) {
@@ -226,6 +254,7 @@ if (undoButton) {
                 }
                 emit(EVENTS.GUEST_QUEUE_CHANGED);
                 emit(EVENTS.HISTORY_CHANGED);
+                sayWhatWaits(response);
             })
             .catch(function (err) {
                 console.error('[Dashboard] Undo error:', err);

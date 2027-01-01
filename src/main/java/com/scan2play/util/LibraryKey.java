@@ -109,6 +109,16 @@ public record LibraryKey(String title, String artists) {
         return dash < 0 ? guestsIn(line) : guestsIn(line.substring(dash + 3));
     }
 
+    /**
+     * The title of the AI's one line with its version, without its guests: "Lady (Radio Edit)" and "Lady" are one song ({@link #of(String)})
+     * and two versions, "Lady (feat. X)" is the same version as "Lady".
+     */
+    public static String versionOf(String name) {
+        String line = SongNames.tidy(name);
+        int dash = line.indexOf(" - ");
+        return spelledOne(SongNames.comparable(GUESTS.matcher(dash < 0 ? line : line.substring(dash + 3)).replaceAll(" ")));
+    }
+
     /** No title left to match: a line of punctuation, a version alone. */
     public boolean isEmpty() {
         return title.isEmpty();

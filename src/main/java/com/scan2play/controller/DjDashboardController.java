@@ -11,6 +11,7 @@ import com.scan2play.service.AiHealthMonitor;
 import com.scan2play.service.DemoParty;
 import com.scan2play.service.DjLibraryParser;
 import com.scan2play.service.DjLibraryService;
+import com.scan2play.util.AccountIds;
 import com.scan2play.service.DjService;
 import com.scan2play.service.EveningLists;
 import com.scan2play.service.EventPlanService;
@@ -74,7 +75,7 @@ import static com.scan2play.controller.ViewAttributes.*;
  * Handles:
  * <ul>
  *     <li>Main dashboard view</li>
- *     <li>Dashboard AJAX updates (ETag-based polling)</li>
+ *     <li>Dashboard AJAX updates (polling by the queue's version)</li>
  *     <li>History view and history fragment</li>
  * </ul>
  * Party settings changes are handled by {@link DjPartySettingsController}.
@@ -111,7 +112,7 @@ public class DjDashboardController {
     private final WishPickList wishPickList;
 
     /**
-     * On every answer of the queue poll, 304 too: the warnings above the queue that hold now, comma-separated —
+     * On every answer of the queue poll, a 204 too: the warnings above the queue that hold now, comma-separated —
      * {@value #FLAG_PARTY_FULL} (the party's 24-hour limit stops guest songs), {@value #FLAG_AI_DOWN} (the AI does not judge the
      * requests, {@code AiHealthMonitor}; the review of 2026-10-21, O2) — or {@value #FLAG_NONE}. The dashboard shows or hides its
      * warnings by it.
@@ -124,19 +125,27 @@ public class DjDashboardController {
     static final String FLAG_NONE = "none";
 
     /**
-     * On every answer of the queue poll, 304 too: how many requests the server limits have used now,
+     * On every answer of the queue poll, a 204 too: how many requests the server limits have used now,
      * {@code <busiest network>,<party>[,<the Free plan's AI checks this evening>]} — the dashboard keeps its warnings near a limit current by it,
      * without a reload. The third only where the Free plan's limit applies ({@code FreeAiLimit.limitOf} &gt; 0).
      */
     static final String GUEST_LIMITS_USE_HEADER = "X-Guest-Limits-Use";
 
     /**
-     * On every answer of the queue poll, 304 too: {@code true} while the party is open, {@code false} once the DJ ended it — in any
+     * On every answer of the queue poll, a 204 too: {@code true} while the party is open, {@code false} once the DJ ended it — in any
      * window, so a second window (the DJ's phone) shows the "party closed" banner without a reload.
      */
     static final String PARTY_ACTIVE_HEADER = "X-Party-Active";
     /** The party's planned moments (V55), {@code PartyScheduleService.headerValue}: "open:<epoch s>,close:<epoch s>", either, or empty. */
     static final String PARTY_SCHEDULE_HEADER = "X-Party-Schedule";
+
+    /**
+     * The queue's version ({@link #queueVersion}): the poll sends the one it shows, and an unchanged queue is a 204 without a body. A
+     * header of our own, not {@code ETag} / {@code If-None-Match}: the proxies in front of the server take the {@code ETag} off a page's
+     * answer, so the panel would have none to send back and every poll would carry the whole queue, megabytes on a big evening. Without
+     * an {@code ETag} Tomcat compresses the queue too (it leaves an answer with a strong one as it is).
+     */
+    static final String QUEUE_VERSION_HEADER = "X-Queue-Version";
 
     /** The history shows this many requests at first, and this many more each time the DJ asks for more. */
     static final int HISTORY_PAGE_SIZE = 50;
@@ -158,13 +167,13 @@ public class DjDashboardController {
     }
 
     /**
-     * On every answer of the queue poll, 304 too: what the person may do at the party ({@code owner}, or the permissions' names) — a
+     * On every answer of the queue poll, a 204 too: what the person may do at the party ({@code owner}, or the permissions' names) — a
      * window whose page was made with other permissions loads itself again (the organiser changed the person's role, V32).
      */
     static final String PANEL_ACCESS_HEADER = "X-Panel-Access";
 
     /**
-     * On every answer of the queue poll, 304 too, for whoever sees the plan card: tonight's plan's version ({@link #planVersion}) —
+     * On every answer of the queue poll, a 204 too, for whoever sees the plan card: tonight's plan's version ({@link #planVersion}) —
      * the card is drawn with the page, so a plan the hosts or another DJ changed during the evening (or one there is now) makes the
      * panel say "Plan wieczoru się zmienił — Odśwież" (plan-card.js).
      */
@@ -197,7 +206,7 @@ public class DjDashboardController {
         String partyCode = settings.getPartyCode();
         boolean owner = access.owner();
 
-        log.info("DJ Dashboard access: ownerId={}, partyCode={}, owner={}", authentication.getName(), partyCode, owner);
+        log.info("DJ Dashboard access: ownerId={}, partyCode={}, owner={}", AccountIds.forLog(authentication.getName()), partyCode, owner);
         if (owner) {
             keepOwner(settings, authentication);
             // logged in while the news is there: its e-mail would only repeat their own panel (one write a news, not one a load)
@@ -675,9 +684,8 @@ public class DjDashboardController {
     /**
      * AJAX polling endpoint that returns a partial HTML fragment of the song request table.
      * <p>
-     * Supports ETag-based conditional responses: if the queue hasn't changed since the
-     * client's last poll, returns 304 Not Modified (empty body). This avoids unnecessary
-     * Thymeleaf rendering, reduces bandwidth, and prevents the client-side DOM replacement
+     * The poll names the version of the queue it shows ({@link #QUEUE_VERSION_HEADER}): unchanged since, the answer is a 204 without a
+     * body. This avoids unnecessary Thymeleaf rendering, reduces bandwidth, and prevents the client-side DOM replacement
      * that would reset any active column sorting.
      */
     @GetMapping("/dashboard/updates")
@@ -688,7 +696,7 @@ public class DjDashboardController {
         PartyStaffService.Access access = sessionHelper.access(partyCode, authentication, session);
         PartySettingsEntity settings = access.party();
         response.setHeader(PANEL_ACCESS_HEADER, accessValue(access));
-        // Not part of the ETag: the warnings follow the limits even while the queue stays the same
+        // Not part of the version: the warnings follow the limits even while the queue stays the same
         FreeAiLimit.Use freeAi = freeAiLimit.today(settings);
         response.setHeader(GUEST_LIMITS_HEADER, guestLimitFlags(partyCode, freeAi));
         // the third number only where the Free plan's limit applies: while the plans are off the header stays as it was, and a panel
@@ -705,7 +713,7 @@ public class DjDashboardController {
         PartySettingsEntity planned = planService.asPlanned(settings);
         PlanService.View plan = planService.view(settings, access.owner());
         String fingerprint = djService.getQueueFingerprint(partyCode);
-        // a new library (V41) marks the same queue anew: its upload's moment is part of the ETag (only with the plan that shows marks)
+        // a new library (V41) marks the same queue anew: its upload's moment is part of the version (only with the plan that shows marks)
         String library = plan.allows("LIBRARY") ? djService.libraryOf(partyCode)
                 .map(info -> "-l" + Long.toHexString(info.uploadedAt().toEpochMilli())).orElse("") : "";
         Optional<EventPlanService.Tonight> evening = tonight(settings);
@@ -717,19 +725,13 @@ public class DjDashboardController {
             response.setHeader(PLAN_TONIGHT_HEADER, planVersion(evening.orElse(null)));
         }
         marks += planSongs == null ? "" : "-p" + Integer.toHexString(planSongs.hashCode());
-        String etag = "\"q-" + fingerprint + marks + "\"";
-
-        String ifNoneMatch = request.getHeader("If-None-Match");
-        if (etag.equals(ifNoneMatch)) {
-            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
-            response.setHeader("ETag", etag);
+        if (alreadyShown(queueVersion(fingerprint + marks), request, response)) {
             return null;  // response is short-circuited — Spring skips view resolution
         }
 
         // --- Full render (queue changed) ---
         // The list read now, not the 3 s cache the guests' page fills: a request committed after the cache was filled would get
-        // the new ETag over the old list, and every later poll a 304 — the request never shown (review 2026-10-14 K1)
-        response.setHeader("ETag", etag);
+        // the new version over the old list, and every later poll a 204 — the request never shown (review 2026-10-14 K1)
         List<SongRequestEntity> waiting = djService.getWaiting(partyCode);
         model.addAttribute(HISTORY, waiting);
         model.addAttribute(DEDICATIONS, djService.dedicationsOf(waiting));
@@ -754,6 +756,28 @@ public class DjDashboardController {
         sessionHelper.require(partyCode, StaffPermission.LIMITS, authentication, session);
         guestRequestLimiter.resetParty(partyCode);
         return REDIRECT_DASHBOARD + "?party=" + partyCode;
+    }
+
+    /**
+     * The version of a queue whose rows {@code rows} stands for: with today's date, as the rows say "dziś" and "wczoraj" — a panel open
+     * past midnight gets them anew.
+     */
+    static String queueVersion(String rows) {
+        return queueVersion(rows, LocalDate.now(Times.DISPLAY_ZONE));
+    }
+
+    static String queueVersion(String rows, LocalDate today) {
+        return "q-" + rows + "-d" + today.toEpochDay();
+    }
+
+    /** Puts the queue's version on the answer; when the poll already shows it, the answer is a 204 and nothing is to be rendered. */
+    static boolean alreadyShown(String version, HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader(QUEUE_VERSION_HEADER, version);
+        if (!version.equals(request.getHeader(QUEUE_VERSION_HEADER))) {
+            return false;
+        }
+        response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+        return true;
     }
 
     /** The value of {@link #GUEST_LIMITS_HEADER}. */

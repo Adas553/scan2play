@@ -34,7 +34,7 @@ public class AppConfig {
      *     <li>{@code qr-codes} — long-lived</li>
      *     <li>{@code dashboardQueue} — 3s TTL, auto-expires to keep polling data fresh (the guest page reads it too)</li>
      *     <li>{@code accountPlan} — the organisers' plans (V35), 10 min; read only while the plans are enforced</li>
-     *     <li>{@code djLibrary} — what the parties' libraries are (V41), the panel's poll's ETag; evicted after an upload or a
+     *     <li>{@code djLibrary} — what the parties' libraries are (V41), the version the panel's poll compares; evicted after an upload or a
      *         deletion ({@code DjLibraryService})</li>
      * </ul>
      */

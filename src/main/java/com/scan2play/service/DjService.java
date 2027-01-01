@@ -7,6 +7,7 @@ import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
+import com.scan2play.util.YouTubeSearchLinks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
@@ -59,7 +60,7 @@ public class DjService {
 
     /**
      * Computes a lightweight fingerprint of the active queue.
-     * Used for ETag-based 304 Not Modified responses — avoids full DB fetch
+     * Part of the version the panel's poll compares (a 204 when nothing changed) — avoids full DB fetch
      * and Thymeleaf rendering when the queue hasn't changed between polls.
      *
      * @param partyCode The unique code of the party.
@@ -88,8 +89,8 @@ public class DjService {
     /**
      * The party's waiting requests, read now — not through the 3 s cache of {@link #getDashboardQueue}. The DJ's poll renders
      * from it when the queue's fingerprint changed (review 2026-10-14 K1): the cache, filled by a guest's page a moment before a
-     * new request committed, gave the old list under the new ETag, and every later poll was a 304 over it. Read after the
-     * fingerprint, so the list is never older than the ETag it is sent with.
+     * new request committed, gave the old list under the new version, and every later poll was a 204 over it. Read after the
+     * fingerprint, so the list is never older than the version it is sent with.
      */
     public List<SongRequestEntity> getWaiting(String partyCode) {
         return songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(partyCode, List.of(DECISION_ACCEPTED));
@@ -111,7 +112,7 @@ public class DjService {
                 .collect(Collectors.groupingBy(SongRequestDedicationEntity::getSongRequestId, LinkedHashMap::new, Collectors.toList()));
     }
 
-    /** The party's library (V41) as the settings show it, and its version for the panel's ETag; empty when it has none. */
+    /** The party's library (V41) as the settings show it, and its part of the version the panel's poll compares; empty when it has none. */
     public Optional<DjLibraryService.Info> libraryOf(String partyCode) {
         return libraryService.info(partyCode);
     }
@@ -181,39 +182,66 @@ public class DjService {
      * Undoes a skip or a "Zagrane" ("Cofnij" right after it, "↩ Przywróć" in the history — at any time, the owner 2026-10-10): the
      * request waits in the queue again, in its old place (by its request time), with its votes, the guest's words and its tips. A skip
      * no longer keeps the song out of the queue; a "Zagrane" by mistake no longer counts as played — the AI's duplicate rule ("już
-     * leciała") reads only the played ones, so the guests may ask for it again. Only a request skipped by the DJ or played — not one
-     * the AI rejected, not one cleared with the queue — and only the DJ's own.
+     * leciała") reads only the played ones, so the guests may ask for it again.
+     * <p>
+     * A request the AI rejected goes into the queue the same way ("✓ Przyjmij" in the history: the DJ decides, not the AI), with what an
+     * accepted one has: the party's next number, its "Podejrzyj" link. The AI's comment goes: it says no, and the next guest to ask for
+     * the song would hear it beside a yes. So does one the app's cleanup cleared; not one the DJ cleared with the queue, and only the DJ's own.
      * <p>
      * Under the party's lock of the guests' requests ({@code SongRequestCommandService}): when the same song waits in the queue
      * already (asked for again meanwhile), nothing changes — the song is in the queue.
      *
-     * @return whether the request went back to the queue
+     * @return whether the request went back to the queue, and if not, the same song that waits there already
      */
     @Transactional
-    public boolean restoreSong(Long id, String ownerPartyCode) {
+    public Restored restoreSong(Long id, String ownerPartyCode) {
         songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
         SongRequestEntity song = songRequestRepository.findById(id).orElse(null);
         if (song == null || !song.getPartyCode().equals(ownerPartyCode)) {
             log.warn("Restore refused: DJ party {} asked for song {} (not theirs, or gone)", ownerPartyCode, id);
-            return false;
+            return Restored.NOT;
         }
         boolean skipped = DECISION_REJECTED.equals(song.getDecision()) && song.getSkippedAt() != null;
-        if (!skipped && !DECISION_PLAYED.equals(song.getDecision())) {
-            return false;
+        boolean refusedByTheAi = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.getClearedAt() == null;
+        boolean clearedByTheApp = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.isClearedByApp();
+        if (!skipped && !refusedByTheAi && !clearedByTheApp && !DECISION_PLAYED.equals(song.getDecision())) {
+            return Restored.NOT;
         }
-        boolean alreadyWaiting = getWaiting(ownerPartyCode).stream()
-                .anyMatch(waiting -> SongNames.same(waiting.getSongName(), song.getSongName()));
-        if (alreadyWaiting) {
+        Optional<SongRequestEntity> waiting = SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName());
+        if (waiting.isPresent()) {
             log.info("Party [{}]: '{}' not restored — the same song waits already", ownerPartyCode, song.getSongName());
-            return false;
+            return new Restored(false, waiting.get());
         }
         song.setDecision(DECISION_ACCEPTED);
         song.setSkippedAt(null);   // with the AI's comment, as before the skip
         song.setPlayedAt(null);    // …or the "Zagrane"
+        song.setClearedAt(null);   // …or the app's cleanup
+        song.setClearedByApp(false);
+        song.setRestoredAt(Instant.now());
+        if (refusedByTheAi) {
+            log.info("Party [{}]: the DJ takes '{}' the AI rejected ({})", ownerPartyCode, song.getSongName(), song.getRejectReason());
+            song.setRejectReason(null);
+            song.setDjComment(null);
+            song.setTrackUrl(YouTubeSearchLinks.forQuery(SongNames.sharesNoWord(song.getGuestText(), song.getSongName())
+                    ? song.getGuestText() : song.getSongName()));
+            Integer number = songRequestRepository.nextRequestNumber(ownerPartyCode);
+            song.setRequestNumber(number != null ? number : songRequestRepository.maxRequestNumber(ownerPartyCode) + 1);
+        }
         songRequestRepository.save(song);
         evictDashboardQueueAfterCommit(ownerPartyCode);
-        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id, skipped ? "skipped" : "played", ownerPartyCode);
-        return true;
+        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
+                skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : clearedByTheApp ? "cleared by the app" : "played", ownerPartyCode);
+        return Restored.BACK;
+    }
+
+    /**
+     * What {@link #restoreSong} did: the request waits in the queue ({@code done}), or nothing changed. {@code waiting}: the same song that
+     * waits already, when that is why — the DJ is told which, as it may be there by another of its names; else null.
+     */
+    public record Restored(boolean done, SongRequestEntity waiting) {
+
+        static final Restored BACK = new Restored(true, null);
+        static final Restored NOT = new Restored(false, null);
     }
 
     /**

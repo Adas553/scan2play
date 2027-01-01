@@ -1,0 +1,103 @@
+package com.scan2play.controller;
+
+import com.scan2play.entity.PartySettingsEntity;
+import com.scan2play.entity.SongRequestEntity;
+import com.scan2play.model.StaffPermission;
+import com.scan2play.service.DjService;
+import com.scan2play.service.Plans;
+import com.scan2play.service.SongRequestCommandService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** "↩ Przywróć" and "✓ Przyjmij" answer the DJ: the request is in the queue, or which song waits there in its place. */
+class DjSongControllerTest {
+
+    private static final String PARTY = "ABC12";
+    private static final DjService.Restored BACK = new DjService.Restored(true, null);
+
+    private final DjService djService = mock(DjService.class);
+    private final MockHttpSession session = new MockHttpSession();
+    /** The real notes, over a party the person may run. */
+    private final DjSessionHelper helper = spy(new DjSessionHelper(null, null, null, null));
+    private MockMvc mockMvc;
+
+    /** A {@link DjService} whose every restore goes through — for the tests over all the endpoints. */
+    static DjService restoring() {
+        DjService service = mock(DjService.class);
+        when(service.restoreSong(any(), any())).thenReturn(BACK);
+        return service;
+    }
+
+    @BeforeEach
+    void setUp() {
+        doReturn(PartySettingsEntity.builder().partyCode(PARTY).build()).when(helper)
+                .require(eq(PARTY), eq(StaffPermission.QUEUE), any(), any());
+        ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setFallbackToSystemLocale(false);
+        mockMvc = MockMvcBuilders.standaloneSetup(new DjSongController(djService, helper, Plans.off(), mock(SongRequestCommandService.class),
+                messages)).build();
+    }
+
+    private MockHttpServletRequestBuilder restore() {
+        return post("/dj/dashboard/restore").param("id", "5").param("partyCode", PARTY).session(session).locale(Locale.forLanguageTag("pl"));
+    }
+
+    private void waitsAlready(Integer number) {
+        when(djService.restoreSong(anyLong(), eq(PARTY))).thenReturn(new DjService.Restored(false,
+                SongRequestEntity.builder().songName("Skaner - Lato <b>").requestNumber(number).build()));
+    }
+
+    @Test
+    void aRequestPutBack_needsNoWords() throws Exception {
+        when(djService.restoreSong(5L, PARTY)).thenReturn(BACK);
+
+        mockMvc.perform(restore().header("X-Requested-With", "fetch")).andExpect(status().isNoContent()).andExpect(content().string(""));
+        mockMvc.perform(restore()).andExpect(redirectedUrl("/dj/dashboard"));
+
+        assertThat(helper.takeNote(session)).isEmpty();
+    }
+
+    @Test
+    void theSameSongWaitingAlready_isNamed_inTheBackgroundAsPlainText_onTheHistoryPageAsThePanelsNote() throws Exception {
+        waitsAlready(27);
+
+        mockMvc.perform(restore().header("X-Requested-With", "fetch")).andExpect(status().isOk())
+                .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)))
+                .andExpect(content().string("Ta piosenka już czeka w kolejce: Skaner - Lato <b> (#27)"));
+        assertThat(helper.takeNote(session)).as("said at once, not again on the next page").isEmpty();
+
+        mockMvc.perform(restore()).andExpect(redirectedUrl("/dj/dashboard"));
+        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.waits", "Skaner - Lato <b> (#27)", false));
+    }
+
+    @Test
+    void aSongWithoutANumber_isNamedAlone() throws Exception {
+        waitsAlready(null);
+
+        mockMvc.perform(restore().header("X-Requested-With", "fetch"))
+                .andExpect(content().string("Ta piosenka już czeka w kolejce: Skaner - Lato <b>"));
+    }
+}
