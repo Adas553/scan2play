@@ -33,10 +33,10 @@ class PrivacyNewsConsentTest {
 
     @Test
     void aWishPutIntoTheQueue_isSaidToBeSeenByTheGuests() throws IOException {
-        assertThat(source("privacy_pl")).contains("W dniu imprezy DJ może dodać wybrane życzenia do kolejki", "widzą ją goście i ekran TV",
-                "Życzenia, które DJ dodał do kolejki, są przechowywane jak zamówienia piosenek");
-        assertThat(source("privacy")).contains("the DJ may add wishes they pick to the", "the guests and the TV",
-                "The wishes the DJ added to the queue are kept as the song requests are");
+        assertThat(source("privacy_pl")).contains("W dniu imprezy DJ może dodać wybrane piosenki do kolejki", "widzą ją goście i ekran TV",
+                "Piosenki gości, które DJ dodał do kolejki, są przechowywane jak zamówienia piosenek");
+        assertThat(source("privacy")).contains("the DJ may add songs they pick to the", "the guests and the TV",
+                "The guests’ songs the DJ added to the queue are kept as the song requests are");
     }
 
     @Test

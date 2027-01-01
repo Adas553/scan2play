@@ -7,7 +7,6 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.service.EventPlanService;
 import com.scan2play.service.EventPlanService.Moment;
-import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanRequiredException;
 import com.scan2play.service.PlanService;
@@ -45,13 +44,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -73,7 +70,6 @@ class EventPlanPageRenderTest {
 
     private final WishService wishes = mock(WishService.class);
     private final EventPlanService plans = mock(EventPlanService.class);
-    private final PartySettingsCommandService commands = mock(PartySettingsCommandService.class);
     private PartySettingsEntity party;
     private final WishService.Event event = new WishService.Event(7L, PARTY, "Wish_tok3n-AbCdEfGhIjKl", "Wesele Ani i Kuby",
             WishService.today().plusDays(40), false, 23, Instant.now(), com.scan2play.model.GuestTheme.CLASSIC, WishService.PER_GUEST, false);
@@ -105,13 +101,9 @@ class EventPlanPageRenderTest {
         when(wishes.event(PARTY, 7L)).thenReturn(Optional.of(event));
         when(plans.save(any(Long.class), any(), any(), any(), any(), any())).thenReturn(EventPlanService.Saved.SAVED);
         when(plans.plan(7L)).thenReturn(plan);
+        when(plans.momentCounts(PARTY)).thenReturn(Map.of(7L, 3));
         when(plans.hostToken(PARTY, 7L)).thenReturn(Optional.of("Host_tok3n-AbCdEfGhIjKl"));
-        // the update runs on the party, as the service does under the row's lock
-        doAnswer(call -> {
-            Consumer<PartySettingsEntity> change = call.getArgument(1);
-            change.accept(party);
-            return party;
-        }).when(commands).updateSettings(eq(PARTY), any());
+        when(plans.picked(7L)).thenReturn(List.of("sanah - Szampan", "Wilki - Baśka"));
     }
 
     private static OAuth2AuthenticationToken user() {
@@ -128,7 +120,8 @@ class EventPlanPageRenderTest {
         for (StaffPermission permission : may) {
             when(sessionHelper.require(eq(PARTY), eq(permission), any(), any())).thenReturn(party);
         }
-        DjEventPlanController controller = new DjEventPlanController(wishes, plans, sessionHelper, planService, commands, messages);
+        DjEventPlanController controller = new DjEventPlanController(wishes, plans, sessionHelper, planService, messages,
+                com.scan2play.controller.WishControllers.head(wishes, plans, "https://www.scan2play.com.pl/"));
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "https://www.scan2play.com.pl/");
         return controller;
     }
@@ -161,8 +154,8 @@ class EventPlanPageRenderTest {
                 ViewAttributes.PLAN_DONE_ARG, new String[] {"30", "100"}));
 
         assertThat(html).doesNotContain("??");
-        assertThat(html).contains("<title>Plan imprezy - Scan2Play</title>", ">Plan imprezy<", "Wesele Ani i Kuby · ",
-                "href=\"/dj/wishes?party=PLAN1&amp;event=7\"", ">✓ Plan zapisany<");
+        assertThat(html).contains("<title>Plan - Scan2Play</title>", ">Wesele Ani i Kuby<", ">Plan (3)<", ">Wyślij link gościom<",
+                "href=\"/dj/wishes?party=PLAN1&amp;event=7\"", "href=\"/dj/wishes?party=PLAN1&amp;event=7&amp;tab=settings\"", ">✓ Plan zapisany<");
         // the hosts' link, to copy, with "Nowy link" and "Wyłącz link" asking first
         assertThat(html).contains("value=\"https://www.scan2play.com.pl/h/e/Host_tok3n-AbCdEfGhIjKl\"", ">Nowy link<", ">Wyłącz link<",
                 "Obecny link przestanie działać. Utworzyć nowy?");
@@ -176,9 +169,9 @@ class EventPlanPageRenderTest {
         // "Wyczyść plan": asked first, the hosts' link stays
         assertThat(html).contains("action=\"/dj/wishes/7/plan/clear\"", ">Wyczyść plan<",
                 "data-confirm=\"Usunąć wszystkie momenty i obie listy tego wydarzenia? Gospodarze też ich już nie zobaczą. Link dla gospodarzy zostaje.\"");
-        // on the night: the lists over the party's, asked first; the print
-        assertThat(html).contains("action=\"/dj/wishes/7/plan/use-lists\"", "zostaną zastąpione listami tego wydarzenia",
-                "href=\"/dj/wishes/7/plan/print?party=PLAN1\"");
+        // on the night the lists work by themselves: nothing to switch on; the DJ's own ★ beside them, to read; the print
+        assertThat(html).contains("a listy tego wydarzenia działają same", ">★ Wybrane z piosenek gości (2)<", ">sanah - Szampan<",
+                "href=\"/dj/wishes/7/plan/print?party=PLAN1\"").doesNotContain("use-lists");
         DashboardPageRenderTest.assertNothingInline(html);
         write("event-plan.html", html);
     }
@@ -192,7 +185,7 @@ class EventPlanPageRenderTest {
         when(plans.markSeen(7L)).thenReturn(true);
         String html = page(Plans.off(), StaffPermission.all(), Map.of());
         verify(plans).markSeen(7L);
-        assertThat(html).contains("id=\"planHostsNew\"", ">✏️ Nowe zmiany gospodarzy, 20.11.2026 19:03:00<");
+        assertThat(html).contains("id=\"planHostsNew\"", ">✎ Nowe zmiany gospodarzy, 20.11.2026 19:03:00<");
         assertThat(html.indexOf("id=\"planHostsNew\"")).as("above the plan").isLessThan(html.indexOf("id=\"planForm\""));
         write("event-plan-hosts-new.html", html);
 
@@ -213,14 +206,14 @@ class EventPlanPageRenderTest {
     }
 
     @Test
-    void withoutTheHostsListsPermission_theListsAreNotOffered_andWithoutPro_nothingChanges() throws IOException {
+    void whoeverMaySeeTheEvents_changesThePlan_andWithoutPro_nothingChanges() throws IOException {
         String staff = page(Plans.off(), EnumSet.of(StaffPermission.WISHES), Map.of());
-        assertThat(staff).contains(">Zapisz plan<").doesNotContain("action=\"/dj/wishes/7/plan/use-lists\"");
+        assertThat(staff).contains(">Zapisz plan<");
 
         owner = true;
         String free = page(Plans.enforced(), StaffPermission.all(), Map.of());
         assertThat(free).contains("value=\"Wejście pary\"", "przejrzeć, ale nie zmienić").containsPattern("<fieldset[^>]*disabled")
-                .doesNotContain(">Zapisz plan<", "id=\"planHostCard\"", "action=\"/dj/wishes/7/plan/use-lists\"", ">Wyczyść plan<");
+                .doesNotContain(">Zapisz plan<", "id=\"planHostCard\"", ">Wyczyść plan<");
         assertThatThrownBy(() -> controller(Plans.enforced(), StaffPermission.all()).save(7L, PARTY, null, null,
                 new MockHttpServletRequest(), PL, user(), new MockHttpSession(), new RedirectAttributesModelMap()))
                 .isInstanceOf(PlanRequiredException.class);
@@ -260,17 +253,6 @@ class EventPlanPageRenderTest {
     }
 
     @Test
-    void usingTheLists_putsTheEventsListsOverTheParties() {
-        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
-
-        controller(Plans.off(), StaffPermission.all()).useLists(7L, PARTY, null, user(), new MockHttpSession(), flash);
-
-        assertThat(party.getHostBlocked()).isEqualTo("Akcent\nDisco polo");
-        assertThat(party.getHostWanted()).isEqualTo("Wilki - Baśka");
-        assertThat(flash.getFlashAttributes().get(ViewAttributes.PLAN_DONE)).isEqualTo("lists_used");
-    }
-
-    @Test
     void thePrint_hasTheMomentsWithTheirTimes_andTheLists() throws IOException {
         ConcurrentModel model = new ConcurrentModel();
         String view = controller(Plans.off(), StaffPermission.all()).print(7L, PARTY, model, user(), new MockHttpSession(), PL);
@@ -279,11 +261,26 @@ class EventPlanPageRenderTest {
 
         assertThat(html).doesNotContain("??");
         assertThat(html).contains(">Wesele Ani i Kuby<", ">DJ Koko<", ">17:30<", ">Wejście pary<", ">wolno, dopiero gdy wszyscy wstaną<",
-                ">Przykładowy Wykonawca - Tytuł Wejścia<", ">—<", ">Oczepiny<", "Akcent\nDisco polo", ">Drukuj<", "/js/plan-form.js");
+                ">Przykładowy Wykonawca - Tytuł Wejścia<", ">—<", ">Oczepiny<", "Akcent\nDisco polo", ">Drukuj<", "/js/plan-form.js",
+                ">Wybrane z piosenek gości<", ">sanah - Szampan<");
         assertThat(html).as("the lists' headings black on white: no colour emoji").contains(">Nie grać<", ">Koniecznie zagrać<")
-                .doesNotContain("🚫", "⭐");
+                .doesNotContain("🚫", "⭐", "★");
         DashboardPageRenderTest.assertNothingInline(html);
         write("event-plan-print.html", html);
+    }
+
+    /** A first link for the hosts ends no other: only a new one says so. */
+    @Test
+    void theHostsLink_madeAgain_saysTheOldOneIsOver_theFirstOneDoesNot() {
+        when(plans.newHostLink(PARTY, 7L)).thenReturn(true);
+        when(plans.hostToken(PARTY, 7L)).thenReturn(Optional.empty(), Optional.of("Host_tok3n-AbCdEfGhIjKl"));
+        for (String said : List.of("link", "link_again")) {
+            RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+            controller(Plans.off(), StaffPermission.all()).hostLink(7L, PARTY, true, user(), new MockHttpSession(), flash);
+            assertThat(flash.getFlashAttributes().get(ViewAttributes.PLAN_DONE)).isEqualTo(said);
+        }
+        assertThat(page(Plans.off(), StaffPermission.all(), Map.of(ViewAttributes.PLAN_DONE, "link", ViewAttributes.PLAN_DONE_ARG, new String[0])))
+                .contains("✓ Link dla gospodarzy działa — wyślij go im.").doesNotContain("Poprzedni");
     }
 
     /** Another party's event (its id in the address, the DJ's own party code): a 404 everywhere, nothing read or written. */
@@ -296,8 +293,6 @@ class EventPlanPageRenderTest {
 
         assertThatThrownBy(() -> controller.save(99L, PARTY, null, null, request, PL, user(), new MockHttpSession(),
                 new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        assertThatThrownBy(() -> controller.useLists(99L, PARTY, null, user(), new MockHttpSession(), new RedirectAttributesModelMap()))
-                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThatThrownBy(() -> controller.template(99L, PARTY, "wedding", PL, user(), new MockHttpSession(),
                 new RedirectAttributesModelMap())).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThatThrownBy(() -> controller.print(99L, PARTY, new org.springframework.ui.ConcurrentModel(), user(),

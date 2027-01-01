@@ -33,6 +33,6 @@ class SongFieldsHintTest {
                         "th:data-suggestions-label=\"#{suggestions.label}\"");
             }
         }
-        assertThat(fields).containsExactlyInAnyOrder("dashboard.html", "index.html", "kiosk.html", "wish.html", "wishes.html");
+        assertThat(fields).containsExactlyInAnyOrder("dashboard.html", "index.html", "kiosk.html", "wish-event.html", "wish.html");
     }
 }

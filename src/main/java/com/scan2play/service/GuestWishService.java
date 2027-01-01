@@ -75,8 +75,11 @@ public class GuestWishService {
     public record Row(long id, String songName, int votes, boolean mine, boolean voted) {
     }
 
-    /** The guests' list: the first {@value #SHOWN} songs, and the rest, folded on the page. */
-    public record Songs(List<Row> shown, List<Row> more) {
+    /**
+     * The guests' list: the first {@value #SHOWN} songs, and the rest, folded on the page; {@code wrote} whether this guest wrote any —
+     * a list without a song may be one whose songs the guests do not see (yet), theirs among them.
+     */
+    public record Songs(List<Row> shown, List<Row> more, boolean wrote) {
 
         /** Whether there is a song the guest may give a 👍: the hint is shown only then. */
         public boolean votable() {
@@ -221,7 +224,7 @@ public class GuestWishService {
                 .map(song -> new Row(song.id(), song.songName(), song.votes(), chosen.wrote().containsKey(song.id()),
                         chosen.voted().containsKey(song.id()))).toList();
         int shown = Math.min(SHOWN, rows.size());
-        return new Songs(rows.subList(0, shown), rows.subList(shown, rows.size()));
+        return new Songs(rows.subList(0, shown), rows.subList(shown, rows.size()), chosen.written() > 0);
     }
 
     /** The guest's 👍 on a song of the list ({@code on}), or taken back. Never on their own song, whatever name the list has it under. */

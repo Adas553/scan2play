@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="pl">
 <body>
-<!--/* The card "Życzenia" of the panel (V92, DjWishQueueController), as wishes-card.js puts it into #wishesCard…: the wishes to tick. A
-     box that scrolls: a few hundred wishes in the page would push the queue out of reach, and "Dodaj zaznaczone" stays under it. */-->
+<!--/* The guests' songs on the panel's card of the evening (V92, DjWishQueueController), as wishes-card.js puts them into it: the ones the
+     DJ picked ★ before the party first. A box that scrolls: a few hundred songs in the page would push the queue out of reach, and
+     "Dodaj do kolejki" stays under it. */-->
 <form th:fragment="list" method="post" class="m-0 mt-2" data-wishes-form
-      th:attr="data-wishes-max=${wishQueueMax},data-text-songs=#{wishes.queue.songs(${#lists.size(wishQueueRows)})}">
+      th:attr="data-wishes-max=${wishQueueMax}" th:with="picked=${wishQueueRows.?[starred()]},others=${wishQueueRows.?[!starred()]}">
     <p th:if="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}" class="text-secondary mb-2" data-wishes-none
        th:text="#{wishes.queue.none}">Every wish is in the queue or has been.</p>
     <!--/* a song marked "nie grać", hidden or played already is left to its own box (data-wish-with-rest): wishes-card.js says how many */-->
@@ -13,34 +14,41 @@
         <button type="button" class="btn btn-sm btn-outline-secondary" data-wishes-tick="none" th:text="#{wishes.queue.tick.none}">Untick all</button>
         <span class="small text-secondary s2p-wishes-shift" data-wishes-shift th:text="#{wishes.queue.tick.shift}">Shift + click ticks several in a row.</span>
     </div>
-    <div class="s2p-wishes-list mb-2" tabindex="0" role="group" th:attr="aria-label=#{wishes.queue.list}"><ul class="list-unstyled mb-0">
-        <li th:each="row : ${wishQueueRows}" th:attr="data-wish-state=${row.state().name()},data-wish-free=${row.canBeAdded()} ? 'true' : null,data-wish-with-rest=${row.goesWithTheRest()} ? 'true' : null">
-            <label class="s2p-wishes-row" th:classappend="${row.canBeAdded()} ? '' : 's2p-wishes-row-off'">
-                <input type="checkbox" class="form-check-input" name="song" th:value="${row.songName()}"
-                       th:checked="${row.ticked()}" th:disabled="${!row.canBeAdded()}">
-                <span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
-                      th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">12</span>
-                <span class="text-break s2p-min-w-0"><span th:text="${row.songName()}">Enej - Skrzydlate ręce</span>
-                    <small th:if="${row.votes() > 0}" class="d-block text-secondary" data-wish-split
-                           th:text="#{wishes.row.split(${row.wrote()}, ${row.votes()})}">wrote it: 3 · 👍 12</small>
-                    <small th:if="${row.state().name() != 'NEW'}" class="d-block text-secondary"
-                           th:text="#{${'wishes.queue.state.' + row.state().name()}}">in the queue already</small>
-                    <small th:if="${row.blocked()}" class="d-block text-warning" th:text="#{wishes.queue.blocked}">🚫 Hosts: don't play</small>
-                    <small th:if="${row.hidden()}" class="d-block text-warning" th:text="#{wishes.row.hidden}">Hidden from the guests</small></span>
-            </label>
-        </li>
-    </ul></div>
+    <div class="s2p-wishes-list mb-2" tabindex="0" role="group" th:attr="aria-label=#{wishes.queue.list}">
+        <th:block th:unless="${#lists.isEmpty(picked)}">
+            <h3 class="s2p-wishes-group s2p-wishes-picked" th:text="#{wishes.queue.picked(${#lists.size(picked)})}">★ Picked at home (3)</h3>
+            <ul class="list-unstyled mb-0" data-wishes-picked><th:block th:each="row : ${picked}"><li th:replace="~{:: row(${row})}"></li></th:block></ul>
+            <h3 th:unless="${#lists.isEmpty(others)}" class="s2p-wishes-group" th:text="#{wishes.queue.others(${#lists.size(others)})}">The others (35)</h3>
+        </th:block>
+        <ul class="list-unstyled mb-0"><th:block th:each="row : ${others}"><li th:replace="~{:: row(${row})}"></li></th:block></ul>
+    </div>
     <!--/* wishes-card.js says here how many are ticked after several at once, how many of them it left out, or why no more can be */-->
     <div class="small s2p-wishes-full" role="status" data-wishes-full
          th:attr="data-text=#{wishes.queue.full(${wishQueueMax})},data-text-ticked=#{wishes.queue.tick.ticked},data-text-left-out=#{wishes.queue.tick.left_out},data-text-own=#{wishes.queue.tick.left_out.own}"></div>
     <!--/* the guests' wishes on every phone and the TV: the DJ is the one who reads them before that */-->
     <p class="small text-secondary mb-2" data-wishes-public th:unless="${#lists.isEmpty(wishQueueRows.?[canBeAdded()])}"
        th:text="#{wishes.queue.public}">The guests and the TV will see the songs you add.</p>
-    <button type="submit" class="btn btn-sm btn-success s2p-wishes-add" data-wishes-add
-            th:attr="data-text=#{wishes.queue.add}" th:text="#{wishes.queue.add}">Add the ticked ({0})</button>
+    <button type="submit" class="btn btn-action w-100 s2p-wishes-add" data-wishes-add
+            th:attr="data-text=#{wishes.queue.add}" th:text="#{wishes.queue.add}">Add to the queue ({0})</button>
 </form>
-<!--/* what "Dodaj zaznaczone" did with every ticked song: under the card's name, the list gone until the next "Dodaj do kolejki" */-->
-<p th:fragment="done" class="mb-0 mt-2" data-wishes-done><span th:text="#{wishes.queue.done(${wishQueueAdded.added()})}">Added to the queue: 20.</span><th:block
+<!--/* one song: its box, how many guests want it, and why it is not ticked or cannot be */-->
+<li th:fragment="row(row)" th:attr="data-wish-state=${row.state().name()},data-wish-free=${row.canBeAdded()} ? 'true' : null,data-wish-with-rest=${row.goesWithTheRest()} ? 'true' : null">
+    <label class="s2p-wishes-row" th:classappend="${row.canBeAdded()} ? '' : 's2p-wishes-row-off'">
+        <input type="checkbox" class="form-check-input" name="song" th:value="${row.songName()}"
+               th:checked="${row.ticked()}" th:disabled="${!row.canBeAdded()}">
+        <span class="badge" th:classappend="${row.wishes() > 1} ? 'text-bg-warning' : 'text-bg-secondary'"
+              th:title="#{wishes.row.votes.title}" th:text="${row.wishes()}">12</span>
+        <span class="text-break s2p-min-w-0"><span th:text="${row.songName()}">Enej - Skrzydlate ręce</span>
+            <small th:if="${row.votes() > 0}" class="d-block text-secondary" data-wish-split
+                   th:text="#{wishes.row.split(${row.wrote()}, ${row.votes()})}">wrote it: 3 · backed it: 12</small>
+            <small th:if="${row.state().name() != 'NEW'}" class="d-block text-secondary"
+                   th:text="#{${'wishes.queue.state.' + row.state().name()}}">in the queue already</small>
+            <small th:if="${row.blocked()}" class="d-block text-warning" th:text="#{wishes.queue.blocked}">🚫 Hosts: don't play</small>
+            <small th:if="${row.hidden()}" class="d-block text-warning" th:text="#{wishes.row.hidden}">Hidden from the guests</small></span>
+    </label>
+</li>
+<!--/* what "Dodaj do kolejki" did with every ticked song: under the card's buttons, the list folded away; data-wishes-left: the card's number */-->
+<p th:fragment="done" class="mb-0 mt-2" data-wishes-done th:attr="data-wishes-left=${wishQueueLeft}"><span th:text="#{wishes.queue.done(${wishQueueAdded.added()})}">Added to the queue: 20.</span><th:block
         th:if="${wishQueueAdded.raised() > 0}"> <span th:text="#{wishes.queue.done.raised(${wishQueueAdded.raised()})}">More votes for songs waiting: 2.</span></th:block><th:block
         th:if="${wishQueueAdded.unchanged() > 0}"> <span th:text="#{wishes.queue.done.unchanged(${wishQueueAdded.unchanged()})}">In the queue or played already: 1.</span></th:block><th:block
         th:if="${wishQueueAdded.noRoom() > 0}"> <span class="text-warning" data-wishes-no-room

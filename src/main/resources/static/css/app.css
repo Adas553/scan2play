@@ -79,6 +79,7 @@
     --s2p-border-light:   #dee2e6;                   /* the edge of the small QR code */
     --s2p-black:          #000;                      /* the shadow of the 👍 count's text */
     --s2p-warning:        #ffc107;                   /* a skip (⏭), "Pomiń" under the pointer, a warning's words */
+    --s2p-star:           #ffc107;                   /* a picked song's ★: filled in this yellow by day too, where the warning's is a brown */
     --s2p-action-45:      rgba(13, 202, 240, 0.45);
     --s2p-action-28:      rgba(13, 202, 240, 0.28);
     --s2p-action-20:      rgba(13, 202, 240, 0.2);
@@ -335,7 +336,9 @@ body::before {
 /* A jump to an anchor (a link to a part of the panel) must not leave the top of the target under the bar. */
 #queue-content,
 #history-content,
-#partyCard { scroll-margin-top: 4rem; }
+#partyCard,
+#wishEvent,
+#wishDetailsForm { scroll-margin-top: 4rem; }
 
 /* --- Table border --- */
 .table { border-color: var(--s2p-border); }
@@ -988,7 +991,7 @@ th[data-sort].sort-desc::after {
        replaced every 3 s; these rules style whatever it brings. --- */
 /* its own colours: Bootstrap's outline button fills white on hover and focus, and on a phone the tap leaves it so until the next
    tap elsewhere; the keyboard's focus ring stays */
-.s2p-settings-toggle {
+.s2p-settings-toggle, .s2p-evening-open .btn {
     --bs-btn-hover-bg: transparent;
     --bs-btn-hover-color: var(--s2p-light);
     --bs-btn-hover-border-color: var(--s2p-light);
@@ -1935,24 +1938,77 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
 .s2p-back-link { display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; color: var(--s2p-text-muted);
     text-decoration: none; }
 .s2p-back-link:hover, .s2p-back-link:focus-visible { color: var(--s2p-light); }
-/* The wishes' songs as the panel's queue (wishes.html): the number and the votes' badge in columns of their own, one under another in
-   every row and under the heading's "Nr" / "Głosy" — the song takes the rest and wraps */
-.s2p-wish-rank { flex: 0 0 2.25rem; text-align: end; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; }
-.s2p-wish-votes { flex: 0 0 3rem; text-align: center; font-variant-numeric: tabular-nums; }
-.s2p-wish-head { padding-bottom: 0.25rem; border-bottom: 1px solid var(--bs-border-color); }
-/* "⭐ Do „Koniecznie zagrać”" on one line — but a phone of 320 px has not the room beside the two columns: there it wraps to two lines,
-   and the columns are narrower */
-.s2p-wish-star { white-space: nowrap; }
-@media (max-width: 359.98px) {
-    .s2p-wish-star { white-space: normal; text-align: start; }
-    .s2p-wish-rank { flex-basis: 1.75rem; }
-    .s2p-wish-votes { flex-basis: 2.5rem; }
+/* An event's songs (wish-event.html): low rows — how many want it, the song with its details under it, ☆, "⋯" —, each in its column */
+.s2p-wish-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--s2p-border); }
+.s2p-wish-votes { flex: 0 0 2.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.s2p-wish-song { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; color: var(--s2p-light); line-height: 1.3; }
+.s2p-wish-details { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; margin-top: 0.1rem; font-size: 0.85rem; color: var(--s2p-text-muted); }
+.s2p-wish-row > form, .s2p-wish-row > .dropdown { flex: none; }
+/* "Popraw"'s one form takes a line of its own under the row it is put into */
+.s2p-wish-check { flex-wrap: wrap; }
+.s2p-wish-check > .btn { min-height: 44px; }
+/* ☆ picks the song for the evening, ★ is a picked one: a square of a finger's size, filled once picked */
+.s2p-wish-star, .s2p-wish-more { width: 44px; min-height: 44px; padding: 0; line-height: 1; }
+span.s2p-wish-more { flex: none; }
+.s2p-wish-star { --bs-btn-color: var(--s2p-warning); --bs-btn-border-color: var(--s2p-warning); --bs-btn-hover-color: var(--s2p-warning);
+    --bs-btn-hover-border-color: var(--s2p-warning); --bs-btn-active-color: var(--s2p-warning); --bs-btn-active-border-color: var(--s2p-warning);
+    --bs-btn-disabled-color: var(--s2p-warning); --bs-btn-disabled-border-color: var(--s2p-warning); font-size: 1.35rem; }
+.s2p-wish-star[aria-pressed="true"] { --bs-btn-color: var(--s2p-ink); --bs-btn-bg: var(--s2p-star); --bs-btn-hover-color: var(--s2p-ink); --bs-btn-hover-bg: var(--s2p-star);
+    --bs-btn-active-color: var(--s2p-ink); --bs-btn-active-bg: var(--s2p-star); --bs-btn-disabled-color: var(--s2p-ink); --bs-btn-disabled-bg: var(--s2p-star); }
+/* which songs show: a row of pills, wrapping on a phone */
+.s2p-wish-filter { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.5rem; }
+.s2p-wish-filter[hidden] { display: none; }
+.s2p-wish-filter > .btn { border-radius: 999px; min-height: 44px; padding-inline: 0.6rem; border-color: var(--s2p-border-strong); white-space: nowrap; }
+/* how the events work, in four steps, while there is none (wishes.html): the number in a ring, as the guide's steps */
+.s2p-event-steps { list-style: none; counter-reset: s2p-step; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.s2p-event-steps li { counter-increment: s2p-step; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 0.75rem; }
+.s2p-event-steps li::before { content: counter(s2p-step); grid-row: 1 / span 2; display: grid; place-items: center; width: 2rem; height: 2rem;
+    border-radius: 50%; font-weight: 700; color: var(--s2p-action-text, var(--s2p-action)); background: var(--s2p-action-12); border: 1px solid var(--s2p-action-28); }
+.s2p-event-steps strong { grid-column: 2; color: var(--s2p-light); font-weight: 600; line-height: 1.3; }
+.s2p-event-steps span { grid-column: 2; color: var(--s2p-text-muted); font-size: 0.9rem; line-height: 1.35; }
+.s2p-event-steps-more { margin: 0; }
+.s2p-event-steps-more > a { display: inline-flex; align-items: center; min-height: 44px; }
+/* "Wydarzenia" (wishes.html): each event a card, the whole of it a link; its name, its day with its state, then its numbers */
+.s2p-event-card { position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1rem; }
+.s2p-event-card::after { content: "›"; color: var(--s2p-text-muted); font-size: 1.3rem; line-height: 1; flex: none; }
+.s2p-event-name { display: block; color: var(--s2p-white); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.s2p-event-name:focus-visible { outline: none; }
+.s2p-event-name:focus-visible::after { outline: 2px solid var(--s2p-cyan); outline-offset: -2px; border-radius: var(--s2p-radius-card); }
+@media (hover: hover) {
+    .s2p-event-card:hover { border-color: var(--s2p-border-strong) !important; }
+    .s2p-event-card:hover::after { color: var(--s2p-light); }
 }
-/* The event opened (wishes.html): its guests' link takes the line, "Nowy link" beside it or under it on a phone; the look's select
-   as wide as its longest name — in a row of buttons a phone of 390 px squeezed it to its arrow */
-.s2p-wish-link { flex: 1 1 16rem; min-width: 0; }
-.s2p-wish-theme { flex: 0 1 12rem; min-width: 10rem; }
-.s2p-wish-per-guest { flex: 0 0 5rem; }
+.s2p-event-when { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; color: var(--s2p-text-muted); }
+.s2p-event-card .s2p-event-when { font-size: 0.9rem; margin: 0.15rem 0; }
+.s2p-event-counts { display: block; font-size: 0.9rem; color: var(--s2p-light); }
+.s2p-event-counts > span { white-space: nowrap; }
+/* the event's state: green while its guests may write, yellow for the hosts' change (a link to the plan, over the card's own) */
+.s2p-event-state { border: 1px solid var(--s2p-border-strong); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.8rem;
+    color: var(--s2p-text-muted); white-space: nowrap; }
+.s2p-event-state-open { color: var(--s2p-green); border-color: currentColor; }
+/* over the card's own link; a thumb's height, its line no higher for it */
+.s2p-event-hosts { position: relative; z-index: 2; display: inline-flex; align-items: center; min-height: 44px; margin-block: -0.65rem; text-decoration: none; }
+.s2p-event-hosts .s2p-event-state { color: var(--s2p-warning); border-color: currentColor; }
+.s2p-event-hosts:hover .s2p-event-state { text-decoration: underline; }
+.s2p-event-past { color: var(--s2p-text-muted); min-height: 44px; padding: 0.6rem 0; cursor: pointer; }
+/* An event's page (fragments/wish-event.html): the guests' link the main button, the three pages a row under it */
+.s2p-event-edit { flex: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+.s2p-event-actions { display: flex; gap: 0.5rem; }
+.s2p-event-actions > * { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.s2p-event-actions > form { display: block; }
+.s2p-event-tabs > .btn { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+    padding-inline: 0.5rem; border-color: var(--s2p-border-strong); }
+@media (min-width: 768px) {
+    .s2p-event-actions { justify-content: flex-start; }
+    .s2p-event-actions > * { flex: 0 0 auto; min-width: 12rem; }
+}
+@media (max-width: 359.98px) {
+    .s2p-event-tabs > .btn { font-size: 0.8rem; padding-inline: 0.3rem; }
+}
+/* one thing to do at the event's settings: what it does, and its button beside it, under it on a phone */
+.s2p-event-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0; }
+.s2p-event-act > span { flex: 1 1 16rem; }
+.s2p-event-act > .btn { min-height: 44px; }
 /* a new event's four fields: one under another on a phone, two and two on a tablet, on one line on a computer, the name taking the room
    the others leave — a wrapping row left the last field alone on a line */
 .s2p-wish-fields { display: grid; gap: 0.5rem; }
@@ -2161,19 +2217,27 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
     .s2p-plan-row-top { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); }
     .s2p-plan-tools { grid-column: 1 / -1; justify-self: end; }
 }
-/* "Plan wieczoru" above the queue (dashboard.html, plan-card.js): the next moment on one line, the whole plan folded under it; a
-   moment ticked off greyed and struck through, its ✓ filled */
+/* This evening's event above the queue (dashboard.html, plan-card.js, wishes-card.js): the next moment on one line, the whole plan and the
+   guests' songs folded under two buttons that share the row; a moment ticked off greyed and struck through, its ✓ filled */
 .s2p-plan-card { background: var(--s2p-bg-card); border: 1px solid var(--s2p-border); border-left: 3px solid var(--s2p-action); border-radius: 0.5rem; padding: 0.6rem 0.9rem; }
 .s2p-plan-card-title { font-size: 1rem; font-weight: 600; color: var(--s2p-white); margin: 0; }
 .s2p-plan-next { font-size: 1.05rem; color: var(--s2p-white); overflow-wrap: anywhere; }
 .s2p-plan-next-when { color: var(--s2p-action-text, var(--s2p-action)); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
-.s2p-plan-all > summary { color: var(--s2p-text-muted); cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.s2p-evening-open { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.s2p-evening-open .btn { flex: 1 1 auto; min-height: 44px; }
+.s2p-evening-open .btn::after { content: " \25BE"; }
+.s2p-evening-open .btn[aria-expanded="true"]::after { content: " \25B4"; }
+.s2p-evening-link { min-height: 44px; display: inline-flex; align-items: center; }
+@media (min-width: 768px) {
+    .s2p-evening-open .btn { flex: 0 0 auto; min-width: 12rem; }
+}
 /* the event's wishes to pick into the queue (wishes-card.js): a box of its own, the button under it always in reach */
-.s2p-wishes-open, .s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
+.s2p-wishes-add, .s2p-wishes-pick .btn { min-height: 44px; }
 .s2p-wishes-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* a narrow phone (320 px): the two buttons in halves of one row, not one under another */
 @media (max-width: 399.98px) {
-    .s2p-wishes-pick .btn { flex: 1 1 0; padding-inline: 0.25rem; font-size: 0.8rem; white-space: nowrap; }
+    .s2p-wishes-pick { gap: 0.35rem; }
+    .s2p-wishes-pick .btn { flex: 1 1 0; padding-inline: 0; font-size: 0.78rem; white-space: nowrap; }
 }
 /* Shift + click is said where there is a keyboard and a mouse: the same screens as .s2p-bingo-artists above */
 .s2p-wishes-shift { display: none; }
@@ -2181,19 +2245,20 @@ a.s2p-schedule-text:focus-visible { color: var(--s2p-white); text-decoration: un
     .s2p-wishes-shift { display: inline; }
 }
 .s2p-wishes-list { max-height: min(24rem, 55vh); overflow-y: auto; border: 1px solid var(--s2p-border); border-radius: 0.5rem; }
+/* the two groups' names stay over their songs while the box scrolls */
+.s2p-wishes-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: 0.5rem 0.6rem; background: var(--s2p-bg-card); font-size: 0.95rem;
+    font-weight: 700; color: var(--s2p-white); }
+.s2p-wishes-picked { color: var(--s2p-warning); }
 .s2p-wishes-full:not(:empty) { margin-bottom: 0.5rem; }
 /* on their way: the ticks stay as sent */
 .s2p-wishes-sending .s2p-wishes-list { opacity: 0.6; }
 .s2p-wishes-row { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.3rem 0.6rem; cursor: pointer; }
+.s2p-wishes-row .badge { flex: 0 0 auto; min-width: 2.25rem; }   /* the songs one under another, whatever the number */
 .s2p-wishes-row .form-check-input { flex: 0 0 auto; margin: 0; width: 1.25rem; height: 1.25rem; }
 .s2p-wishes-row-off { color: var(--s2p-text-muted); cursor: default; }
 .s2p-plan-moment { display: flex; align-items: flex-start; gap: 0.5rem; }
 .s2p-plan-moment-time { flex: 0 0 3rem; color: var(--s2p-text-muted); font-variant-numeric: tabular-nums; padding-top: 0.15rem; }
 .s2p-plan-tick { min-width: 44px; min-height: 44px; flex: 0 0 auto; }
-/* the event's lists not the party's yet: one line and "Użyj", yellow as the other warnings above the queue */
-.s2p-plan-lists-off { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0.4rem 0 0.6rem;
-    color: var(--bs-warning); font-size: 0.95rem; }
-.s2p-plan-lists-off .btn { min-height: 44px; }
 /* the plan changed since the page was drawn: one line and "Odśwież" above the card */
 .s2p-plan-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0 0 0.6rem; color: var(--s2p-white); }
 .s2p-plan-changed[hidden] { display: none; }

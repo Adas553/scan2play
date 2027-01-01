@@ -144,7 +144,7 @@ class DashboardPageRenderTest {
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
-                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, push, staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, wishEvents, org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
+                qrCodeService, sessionHelper, mock(PlayHistoryService.class), limiter, push, staff, mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), freeAiLimit, wishEvents, org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans, wishPicks);
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         controller.init();
 
@@ -259,10 +259,13 @@ class DashboardPageRenderTest {
         }
     }
 
+    /** This evening's events' songs for the card above the queue: none, unless a test says so. */
+    private static com.scan2play.service.WishPickList wishPicks = mock(com.scan2play.service.WishPickList.class);
+
     /**
-     * "Plan wieczoru" above the queue (V77, variant B): tonight's event's plan — its name, the link to the whole plan, every moment with
-     * its time, song and note, a ✓ for each (shown by plan-card.js) — and "📋 z planu" on a request for one of its songs. Without a plan
-     * tonight: no card, no mark. {@code dashboard-plan.html} for the browser tests ({@code scenarios/plan-card.js}).
+     * This evening's event on its card above the queue (V77, variant B): its name, the lists that work by themselves, under "Plan (4)"
+     * every moment with its time, song and note, a ✓ for each, and the link to the plan's page — and "📋 z planu" on a request for one of
+     * its songs. Without an event tonight: no card, no mark. {@code dashboard-plan.html} for the browser tests ({@code scenarios/plan-card.js}).
      */
     @Test
     void tonightsPlan_isAboveTheQueue_andItsSongsAreMarked() throws IOException {
@@ -277,7 +280,7 @@ class DashboardPageRenderTest {
                         new com.scan2play.service.EventPlanService.Moment("Tort", java.time.LocalTime.of(23, 0), null, "DJ wybiera"),
                         oczepiny,
                         new com.scan2play.service.EventPlanService.Moment("Ostatni taniec", null, "Zespół - Na Koniec", null)),
-                "Disco polo", null);
+                "Disco polo", null, List.of());
         when(plans.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.of(tonight));
         when(plans.tonightSongs(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn("Wilki - Baśka\nZespół - Na Koniec");
         String html;
@@ -299,18 +302,21 @@ class DashboardPageRenderTest {
 
         assertWhatTheScriptsNeed(html);
         assertThat(html).doesNotContain("??");
-        assertThat(html).contains("id=\"planCard\"", "data-plan-event=\"7\"", "data-key=\"Oczepiny|00:30\"",
+        assertThat(html).contains("id=\"eveningCard7\"", "data-plan-event=\"7\"", "data-key=\"Oczepiny|00:30\"",
                 "data-at=\"" + tonight.at(oczepiny) + "\"",
-                ">📋 Plan wieczoru<", "· Wesele Ani i Kuby", "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Cały wieczór (4)<",
+                ">Dziś: Wesele Ani i Kuby<", "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Plan (4)<", ">🚫 nie grać 1<",
                 "data-time=\"23:00\"", "data-time=\"00:30\"", "data-label=\"Oczepiny\"", "data-song=\"Zespół - Na Koniec\"",
-                ">imiona: Ewa i Marek<", "aria-label=\"Odhacz: Tort\"", "data-text-in=\"za {0} min\"");
-        assertThat(html.indexOf("id=\"planCard\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
+                ">imiona: Ewa i Marek<", "aria-label=\"Odhacz: Tort\"", "data-text-in=\"za {0} min\"")
+                .as("no songs of the guests: no button for them").doesNotContain("data-wishes-", ">★ wybrane");
+        assertThat(html.substring(html.indexOf("data-evening-lists"), html.indexOf("data-evening-always")))
+                .as("the event has no songs to play: the ⭐ is the party's").doesNotContain(">⭐ koniecznie");
+        assertThat(html).as("without a script the folded plan does not open: a link to its page")
+                .containsPattern("<noscript><a[^>]*href=\"/dj/wishes/7/plan\\?party=" + PARTY + "\"[^>]*>Otwórz plan →</a></noscript>");
+        assertThat(html.indexOf("data-evening-card")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         String wilki = html.substring(html.indexOf("Wilki - Baśka", html.indexOf("id=\"queueList\"")));
         assertThat(wilki.substring(0, wilki.indexOf("</tr>"))).as("the plan's song marked").contains(">📋 z planu<");
         String szampan = html.substring(html.indexOf("sanah - Szampan", html.indexOf("id=\"queueList\"")));
         assertThat(szampan.substring(0, szampan.indexOf("</tr>"))).as("another song not").doesNotContain("z planu");
-        assertThat(html).as("the event's lists are not the party's: \"Użyj\" on the card, back to the panel").contains(
-                "id=\"planListsOff\"", "action=\"/dj/wishes/7/plan/use-lists\"", "name=\"back\" value=\"panel\"", ">Użyj ich<");
         assertThat(html.substring(html.indexOf("data-key=\"Ostatni taniec|\""))).as("no time: no data-at")
                 .startsWith("data-key=\"Ostatni taniec|\" data-label=");
         assertThat(html).as("the plan's version as drawn, the notice of a change hidden till the poll brings another").contains(
@@ -318,17 +324,56 @@ class DashboardPageRenderTest {
                 .containsPattern("id=\"planChanged\"[^>]*hidden");
         write("dashboard-plan.html", html);
         assertThat(bartender).as("no WISHES: no version either").doesNotContain("id=\"planTonightVersion\"");
-        assertThat(bartender).as("no WISHES: no card, no mark").doesNotContain("id=\"planCard\"", "z planu<");
-        assertThat(secondDj).as("WISHES without HOST_LISTS: the card, not \"Użyj\"").contains("id=\"planCard\"")
-                .doesNotContain("id=\"planListsOff\"");
+        assertThat(bartender).as("no WISHES: no card, no mark").doesNotContain("data-evening-card", "z planu<");
+        assertThat(secondDj).as("WISHES: the card").contains("data-evening-card");
 
         assertThat(renderDashboard(party(), List.of(song(1, "Wilki - Baśka")), PL)).as("no plan tonight: no card, no mark")
-                .doesNotContain("id=\"planCard\"", "z planu<");
+                .doesNotContain("data-evening-card", "z planu<");
     }
 
     /**
-     * "Dodaj życzenia do kolejki" (V92): the card on the event's evening for whoever has WISHES and QUEUE, "📝 Życzenie" on a song that
-     * came from it, and the card's fragments through the real controller: the 20 most wished ticked, not one the hosts do not want, one
+     * The party's own lists work on an event's evening too: its card says so beside the event's, or a line written for one wedding would
+     * turn songs down at the next one unseen. The link to change them only for whoever may.
+     */
+    @Test
+    void thePartysOwnLists_areSaidOnTheEveningsCard() throws IOException {
+        com.scan2play.service.EventPlanService plans = mock(com.scan2play.service.EventPlanService.class);
+        when(plans.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.of(
+                new com.scan2play.service.EventPlanService.Tonight(7L, "Osiemnastka B",
+                        com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now()), List.of(), "Ich Troje", null, List.of())));
+        PartySettingsEntity party = party();
+        party.setHostBlocked("Akcent\nBaby Shark");
+        party.setHostWanted("Ed Sheeran - Perfect");
+        String html;
+        String helper;
+        String none;
+        try {
+            eventPlans = plans;
+            html = renderDashboard(party, List.of(), PL);
+            helper = renderDashboard(party, List.of(), PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(),
+                    mock(PartyStaffService.class), new MockHttpSession(),
+                    new PartyStaffService.Access(party, false, java.util.EnumSet.of(StaffPermission.QUEUE, StaffPermission.WISHES)), null);
+            PartySettingsEntity without = party();
+            without.setHostWanted(null);
+            none = renderDashboard(without, List.of(), PL);
+        } finally {
+            eventPlans = mock(com.scan2play.service.EventPlanService.class);
+        }
+        assertThat(none).as("no lists of the party").contains("data-evening-lists").doesNotContain("data-evening-always");
+        String own = html.substring(html.indexOf("data-evening-lists"), html.indexOf("data-evening-always"));
+        assertThat(own).contains(">Na dziś:<", ">🚫 nie grać 1<").doesNotContain(">⭐ koniecznie");
+        String always = html.substring(html.indexOf("data-evening-always"), html.indexOf("id=\"queueList\""));
+        assertThat(always).contains(">Na każdej imprezie:<", ">🚫 nie grać 2<", ">⭐ koniecznie 1<",
+                "href=\"/dj/settings?party=" + PARTY + "#hostListsCard\"", ">Zmień →<");
+        assertThat(helper).as("no HOST_LISTS: said, nothing to change").contains("data-evening-always", ">🚫 nie grać 2<")
+                .doesNotContain("#hostListsCard");
+        assertNothingInline(html);
+        write("dashboard-own-lists.html", html);
+    }
+
+    /**
+     * The guests' songs on the evening's card (V92) for whoever has WISHES and QUEUE, "od gości, sprzed imprezy" on a song that
+     * came from it, and the card's fragments through the real controller: with nothing picked ★ the 20 most wished ticked, not one the hosts do not want, one
      * the DJ's program has played or one a single guest wrote, nor one that waits with its votes or has been. {@code dashboard-wishes.html}, {@code wishes-queue-list.html} and
      * {@code wishes-queue-done.html} for {@code scenarios/wishes-card.js}.
      */
@@ -337,14 +382,14 @@ class DashboardPageRenderTest {
         SongRequestEntity fromWishes = song(1, "Ich Troje - Zawsze z Tobą");
         fromWishes.setAddedByDj(true);
         fromWishes.setFromWishes(true);
-        com.scan2play.service.WishService tonight = mock(com.scan2play.service.WishService.class);
-        when(tonight.tonight(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(
-                List.of(new com.scan2play.service.WishService.Tonight(5L, "Sylwester 2026", 64)));
+        com.scan2play.service.WishPickList tonight = mock(com.scan2play.service.WishPickList.class);
+        when(tonight.tonight(any(), any())).thenReturn(List.of(new com.scan2play.service.WishPickList.Songs(5L, "Sylwester 2026", 63),
+                new com.scan2play.service.WishPickList.Songs(6L, "Poprawiny", 0)));
         String html;
         String bartender;
         String guestbook;
         try {
-            wishEvents = tonight;
+            wishPicks = tonight;
             html = renderDashboard(party(), List.of(fromWishes, song(2, "sanah - Szampan")), PL);
             bartender = renderDashboard(party(), List.of(fromWishes), PL, new GuestRequestLimiter(30, 10, 300, ""),
                     ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
@@ -353,18 +398,18 @@ class DashboardPageRenderTest {
                     ownerToken(), mock(PartyStaffService.class), new MockHttpSession(),
                     new PartyStaffService.Access(party(), false, java.util.EnumSet.of(StaffPermission.WISHES)), null);
         } finally {
-            wishEvents = mock(com.scan2play.service.WishService.class);
+            wishPicks = mock(com.scan2play.service.WishPickList.class);
         }
         assertWhatTheScriptsNeed(html);
-        assertThat(html).doesNotContain("??").contains("id=\"wishesCard5\"", "data-wishes-url=\"/dj/wishes/5/queue\"", ">📝 Życzenia<",
-                "· Sylwester 2026", ">Piosenki od gości: 64<", ">Dodaj do kolejki…<", ">📝 Życzenie<")
-                .doesNotContain("s2p-added-by-dj");
-        assertThat(html.indexOf("id=\"wishesCard5\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
-        assertThat(bartender).as("no WISHES: no card").doesNotContain("data-wishes-card");
-        assertThat(guestbook).as("no QUEUE: no card either").doesNotContain("data-wishes-card").contains("id=\"queueList\"");
+        assertThat(html).doesNotContain("??").contains("id=\"eveningCard5\"", "data-wishes-card=\"5\"", "data-wishes-url=\"/dj/wishes/5/queue\"", ">Dziś: Sylwester 2026<",
+                ">Piosenki gości (63)<", "id=\"eveningCard6\"", ">Piosenki gości (0)<", ">📝 od gości, sprzed imprezy<")
+                .doesNotContain("s2p-added-by-dj", "data-plan-open", "data-evening-lists");
+        assertThat(html.indexOf("id=\"eveningCard5\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
+        assertThat(bartender).as("no WISHES: no card").doesNotContain("data-evening-card");
+        assertThat(guestbook).as("no QUEUE: no songs to add").doesNotContain("data-wishes-card").contains("id=\"queueList\"");
         assertThat(html).as("only what was done is read out, not the whole list")
                 .contains("data-wishes-body></div>", "<div role=\"status\" data-wishes-result></div>");
-        assertThat(renderDashboard(party(), List.of(), PL)).as("no event tonight").doesNotContain("data-wishes-card");
+        assertThat(renderDashboard(party(), List.of(), PL)).as("no event tonight").doesNotContain("data-evening-card");
         write("dashboard-wishes.html", html);
 
         List<com.scan2play.service.WishService.Wish> wishes = new java.util.ArrayList<>(List.of(
@@ -402,33 +447,34 @@ class DashboardPageRenderTest {
         when(eventPlans.plan(5L)).thenReturn(new com.scan2play.service.EventPlanService.Plan(List.of(), "Artysta 2", null, null, "HOSTS"));
         DjSessionHelper helper = mock(DjSessionHelper.class);
         when(helper.require(org.mockito.ArgumentMatchers.eq(PARTY), any(), any(), any())).thenReturn(party);
-        com.scan2play.controller.DjWishQueueController controller = new com.scan2play.controller.DjWishQueueController(service, helper,
-                com.scan2play.service.Plans.off(), commands, deck, eventPlans);
+        com.scan2play.controller.DjWishQueueController controller = new com.scan2play.controller.DjWishQueueController(
+                new com.scan2play.service.WishPickList(service, com.scan2play.service.Plans.off(), commands, deck, eventPlans), helper,
+                com.scan2play.service.Plans.off(), commands);
 
         ConcurrentModel model = new ConcurrentModel();
         assertThat(controller.list(5L, PARTY, model, ownerToken(), new MockHttpSession())).isEqualTo("fragments/wishes-queue :: list");
         String list = engine.process("fragments/wishes-queue", java.util.Set.of("list"),
                 new org.thymeleaf.context.Context(PL, model.asMap()));
-        assertThat(list).doesNotContain("??", "Every wish").contains("Dodane piosenki zobaczą goście na telefonach i na TV.",
+        assertThat(list).doesNotContain("??", "Every wish", "s2p-wishes-group").contains("Zobaczą je goście na telefonach i na TV. AI ich nie sprawdza.",
                 "data-text=\"Zaznaczone 50, więcej naraz się nie da.");
         assertThat(list.split("checked=\"checked\"", -1)).as("the 20 most wished that can be added").hasSize(21);
         assertThat(wishRow(list, "Ich Troje")).contains("data-wish-state=\"WAITING\"", "disabled=\"disabled\"", ">już w kolejce<")
                 .as("nobody voted: the badge says it all").doesNotContain("data-wish-split");
-        assertThat(wishRow(list, "Enej")).contains("data-wish-state=\"FEWER_VOTES\"", "checked=\"checked\"", ">98<", ">wpisało: 8 · 👍 90<");
+        assertThat(wishRow(list, "Enej")).contains("data-wish-state=\"FEWER_VOTES\"", "checked=\"checked\"", ">98<", ">wpisało:\u00a08 · poparło:\u00a090<");
         assertThat(wishRow(list, "Akcent")).contains("data-wish-state=\"OVER\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Boys")).contains("data-wish-state=\"NEW\"", ">🚫 Gospodarze: nie grać<")
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
-        assertThat(wishRow(list, "Artysta 2 -")).as("on the event's own list, which the party does not use yet")
+        assertThat(wishRow(list, "Artysta 2 -")).as("on the event's own list")
                 .contains(">🚫 Gospodarze: nie grać<").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 3 -")).as("the DJ hid it from the guests")
-                .contains(">🙈 Ukryta przed gośćmi<", "data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
+                .contains(">🙈 ukryta przed gośćmi<", "data-wish-free=\"true\"").doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 4 -")).as("only waits for the AI").contains("checked=\"checked\"").doesNotContain("Ukryta");
         assertThat(wishRow(list, "Whisky")).as("played by the DJ's program: the DJ may add it all the same")
                 .contains("data-wish-state=\"PLAYED_BY_DECK\"", "data-wish-free=\"true\"", ">dziś już grane z programu DJ-a<")
                 .doesNotContain("checked=\"checked\"", "disabled=\"disabled\"");
         assertThat(wishRow(list, "Artysta 1 -")).as("cleared with the queue: to be added again")
                 .contains("data-wish-state=\"NEW\"", "checked=\"checked\"");
-        assertThat(list).contains("data-text-songs=\"Piosenki od gości: 65\"", ">Zaznacz wszystkie<", ">Odznacz wszystkie<",
+        assertThat(list).contains(">Zaznacz wszystkie<", ">Odznacz wszystkie<",
                 "data-text-left-out=\"Niezaznaczone: {0} — ");
         assertThat(list.split("data-wish-with-rest=\"true\"", -1)).as("ticked with the others: not the two the hosts do not want, the one"
                 + " hidden, the one played, nor the two that cannot be added").hasSize(wishes.size() - 6 + 1);
@@ -444,9 +490,39 @@ class DashboardPageRenderTest {
                 org.mockito.ArgumentMatchers.eq(List.of(wishes.get(1))), any());
         String done = engine.process("fragments/wishes-queue", java.util.Set.of("done"),
                 new org.thymeleaf.context.Context(PL, answer.asMap()));
-        assertThat(done).contains("Dodane do kolejki: 19.", "Więcej głosów dla czekających: 1.", "Zostało do wyboru: 63.")
+        assertThat(done).contains("Dodane do kolejki: 19.", "Więcej głosów dla czekających: 1.", "Zostało do wyboru: 63.", "data-wishes-left=\"63\"")
                 .doesNotContain("Nie zmieściło się", "Już w kolejce");
         write("wishes-queue-done.html", done);
+
+        // picked ★ at home: first, ticked — a single guest's too — and nothing else; not one the hosts do not want, nor one that waits
+        List<com.scan2play.service.WishService.Wish> picked = new java.util.ArrayList<>(wishes);
+        for (int i : new int[]{0, 3, 20, 64}) {
+            com.scan2play.service.WishService.Wish wish = wishes.get(i);
+            picked.set(i, new com.scan2play.service.WishService.Wish(wish.songName(), wish.wrote(), wish.votes(), true, true));
+        }
+        when(service.namedWishes(5L)).thenReturn(picked);
+        ConcurrentModel atHome = new ConcurrentModel();
+        controller.list(5L, PARTY, atHome, ownerToken(), new MockHttpSession());
+        String home = engine.process("fragments/wishes-queue", java.util.Set.of("list"), new org.thymeleaf.context.Context(PL, atHome.asMap()));
+        assertThat(home).doesNotContain("??").contains(">★ Wybrane w domu (4)<", ">Pozostałe (61)<");
+        assertThat(home.split("checked=\"checked\"", -1)).as("the two that can be added").hasSize(3);
+        for (String one : List.of("Artysta 16 -", "Artysta 60 -")) {
+            assertThat(wishRow(home, one)).contains("checked=\"checked\"");
+        }
+        assertThat(wishRow(home, "Boys")).contains(">🚫 Gospodarze: nie grać<").doesNotContain("checked=");
+        assertThat(wishRow(home, "Ich Troje")).contains("data-wish-state=\"WAITING\"").doesNotContain("checked=");
+        for (String one : List.of("Ich Troje", "Boys", "Artysta 16 -", "Artysta 60 -")) {
+            assertThat(home.indexOf(one)).as(one).isLessThan(home.indexOf(">Pozostałe"));
+        }
+        assertThat(home.indexOf("Enej")).isGreaterThan(home.indexOf(">Pozostałe"));
+        write("wishes-queue-list-picked.html", home);
+        java.time.Instant now = java.time.Instant.now();
+
+        // the card's number: what may still be added, counted as the list is
+        when(service.tonight(PARTY, now)).thenReturn(List.of(new com.scan2play.service.WishService.Tonight(5L, "Sylwester 2026")));
+        com.scan2play.service.WishPickList picks = new com.scan2play.service.WishPickList(service, com.scan2play.service.Plans.off(), commands,
+                deck, eventPlans);
+        assertThat(picks.tonight(party, now)).containsExactly(new com.scan2play.service.WishPickList.Songs(5L, "Sylwester 2026", 63));
 
         // one song under two names: one line with the votes of both, and added with them
         when(service.namedWishes(5L)).thenReturn(List.of(new com.scan2play.service.WishService.Wish("Kygo - It Ain't Me", 6, 0, true),
@@ -511,7 +587,7 @@ class DashboardPageRenderTest {
                 new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele Ani i Kuby",
                         com.scan2play.service.EveningSummaryService.eveningOf(java.time.Instant.now()),
                         List.of(new com.scan2play.service.EventPlanService.Moment("Tort", java.time.LocalTime.of(23, 0), null, null)),
-                        null, null)));
+                        null, null, List.of())));
         String html;
         String tonight;
         String bartender;
@@ -527,7 +603,7 @@ class DashboardPageRenderTest {
             eventPlans = mock(com.scan2play.service.EventPlanService.class);
         }
         assertThat(html).doesNotContain("??").contains("id=\"planHostChanges\"", "data-event-id=\"7\"", "data-event-id=\"9\"",
-                ">✏️ Gospodarze zmienili plan „Wesele Ani i Kuby” · " + when + "<",
+                ">✎ Gospodarze zmienili plan „Wesele Ani i Kuby” · " + when + "<",
                 "href=\"/dj/wishes/7/plan?party=" + PARTY + "\"", ">Zobacz plan →<")
                 .doesNotContain("id=\"planCardHostsChanged\"");
         assertThat(html.indexOf("id=\"planHostChanges\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
@@ -536,10 +612,10 @@ class DashboardPageRenderTest {
                 .doesNotContain("id=\"planHostChanges\"", "id=\"planCardHostsChanged\"");
 
         // tonight's event: in its card, the other event still a line
-        assertThat(tonight).contains("id=\"planCard\"", "id=\"planCardHostsChanged\"", ">✏️ nowe od gospodarzy<",
+        assertThat(tonight).contains("data-evening-card", "id=\"planCardHostsChanged\"", ">✎ Gospodarze zmienili plan →<",
                 "data-event-id=\"9\"", "Gospodarze zmienili plan „Osiemnastka Oli”")
                 .doesNotContain("data-event-id=\"7\"", "Gospodarze zmienili plan „Wesele Ani i Kuby”");
-        assertThat(tonight.indexOf("id=\"planCardHostsChanged\"")).isGreaterThan(tonight.indexOf("id=\"planCardTitle\""))
+        assertThat(tonight.indexOf("id=\"planCardHostsChanged\"")).isGreaterThan(tonight.indexOf("id=\"eveningCardTitle7\""))
                 .isLessThan(tonight.indexOf("id=\"planCardOpen\""));
         write("dashboard-host-changes.html", tonight);
     }
@@ -568,8 +644,8 @@ class DashboardPageRenderTest {
 
         assertWhatTheScriptsNeed(html);
         assertThat(html).contains("id=\"newsCard\"", ">Nowości w Scan2Play<", "data-news-close", "aria-label=\"Zamknij nowości\"",
-                "href=\"/jak-to-dziala#deck\"", "href=\"/jak-to-dziala#guidePolls\"", "href=\"/jak-to-dziala#guidePlan\"",
-                ">🎧 Zagrane samo.<", ">🗳 Pytanie do gości.<", ">📋 Plan imprezy.<",
+                "href=\"/jak-to-dziala#deck\"", "href=\"/jak-to-dziala#guidePolls\"", "href=\"/jak-to-dziala#before\"",
+                ">🎧 Zagrane samo.<", ">🗳 Pytanie do gości.<", ">📅 Wydarzenia.<",
                 "id=\"newsEmailsAsk\"", "id=\"newsEmailsOn\"", ">Wysyłaj mi nowości mailem<", "id=\"newsEmailsDone\"",
                 "Wyłączysz to w każdej chwili w Ustawieniach imprezy albo linkiem w mailu.",
                 "id=\"newsEmailsPolicy\"", "href=\"/privacy#dataUse\"", ">Zasady: Polityka prywatności, pkt 3<");
@@ -653,7 +729,9 @@ class DashboardPageRenderTest {
 
         assertWhatTheScriptsNeed(html);
         assertThat(html).contains("id=\"welcomeCard\"", ">Pierwszy raz? Napisz do nas<", "id=\"welcomeWrite\"", "data-welcome-close",
-                "data-bs-target=\"#feedbackModal\"", "id=\"welcomeGuide\"", "href=\"/jak-to-dziala\"");
+                "data-bs-target=\"#feedbackModal\"", "id=\"welcomeGuide\"", "href=\"/jak-to-dziala\"",
+                "id=\"welcomeEvents\"", ">Zbierz piosenki gości przed imprezą →<", "id=\"eventsLink\"", ">📅 Wydarzenia<",
+                "href=\"/dj/wishes?party=" + PARTY + "\"");
         assertThat(html.indexOf("id=\"welcomeCard\"")).as("above the queue").isLessThan(html.indexOf("id=\"queueList\""));
         String card = html.substring(html.indexOf("id=\"welcomeCard\""), html.indexOf("id=\"queueList\""));
         assertThat(card).as("an outline: the view's one action stays \"Drukuj\"").doesNotContain("btn-action");
@@ -1006,6 +1084,7 @@ class DashboardPageRenderTest {
                 .doesNotContain("action=\"/dj/dashboard/vibe\"", "action=\"/dj/dashboard/limits\"", "id=\"hostListsCard\"",
                         "action=\"/dj/dashboard/dj-links\"", "action=\"/dj/dashboard/tip-link\"",
                         "Inv_123-xyz", "id=\"hostLinkInput\"", "/h/", "data-open-settings");
+        assertThat(html).as("the events need their own permission").doesNotContain("id=\"eventsLink\"");
     }
 
     /** "Podgląd" (V32): the queue and the history to look at — no button that changes anything. */
@@ -1104,7 +1183,7 @@ class DashboardPageRenderTest {
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(owner.party());
         DjDashboardController controller = new DjDashboardController(mock(DjService.class), mock(PartySettingsCommandService.class),
-                mock(QrCodeService.class), sessionHelper, history, mock(GuestRequestLimiter.class), mock(PushNotificationService.class), mock(PartyStaffService.class), mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
+                mock(QrCodeService.class), sessionHelper, history, mock(GuestRequestLimiter.class), mock(PushNotificationService.class), mock(PartyStaffService.class), mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class), org.mockito.Mockito.mock(com.scan2play.service.WishPickList.class));
 
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.historyFragment(PARTY, limit, filter.param(), model, ownerToken(), new MockHttpSession());
@@ -1176,7 +1255,7 @@ class DashboardPageRenderTest {
         when(sessionHelper.require(any(), any(), any(), any())).thenReturn(owner.party());
         DjDashboardController controller = new DjDashboardController(mock(DjService.class), mock(PartySettingsCommandService.class),
                 mock(QrCodeService.class), sessionHelper, history, mock(GuestRequestLimiter.class), mock(PushNotificationService.class),
-                mock(PartyStaffService.class), mock(com.scan2play.service.StaffInvitationService.class), com.scan2play.service.Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class));
+                mock(PartyStaffService.class), mock(com.scan2play.service.StaffInvitationService.class), com.scan2play.service.Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class), com.scan2play.service.PartySchedules.FRIDAY_NOON), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class), org.mockito.Mockito.mock(com.scan2play.service.WishPickList.class));
 
         ConcurrentModel model = new ConcurrentModel();
         assertThat(controller.historyView(50, null, PARTY, model, ownerToken(), new MockHttpSession())).isEqualTo("history");
@@ -1190,7 +1269,7 @@ class DashboardPageRenderTest {
         String html = engine.process("history", context);
 
         assertThat(html).contains("id=\"partyCode\"", "value=\"" + PARTY + "\"", "data-history-more", "data-list-filter=\"played\"",
-                        "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<", ">📝 Życzenie<")
+                        "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<", ">📝 od gości, sprzed imprezy<")
                 .doesNotContain("??");
         assertNothingInline(html);
         write("history-page.html", html);
@@ -1232,6 +1311,7 @@ class DashboardPageRenderTest {
         assertThat(html).as("the account menu: the plan and the pricing page").contains("id=\"pricingMenuLink\"", "Twój plan: Free · Cennik");
         assertThat(html).as("\"Zagrane samo\" (DECK): nothing of it in the queue, no offer either — /pro names it")
                 .doesNotContain("id=\"deckToggle\"", "id=\"deckReader\"", "releases/download/zagrane");
+        assertThat(html).as("the events are Pro: the settings' row offers them, the panel does not").doesNotContain("id=\"eventsLink\"");
         write("dashboard-free.html", html);
     }
 

@@ -3,14 +3,21 @@ package com.scan2play.service;
 import com.scan2play.service.EventPlanService.Moment;
 import com.scan2play.service.EventPlanService.Moments;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * "Plan imprezy": the moments as a form sends them — empty rows out, a row without a name named, times read, the limits held; tonight's
@@ -84,7 +91,7 @@ class EventPlanServiceTest {
     private static final LocalDate EVENING = LocalDate.of(2027, 6, 12);   // summer: Warsaw is UTC+2
 
     private static EventPlanService.Tonight tonight(long id, Moment... moments) {
-        return new EventPlanService.Tonight(id, "Wydarzenie " + id, EVENING, List.of(moments), null, null);
+        return new EventPlanService.Tonight(id, "Wydarzenie " + id, EVENING, List.of(moments), null, null, List.of());
     }
 
     @Test
@@ -118,7 +125,36 @@ class EventPlanServiceTest {
                 .as("1:00 — still the wedding").isEqualTo(2);
         assertThat(EventPlanService.choose(List.of(untimed, tonight(4, new Moment("Też", null, null, null))),
                 Instant.parse("2027-06-12T18:00:00Z")).orElseThrow().eventId()).as("no times at all: the first made").isEqualTo(3);
+        EventPlanService.Tonight songsOnly = tonight(5);
+        EventPlanService.Tonight listed = new EventPlanService.Tonight(6, "Lista", EVENING, List.of(), "Akcent", null, List.of());
+        assertThat(EventPlanService.choose(List.of(songsOnly, listed, untimed), Instant.now()).orElseThrow().eventId())
+                .as("no times: the one with moments").isEqualTo(3);
+        assertThat(EventPlanService.choose(List.of(songsOnly, listed), Instant.now()).orElseThrow().eventId())
+                .as("no moments: the one with a list").isEqualTo(6);
+        assertThat(EventPlanService.choose(List.of(songsOnly, tonight(7)), Instant.now()).orElseThrow().eventId())
+                .as("nothing at all: the first made").isEqualTo(5);
         assertThat(EventPlanService.choose(List.of(), Instant.now())).isEmpty();
+    }
+
+    /** A ★ given while the panel's poll reads tonight's event: what was read may be the one before, so the next poll reads anew. */
+    @Test
+    void tonightReadWhileItChanged_isNotKept() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        EventPlanService plans = new EventPlanService(jdbc);
+        AtomicInteger reads = new AtomicInteger();
+        when(jdbc.query(contains("FROM wish_event"), any(RowMapper.class), any(Object[].class))).thenAnswer(read -> {
+            if (reads.incrementAndGet() == 1) {
+                plans.forgetTonight("PARTY");
+            }
+            return List.of();
+        });
+        Instant evening = Instant.parse("2027-06-12T19:00:00Z");
+
+        plans.tonight("PARTY", evening);
+        plans.tonight("PARTY", evening.plusSeconds(3));
+        assertThat(reads).as("changed during the first read").hasValue(2);
+        plans.tonight("PARTY", evening.plusSeconds(6));
+        assertThat(reads).as("the second one kept").hasValue(2);
     }
 
     @Test

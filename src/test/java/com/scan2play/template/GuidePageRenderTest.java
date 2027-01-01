@@ -116,8 +116,8 @@ class GuidePageRenderTest {
                 "Motyw dla gości", "Poranne podsumowanie");
         String before = section(html, "before");
         assertThat(before).as("before the party: the guests' wishes (V68) and the party plan (V77)").contains(">Przed imprezą</h2>",
-                "id=\"guideWishes\"", ">Drukuj zaproszenia<", "„Utwórz link dla gości”", "do 5 piosenek", "„⭐ Koniecznie zagrać”", "karta „📝 Życzenia” nad kolejką",
-                "„Do sprawdzenia”", "id=\"guidePlan\"", ">📋 Plan imprezy<", "Użyj list na imprezie", "„📋 z planu”");
+                "id=\"guideWishes\"", "id=\"guideEventSteps\"", ">Piosenki gości<", "do 5 piosenek", "Stuknij ☆", "na karcie „Dziś: …”",
+                "<strong>Bez wykonawcy:</strong>", "id=\"guidePlan\"", ">Plan<", "listy tego wydarzenia działają same", "„📋 z planu”");
         String polls = html.substring(html.indexOf("id=\"guidePolls\""), html.indexOf("id=\"guideHours\""));
         assertThat(html.indexOf("id=\"guidePolls\"")).as("the question for the guests (V74–V76), in the party's section")
                 .isGreaterThan(html.indexOf("id=\"party\"")).isLessThan(html.indexOf("id=\"guideHours\""));
@@ -169,7 +169,7 @@ class GuidePageRenderTest {
                 "id=\"start\"", "id=\"guests\"").doesNotContain("??");
         assertThat(html.indexOf("id=\"before\"")).as("before the party, as in Polish").isGreaterThan(html.indexOf("id=\"start\""))
                 .isLessThan(html.indexOf("id=\"party\""));
-        assertThat(section(html, "before")).contains(">Before the party</h2>", ">Print invitations<", "up to 5 songs", ">📋 Party plan<");
+        assertThat(section(html, "before")).contains(">Before the party</h2>", ">Guests’ songs<", "up to 5 songs", ">Plan<");
         assertThat(html.indexOf("id=\"guidePolls\"")).isGreaterThan(html.indexOf("id=\"party\"")).isLessThan(html.indexOf("id=\"guideHours\""));
         assertThat(html).contains(">🗳 Question for the guests<", "\"Only when I show them\"",
                 "id=\"guideMorning\"", "<strong>For the guests:</strong>", "\"Book this DJ\"");

@@ -94,7 +94,7 @@ public final class WishQueue {
             } else {
                 WishService.Wish first = songs.get(same);
                 songs.set(same, new WishService.Wish(first.songName(), first.wrote() + wish.wrote(), first.votes() + wish.votes(),
-                        first.named()));
+                        first.named(), first.starred() || wish.starred()));
             }
         }
         songs.sort(Comparator.comparingInt(WishService.Wish::wishes).reversed());

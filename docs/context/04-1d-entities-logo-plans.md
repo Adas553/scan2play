@@ -87,7 +87,7 @@ a Google account is its subject; deleted with the account (`AccountDeletionServi
 
 `StaffPermission` (V32) QUEUE ("Zagrane", "Pomiń", "Cofnij", "↩ Przywróć", "Dodaj piosenkę" — V44), TIPS (💸), CLEAR_QUEUE, OPEN_CLOSE (end / resume the
 party), HISTORY, VIBE (the card "Impreza"), LIMITS, HOST_LISTS (the lists and their link), SUMMARY (the evening summary and its CSV),
-KIOSK (V56: the kiosk's link; given by V56 to everyone who had all the rest — `KioskMigrationIT`) · WISHES (V68: "Życzenia przed imprezą"; given by V68 the same way) · POLLS (V74: "Pytanie do gości"; given by V74 the same way) ·
+KIOSK (V56: the kiosk's link; given by V56 to everyone who had all the rest — `KioskMigrationIT`) · WISHES (V68: "Wydarzenia"; given by V68 the same way) · POLLS (V74: "Pytanie do gości"; given by V74 the same way) ·
 `StaffRole` (V32, ready sets by what the person does, not by their job) VIEWER "Podgląd" (HISTORY), QUEUE "Obsługa kolejki" (QUEUE,
 TIPS, CLEAR_QUEUE, OPEN_CLOSE, HISTORY — what every person of the staff could do before V32; `DEFAULT`: the role picked first for a new link and for "Zaproś", and what a link made before V33 gives), CO_ORGANISER
 "Współorganizator" (all of them), CUSTOM "Własne" (ticked one by one) ·

@@ -26,7 +26,8 @@
         <p id="requestSearchNone" class="small text-secondary text-center mt-2 mb-0 d-none" th:text="#{wish.songs.search.none}">No such song.</p>
     </details>
     </th:block>
-    <p th:if="${#lists.isEmpty(wishList.shown())}" id="noSongsYet" class="text-secondary text-center mb-0" th:text="#{wish.songs.none}">Yours will be the first</p>
+    <p th:if="${#lists.isEmpty(wishList.shown())}" id="noSongsYet" class="text-secondary text-center mb-0"
+       th:text="${wishList.wrote()} ? #{wish.songs.none.shown} : #{wish.songs.none}">Yours will be the first</p>
 </div>
 
 <!--/* The folded rest (GET /w/{token}/songs/more) */-->

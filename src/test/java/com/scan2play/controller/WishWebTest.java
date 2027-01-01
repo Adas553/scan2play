@@ -123,14 +123,14 @@ class WishWebTest {
         String html = html(result);
         assertThat(html).contains("<title>Twoja piosenka na imprezę - Scan2Play</title>", ">Wesele Ani i Kuby<", ">14 czerwca 2090<",
                 "🎧 Gra:", "DJ Koko", "action=\"" + PAGE + "\"", "name=\"song\"", "data-autocomplete=\"songs\"",
-                ">Jaką piosenkę chcesz usłyszeć na imprezie?<", "Do wpisania zostało:\u00a05.", ">Wyślij życzenie<",
+                ">Jaką piosenkę chcesz usłyszeć na imprezie?<", "Do wpisania zostało:\u00a05.", ">Wyślij piosenkę<",
                 "Nie zapisujemy Twojego imienia ani adresu", "<meta name=\"referrer\" content=\"no-referrer\">", "<footer", "</html>");
         csrf(html);
         assertThat(html).as("this event's guests have no list").doesNotContain("guestQueueBox", "s2p-vote-btn");
         write("wish.html", html);
 
         String english = html(mockMvc.perform(get(PAGE).header("Accept-Language", "en")).andExpect(status().isOk()).andReturn());
-        assertThat(english).contains(">14 June 2090<", ">Which song do you want to hear at the party?<", ">Send my wish<");
+        assertThat(english).contains(">14 June 2090<", ">Which song do you want to hear at the party?<", ">Send my song<");
     }
 
     @Test
@@ -152,11 +152,11 @@ class WishWebTest {
 
         // the sixth's note, and no field any more
         String all = html(mockMvc.perform(get(PAGE).session(session)).andExpect(status().isOk()).andReturn());
-        assertThat(all).contains("Wpisane życzenia: 5 — tyle wystarczy.", "id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
+        assertThat(all).contains("Wpisane piosenki: 5 — tyle wystarczy.", "id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
         // as the page after the fifth said it
         String last = html(mockMvc.perform(get(PAGE).session(session).flashAttr(ViewAttributes.WISH_ADDED, "Wilki - Baśka"))
                 .andExpect(status().isOk()).andReturn());
-        assertThat(last).contains("✓ Zapisane: Wilki - Baśka", "To było Twoje ostatnie życzenie.")
+        assertThat(last).contains("✓ Zapisane: Wilki - Baśka", "To była Twoja ostatnia piosenka.")
                 .doesNotContain("id=\"wishForm\"", "id=\"wishAllWritten\"");
         write("wish-last.html", last);
     }
@@ -183,12 +183,12 @@ class WishWebTest {
                     .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
         }
         send(session, token, "ABBA - Dancing Queen")
-                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane życzenia: 2 ")));
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane piosenki: 2 ")));
 
         letWrite(1);
         assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn())).contains("id=\"wishAllWritten\"").doesNotContain("id=\"wishForm\"");
         send(session, token, "ABBA - Dancing Queen")
-                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane życzenia: 2 ")));
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("Wpisane piosenki: 2 ")));
         verify(wishService, never()).add(eq(TOKEN), eq("ABBA - Dancing Queen"), any(), any());
 
         letWrite(10);
@@ -209,8 +209,8 @@ class WishWebTest {
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
         for (String again : List.of("Kygo - It Ain't Me", "kygo – it ain’t me", "Kygo & Selena Gomez - It Ain't Me (Radio Edit)")) {
             send(session, token, again).andExpect(redirectedUrl(PAGE))
-                    .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "To ta sama piosenka co „Kygo - It Ain't Me” z Twoich życzeń. "
-                            + "Inne wersje piosenki (live, remiks) liczymy razem. Wpisz inną."))
+                    .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "„Kygo - It Ain't Me” to już jedna z Twoich piosenek. "
+                            + "Inne wersje (live, remiks) liczymy razem. Wpisz inną."))
                     .andExpect(flash().attributeCount(1));
         }
         verify(wishService, times(1)).add(eq(TOKEN), anyString(), any(), any());
@@ -252,7 +252,7 @@ class WishWebTest {
                 .andExpect(flash().attributeExists(ViewAttributes.WISH_ADDED));
         verify(wishService, never()).namedWishes(org.mockito.ArgumentMatchers.anyLong());   // read only for a title written before
         send(session, token, "Selena Gomez - It Ain't Me")
-                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("To ta sama piosenka co „Kygo - It Ain't Me” ")))
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, org.hamcrest.Matchers.startsWith("„Kygo - It Ain't Me” to już jedna")))
                 .andExpect(flash().attributeCount(1));
         send(session, token, "Metallica - It Ain't Me")
                 .andExpect(flash().attribute(ViewAttributes.WISH_ADDED, "Metallica - It Ain't Me"));
@@ -395,7 +395,7 @@ class WishWebTest {
         verify(wishService, never()).add(anyString(), anyString(), any(), any());
         when(wishService.add(eq(TOKEN), anyString(), any(), any())).thenReturn(WishService.Added.FULL);
         send(session, token, "Wilki - Baśka")
-                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "Lista życzeń na tę imprezę jest już pełna. Dziękujemy!"))
+                .andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "Lista piosenek na tę imprezę jest już pełna. Dziękujemy!"))
                 .andExpect(flash().attributeCount(1));
     }
 
@@ -414,8 +414,13 @@ class WishWebTest {
     void aClosedEvent_showsNoForm() throws Exception {
         event = event(true);
         String html = html(mockMvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn());
-        assertThat(html).contains("id=\"wishClosed\"", "Zbieranie życzeń zakończone.").doesNotContain("id=\"wishForm\"");
+        assertThat(html).contains("id=\"wishClosed\"", "Zbieranie piosenek zakończone.").doesNotContain("id=\"wishForm\"");
         write("wish-closed.html", html);
+        letVote(3);
+        event = new WishService.Event(event.id(), "WSH01", TOKEN, event.name(), event.date(), true, 40, event.createdAt(), event.theme(),
+                WishService.PER_GUEST, true);
+        assertThat(html(mockMvc.perform(get(PAGE).header("Accept-Language", "pl-PL")).andReturn())).as("nothing is checked or seen here any more")
+                .contains("Usuwamy je 7 dni po imprezie.").doesNotContain("sprawdza najpierw AI", "guestQueueBox");
     }
 
     @Test
@@ -458,7 +463,7 @@ class WishWebTest {
         assertThat(first).contains("id=\"guestQueueBox\"", "data-url=\"" + PAGE + "/songs\"", ">Co wybrali goście<", ">Pokaż pozostałe piosenki (2)<",
                 "data-url=\"" + PAGE + "/songs/more\"", "action=\"" + PAGE + "/vote\"", "/js/guest-party.js", "Piosenki i liczbę głosów widzą DJ i inni goście, a każdą nową piosenkę sprawdza najpierw AI.",
                 "aria-label=\"👍 11 — ABBA - Dancing Queen\"")
-                .doesNotContain("??", "Lady Pank", "Maanam", "DJ zobaczy wszystkie życzenia");
+                .doesNotContain("??", "Lady Pank", "Maanam", "DJ zobaczy wszystkie piosenki");
         assertThat(first.split("data-song-id=", -1)).as("ten songs").hasSize(11);
         assertThat(first.indexOf("Wilki - Baśka")).isLessThan(first.indexOf("ABBA - Dancing Queen"));
 
@@ -525,7 +530,7 @@ class WishWebTest {
         event = event(true);
         String off = html(mockMvc.perform(post(PAGE + "/vote").session(session).param("_csrf", token).param("id", "2")
                 .header("X-Requested-With", "fetch").header("Accept-Language", "pl-PL")).andExpect(status().isOk()).andReturn());
-        assertThat(off).contains("Zbieranie życzeń zakończone.").doesNotContain("data-song-id");
+        assertThat(off).contains("Zbieranie piosenek zakończone.").doesNotContain("data-song-id");
         assertThat(html(mockMvc.perform(get(PAGE + "/songs").session(session)).andExpect(status().isOk()).andReturn())).isBlank();
         assertThat(html(mockMvc.perform(get(PAGE + "/songs/more").session(session)).andExpect(status().isOk()).andReturn())).isBlank();
         verify(wishService, never()).vote(eq(event.id()), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyBoolean(), any());
@@ -552,6 +557,8 @@ class WishWebTest {
         send(session, token, "Kult - Arahja").andExpect(flash().attribute(ViewAttributes.WISH_ADDED_LATER, "wish.added.later"));
         String waits = html(mockMvc.perform(get(PAGE).session(session).header("Accept-Language", "pl-PL")).andReturn());
         assertThat(waits).contains("✓ Zapisane: Kult - Arahja", "Innym gościom pokażemy ją, gdy ją sprawdzimy.");
+        assertThat(waits).as("the list is empty, though not because nobody picked a song").contains(">Na razie nie ma tu piosenek do głosowania.<")
+                .doesNotContain("Twoja piosenka będzie pierwsza!");
         write("wish-vote-waits.html", waits);
 
         aiSays("coś od zenka", "coś od zenka", com.scan2play.model.WishVisibility.DJ_ONLY);
