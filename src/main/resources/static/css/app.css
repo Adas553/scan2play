@@ -1303,6 +1303,10 @@ th[data-sort].sort-desc::after {
 }
 @media (min-width: 768px) and (max-width: 991.98px) {
     .s2p-other-version { -webkit-line-clamp: 3; line-clamp: 3; }
+    /* "Kopiuj" and "Podejrzyj" under the song, not beside it: the table is as wide as its card, with "⏭ Pomiń" and "💸" in sight */
+    .page-dj #song-list .song-cell { min-width: 0; }
+    .page-dj #song-list .song-cell > div { flex-direction: column !important; align-items: flex-start !important; gap: 0.15rem !important; }
+    .page-dj #song-list .s2p-song-tools .btn { padding-inline: 0; }
 }
 /* "Kopiuj" and "Podejrzyj" of a request on a wide screen: quiet — no edge, muted words — until the pointer, the keyboard's focus or
    the chosen row brings them out; the row's buttons to see are "▶ Zagrane" and "⏭ Pomiń". A phone's unfolded card keeps them edged. */

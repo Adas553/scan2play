@@ -1021,6 +1021,18 @@ class SongEvaluationServiceTest {
         assertThat(response.comment()).isEqualTo("Już było");
     }
 
+    /** One artist more in the request is the same song: refused before the AI is asked. */
+    @Test
+    void aBlockedSong_askedForWithAnotherArtist_isRefused() {
+        aParty(0).setHostBlocked("sanah - Szampan");
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "sanah & Wilki - Szampan", "ANY");
+
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        assertThat(prompts).isEmpty();
+    }
+
     /** Tonight's event's own "nie grać" works by itself, beside the party's list. */
     @Test
     void aSongTonightsHostsBlocked_isRefused() {

@@ -722,4 +722,62 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
             }
         }
     }
+
+    /**
+     * "↩ Przywróć wszystkie" at a day of the history: all that the app's cleanup cleared that day, and nothing else — not what the DJ
+     * cleared, another day's, another party's. A song asked for again meanwhile waits once; each comes back with its votes and number.
+     */
+    @Test
+    void whatTheAppClearedOnADay_goesBackAtOnce() {
+        String party = newParty();
+        String other = newParty();
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
+        Long wilki = clearedByTheApp(party, "Wilki - Baśka", 3, day);
+        Long sanah = clearedByTheApp(party, "sanah - Szampan", 1, day);
+        clearedByTheApp(party, "Kult - Arahja", 2, day);
+        commands.saveOrVote(request(party, "KULT & Kazik - Arahja", "accepted", LINK), Set.of());   // asked for again: it waits
+        Long dayBefore = clearedByTheApp(party, "Lady Pank - Mniej niż zero", 1, day.minusDays(1));
+        Long byTheDj = clearedByTheApp(party, "Perfect - Autobiografia", 1, day);
+        jdbc.update("UPDATE song_requests SET cleared_by_app = false WHERE id = ?", byTheDj);
+        Long theirs = clearedByTheApp(other, "Ich Troje - Powiedz", 1, day);
+        assertThat(requests.countClearedByTheApp(party)).extracting(SongRequestRepository.ClearedRun::getRequests).containsExactlyInAnyOrder(3L, 1L);
+
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(2, 1));
+
+        assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName)
+                .containsExactlyInAnyOrder("Wilki - Baśka", "sanah - Szampan", "KULT & Kazik - Arahja");
+        assertThat(jdbc.queryForMap("SELECT votes, request_number, cleared_at, cleared_by_app, restored_at > now() - interval '1 minute' AS now"
+                + " FROM song_requests WHERE id = ?", wilki)).containsEntry("votes", 3).containsEntry("request_number", wilki.intValue())
+                .containsEntry("cleared_at", null).containsEntry("cleared_by_app", false).containsEntry("now", true);
+        assertThat(jdbc.queryForList("SELECT id FROM song_requests WHERE decision = 'rejected' AND party_code IN (?, ?)", Long.class, party, other))
+                .contains(dayBefore, byTheDj, theirs).doesNotContain(wilki, sanah);
+        assertThat(dj.restoreCleared(party, day)).as("a second click").isEqualTo(new DjService.RestoredDay(0, 1));
+    }
+
+    /** The panel shows the 400 oldest waiting requests: a day put back never hides this evening's; the most wanted go first. */
+    @Test
+    void aDayPutBack_takesOnlyTheRoomTheQueueHas() {
+        String party = newParty();
+        for (int i = 1; i <= SongRequestCommandService.QUEUE_READ - 1; i++) {
+            requests.save(request(party, "Song " + i, "accepted", LINK));
+        }
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
+        clearedByTheApp(party, "Wilki - Baśka", 1, day);
+        clearedByTheApp(party, "sanah - Szampan", 5, day);
+
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1));
+        assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName).contains("sanah - Szampan").doesNotContain("Wilki - Baśka");
+    }
+
+    private Long clearedByTheApp(String party, String name, int votes, java.time.LocalDate day) {
+        Instant night = day.atTime(4, 40).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        SongRequestEntity song = request(party, name, "rejected", LINK);
+        song.setRequestedAt(night.minusSeconds(100_000));
+        song.setVotes(votes);
+        song.setClearedAt(night);
+        song.setClearedByApp(true);
+        Long id = requests.save(song).getId();
+        jdbc.update("UPDATE song_requests SET request_number = id WHERE id = ?", id);
+        return id;
+    }
 }

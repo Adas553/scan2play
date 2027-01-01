@@ -425,4 +425,29 @@ class HistoryFragmentTest {
         assertThat(html).contains("Nic nie pasuje.", ">Podejrzyj<");
         assertThat(html).doesNotContain("??");
     }
+
+    @Test
+    @DisplayName("a day with more than one request the app cleared has \"↩ Przywróć wszystkie (34)\" in its heading, asking first; not for the staff who may not work the queue")
+    void shouldOfferToRestoreAllOfADay() {
+        java.time.Instant at = java.time.Instant.parse("2026-09-29T02:40:00Z");
+        HistoryEntry cleared = new HistoryEntry(45L, at, "Old", null, "Pop", "rejected", "Hit!", null, 3, null, at, 7, 0, false, false, false, true);
+        java.util.function.BiFunction<Long, Object, String> page = (count, access) -> {
+            Context context = new Context(PL);
+            context.setVariable("history", List.of(cleared));
+            context.setVariable("historyHasMore", false);
+            context.setVariable("historyCleared", java.util.Map.of("2026-09-29", count));
+            context.setVariable("partyCode", "ABC12");
+            context.setVariable("access", access);
+            return engine.process("history", Set.of("historyTableContent"), context);
+        };
+
+        String html = page.apply(34L, null);
+        String heading = html.substring(html.indexOf("data-day-heading"), html.indexOf("data-song-name"));
+        assertThat(heading).contains("action=\"/dj/dashboard/restore-day\"", "name=\"day\" value=\"2026-09-29\"", "value=\"ABC12\"",
+                "↩ Przywróć wszystkie (34)", "data-confirm=\"Przywrócić do kolejki wszystkie prośby wyczyszczone automatycznie "
+                        + com.scan2play.util.Times.day(at) + " (34)?");
+        assertThat(page.apply(1L, null)).as("one: its own button is enough").doesNotContain("restore-day").contains("↩ Przywróć<");
+        assertThat(page.apply(34L, new com.scan2play.service.PartyStaffService.Access(null, false,
+                java.util.EnumSet.of(com.scan2play.model.StaffPermission.HISTORY)))).doesNotContain("restore-day", "↩ Przywróć");
+    }
 }

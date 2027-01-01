@@ -57,7 +57,8 @@ sends anything. Unfolded cards are remembered by the request's id and opened aga
 list is forgotten — a request put back comes back folded). The staff's "Podgląd" (no buttons) sees one line per request. Folded A
 (one line, actions unfolded: two taps for "Zagrane"), a swipe (unseen, accidental, against the poll and the phone's own back gesture)
 and icon buttons ▶ ⏭ ("▶" reads as "play", and a played song has no undo) were measured and turned down. A wide screen is the table as
-before (no "▾", a click on a row does nothing); its "Kopiuj" and "Podejrzyj" are quiet — no edge, muted words — until the row is under
+before (no "▾", a click on a row does nothing); on a tablet held upright (768–991 px) "Kopiuj" and "Podejrzyj" stand under the song, so
+"⏭ Pomiń" and "💸" are whole (`queue-fits-a-tablet`); its "Kopiuj" and "Podejrzyj" are quiet — no edge, muted words — until the row is under
 the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zagrane" and "⏭ Pomiń" are what a row shows (2026-10-28,
 `queue-row-quiet-wide`).
 

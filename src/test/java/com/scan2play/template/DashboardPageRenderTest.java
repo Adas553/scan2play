@@ -1197,6 +1197,9 @@ class DashboardPageRenderTest {
         return "rejected".equals(entry.decision()) ? filter.includesRejected() : filter.includesPlayed();
     }
 
+    /** What the app's cleanup cleared on each day, for the next {@link #renderHistory}. */
+    private static Map<String, Long> clearedDays = Map.of();
+
     /** The History tab's fragment as {@code DjDashboardController.historyFragment} builds it for what the service answers, rendered in Polish. */
     private static String renderHistory(HistoryFilter filter, int limit, List<HistoryEntry> entries, boolean hasMore) {
         return renderHistory(filter, limit, entries, hasMore, true, com.scan2play.service.Plans.off());
@@ -1207,6 +1210,7 @@ class DashboardPageRenderTest {
                                         com.scan2play.service.PlanService plans) {
         PlayHistoryService history = mock(PlayHistoryService.class);
         when(history.getHistory(PARTY, limit, filter)).thenReturn(new PlayHistoryService.Page(entries, hasMore));
+        when(history.clearedByTheApp(PARTY, entries)).thenReturn(clearedDays);
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         PartyStaffService.Access owner = new PartyStaffService.Access(party(), isOwner, StaffPermission.all());
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
@@ -1259,6 +1263,21 @@ class DashboardPageRenderTest {
             }
             write("history-" + filter.param() + ".html", first);
             write("history-" + filter.param() + "-more.html", more);
+        }
+    }
+
+    /** The history the morning after a night's cleanup ({@code history-cleared.html}): one click puts the night's requests back. */
+    @Test
+    void shouldRenderAClearedDayForTheBrowserTests() throws IOException {
+        List<HistoryEntry> night = java.util.stream.LongStream.rangeClosed(1, 3).mapToObj(i -> new HistoryEntry(i, historyAt(1), "Cleared " + i,
+                null, "Pop", "rejected", "ok", null, 1, null, historyAt(1), (int) i, 0, false, false, false, true)).toList();
+        clearedDays = Map.of(com.scan2play.util.Times.dayKey(historyAt(1)), 34L);
+        try {
+            String html = renderHistory(HistoryFilter.ALL, 50, night, true);
+            assertThat(html).contains("↩ Przywróć wszystkie (34)").doesNotContain("??");
+            write("history-cleared.html", html);
+        } finally {
+            clearedDays = Map.of();
         }
     }
 

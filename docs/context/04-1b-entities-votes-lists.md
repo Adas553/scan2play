@@ -32,7 +32,12 @@ the request waits again in its old place with its votes, the guest's words and i
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
 had no way back, and the AI then refused the song as played) — unless the same song waits already: then nothing changes and the DJ
 reads which one waits ("Ta piosenka już czeka w kolejce: … (#27)", `DjService.Restored`; from the standalone history page as the
-panel's note). One the app's cleanup cleared goes back the same way (`HistoryEntry.mayGoBack`), never one the DJ cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+panel's note). One the app's cleanup cleared goes back the same way (`HistoryEntry.mayGoBack`), never one the DJ cleared with the queue.
+**A whole day of those goes back at once** ("↩ Przywróć wszystkie (34)" at the day's heading, when the app cleared more than one that
+day; asks first; `POST /dj/dashboard/restore-day`, `DjService.restoreCleared`, the same lock): the most wanted first, a song that waits
+already stays in the history, and so does what is over the 400 requests the panel reads (`QUEUE_READ`, the oldest: a day put back must not
+hide this evening's); the DJ reads how many went back and how many stayed. By the day, not the whole history: a day is one night's run, so
+the leftovers of earlier parties stay where they are. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
 the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile
@@ -76,7 +81,9 @@ never sent to the AI). Under each list, as it is typed, "37 z 100 pozycji" and o
 pierwszych." (`js/song-list-count.js`, the server's way of counting — `SongList.entries`; 2026-10-16: 120 lines were saved as 100
 without a word); the hosts' page after such a save says "Zapisane, ale lista mieści najwyżej 100 pozycji…" (`hostDropped`). A line matches a
 song when its words stand in the song's name one after another, as people read them (case, accents, "ł" and punctuation ignored;
-whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. In
+whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. A line
+with an artist and a title is also that song by the artist **with others**, in any order and any version (`LibraryKey.withGuests`, a
+"feat." of the title counted as an artist) — as the queue tells songs apart; the same for ⭐ and the plan's songs. In
 `SongEvaluationService`: a request whose guest's words name a blocked one is refused **before the AI is asked**; one the AI worked
 out to a blocked song is refused after it, also when the guest picked another name from the suggestions (`picked` comes from the
 guest's browser) — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie

@@ -47,6 +47,7 @@ class DjSongControllerTest {
     static DjService restoring() {
         DjService service = mock(DjService.class);
         when(service.restoreSong(any(), any())).thenReturn(BACK);
+        when(service.restoreCleared(any(), any())).thenReturn(new DjService.RestoredDay(1, 0));
         return service;
     }
 
@@ -99,5 +100,25 @@ class DjSongControllerTest {
 
         mockMvc.perform(restore().header("X-Requested-With", "fetch"))
                 .andExpect(content().string("Ta piosenka już czeka w kolejce: Skaner - Lato <b>"));
+    }
+
+    private MockHttpServletRequestBuilder restoreDay(String day) {
+        return post("/dj/dashboard/restore-day").param("day", day).param("partyCode", PARTY).session(session).locale(Locale.forLanguageTag("pl"));
+    }
+
+    @Test
+    void aDayPutBack_saysHowMany_andHowManyStayed() throws Exception {
+        when(djService.restoreCleared(PARTY, java.time.LocalDate.of(2027, 1, 2))).thenReturn(new DjService.RestoredDay(34, 0));
+        mockMvc.perform(restoreDay("2027-01-02").header("X-Requested-With", "fetch")).andExpect(status().isOk())
+                .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)))
+                .andExpect(content().string("Wróciło do kolejki: 34"));
+        assertThat(helper.takeNote(session)).isEmpty();
+
+        when(djService.restoreCleared(PARTY, java.time.LocalDate.of(2027, 1, 3))).thenReturn(new DjService.RestoredDay(11, 2));
+        mockMvc.perform(restoreDay("2027-01-03")).andExpect(redirectedUrl("/dj/dashboard"));
+        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said",
+                "Wróciło do kolejki: 11. W historii zostało: 2 — te piosenki już czekają albo nie ma dla nich miejsca.", false));
+
+        mockMvc.perform(restoreDay("jutro")).andExpect(status().isBadRequest());
     }
 }

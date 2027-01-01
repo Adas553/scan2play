@@ -388,6 +388,31 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
             + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
     List<ClearedQueue> clearWaitingSinceBefore(@Param("cutoff") Instant cutoff, @Param("clearedAt") Instant clearedAt);
 
+    /** What the app's cleanup cleared from {@code from} until {@code to}, the most wanted first. */
+    @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'rejected' AND s.clearedByApp = true"
+            + " AND s.clearedAt >= :from AND s.clearedAt < :to ORDER BY s.votes DESC, s.requestedAt, s.id")
+    List<SongRequestEntity> findClearedByTheApp(@Param("partyCode") String partyCode, @Param("from") Instant from,
+                                                @Param("to") Instant to, Pageable pageable);
+
+    /** Each run of the app's cleanup that took something off the party's queue: when, and how many of them may still go back. */
+    @Query("SELECT s.clearedAt AS clearedAt, COUNT(s) AS requests FROM SongRequestEntity s WHERE s.partyCode = :partyCode"
+            + " AND s.decision = 'rejected' AND s.clearedByApp = true GROUP BY s.clearedAt")
+    List<ClearedRun> countClearedByTheApp(@Param("partyCode") String partyCode);
+
+    /** One run of the app's cleanup at one party ({@link #countClearedByTheApp}). */
+    interface ClearedRun {
+        Instant getClearedAt();
+
+        long getRequests();
+    }
+
+    /** Puts the requests the app's cleanup cleared back into the queue, under the party's requests' lock ({@link #lockRequests}). */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.decision = 'accepted', s.clearedAt = NULL, s.clearedByApp = false, s.restoredAt = :at"
+            + " WHERE s.id IN :ids AND s.decision = 'rejected' AND s.clearedByApp = true")
+    int restoreCleared(@Param("ids") Collection<Long> ids, @Param("at") Instant at);
+
     /**
      * The DJ clears the history: the party's requests that played or were rejected are deleted, guests' words with them — what the
      * evening summary needs of them kept in {@code evening_song} by the same statement ({@link #KEEP_FOR_THE_SUMMARY}). Never a

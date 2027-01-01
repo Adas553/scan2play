@@ -7,16 +7,20 @@ import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
+import com.scan2play.util.Times;
 import com.scan2play.util.YouTubeSearchLinks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -242,6 +246,42 @@ public class DjService {
 
         static final Restored BACK = new Restored(true, null);
         static final Restored NOT = new Restored(false, null);
+    }
+
+    /**
+     * Puts back into the queue all that the app's cleanup cleared on {@code day} (Polish time; the history's day, which has one night's
+     * run under one heading): each as {@link #restoreSong} does, the most wanted first. One whose song waits already stays in the history, and
+     * so does what the queue has no room for: the panel shows its {@value SongRequestCommandService#QUEUE_READ} oldest requests, and
+     * these are older than this evening's.
+     */
+    @Transactional
+    public RestoredDay restoreCleared(String ownerPartyCode, LocalDate day) {
+        songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
+        List<SongRequestEntity> cleared = songRequestRepository.findClearedByTheApp(ownerPartyCode,
+                day.atStartOfDay(Times.DISPLAY_ZONE).toInstant(), day.plusDays(1).atStartOfDay(Times.DISPLAY_ZONE).toInstant(),
+                PageRequest.of(0, SongRequestCommandService.QUEUE_READ));
+        List<SongRequestEntity> waiting = getWaiting(ownerPartyCode);
+        SongIndex<SongRequestEntity> queue = new SongIndex<>();
+        waiting.forEach(song -> SongRequestCommandService.addTo(queue, song));
+        List<Long> back = new ArrayList<>();
+        for (SongRequestEntity song : cleared) {
+            if (waiting.size() + back.size() < SongRequestCommandService.QUEUE_READ
+                    && queue.find(SongIndex.Key.of(song.getSongName())).isEmpty()) {
+                SongRequestCommandService.addTo(queue, song);
+                back.add(song.getId());
+            }
+        }
+        if (!back.isEmpty()) {
+            songRequestRepository.restoreCleared(back, Instant.now());
+            evictDashboardQueueAfterCommit(ownerPartyCode);
+        }
+        log.info("Party [{}]: {} of {} request(s) the app cleared on {} restored to the queue by the DJ", ownerPartyCode, back.size(),
+                cleared.size(), day);
+        return new RestoredDay(back.size(), cleared.size() - back.size());
+    }
+
+    /** What {@link #restoreCleared} did: how many wait in the queue again, and how many stayed in the history. */
+    public record RestoredDay(int back, int left) {
     }
 
     /**

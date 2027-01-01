@@ -111,6 +111,7 @@ def default_state():
         # its type — 'text/html' stands for a Wi-Fi login page in its place
         'restoreWaits': None,
         'restoreWaitsType': 'text/plain',
+        'historyPage': None,           # another rendered history for the History tab (e.g. 'history-cleared.html') than its filter's
         # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
         # whether the tablet has the kiosk's cookie: without it /k is a 404 (the real KioskController.kioskByCookie)
@@ -493,6 +494,7 @@ class Handler(BaseHTTPRequestHandler):
                 if state['historyStatus']:
                     return self._send(state['historyStatus'])
             name = 'history-%s%s.html' % (re.sub(r'[^a-z]', '', query.get('filter', ['all'])[0].lower()) or 'all', '-more' if 'limit' in query else '')
+            name = state['historyPage'] or name
             listing = os.path.join(stand.rendered, name)
             if not os.path.isfile(listing):
                 return self._send(404, ('no rendered ' + name).encode('utf-8'), 'text/plain')
@@ -614,6 +616,8 @@ class Handler(BaseHTTPRequestHandler):
                 state['skipped'] = [r for r in state.get('skipped', []) if str(r['id']) != str(fields.get('id'))]
                 state['queue'] = sorted(state['queue'] + back, key=lambda r: int(r['id']))
             return self._send(204)
+        if path == '/dj/dashboard/restore-day':       # all that the app cleared on a day back in the queue ("↩ Przywróć wszystkie"): how many
+            return self._send(200, 'Wróciło do kolejki: 34', 'text/plain; charset=utf-8')
         if path == '/dj/dashboard/add-song':          # a song the DJ added (V44): at the end of the queue, and a redirect, as the real server
             with stand.lock:
                 taken = [int(r['id']) for r in state['queue'] + state.get('skipped', [])]

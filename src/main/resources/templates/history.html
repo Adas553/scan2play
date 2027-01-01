@@ -126,10 +126,25 @@
                  and every heading while the list is sorted by a column. */-->
             <tr th:if="${req.at != null and (iter.first or times.dayKey(history[iter.index - 1].at) != times.dayKey(req.at))}"
                 class="s2p-day-heading" data-day-heading th:with="ago=${times.daysAgo(req.at)}">
-                <td colspan="8">
-                    <span th:if="${ago == 0 or ago == 1}" class="fw-semibold text-light"
-                          th:text="${ago == 0} ? #{time.today} + ' —' : #{time.yesterday} + ' —'">dziś —</span>
-                    <span th:text="${times.weekday(req.at, #locale) + ', ' + times.day(req.at)}">sobota, 03.10</span>
+                <!--/* What the night's cleanup took off the queue has its moment, so its day, in common: one click puts it all back
+                     (DjService.restoreCleared). A single one has "↩ Przywróć" in its row. */-->
+                <td colspan="8" th:with="cleared=${historyCleared == null ? null : historyCleared.get(times.dayKey(req.at))}">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3">
+                        <span>
+                            <span th:if="${ago == 0 or ago == 1}" class="fw-semibold text-light"
+                                  th:text="${ago == 0} ? #{time.today} + ' —' : #{time.yesterday} + ' —'">dziś —</span>
+                            <span th:text="${times.weekday(req.at, #locale) + ', ' + times.day(req.at)}">sobota, 03.10</span>
+                        </span>
+                        <form th:if="${cleared != null and cleared > 1 and (access == null or access.may('QUEUE'))}"
+                              action="/dj/dashboard/restore-day" method="post" class="m-0"
+                              th:attr="data-confirm=#{history.restore.all.confirm(${times.day(req.at)}, ${cleared})}">
+                            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <input type="hidden" name="day" th:value="${times.dayKey(req.at)}" />
+                            <input type="hidden" name="partyCode" th:value="${partyCode}" />
+                            <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap s2p-restore-day" th:title="#{history.restore.all.title}"
+                                    th:text="#{history.restore.all(${cleared})}">↩ Restore all (34)</button>
+                        </form>
+                    </div>
                 </td>
             </tr>
             <tr th:attr="data-history-id=${req.id},data-song-name=${req.title},data-decision=${req.decision},data-song-number=${req.requestNumber}"

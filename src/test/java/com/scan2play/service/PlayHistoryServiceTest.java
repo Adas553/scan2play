@@ -161,4 +161,34 @@ class PlayHistoryServiceTest {
         verify(songRequestRepository).findHistory(PARTY, PLAYED_AND_REJECTED, PageRequest.of(0, 51));
         verify(songRequestRepository, never()).findHistory(eq("other"), any(), any());
     }
+
+    @Test
+    @DisplayName("what the app cleared is counted by the history's day, and asked for only when the page shows one")
+    void shouldCountWhatTheAppClearedByDay() {
+        HistoryEntry played = new HistoryEntry(1L, NOON, "Wilki - Baśka", null, "Pop", "played", "ok", null, 1);
+        HistoryEntry cleared = new HistoryEntry(2L, NOON, "Kult - Arahja", null, "Pop", "rejected", "ok", null, 1, null, NOON, 7, 0, false, false,
+                false, true);
+        assertThat(service.clearedByTheApp(PARTY, List.of(played))).isEmpty();
+        verify(songRequestRepository, never()).countClearedByTheApp(any());
+
+        // two runs of one Polish day (the night's and a start's), one of the evening before it in UTC's day
+        when(songRequestRepository.countClearedByTheApp(PARTY)).thenReturn(List.of(run(NOON, 3), run(NOON.minus(11, ChronoUnit.HOURS), 31),
+                run(NOON.minus(13, ChronoUnit.HOURS), 2)));
+        assertThat(service.clearedByTheApp(PARTY, List.of(played, cleared))).containsExactlyInAnyOrderEntriesOf(
+                java.util.Map.of("2026-09-29", 34L, "2026-09-28", 2L));
+    }
+
+    private static SongRequestRepository.ClearedRun run(Instant at, long requests) {
+        return new SongRequestRepository.ClearedRun() {
+            @Override
+            public Instant getClearedAt() {
+                return at;
+            }
+
+            @Override
+            public long getRequests() {
+                return requests;
+            }
+        };
+    }
 }

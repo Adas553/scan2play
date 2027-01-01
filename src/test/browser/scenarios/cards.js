@@ -73,6 +73,32 @@
         }
     });
 
+    const fitsTheList = async function (t) {
+        const list = document.querySelector('#queueList .list-scroll');
+        t.step('nothing to scroll sideways', list.scrollWidth - list.clientWidth, 0);
+        const edge = list.getBoundingClientRect().right;
+        const cut = Array.from(list.querySelectorAll('#song-list .btn')).filter(function (button) {
+            return button.getClientRects().length > 0 && button.getBoundingClientRect().right > edge + 0.5;
+        });
+        t.step('no button cut', cut.map(function (button) { return button.textContent.trim(); }), []);
+    };
+    S2P.scenario({
+        name: 'queue-fits-a-tablet',
+        title: 'the queue on a tablet held upright: no row is wider than the list — "⏭ Pomiń" and "💸" whole, in sight',
+        page: 'dashboard-cards',
+        viewport: '768,1024',
+        setup: { updatesStatus: 204 },
+        run: fitsTheList
+    });
+    S2P.scenario({
+        name: 'queue-fits-a-tablet-sideways',
+        title: 'the same on a tablet held sideways',
+        page: 'dashboard-cards',
+        viewport: '1024,768',
+        setup: { updatesStatus: 204 },
+        run: fitsTheList
+    });
+
     S2P.scenario({
         name: 'queue-other-version-tablet',
         title: 'the queue on a tablet: two versions are read whole, and however long their names are, they take three lines at most',

@@ -360,9 +360,13 @@ public class SongRequestCommandService {
      */
     static Optional<SongRequestEntity> sameSong(List<SongRequestEntity> songs, String name) {
         SongIndex<SongRequestEntity> index = new SongIndex<>();
-        songs.forEach(song -> index.add(song, song.isChecked() ? SongIndex.Key.of(song.getSongName())
-                : SongIndex.Key.ofNameAlone(song.getSongName())));
+        songs.forEach(song -> addTo(index, song));
         return index.find(SongIndex.Key.of(name));
+    }
+
+    /** Adds {@code song} as {@link #sameSong} looks it up. */
+    static void addTo(SongIndex<SongRequestEntity> index, SongRequestEntity song) {
+        index.add(song, song.isChecked() ? SongIndex.Key.of(song.getSongName()) : SongIndex.Key.ofNameAlone(song.getSongName()));
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.scan2play.util;
 
+import com.scan2play.model.LibraryMark;
+
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -11,8 +13,9 @@ import java.util.Set;
  * The hosts' list of songs (V29): "🚫 nie grać" or "⭐ koniecznie zagrać" — one song or artist per line, as the couple, the
  * host or the DJ typed it ("Akcent", "Przez twe oczy zielone", "sanah – Szampan"). A song is on the list when the words of one of
  * its lines stand in its name one after another, the way people read them ({@link #words}): "Akcent" is every song of Akcent,
- * "Przez twe oczy zielone" that song by anyone, "Szampan" never "Szampany". A line of fewer than {@value #SHORTEST} letters is
- * left out: it would match half the songs.
+ * "Przez twe oczy zielone" that song by anyone, "Szampan" never "Szampany". A line with an artist and a title is that song by the
+ * artist with others too, as the queue tells songs apart ({@link LibraryKey}): "sanah – Szampan" is "sanah, X – Szampan". A line of
+ * fewer than {@value #SHORTEST} letters is left out: it would match half the songs.
  */
 public final class SongList {
 
@@ -25,13 +28,16 @@ public final class SongList {
     /** A line shorter than this (without spaces and punctuation) matches nothing: "a", "ej". */
     static final int SHORTEST = 3;
 
-    private static final SongList EMPTY = new SongList(List.of());
+    private static final SongList EMPTY = new SongList(List.of(), List.of());
 
     /** Each line's words, " akcent " — with a space on both sides, so a word is found whole. */
     private final List<String> phrases;
+    /** The lines with an artist and a title, as songs. */
+    private final List<LibraryKey> songs;
 
-    private SongList(List<String> phrases) {
+    private SongList(List<String> phrases, List<LibraryKey> songs) {
         this.phrases = phrases;
+        this.songs = songs;
     }
 
     /** The list stored as {@code text} (one entry per line); empty for null. */
@@ -40,10 +46,15 @@ public final class SongList {
             return EMPTY;
         }
         List<String> phrases = new ArrayList<>();
+        List<LibraryKey> songs = new ArrayList<>();
         for (String line : lines(text)) {
             phrases.add(" " + words(line) + " ");
+            LibraryKey song = LibraryKey.withGuests(line);
+            if (!song.isEmpty() && !song.artists().isEmpty()) {
+                songs.add(song);
+            }
         }
-        return new SongList(List.copyOf(phrases));
+        return new SongList(List.copyOf(phrases), List.copyOf(songs));
     }
 
     /**
@@ -88,7 +99,7 @@ public final class SongList {
         return kept;
     }
 
-    /** Whether any of {@code names} (the AI's song, what the guest typed) has the words of one of the list's lines in it. */
+    /** Whether any of {@code names} (the AI's song, what the guest typed) has the words of one of the list's lines in it, or is its song. */
     public boolean matches(String... names) {
         if (phrases.isEmpty()) {
             return false;
@@ -102,6 +113,9 @@ public final class SongList {
                 if (text.contains(phrase)) {
                     return true;
                 }
+            }
+            if (!songs.isEmpty() && LibraryKey.withGuests(name).markIn(songs) == LibraryMark.HAVE) {
+                return true;
             }
         }
         return false;

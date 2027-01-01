@@ -9,6 +9,7 @@ import com.scan2play.service.SongRequestCommandService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -132,6 +134,36 @@ public class DjSongController {
                 .map(song -> ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
                         .body(messageSource.getMessage(WAITS_ALREADY, new Object[]{song}, locale)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
+     * "↩ Przywróć wszystkie" at a day of the history: what the app's cleanup cleared on it goes back into the queue
+     * ({@link DjService#restoreCleared}), for whom may work the queue.
+     *
+     * @return to the dashboard, with how many went back as the panel's note
+     */
+    @PostMapping("/dashboard/restore-day")
+    public String restoreDay(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                             @RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
+                             Locale locale) {
+        sessionHelper.note(session, new DjSessionHelper.Note("history.restore.all.said", restoredDay(day, partyCode, authentication, session, locale), false));
+        return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #restoreDay} sent in the background (forms.js): the same words as one line of text. */
+    @PostMapping(path = "/dashboard/restore-day", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> restoreDayInPlace(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                                                    @RequestParam(required = false) String partyCode,
+                                                    OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        return ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+                .body(restoredDay(day, partyCode, authentication, session, locale));
+    }
+
+    private String restoredDay(LocalDate day, String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        DjService.RestoredDay done = djService.restoreCleared(ownerPartyCode, day);
+        return messageSource.getMessage(done.left() == 0 ? "history.restore.all.done" : "history.restore.all.left",
+                new Object[]{done.back(), done.left()}, locale);
     }
 
     /** The song that kept a request out of the queue, as the panel names it: "Wilki - Baśka (#27)". */

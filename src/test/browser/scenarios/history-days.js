@@ -333,3 +333,53 @@ S2P.scenario({
         t.step('nothing said', note.hidden, true);
     }
 });
+
+(function () {
+    const open = async function (t) {
+        document.querySelector('[data-dj-tab="history"]').click();
+        await t.waitFor(function () { return document.querySelector('#history-content [data-day-heading] form'); }, 'the history', 5000);
+        return document.querySelector('#history-content [data-day-heading] form');
+    };
+
+    S2P.scenario({
+        name: 'history-restore-all',
+        title: '"↩ Przywróć wszystkie" at a day the app cleared: asks first, sends the day, the panel says how many went back, the history fetched again',
+        setup: { historyPage: 'history-cleared.html' },
+        run: async function (t) {
+            const form = await open(t);
+            const button = form.querySelector('button');
+            t.step('what it says', button.textContent.trim(), '↩ Przywróć wszystkie (34)');
+            const asked = [];
+            let answer = false;
+            window.confirm = function (text) { asked.push(text); return answer; };
+            button.click();
+            await t.sleep(300);
+            t.step('"no": nothing sent', [asked.length, await t.stand.count('POST /dj/dashboard/restore-day')], [1, 0]);
+
+            const fetched = await t.stand.count('GET /dj/history-view/fragment');
+            answer = true;
+            button.click();
+            const note = document.getElementById('restoreNote');
+            await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+            t.step('how many', note.textContent, 'Wróciło do kolejki: 34');
+            t.step('sent: which day, of which party', (await t.stand.requests('POST /dj/dashboard/restore-day')).map(function (r) {
+                return [r.q.day, !!r.q.partyCode];
+            }), [['2026-09-29', true]]);
+            for (let i = 0; i < 40 && await t.stand.count('GET /dj/history-view/fragment') === fetched; i++) await t.sleep(100);
+            t.check('the history fetched again', await t.stand.count('GET /dj/history-view/fragment') > fetched);
+        }
+    });
+
+    S2P.scenario({
+        name: 'history-restore-all-phone',
+        title: '"↩ Przywróć wszystkie" on a phone: in the day\'s heading, inside the screen, big enough for a thumb',
+        viewport: '390,844',
+        setup: { historyPage: 'history-cleared.html' },
+        run: async function (t) {
+            const button = (await open(t)).querySelector('button');
+            const box = button.getBoundingClientRect();
+            t.check('inside the screen', box.left >= 0 && box.right <= document.documentElement.clientWidth);
+            t.check('at least 44 px high (' + Math.round(box.height) + ')', box.height >= 43.5);
+        }
+    });
+})();

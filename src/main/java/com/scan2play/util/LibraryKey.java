@@ -111,6 +111,19 @@ public record LibraryKey(String title, String artists) {
         return dash < 0 ? guestsIn(line) : guestsIn(line.substring(dash + 3));
     }
 
+    /** {@link #of(String)} with the guests its title names among the artists: "X - Y (feat. Z)" is a song of X and of Z. */
+    public static LibraryKey withGuests(String name) {
+        LibraryKey song = of(name);
+        Set<String> artists = new TreeSet<>(guestsOf(name));
+        if (artists.isEmpty()) {
+            return song;
+        }
+        if (!song.artists.isEmpty()) {
+            artists.addAll(Arrays.asList(song.artists.split("\\+")));
+        }
+        return new LibraryKey(song.title, cut(String.join("+", artists)));
+    }
+
     /** A word that makes the words in brackets or after the last dash a version, as {@link SongNames#comparable} leaves it. */
     private static final Pattern VERSION_WORD = Pattern.compile("\\w*mix|rmx|edit|version|wersja|live|zywo|unplugged|acoustic|akustyczn\\w*"
             + "|instrumental\\w*|karaoke|cover|rework|bootleg|mashup|vip|dub|demo|slowed|sped|part|pt|cz|czesc");
