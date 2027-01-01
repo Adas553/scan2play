@@ -16,9 +16,9 @@ and the loudest, the songs broke inside words — "Małomiasteczk / owy" —, fo
 "Klimat" ("Dowolny" in every row) — the vibe the AI judged by is the decision's title ("Klimat: Wesele"); the decision a coloured dot
 and one quiet word in capitals (eight colours of text competed in a row). Browser scenario `history-wide-calm`.
 On a phone (narrower than 768 px) every entry is **one line** (2026-10-10, `cards.js`; 52 px, was a card of 191 px): the song (cut with
-"…"), "⚠", the votes, the decision ▶ / ⏭ / ✖ / 🧹 and, for a skip or a played one, "↩" (44 × 44 — the one thing done in the history, so still one tap;
+"…"), "⚠", the votes, the decision ▶ / ⏭ / ✖ / 🧹 and, for a skip or a played one, "↩", for one the AI rejected "✓" (44 × 44 — the one thing done in the history, so still one tap;
 its words kept for a screen reader). A tap on the line (or its "▾") unfolds the card: the whole song across it, "⚠ Sprawdź", the guest's
-words, "Podejrzyj", the number, "↩ Przywróć" in words and the AI's whole comment; it stays unfolded after "Pokaż więcej", a filter or
+words, "Podejrzyj", the number, "↩ Przywróć" or "✓ Przyjmij" in words and the AI's whole comment; it stays unfolded after "Pokaż więcej", a filter or
 a skip put back (`tabs.js` → `reopenCards`). The column sort stays as a row of buttons.
 `list-tools.js`: the search hides a heading with no row left under it; a sort by a column hides them all (`.s2p-sorted`), undoing it
 puts the server's order back. On the standalone page (`/dj/history-view?party=`) a filter and "Pokaż więcej" load the page again with

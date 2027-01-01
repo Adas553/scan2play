@@ -1,7 +1,9 @@
 > Part of `PROJECT_CONTEXT.md` (the index, at the repo root: what is in each part) — Section 4.1 (cont.). Keep it to what is true now.
 
 **Votes** (`SongRequestCommandService.saveOrVote`, V15): an accepted request for a song that already waits in the party's queue (the
-same name by `util/SongNames.comparable` — case, accents, punctuation ignored) is not a row of its own: the waiting song gets
+same name by `util/SongNames.comparable` — case, accents, punctuation ignored —, or the same title with an artist in common, `SongIndex`
+over `LibraryKey`, as the wishes: a duet by one of its artists and by both is one song, a version in brackets too; the same title of
+another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
 keeps its name, link and first guest's words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
 back (`DjResponse.ownSong`). Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
@@ -22,8 +24,10 @@ again. **A skip or a "Zagrane" by mistake is undone** ("Cofnij" in a bar for 8 s
 Przywróć" at the request in the history, at any time; `POST /dj/dashboard/restore`, `DjService.restoreSong`, under the same lock):
 the request waits again in its old place with its votes, the guest's words and its tips, `skipped_at` / `played_at` cleared — a
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
-had no way back, and the AI then refused the song as played) — unless the same song waits already. Never a request the AI rejected
-or one cleared with the queue. "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
+had no way back, and the AI then refused the song as played) — unless the same song waits already. Never one
+cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
+guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile
 (review 2026-10-14 W5). The queue's version in the DJ's poll follows every waiting row (`computeFingerprint`: count-maxId-md5 of each row's id, votes,
 tips and dedications — V38: a dedication on the guest's own waiting song changes no vote —, so a 👍 or 💸 moved from one song to another, or a "Zagrane" and a restore at once, changes it — review W6), and when it changed the

@@ -132,8 +132,8 @@ applied in 0.05 s, "Push notifications on"). Since:
 (`checkSuites: true`, 2026-10-16).
 
 **No deploy during a party** (`.github/workflows/deploy-window.yml`, `.github/scripts/deploy-window.sh`): a workflow of every push
-to `main` — the documentation too — that fails on Friday, Saturday and Sunday from 18:00 until 6:00 the next morning, Polish time,
-so Railway, waiting for the commit's workflows, does not deploy then. An urgent fix: `[deploy-now]` in the commit's message (a
+to `main` — the documentation too — that fails from 18:00 until 6:00 the next morning, Polish time, on Friday, Saturday and Sunday and on the evening before a
+Polish public holiday (New Year's Eve, the eve of Corpus Christi; the movable ones from Easter's date), so Railway, waiting for the commit's workflows, does not deploy then. An urgent fix: `[deploy-now]` in the commit's message (a
 merged pull request: in its title). A commit held back: re-run the workflow after 6:00; if Railway does not pick it up, "Redeploy"
 there (not yet seen on Railway: check it the first time). A restart at any hour keeps the parties' day and the Free plan's AI
 checks (V71) — the address windows and a guest's own limit start again.

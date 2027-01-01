@@ -242,6 +242,15 @@ sesja ma inną kartę i ponowienie zmieniłoby pole na cudzej. Wersja kolejki ma
 | 8 | Duety dzielą głosy („Zabiorę Cię Tam”: 2 i 3) | Użyć w kolejce reguły z życzeń: ten sam tytuł i wspólny wykonawca (`LibraryKey`). Testy `*IT` | M |
 | 9 | Sesja gościa żyje 30 minut: można głosować ponownie, znikają „moje prośby”, stąd też błąd 3 | Dłuższa pamięć gościa (np. doba). Wymaga zmiany w polityce prywatności i decyzji właściciela | M |
 
+**Zrobione 2027-01-01 (5–8).** Inaczej niż w tabeli:
+- **6:** przycisk nazywa się „✓ Przyjmij”. Komentarz AI z odmową znika, żeby następny gość nie usłyszał go przy przyjętej piosence.
+- **7:** zostaje nazwa z podpowiedzi tylko wtedy, gdy AI podało inny tytuł. Poprawki wykonawcy i wersji nadal robi AI. Taka piosenka ma
+  plakietkę „bez oceny AI” i nie pokazuje się innym gościom ani na TV, bo jej nazwa przychodzi z przeglądarki gościa.
+- **8:** ta sama reguła działa też przy „Pomiń” (pominięty duet nie wraca pod drugą nazwą) i przy „↩ Przywróć”. Wersja w nawiasie, np.
+  „(Radio Edit)”, liczy się jako ta sama piosenka, tak jak w życzeniach.
+
+Zadanie 9 czeka na decyzję właściciela.
+
 ### Po rozmowie z DJ-em
 
 | # | Problem i dowód | Rozwiązanie | Wielkość |
@@ -256,6 +265,8 @@ sesja ma inną kartę i ponowienie zmieniłoby pole na cudzej. Wersja kolejki ma
 | 12 | W logach INFO jest identyfikator konta Google DJ-a i adresy z `fbclid` | Skrócić albo usunąć | S |
 | 13 | Wpisy CSP od skryptu Facebooka zasłaniają prawdziwe | Pomijać ten jeden adres | S |
 | 14 | Okno blokujące wdrożenia nie obejmuje świąt w tygodniu | Dopisać sylwestra i dni przed świętami albo pamiętać ręcznie | S |
+
+**Zrobione 2027-01-01 (12–14).** Okno wdrożeń obejmuje wieczór przed każdym świętem ustawowo wolnym, nie tylko sylwestra.
 
 Program DJ-a (deck-agent) już sam oznacza „Zagrane”, więc nowej funkcji do tego nie proponuję.
 

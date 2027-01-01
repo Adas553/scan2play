@@ -97,7 +97,8 @@ invitation by e-mail is answered only by the account whose address Google verifi
 microphone, location, payment, devices — `SecurityConfig.PERMISSIONS_POLICY`) on every answer. The error page's "Spróbuj ponownie"
 reopens only a path of ours: `//host…` and `/\host…` (Tomcat gives `/\` as `//`) lead to `/` — no open redirect (checked with curl,
 2026-10-15). Limits on the two endpoints a script could fill: `/csp-report` logs at most 100 distinct reports an hour (then one
-line), `POST /dj/feedback` takes 10 messages an hour per account (then 429). The guests' request texts stay in the INFO log (with
+line), `POST /dj/feedback` takes 10 messages an hour per account (then 429). An account's id is in the log only by its last four characters (`util/AccountIds.forLog`; `AccountIdsTest` reads the sources for a
+whole one). The guests' request texts stay in the INFO log (with
 the party's code, without the IP — the privacy policy says so, W14), newlines removed (`Texts.oneLine`).
 
 **Content-Security-Policy** (`SecurityConfig.CONTENT_SECURITY_POLICY`): `script-src 'self'`, styles and fonts from the app only —
