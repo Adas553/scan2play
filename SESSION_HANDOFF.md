@@ -34,8 +34,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   named in the title) was tried and left out: it broke the DJ's program marking "Zagrane".
   The second review's fixes are on it too (`docs/history/review-2027-01-01-pr-386-2.md`, "Co poprawiono"): the queue is cleared of what has
   waited over 24 h again, and a line above it says so, with the way to "Wydarzenia"; "Inna wersja" shorter and only for a real version.
-  On `claude/friendly-einstein-645u2w`, not in the PR yet: "↩ Przywróć wszystkie" at a day of the history, a line of the hosts' lists
-  matches the song by its artist with others too, the queue fits a tablet held upright (768 px).
+  And: "↩ Przywróć wszystkie" at a day of the history, a line of the hosts' lists matches the song by its artist with others too, the queue
+  fits a tablet held upright (768 px).
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
