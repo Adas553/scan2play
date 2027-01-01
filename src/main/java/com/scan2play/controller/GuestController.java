@@ -228,6 +228,19 @@ public class GuestController {
     }
 
     /**
+     * The answer to a request stands at the form's own address, so a guest who opens it again (a tab the phone had put away, a shared
+     * link) asks for it with a GET: the party's page, not a 405.
+     */
+    @GetMapping("/{partyCode}/request")
+    public String requestAddressOpened(@PathVariable String partyCode) {
+        String code = PartyCodes.typed(partyCode);   // nothing but a code goes into the redirect
+        if (code.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return "redirect:/p/" + code;
+    }
+
+    /**
      * A guest's 👍 on a waiting song of the list ({@code on=true}), or taking it back ({@code on=false}) — one vote per song, the
      * guest's own request is their vote already ({@link GuestVoteService}). Sent by guest-party.js in the background
      * ({@code X-Requested-With: fetch}): the answer is that song's row with its new votes (none when it no longer waits) and a note

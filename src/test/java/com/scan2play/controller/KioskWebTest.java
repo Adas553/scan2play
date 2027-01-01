@@ -199,6 +199,13 @@ class KioskWebTest {
     void aCodeThatIsNoKiosk_isA404() throws Exception {
         mockMvc.perform(get("/k/nope")).andExpect(status().isNotFound());
         mockMvc.perform(get("/k/nope/list")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/k/nope/request")).andExpect(status().isNotFound());
+    }
+
+    /** The answer stands at the form's own address: a tablet that opens it again gets the kiosk, not a 405 nobody there could leave. */
+    @Test
+    void theRequestsAddressOpened_leadsToTheKiosk() throws Exception {
+        mockMvc.perform(get(KIOSK + "/request")).andExpect(redirectedUrl(KIOSK));
     }
 
     /** A request at the kiosk: the guests' way, marked as the kiosk's; the answer on the kiosk's page, then "Gotowe — następny gość". */

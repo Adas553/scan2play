@@ -114,6 +114,16 @@ public class KioskController {
     }
 
     /**
+     * The answer to a request stands at the form's own address: a tablet that opens it again (restarted, its tab put away) asks for it
+     * with a GET — the kiosk's page, not a 405 a guest could not leave.
+     */
+    @GetMapping("/{token}/request")
+    public String requestAddressOpened(@PathVariable String token) {
+        party(token);
+        return "redirect:/k/" + token;
+    }
+
+    /**
      * A guest's request at the kiosk, asynchronous as the party page's (the AI takes seconds): the answer on the kiosk's page — its
      * verdict and comment, then "Następny gość". A limit's refusal or a mood: back to the form, saying why.
      */
