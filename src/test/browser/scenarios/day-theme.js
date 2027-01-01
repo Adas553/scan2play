@@ -203,6 +203,8 @@
     S2P.scenario({ name: 'day-theme-reads-bingo', page: 'bingo', title: READS + 'bingo', run: reads });
     S2P.scenario({ name: 'day-theme-reads-polls', page: 'polls', title: READS + 'polls', run: reads });
     S2P.scenario({ name: 'day-theme-reads-wishes', page: 'wishes', title: READS + 'wishes', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-wishes-event', page: 'wishes-vote', title: READS + 'wishes-vote', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-wishes-settings', page: 'wishes-settings', title: READS + 'wishes-settings', run: reads });
     S2P.scenario({ name: 'day-theme-reads-event-plan', page: 'event-plan', title: READS + 'event-plan', run: reads });
     // the way in (login, the account's pages, no-panel): no switch, the device's choice
     S2P.scenario({ name: 'day-theme-reads-login', page: 'login', title: READS + 'login', run: reads });
@@ -293,7 +295,7 @@
         }
     }
     const ARROWS = 'a select\'s arrow at 3 : 1 on its field, at night and by day: ';
-    S2P.scenario({ name: 'select-arrows-wishes', page: 'wishes', title: ARROWS + 'wishes', run: arrowsSeen });
+    S2P.scenario({ name: 'select-arrows-wishes', page: 'wishes-new', title: ARROWS + 'wishes-new', run: arrowsSeen });
     S2P.scenario({ name: 'select-arrows-settings', page: 'settings-library', title: ARROWS + 'settings-library', run: arrowsSeen });
     S2P.scenario({ name: 'select-arrows-dashboard', page: 'dashboard', title: ARROWS + 'dashboard', run: arrowsSeen });
     S2P.scenario({ name: 'select-arrows-polls', page: 'polls-edit', title: ARROWS + 'polls-edit', run: arrowsSeen });

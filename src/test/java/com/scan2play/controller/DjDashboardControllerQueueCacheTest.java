@@ -101,7 +101,7 @@ class DjDashboardControllerQueueCacheTest {
         when(sessionHelper.access(eq(PARTY), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
         controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class), mock(QrCodeService.class),
                 sessionHelper, mock(PlayHistoryService.class), mock(GuestRequestLimiter.class), mock(PushNotificationService.class),
-                mock(PartyStaffService.class), mock(StaffInvitationService.class), Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans);
+                mock(PartyStaffService.class), mock(StaffInvitationService.class), Plans.off(), new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), eventPlans, org.mockito.Mockito.mock(com.scan2play.service.WishPickList.class));
     }
 
     private static SongRequestEntity waiting(long id, String name) {
@@ -190,12 +190,41 @@ class DjDashboardControllerQueueCacheTest {
 
         com.scan2play.service.EventPlanService.Tonight tonight = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele",
                 java.time.LocalDate.of(2027, 6, 12), List.of(new com.scan2play.service.EventPlanService.Moment("Tort", null, null, null)),
-                null, null);
+                null, null, List.of());
         when(eventPlans.tonight(eq(PARTY), any())).thenReturn(java.util.Optional.of(tonight));
         MockHttpServletResponse planned = new MockHttpServletResponse();
         controller.getDashboardUpdates(PARTY, new ExtendedModelMap(), again, planned, null, new MockHttpSession());
         assertThat(planned.getHeader(DjDashboardController.PLAN_TONIGHT_HEADER)).isEqualTo(DjDashboardController.planVersion(tonight))
                 .isNotEqualTo("-");
+    }
+
+    /**
+     * Tonight's event's lists mark the queue by themselves, and a ★ the DJ gives or takes back sends the rows again — but is no change of
+     * the plan: the panel would say so to the DJ who has just picked a song.
+     */
+    @Test
+    void tonightsLists_markTheQueue_andAStarIsNoNewPlan() {
+        queueIs("1-12-a", waiting(12, "Wilki - Baśka"));
+        com.scan2play.service.EventPlanService.Tonight listed = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele",
+                java.time.LocalDate.of(2027, 6, 12), List.of(), "Akcent", null, List.of());
+        when(eventPlans.tonight(eq(PARTY), any())).thenReturn(java.util.Optional.of(listed));
+        Answer before = poll(null);
+        assertThat(poll(before.etag()).status()).isEqualTo(304);
+
+        com.scan2play.service.EventPlanService.Tonight picked = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele",
+                listed.evening(), List.of(), "Akcent", null, List.of("Wilki - Baśka"));
+        when(eventPlans.tonight(eq(PARTY), any())).thenReturn(java.util.Optional.of(picked));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("If-None-Match", before.etag());
+        ExtendedModelMap model = new ExtendedModelMap();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        controller.getDashboardUpdates(PARTY, model, request, response, null, new MockHttpSession());
+
+        assertThat(response.getStatus()).as("a ★: the rows again").isEqualTo(200);
+        com.scan2play.service.EveningLists lists = (com.scan2play.service.EveningLists) model.get(ViewAttributes.EVENING_LISTS);
+        assertThat(lists.picks("Wilki - Baśka")).isTrue();
+        assertThat(lists.blocks("Akcent - Przekorny los")).isTrue();
+        assertThat(DjDashboardController.planVersion(picked)).isEqualTo(DjDashboardController.planVersion(listed)).isNotEqualTo("-");
     }
 
     /** The guests' list (the same cache) shows a new request, or one more vote, with its next read — not up to 3 s later. */

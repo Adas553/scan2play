@@ -1,7 +1,6 @@
 package com.scan2play.controller;
 
 import com.scan2play.entity.PartySettingsEntity;
-import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.Plans;
 import com.scan2play.service.SongRequestCommandService;
 import com.scan2play.service.WishService;
@@ -12,14 +11,12 @@ import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -77,19 +74,13 @@ class SongsWithACommaWebTest {
     }
 
     @Test
-    void theOneMustPlaySong_goesOnTheHostsList() throws Exception {
+    void theOnePickedSong_isWhole() throws Exception {
         WishService wishes = WishControllers.wishes(PARTY);
-        when(wishes.wishes(WishControllers.EVENT)).thenReturn(List.of(SEPTEMBER));
-        PartySettingsCommandService settings = mock(PartySettingsCommandService.class);
-        doAnswer(call -> {
-            call.<Consumer<PartySettingsEntity>>getArgument(1).accept(party);
-            return null;
-        }).when(settings).updateSettings(anyString(), any());
 
-        MockMvcBuilders.standaloneSetup(WishControllers.djWishes(wishes, helper(), Plans.off(), settings,
+        MockMvcBuilders.standaloneSetup(WishControllers.djWishes(wishes, helper(), Plans.off(),
                         new org.springframework.context.support.StaticMessageSource())).setViewResolvers(views()).build()
-                .perform(post("/dj/wishes/1/must-play").param("partyCode", PARTY).param("song", SEPTEMBER.songName()));
+                .perform(post("/dj/wishes/1/star").param("partyCode", PARTY).param("on", "true").param("song", SEPTEMBER.songName()));
 
-        assertThat(party.getHostWanted()).isEqualTo(SEPTEMBER.songName());
+        verify(wishes).setStarred(PARTY, WishControllers.EVENT, List.of(SEPTEMBER.songName()), true);
     }
 }

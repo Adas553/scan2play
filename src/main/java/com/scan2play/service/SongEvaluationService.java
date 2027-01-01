@@ -15,9 +15,9 @@ import com.scan2play.entity.SongRequestEntity;
 import com.scan2play.model.CommentStyle;
 import com.scan2play.model.DjResponse;
 import com.scan2play.model.RefusalReason;
+import com.scan2play.model.PlanFeature;
 import com.scan2play.model.RejectReason;
 import com.scan2play.repository.SongRequestRepository;
-import com.scan2play.util.SongList;
 import com.scan2play.util.SongNames;
 import com.scan2play.util.Texts;
 import com.scan2play.util.Times;
@@ -138,6 +138,8 @@ public class SongEvaluationService {
     private final FreeAiLimit freeAiLimit;
     /** The night's set (V83): "Już leciało o 21:30". */
     private final DeckSetService deckSetService;
+    /** Tonight's event: its hosts' lists and the DJ's ★ work beside the party's list ({@link EveningLists}). */
+    private final EventPlanService eventPlanService;
 
     /** The answer's configs: the model, its thinking, the schema (with the dedication's field or without). */
     @PostConstruct
@@ -211,8 +213,9 @@ public class SongEvaluationService {
         Locale locale = LocaleContextHolder.getLocale();
 
         // The hosts asked not to play it (V29) and the guest named it: refused before the AI is asked — nothing to judge
-        SongList blocked = SongList.of(settings.getHostBlocked());
-        if (blocked.matches(songName)) {
+        EveningLists lists = EveningLists.of(settings, planService.allows(settings, PlanFeature.WISHES)
+                ? eventPlanService.tonight(partyCode, Instant.now()) : Optional.empty());
+        if (lists.blocks(songName)) {
             return blockedByTheHosts(partyCode, songName, DjResponse.KIND_TITLE, locale);
         }
 
@@ -258,10 +261,10 @@ public class SongEvaluationService {
             return aiResponse;
         }
         // the song the AI worked out from a line of the lyrics or an artist may be one the hosts asked not to play
-        if (blocked.matches(aiResponse.songName())) {
+        if (lists.blocks(aiResponse.songName())) {
             return blockedByTheHosts(partyCode, aiResponse.songName(), aiResponse.requestKind(), locale);
         }
-        aiResponse = withTheHostsWish(partyCode, aiResponse, SongList.of(settings.getHostWanted()), recentlyPlayed, locale);
+        aiResponse = withTheHostsWish(partyCode, aiResponse, lists, recentlyPlayed, locale);
         // the song the AI worked out ("baśka wilki", a line of the lyrics) may be one of the set too: the guest is told the truth
         if (DECISION_ACCEPTED.equalsIgnoreCase(aiResponse.decision()) && !SongNames.same(aiResponse.songName(), songName)) {
             repeat = alreadyPlayed(partyCode, aiResponse.songName(), settings, locale);
@@ -364,18 +367,21 @@ public class SongEvaluationService {
     }
 
     /**
-     * The AI's verdict, unless it rejected a song on the hosts' "koniecznie zagrać" list (V29): the hosts want it whatever the
-     * vibe, so it goes to the DJ — marked ⭐ in the queue — with a comment that says why. Not when the song played lately (the
-     * duplicate rule the DJ set still holds): then the AI's refusal stands.
+     * The AI's verdict, unless it rejected a song on the hosts' "koniecznie zagrać" list (V29) or one the DJ picked ★ for tonight: they
+     * want it whatever the vibe, so it goes to the DJ — marked in the queue — with a comment that says why. Not when the song played
+     * lately (the duplicate rule the DJ set still holds): then the AI's refusal stands.
      */
-    DjResponse withTheHostsWish(String partyCode, DjResponse aiResponse, SongList wanted, List<String> recentlyPlayed,
+    DjResponse withTheHostsWish(String partyCode, DjResponse aiResponse, EveningLists lists, List<String> recentlyPlayed,
                                 Locale locale) {
-        if (DECISION_ACCEPTED.equals(aiResponse.decision()) || !wanted.matches(aiResponse.songName())
+        boolean wanted = lists.wants(aiResponse.songName());
+        if (DECISION_ACCEPTED.equals(aiResponse.decision()) || !wanted && !lists.picks(aiResponse.songName())
                 || recentlyPlayed.stream().anyMatch(played -> SongNames.same(played, aiResponse.songName()))) {
             return aiResponse;
         }
-        log.info("Party [{}]: '{}' rejected by the AI, but the hosts want it — accepted", partyCode, aiResponse.songName());
-        return aiResponse.withVerdict(DECISION_ACCEPTED, messageSource.getMessage("guest.host_wanted", null, locale));
+        log.info("Party [{}]: '{}' rejected by the AI, but the {} it — accepted", partyCode, aiResponse.songName(),
+                wanted ? "hosts want" : "DJ picked");
+        return aiResponse.withVerdict(DECISION_ACCEPTED,
+                messageSource.getMessage(wanted ? "guest.host_wanted" : "guest.dj_picked", null, locale));
     }
 
     /**

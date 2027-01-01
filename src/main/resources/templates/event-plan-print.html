@@ -9,7 +9,7 @@
     <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
 </head>
 <!--/* "Plan imprezy" on paper (V77, DjEventPlanController.print): A4 for the console (a wedding's plan one or two pages) — the moments with big times, then the
-     event's two lists. Black on white, no colour the printer must have — the lists' headings without their 🚫 ⭐ (a colour emoji); the
+     event's two lists and the DJ's ★. Black on white, no colour the printer must have — the lists' headings without their 🚫 ⭐ (a colour emoji); the
      button is not printed. */-->
 <body class="s2p-plan-print">
 <main class="s2p-plan-sheet">
@@ -40,6 +40,10 @@
         <section th:if="${eventPlan.wanted() != null and !#strings.isEmpty(eventPlan.wanted())}">
             <h2 th:text="#{eventplan.print.wanted}">Must play</h2>
             <p class="s2p-plan-print-list" th:text="${eventPlan.wanted()}">Artist B - Song</p>
+        </section>
+        <section th:unless="${#lists.isEmpty(planPicked)}" id="planPrintPicked">
+            <h2 th:text="#{eventplan.print.picked}">Picked from the guests' songs</h2>
+            <ul class="s2p-plan-print-list"><li th:each="song : ${planPicked}" th:text="${song}">Artist C - Song</li></ul>
         </section>
     </div>
 </main>

@@ -18,6 +18,8 @@
             const box = document.getElementById('history-content');
             const list = function () { return box.querySelector('[data-list]'); };
             const titles = function () { return names(list().querySelectorAll('tbody tr[data-song-name]')); };
+            const tuesday = '# wtorek, ' + t.day('29.09.2026');
+            const monday = '# poniedziałek, ' + t.day('28.09.2026');
             /** The rows of the list as the DJ sees them: a day heading as "# its text", a song as its name. */
             const seen = function () {
                 return Array.from(list().querySelectorAll('tbody tr')).filter(function (row) {
@@ -29,20 +31,20 @@
             document.querySelector('[data-dj-tab="history"]').click();
             await t.waitFor(function () { return list(); }, 'the history', 5000);
             t.step('the first page: one day, its heading on top', seen(),
-                ['# wtorek, 29.09', 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo']);
+                [tuesday, 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo']);
 
             list().querySelector('[data-history-more]').click();
             await t.waitFor(function () { return titles().length === 10; }, 'the longer history', 5000);
             t.step('the whole timeline: a second heading where Monday starts', seen(),
-                ['# wtorek, 29.09', 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo', 'Guest Charlie',
-                 '# poniedziałek, 28.09', 'Rejected Delta', 'Played Echo', 'Guest Foxtrot', 'Rejected Golf', 'Played Hotel']);
+                [tuesday, 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo', 'Guest Charlie',
+                 monday, 'Rejected Delta', 'Played Echo', 'Guest Foxtrot', 'Rejected Golf', 'Played Hotel']);
 
             const search = list().querySelector('[data-list-search]');
             type(search, 'played');
             t.step('a search that finds rows of both days keeps both headings', seen(),
-                ['# wtorek, 29.09', 'Played Alpha', 'Played Bravo', '# poniedziałek, 28.09', 'Played Echo', 'Played Hotel']);
+                [tuesday, 'Played Alpha', 'Played Bravo', monday, 'Played Echo', 'Played Hotel']);
             type(search, 'echo');
-            t.step('a search that finds rows of one day shows only its heading', seen(), ['# poniedziałek, 28.09', 'Played Echo']);
+            t.step('a search that finds rows of one day shows only its heading', seen(), [monday, 'Played Echo']);
             type(search, 'nothing like this');
             t.step('nothing found: no heading either', seen(), []);
             type(search, '');
@@ -53,8 +55,8 @@
             songHeader.click();
             songHeader.click();
             t.step('the sort undone (third click): the server\'s order and the headings are back', seen(),
-                ['# wtorek, 29.09', 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo', 'Guest Charlie',
-                 '# poniedziałek, 28.09', 'Rejected Delta', 'Played Echo', 'Guest Foxtrot', 'Rejected Golf', 'Played Hotel']);
+                [tuesday, 'Żółć — piosenka', 'Played Alpha', 'Rejected Beat', 'Played Bravo', 'Guest Charlie',
+                 monday, 'Rejected Delta', 'Played Echo', 'Guest Foxtrot', 'Rejected Golf', 'Played Hotel']);
         }
     });
 

@@ -69,7 +69,7 @@ class SongEvaluationServiceTest {
     void setUp() {
         // The Gemini client is not used here; the prompts are the real ones from the classpath.
         service = new SongEvaluationService(null, new ObjectMapper(), songRequestRepository, partySettingsQueryService,
-                messageSource, PromptBuilder.loaded(new DefaultResourceLoader()), new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, Plans.off(), refusals, freeAi, deckSet);
+                messageSource, PromptBuilder.loaded(new DefaultResourceLoader()), new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, Plans.off(), refusals, freeAi, deckSet, eventPlans);
         service.init();
     }
 
@@ -321,11 +321,18 @@ class SongEvaluationServiceTest {
     private FreeAiLimit freeAi = FreeAiLimit.off();
     /** The night's set (V83): nothing played tonight unless a test says so. */
     private final DeckSetService deckSet = org.mockito.Mockito.mock(DeckSetService.class);
+    /** Tonight's event: none unless a test says so. */
+    private final EventPlanService eventPlans = org.mockito.Mockito.mock(EventPlanService.class);
+
+    private void tonight(String blocked, String wanted, String... picked) {
+        when(eventPlans.tonight(eq(PARTY_CODE), any())).thenReturn(java.util.Optional.of(new EventPlanService.Tonight(7L, "Wesele",
+                java.time.LocalDate.of(2027, 6, 12), List.of(), blocked, wanted, List.of(picked))));
+    }
 
     private SongEvaluationService answering(String json) {
         SongEvaluationService answering = new SongEvaluationService(null, new ObjectMapper(), songRequestRepository,
                 partySettingsQueryService, messageSource, PromptBuilder.loaded(new DefaultResourceLoader()),
-                new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, plans, refusals, freeAi, deckSet) {
+                new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, plans, refusals, freeAi, deckSet, eventPlans) {
             @Override
             String askAi(String prompt, GenerateContentConfig config) {
                 prompts.add(prompt);
@@ -930,6 +937,37 @@ class SongEvaluationServiceTest {
 
         assertThat(response.decision()).as("the DJ's duplicate rule still holds").isEqualTo("rejected");
         assertThat(response.comment()).isEqualTo("Już było");
+    }
+
+    /** Tonight's event's own "nie grać" works by itself, beside the party's list. */
+    @Test
+    void aSongTonightsHostsBlocked_isRefused() {
+        aParty(0).setHostWanted("Akcent");
+        tonight("Akcent", null);
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "puść coś z Akcent", "ANY");
+
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        assertThat(prompts).isEmpty();
+    }
+
+    /** A song the DJ picked ★ from the guests' of tonight's event goes to the DJ whatever the AI says — with Pro. */
+    @Test
+    void aSongPickedForTonight_rejectedByTheAi_goesToTheDjAnyway_withPro() {
+        aParty(0).setOwnerId("owner");
+        tonight(null, null, "Golec uOrkiestra - Hej sokoły");
+        savesWithId();
+        when(messageSource.getMessage(eq("guest.dj_picked"), any(), any(Locale.class))).thenReturn("Picked for tonight");
+        String rejected = "{\"decision\":\"rejected\",\"comment\":\"Nie ten klimat\",\"songName\":\"Golec uOrkiestra - Hej Sokoły (Live)\"}";
+
+        DjResponse response = answering(rejected).evaluateAndSaveSong(PARTY_CODE, "hej sokoly", "Club");
+        assertThat(response.decision()).isEqualTo(DECISION_ACCEPTED);
+        assertThat(response.comment()).isEqualTo("Picked for tonight");
+
+        plans = Plans.enforced();
+        assertThat(answering(rejected).evaluateAndSaveSong(PARTY_CODE, "hej sokoly", "Club").decision()).as("without Pro")
+                .isEqualTo("rejected");
     }
 
     @Test

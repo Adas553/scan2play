@@ -62,7 +62,10 @@
            th:text="#{wish.all_written}">You wrote all your songs. See you on the dance floor!</p>
         <p th:unless="${wishOpen}" id="wishClosed" class="text-center fw-bold mb-0" th:text="#{wish.closed}">The collecting has ended. See you on the dance floor!</p>
 
-        <p class="small text-secondary text-center mt-3 mb-0" id="wishPrivacy" th:text="${wishEvent.guestsVote} ? #{wish.privacy.vote} : #{wish.privacy}">The DJ sees the wishes before the party…</p>
+        <!--/* the collecting over: nobody writes, sees or checks a song here any more — only what is kept */-->
+        <p class="small text-secondary text-center mt-3 mb-0" id="wishPrivacy"
+           th:text="${!wishOpen and wishList == null} ? #{wish.privacy.closed(${T(com.scan2play.service.WishService).KEPT_DAYS_AFTER})}
+                    : (${wishEvent.guestsVote} ? #{wish.privacy.vote} : #{wish.privacy})">The DJ sees the wishes before the party…</p>
     </div>
 
     <!--/* the guests' songs, as guest-party.js finds a list to vote on */-->

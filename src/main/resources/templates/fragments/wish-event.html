@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<!--/* What the pages of the events share (wishes.html, wish-event.html, event-plan.html). */-->
+
+<!--/* The head of an event's three pages (WishEventHead): its name, day and state, its guests' link to send or print, the way between
+     "Piosenki gości", "Plan" and "Ustawienia". The guests' link is sent by the phone's own window of sharing, else copied (dj-nav.js). */-->
+<div th:fragment="head" class="d-flex flex-column gap-3" id="wishEventHead"
+     th:with="days=${T(com.scan2play.service.WishService).daysTo(wishEvent.date())},past=${wishEvent.date().isBefore(T(com.scan2play.service.WishService).today())},own=@{/dj/wishes(party=${partyCode},event=${wishEvent.id()})}">
+    <div>
+        <div class="d-flex align-items-start justify-content-between gap-2">
+            <h1 class="h3 text-white mb-1 text-break" id="wishEventName"><span th:text="${wishEvent.name()}">Wesele Ani i Kuby</span><th:block
+                    th:if="${plan.pro('WISHES')}"> <span th:replace="~{fragments/components :: proMark}"></span></th:block></h1>
+            <a th:unless="${plan.pro('WISHES')}" th:href="${own + '&tab=settings'}" id="wishDetailsLink" class="btn btn-sm btn-outline-secondary s2p-event-edit"
+               th:attr="aria-label=#{wishes.details.edit}" th:title="#{wishes.details.edit}">✎</a>
+        </div>
+        <p class="s2p-event-when m-0"><span><span id="wishEventDate" th:text="${wishDate}">14 czerwca 2027</span><th:block th:if="${days >= 0}"> · <span
+                th:replace="~{fragments/wish-event :: when(${days})}"></span></th:block></span>
+            <span th:replace="~{fragments/wish-event :: state(${wishEvent.closed() or past}, ${days})}"></span></p>
+    </div>
+    <div th:unless="${plan.pro('WISHES') or past}" class="s2p-event-actions">
+        <th:block th:unless="${wishEvent.closed()}">
+        <button type="button" id="wishSendBtn" class="btn btn-action" data-share
+                th:attr="data-copy-text=${wishLink},data-share-title=${wishEvent.name()},data-copied=#{wishes.send.copied}" th:text="#{wishes.send}">Send the guests the link</button>
+        <a id="wishPrintBtn" class="btn btn-outline-light" target="_blank" rel="noopener" th:title="#{wishes.print.title}"
+           th:href="@{/dj/qr-print(party=${partyCode},wish=${wishEvent.id()},layout='cards')}" th:text="#{wishes.print}">Print</a>
+        </th:block>
+        <form th:if="${wishEvent.closed()}" th:action="@{/dj/wishes/{id}/closed(id=${wishEvent.id()})}" method="POST" class="m-0">
+            <input type="hidden" name="partyCode" th:value="${partyCode}">
+            <input type="hidden" name="closed" value="false">
+            <button type="submit" id="wishReopenBtn" class="btn btn-action w-100" th:text="#{wishes.reopen}">Collect again</button>
+        </form>
+    </div>
+    <nav class="btn-group s2p-event-tabs" id="wishTabs" th:attr="aria-label=${wishEvent.name()}">
+        <a class="btn btn-outline-light" th:href="${own}" th:classappend="${wishTab == 'songs'} ? 'active'"
+           th:attr="aria-current=${wishTab == 'songs'} ? 'page' : null" th:text="#{wishes.tab.songs(${wishSongs})}">Guests' songs (33)</a>
+        <a class="btn btn-outline-light" th:href="@{/dj/wishes/{id}/plan(id=${wishEvent.id()},party=${partyCode})}" th:classappend="${wishTab == 'plan'} ? 'active'"
+           th:attr="aria-current=${wishTab == 'plan'} ? 'page' : null"
+           th:text="${planMoments == null} ? #{wishes.tab.plan} : #{wishes.tab.plan.count(${planMoments})}">Plan (6)</a>
+        <a class="btn btn-outline-light" th:href="${own + '&tab=settings'}" th:classappend="${wishTab == 'settings'} ? 'active'"
+           th:attr="aria-current=${wishTab == 'settings'} ? 'page' : null" th:text="#{wishes.tab.settings}">Settings</a>
+    </nav>
+</div>
+
+<!--/* "dziś", "jutro", "za 9 dni" */-->
+<span th:fragment="when(days)" th:text="${days == 0} ? #{wishes.when.today} : (${days == 1} ? #{wishes.when.tomorrow} : #{wishes.when.days(${days})})">in 9 days</span>
+
+<!--/* whether the guests may write */-->
+<span th:fragment="state(closed, days)" class="s2p-event-state" th:classappend="${closed or days < 0} ? '' : 's2p-event-state-open'"
+      th:text="${days < 0} ? #{wishes.state.after} : (${closed} ? #{wishes.state.closed} : #{wishes.state.open})">collecting songs</span>
+
+<!--/* what the last form did: at the bottom of the screen, over the page — seen wherever the page was left, and moving nothing;
+     ✕ closes it, a success goes by itself after a few seconds (data-toast-hide, dj-nav.js) — the page comes back where the DJ was,
+     so the "★" just tapped may be under it; a refusal stays until read */-->
+<div th:fragment="done" th:if="${wishDone != null}" id="wishDone" class="s2p-undo-toast s2p-done-toast" role="status"
+     th:with="refused=${T(com.scan2play.controller.DjWishesController).REFUSALS.contains(wishDone)}"
+     th:classappend="${refused} ? 's2p-done-toast-warning'" th:attr="data-toast-hide=${refused ? null : 4000}">
+    <span th:text="${#messages.msgWithParams('wishes.done.' + wishDone, wishDoneArg)}">Saved</span>
+    <button type="button" class="btn-close btn-close-white flex-shrink-0" data-toast-close th:attr="aria-label=#{dashboard.form.refused.close}"></button>
+</div>
+</body>
+</html>

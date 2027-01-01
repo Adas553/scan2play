@@ -62,20 +62,20 @@ class DashboardQueueFragmentTest {
         return render(queue, locale, null);
     }
 
-    private static String render(List<SongRequestEntity> queue, Locale locale, com.scan2play.util.SongList wanted) {
-        return render(queue, locale, wanted, null);
+    private static String render(List<SongRequestEntity> queue, Locale locale, String wanted) {
+        return render(queue, locale, wanted, null, null);
     }
 
-    private static String render(List<SongRequestEntity> queue, Locale locale, com.scan2play.util.SongList wanted,
-                                 com.scan2play.util.SongList blocked) {
+    private static String render(List<SongRequestEntity> queue, Locale locale, String wanted, String blocked,
+                                 com.scan2play.service.EventPlanService.Tonight tonight) {
         MockServletContext servletContext = new MockServletContext();
         WebContext context = new WebContext(
                 JakartaServletWebApplication.buildApplication(servletContext)
                         .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()),
                 locale);
         context.setVariable("history", queue);
-        context.setVariable("wantedSongs", wanted);
-        context.setVariable("blockedSongs", blocked);
+        context.setVariable("eveningLists", com.scan2play.service.EveningLists.of(com.scan2play.entity.PartySettingsEntity.builder()
+                .hostWanted(wanted).hostBlocked(blocked).build(), java.util.Optional.ofNullable(tonight)));
         return engine.process("dashboard", Set.of("songTableBody"), context);
     }
 
@@ -83,7 +83,7 @@ class DashboardQueueFragmentTest {
     @DisplayName("V29: a song on the hosts' \"koniecznie zagrać\" list is marked ⭐ in the queue")
     void shouldMarkTheSongsTheHostsWant() {
         String html = render(List.of(accepted(1, "Golec uOrkiestra - Hej sokoły"), accepted(2, "Beta")), PL,
-                com.scan2play.util.SongList.of("Hej sokoly"));
+                "Hej sokoly");
 
         assertThat(html).containsOnlyOnce("s2p-host-wanted").contains("⭐ Życzenie gospodarzy").doesNotContain("??");
         assertThat(html.indexOf("s2p-host-wanted")).isLessThan(html.indexOf(">Beta<"));
@@ -96,7 +96,7 @@ class DashboardQueueFragmentTest {
         SongRequestEntity added = accepted(1, "Kult - Arahja");
         added.setAddedByDj(true);
         added.setDjComment(null);
-        String html = render(List.of(added, accepted(2, "Beta")), PL, null, com.scan2play.util.SongList.of("Kult"));
+        String html = render(List.of(added, accepted(2, "Beta")), PL, null, "Kult", null);
 
         assertThat(html).containsOnlyOnce("s2p-added-by-dj").contains(">🎧 Dodana przez DJ-a<")
                 .containsOnlyOnce("s2p-host-blocked").contains(">🚫 Gospodarze: nie grać<").doesNotContain("??");
@@ -104,6 +104,24 @@ class DashboardQueueFragmentTest {
         assertThat(first).contains("s2p-added-by-dj", "s2p-host-blocked", "/dj/dashboard/play").doesNotContain("guest-text");
         assertThat(render(List.of(accepted(1, "Kult - Arahja")), PL)).as("no list, no mark; a guest's song, no 🎧")
                 .doesNotContain("s2p-host-blocked", "s2p-added-by-dj");
+    }
+
+    @Test
+    @DisplayName("tonight's event's lists work beside the party's: its own word counts where they disagree, \"nie grać\" before ★")
+    void shouldMarkTheSongsByTonightsEvent() {
+        var tonight = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele", java.time.LocalDate.of(2027, 6, 12), List.of(),
+                "Boys", "Akcent - Przekorny los", List.of("sanah - Szampan", "Boys - Jesteś szalona"));
+        String html = render(List.of(accepted(1, "Akcent - Przekorny los"), accepted(2, "Sanah - Szampan (Live)"),
+                accepted(3, "Boys - Jesteś szalona"), accepted(4, "Akcent - Gwiazda")), PL, null, "Akcent", tonight);
+
+        java.util.function.IntFunction<String> row = i -> html.substring(html.indexOf("data-song-id=\"" + i + "\""),
+                i == 4 ? html.length() : html.indexOf("data-song-id=\"" + (i + 1) + "\""));
+        assertThat(row.apply(1)).as("the party's list says no, the event's hosts want it").contains("s2p-host-wanted")
+                .doesNotContain("s2p-host-blocked");
+        assertThat(row.apply(2)).as("the DJ's ★, another version of the song").contains(">★ Wybrana<").doesNotContain("s2p-host-");
+        assertThat(row.apply(3)).as("picked, but the hosts do not want it").contains("s2p-host-blocked").doesNotContain("★");
+        assertThat(row.apply(4)).as("the party's list goes on").contains("s2p-host-blocked");
+        assertThat(html).doesNotContain("??");
     }
 
     @Test

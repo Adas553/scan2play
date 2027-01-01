@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * "Plan imprezy" (V77, Pro, docs/ideas.md item 17): the plan of one wishes' event ({@link WishService.Event}) — the evening's
@@ -38,8 +39,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the event's page and by the hosts, without an account, on the event's link {@code /h/e/{token}}. Last save wins, as the party's
  * hosts' lists; the pages say who saved last and when.
  * <p>
- * The event's lists are not the party's: a DJ plans two weddings on two Saturdays at once, and the party's lists are what the AI and
- * the queue use tonight. "Użyj na imprezie" copies the event's lists over the party's ({@code DjEventPlanController.useLists}).
+ * The event's lists are not the party's: a DJ plans two weddings on two Saturdays at once. They work beside the party's on the
+ * event's own evening ({@link #tonight}, {@link EveningLists}), and on no other.
  * <p>
  * Plain SQL, as {@link WishService}: a save is one transaction under the event row's lock — the moments replaced whole — and a plan
  * is at most {@value #MAX_MOMENTS} rows. A save names the version it was made from ({@link Plan#version}): a plan saved by someone
@@ -124,6 +125,9 @@ public class EventPlanService {
             .expireAfterWrite(Duration.ofMinutes(HOST_SAVE_WINDOW_MINUTES)).maximumSize(10_000).build();
     /** Tonight's plan by party, with the moment it was chosen: see {@link #TONIGHT_KEPT}. */
     private final Cache<String, Kept> tonights = Caffeine.newBuilder().expireAfterWrite(TONIGHT_KEPT).maximumSize(10_000).build();
+
+    /** How many times an evening was forgotten, any party's: {@link #tonight} does not keep what it read while one was. */
+    private final AtomicLong forgotten = new AtomicLong();
 
     /** Tonight's plan as it was chosen at {@code at} (the choice depends on the hour: {@link #choose}). */
     private record Kept(Instant at, Optional<Tonight> tonight) {
@@ -243,7 +247,16 @@ public class EventPlanService {
      * plan still committed and keep it for {@code TONIGHT_KEPT}.
      */
     private void forgetTonightAfterCommit(String partyCode) {
-        AfterCommit.run(() -> tonights.invalidate(partyCode));
+        AfterCommit.run(() -> forgetTonight(partyCode));
+    }
+
+    /**
+     * The party's event of tonight chosen anew: an event was made, or changed outside this service (another name or day, a song ★,
+     * deleted), and that is committed.
+     */
+    public void forgetTonight(String partyCode) {
+        forgotten.incrementAndGet();
+        tonights.invalidate(partyCode);
     }
 
     /**
@@ -283,10 +296,25 @@ public class EventPlanService {
     // ---------------------------------------------------------------- on the night (variant B)
 
     /**
-     * The plan the panel shows tonight: its event, the evening's date, the moments, and the event's two lists (tidied) — the panel
-     * says when they are not the party's yet.
+     * Tonight's event: the evening's date, its plan's moments, its hosts' two lists (tidied; null for none), and the songs the DJ
+     * picked ★ from the guests' ones.
      */
-    public record Tonight(long eventId, String name, LocalDate evening, List<Moment> moments, String blocked, String wanted) {
+    public record Tonight(long eventId, String name, LocalDate evening, List<Moment> moments, String blocked, String wanted,
+                          List<String> picked) {
+
+        /** Whether anybody has written a plan for it: moments, or a list. */
+        public boolean planned() {
+            return !moments.isEmpty() || blocked != null || wanted != null;
+        }
+
+        /** How many entries "nie grać" and "koniecznie zagrać" have. */
+        public int blockedCount() {
+            return SongList.entries(blocked);
+        }
+
+        public int wantedCount() {
+            return SongList.entries(wanted);
+        }
 
         /**
          * A moment's time as a moment of this evening, in milliseconds (the panel counts down to it with nothing but the device's
@@ -322,9 +350,9 @@ public class EventPlanService {
     static final int MAX_EVENTS_A_DAY = 5;
 
     /**
-     * The plan of the party's event whose date is this evening ({@link EveningSummaryService#eveningOf}: until 6:00 the night still
-     * belongs to the day before), when it has moments. Two events with a plan on one day (a christening at 14:00, a wedding at 19:00):
-     * {@link #choose}. Kept {@link #TONIGHT_KEPT} — the queue's poll asks every 3 s; a save forgets it.
+     * The party's event whose date is this evening ({@link EveningSummaryService#eveningOf}: until 6:00 the night still belongs to the
+     * day before), with a plan or without. Two events on one day (a christening at 14:00, a wedding at 19:00): {@link #choose}. Kept
+     * {@link #TONIGHT_KEPT} — the queue's poll asks every 3 s and each guest's request once; what changes an event forgets it.
      */
     public Optional<Tonight> tonight(String partyCode, Instant now) {
         LocalDate evening = EveningSummaryService.eveningOf(now);
@@ -332,19 +360,32 @@ public class EventPlanService {
         if (kept != null && kept.holdsFor(now)) {
             return kept.tonight();
         }
+        long before = forgotten.get();
         List<Tonight> events = jdbc.query("SELECT id, name, plan_blocked, plan_wanted FROM wish_event WHERE party_code = ? AND event_date = ?"
-                        + " AND EXISTS (SELECT 1 FROM event_plan_item WHERE event_id = wish_event.id) ORDER BY id LIMIT ?",
+                        + " ORDER BY id LIMIT ?",
                 (row, n) -> new Tonight(row.getLong(1), row.getString(2), evening, List.of(), SongList.tidy(row.getString(3)),
-                        SongList.tidy(row.getString(4))), partyCode, Date.valueOf(evening), MAX_EVENTS_A_DAY);
+                        SongList.tidy(row.getString(4)), List.of()), partyCode, Date.valueOf(evening), MAX_EVENTS_A_DAY);
         Optional<Tonight> tonight = choose(events.stream().map(event -> new Tonight(event.eventId(), event.name(), evening,
-                plan(event.eventId()).moments(), event.blocked(), event.wanted())).toList(), now);
+                plan(event.eventId()).moments(), event.blocked(), event.wanted(), List.of())).toList(), now)
+                .map(event -> new Tonight(event.eventId(), event.name(), evening, event.moments(), event.blocked(), event.wanted(),
+                        picked(event.eventId())));
         tonights.put(partyCode, new Kept(now, tonight));
+        if (forgotten.get() != before) {
+            tonights.invalidate(partyCode);   // read before the change, perhaps, and put after it was forgotten
+        }
         return tonight;
     }
 
+    /** The event's songs the DJ picked ★, the most wished first; as many as the DJ's page lists of an event. */
+    public List<String> picked(long eventId) {
+        return jdbc.queryForList("SELECT song_name FROM guest_wish WHERE event_id = ? AND starred AND left(wish_key, 1) <> ?"
+                + " ORDER BY wishes + votes DESC, first_at, wish_key LIMIT ?", String.class, eventId, WishService.UNNAMED, WishService.LIST_MAX);
+    }
+
     /**
-     * Which of the evening's plans is tonight's: the one started last (its first time at most an hour from now), else the one starting
-     * first; plans without any time count only when no plan has one — then the first made.
+     * Which of the evening's events is tonight's: the one started last (its plan's first time at most an hour from now), else the one
+     * starting first; events without any time count only when none has one — then the first made that has moments, else that has a list,
+     * else the first made.
      */
     static Optional<Tonight> choose(List<Tonight> plans, Instant now) {
         long soon = now.plus(Duration.ofHours(1)).toEpochMilli();
@@ -354,7 +395,8 @@ public class EventPlanService {
             return started;
         }
         Optional<Tonight> next = plans.stream().filter(plan -> plan.start() != null).min(Comparator.comparingLong(Tonight::start));
-        return next.isPresent() ? next : plans.stream().findFirst();
+        return next.isPresent() ? next : plans.stream().max(Comparator.comparing((Tonight plan) -> !plan.moments().isEmpty())
+                .thenComparing(Tonight::planned).thenComparing(Comparator.comparingLong(Tonight::eventId).reversed()));
     }
 
     /** The songs of tonight's plan as one text, a song a line (null for none) — the queue marks a request for one "📋 z planu" and
