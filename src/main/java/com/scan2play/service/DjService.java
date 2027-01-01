@@ -59,7 +59,7 @@ public class DjService {
 
     /**
      * Computes a lightweight fingerprint of the active queue.
-     * Used for ETag-based 304 Not Modified responses — avoids full DB fetch
+     * Part of the version the panel's poll compares (a 204 when nothing changed) — avoids full DB fetch
      * and Thymeleaf rendering when the queue hasn't changed between polls.
      *
      * @param partyCode The unique code of the party.
@@ -88,8 +88,8 @@ public class DjService {
     /**
      * The party's waiting requests, read now — not through the 3 s cache of {@link #getDashboardQueue}. The DJ's poll renders
      * from it when the queue's fingerprint changed (review 2026-10-14 K1): the cache, filled by a guest's page a moment before a
-     * new request committed, gave the old list under the new ETag, and every later poll was a 304 over it. Read after the
-     * fingerprint, so the list is never older than the ETag it is sent with.
+     * new request committed, gave the old list under the new version, and every later poll was a 204 over it. Read after the
+     * fingerprint, so the list is never older than the version it is sent with.
      */
     public List<SongRequestEntity> getWaiting(String partyCode) {
         return songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(partyCode, List.of(DECISION_ACCEPTED));
@@ -111,7 +111,7 @@ public class DjService {
                 .collect(Collectors.groupingBy(SongRequestDedicationEntity::getSongRequestId, LinkedHashMap::new, Collectors.toList()));
     }
 
-    /** The party's library (V41) as the settings show it, and its version for the panel's ETag; empty when it has none. */
+    /** The party's library (V41) as the settings show it, and its part of the version the panel's poll compares; empty when it has none. */
     public Optional<DjLibraryService.Info> libraryOf(String partyCode) {
         return libraryService.info(partyCode);
     }

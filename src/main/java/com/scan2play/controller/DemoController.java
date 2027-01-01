@@ -58,7 +58,7 @@ public class DemoController {
         return "dashboard";
     }
 
-    /** The queue alone, as the panel's poll asks for it ({@code polling.js}): the same headers, an ETag of what this visitor sees. */
+    /** The queue alone, as the panel's poll asks for it ({@code polling.js}): the same headers, a version of what this visitor sees. */
     @GetMapping("/updates")
     public String updates(@RequestParam String partyCode, Model model, HttpServletRequest request, HttpServletResponse response) {
         PartySettingsEntity settings = party(partyCode);
@@ -66,12 +66,10 @@ public class DemoController {
         response.setHeader(DjDashboardController.PANEL_ACCESS_HEADER, "owner");
         response.setHeader(DjDashboardController.PARTY_ACTIVE_HEADER, "true");
         response.setHeader(DjDashboardController.GUEST_LIMITS_HEADER, DjDashboardController.FLAG_NONE);
-        String etag = "\"demo-" + Integer.toHexString(queue.stream()
+        String rows = "demo-" + Integer.toHexString(queue.stream()
                 .map(song -> song.getId() + ":" + song.getVotes() + ":" + song.getDedications() + ":" + song.getTips())
-                .collect(Collectors.joining(",")).hashCode()) + "\"";
-        response.setHeader("ETag", etag);
-        if (etag.equals(request.getHeader("If-None-Match"))) {
-            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+                .collect(Collectors.joining(",")).hashCode());
+        if (DjDashboardController.alreadyShown(DjDashboardController.queueVersion(rows), request, response)) {
             return null;
         }
         panel.demoQueue(model, settings, queue);
