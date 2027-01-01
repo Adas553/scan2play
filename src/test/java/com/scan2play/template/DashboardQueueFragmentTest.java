@@ -110,6 +110,17 @@ class DashboardQueueFragmentTest {
     }
 
     @Test
+    @DisplayName("a full list, maybe with more waiting past it: \"at least\"")
+    void shouldSayAtLeast_whereTheQueueHasMoreThanItShows() {
+        List<SongRequestEntity> full = java.util.stream.IntStream.range(0, com.scan2play.service.SongRequestCommandService.QUEUE_READ)
+                .mapToObj(i -> accepted(i, "Alpha")).toList();
+
+        assertThat(render(full, PL)).contains("data-clearing=\"Co najmniej 400 próśb zniknie dziś w nocy i trafi do historii.\"");
+        assertThat(render(full, Locale.ENGLISH)).contains("data-clearing=\"At least 400 requests will leave the queue tonight and go to the history.\"");
+        assertThat(render(full.subList(1, full.size()), PL)).contains("data-clearing=\"399 próśb zniknie");
+    }
+
+    @Test
     @DisplayName("V29: a song on the hosts' \"koniecznie zagrać\" list is marked ⭐ in the queue")
     void shouldMarkTheSongsTheHostsWant() {
         String html = render(List.of(accepted(1, "Golec uOrkiestra - Hej sokoły"), accepted(2, "Beta")), PL,

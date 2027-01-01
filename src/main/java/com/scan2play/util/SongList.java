@@ -14,8 +14,9 @@ import java.util.Set;
  * host or the DJ typed it ("Akcent", "Przez twe oczy zielone", "sanah – Szampan"). A song is on the list when the words of one of
  * its lines stand in its name one after another, the way people read them ({@link #words}): "Akcent" is every song of Akcent,
  * "Przez twe oczy zielone" that song by anyone, "Szampan" never "Szampany". A line with an artist and a title is that song by the
- * artist with others too, as the queue tells songs apart ({@link LibraryKey}): "sanah – Szampan" is "sanah, X – Szampan". A line of
- * fewer than {@value #SHORTEST} letters is left out: it would match half the songs.
+ * artist with others too, as the queue tells songs apart ({@link LibraryKey}): "sanah – Szampan" is "sanah, X – Szampan". A line that
+ * names a version ("Akcent – Gwiazda (Remix)") goes by its words alone: hosts who do not want the remix did not say no to the song.
+ * A line of fewer than {@value #SHORTEST} letters is left out: it would match half the songs.
  */
 public final class SongList {
 
@@ -32,7 +33,7 @@ public final class SongList {
 
     /** Each line's words, " akcent " — with a space on both sides, so a word is found whole. */
     private final List<String> phrases;
-    /** The lines with an artist and a title, as songs. */
+    /** The lines with an artist and a title, and no version, as songs: a song's key does not say which version it is. */
     private final List<LibraryKey> songs;
 
     private SongList(List<String> phrases, List<LibraryKey> songs) {
@@ -50,7 +51,7 @@ public final class SongList {
         for (String line : lines(text)) {
             phrases.add(" " + words(line) + " ");
             LibraryKey song = LibraryKey.withGuests(line);
-            if (!song.isEmpty() && !song.artists().isEmpty()) {
+            if (!song.isEmpty() && !song.artists().isEmpty() && LibraryKey.versionOf(line).isEmpty()) {
                 songs.add(song);
             }
         }

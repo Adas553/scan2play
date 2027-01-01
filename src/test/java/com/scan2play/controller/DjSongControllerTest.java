@@ -6,6 +6,7 @@ import com.scan2play.model.StaffPermission;
 import com.scan2play.service.DjService;
 import com.scan2play.service.Plans;
 import com.scan2play.service.SongRequestCommandService;
+import com.scan2play.util.Times;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +26,9 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -108,17 +112,28 @@ class DjSongControllerTest {
 
     @Test
     void aDayPutBack_saysHowMany_andHowManyStayed() throws Exception {
-        when(djService.restoreCleared(PARTY, java.time.LocalDate.of(2027, 1, 2))).thenReturn(new DjService.RestoredDay(34, 0));
-        mockMvc.perform(restoreDay("2027-01-02").header("X-Requested-With", "fetch")).andExpect(status().isOk())
+        LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
+        when(djService.restoreCleared(PARTY, today)).thenReturn(new DjService.RestoredDay(34, 0));
+        mockMvc.perform(restoreDay(today.toString()).header("X-Requested-With", "fetch")).andExpect(status().isOk())
                 .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)))
                 .andExpect(content().string("Wróciło do kolejki: 34"));
         assertThat(helper.takeNote(session)).isEmpty();
 
-        when(djService.restoreCleared(PARTY, java.time.LocalDate.of(2027, 1, 3))).thenReturn(new DjService.RestoredDay(11, 2));
-        mockMvc.perform(restoreDay("2027-01-03")).andExpect(redirectedUrl("/dj/dashboard"));
+        when(djService.restoreCleared(PARTY, today.minusDays(30))).thenReturn(new DjService.RestoredDay(11, 2));
+        mockMvc.perform(restoreDay(today.minusDays(30).toString())).andExpect(redirectedUrl("/dj/dashboard"));
         assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said",
                 "Wróciło do kolejki: 11. W historii zostało: 2 — te piosenki już czekają albo nie ma dla nich miejsca.", false));
+    }
 
-        mockMvc.perform(restoreDay("jutro")).andExpect(status().isBadRequest());
+    /** A day the history never has is the sender's mistake, whatever its size: the farthest ones do not fit a moment in time. */
+    @Test
+    void aDayTheHistoryNeverHas_isABadRequest() throws Exception {
+        LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
+        for (String day : new String[]{"jutro", "", today.plusDays(2).toString(), today.minusDays(40).toString(), LocalDate.MAX.toString(),
+                "-5000-01-01"}) {
+            mockMvc.perform(restoreDay(day)).andExpect(status().isBadRequest());
+            mockMvc.perform(restoreDay(day).header("X-Requested-With", "fetch")).andExpect(status().isBadRequest());
+        }
+        verify(djService, never()).restoreCleared(any(), any());
     }
 }

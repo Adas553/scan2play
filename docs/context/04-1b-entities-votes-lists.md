@@ -6,7 +6,7 @@ over `LibraryKey`, as the wishes: a duet by one of its artists and by both is on
 another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
 keeps its name, link and first guest's words. **Another version** of it — the remix, or the original where the remix waits
-(`LibraryKey.versionOf`: what the brackets or the last dash name with a version's word, "DJ X Remix", "Live"; another spelling, a longer
+(`LibraryKey.versionOf`: what the brackets or the last dash name with a version's word, "DJ X Remix", "Live", "remiks", "na żywo"; another spelling, a longer
 title, "(Radio Edit)" or "- 2011 Remaster" is no other version) — goes by its whole name to the row's `other_versions` (V100, `noteVersion`:
 each once, at most three), and the DJ reads "Inna wersja: Live" / "Inne wersje: DJ X Remix · Live" under the song, two lines at most, the whole
 names in the title, on a phone's folded card too (`queue-other-version`); the guests, the TV and the demo's visitors never do: it may be a
@@ -36,7 +36,7 @@ panel's note). One the app's cleanup cleared goes back the same way (`HistoryEnt
 **A whole day of those goes back at once** ("↩ Przywróć wszystkie (34)" at the day's heading, when the app cleared more than one that
 day; asks first; `POST /dj/dashboard/restore-day`, `DjService.restoreCleared`, the same lock): the most wanted first, a song that waits
 already stays in the history, and so does what is over the 400 requests the panel reads (`QUEUE_READ`, the oldest: a day put back must not
-hide this evening's); the DJ reads how many went back and how many stayed. By the day, not the whole history: a day is one night's run, so
+hide this evening's); the DJ reads how many went back and how many stayed, those past the 400 of one click too. By the day, not the whole history: a day is one night's run, so
 the leftovers of earlier parties stay where they are. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
 the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
@@ -83,7 +83,8 @@ without a word); the hosts' page after such a save says "Zapisane, ale lista mie
 song when its words stand in the song's name one after another, as people read them (case, accents, "ł" and punctuation ignored;
 whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. A line
 with an artist and a title is also that song by the artist **with others**, in any order and any version (`LibraryKey.withGuests`, a
-"feat." of the title counted as an artist) — as the queue tells songs apart; the same for ⭐ and the plan's songs. In
+"feat." of the title counted as an artist) — as the queue tells songs apart; the same for ⭐ and the plan's songs. A line that names a
+version ("Akcent – Gwiazda (Remix)") goes by its words alone: it is no "nie grać" for the original. In
 `SongEvaluationService`: a request whose guest's words name a blocked one is refused **before the AI is asked**; one the AI worked
 out to a blocked song is refused after it, also when the guest picked another name from the suggestions (`picked` comes from the
 guest's browser) — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie

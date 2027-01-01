@@ -647,11 +647,12 @@
             </tr>
             </thead>
             <!--/* data-clearing: how many of these requests the next night takes, as the line above the queue says it; none, and the demo:
-                 no attribute */-->
+                 no attribute. A full list may have more waiting past it: "at least" */-->
             <tbody id="song-list" th:fragment="songTableBody"
                    th:with="going=${demo == true ? 0 : T(com.scan2play.service.QueueClearing).goingTonight(history)},
-                            clearingKey=${'dashboard.queue.clearing.' + T(com.scan2play.util.Texts).polishPlural(going, 'one', 'few', 'many')}"
-                   th:attr="data-clearing=${going == 0} ? null : #{${clearingKey}(${going})}">
+                            clearingKey=${'dashboard.queue.clearing.' + T(com.scan2play.util.Texts).polishPlural(going, 'one', 'few', 'many')},
+                            maybeMore=${going > 0 and history.size() >= T(com.scan2play.service.SongRequestCommandService).QUEUE_READ}"
+                   th:attr="data-clearing=${going == 0} ? null : (${maybeMore} ? #{dashboard.queue.clearing.least(#{${clearingKey}(${going})})} : #{${clearingKey}(${going})})">
             <tr th:each="req : ${history}" th:with="shownAt=${T(com.scan2play.util.Times).display(req.requestedAt)},
                           sortAt=${T(com.scan2play.util.Times).sortKey(req.requestedAt)}"
                 th:attr="data-song-id=${req.id},data-song-name=${req.songName},data-track-url=${req.trackUrl},data-song-number=${req.requestNumber}">

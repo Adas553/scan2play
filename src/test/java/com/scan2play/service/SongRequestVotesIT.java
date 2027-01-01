@@ -418,6 +418,7 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         String party = newParty();
         Long song = commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of()).request().getId();
         String shown = dj.getQueueFingerprint(party);
+        assertThat(dj.getDashboardQueue(party)).extracting(SongRequestEntity::getOtherVersions).containsOnlyNulls();   // in the cache now
 
         assertThat(commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of(song)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
         assertThat(dj.getQueueFingerprint(party)).as("nothing new").isEqualTo(shown);
@@ -426,6 +427,8 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         assertThat(versionsOf(song)).isEqualTo("Kult - Arahja (Live)");
         assertThat(jdbc.queryForObject("SELECT votes FROM song_requests WHERE id = ?", Integer.class, song)).isEqualTo(1);
         assertThat(dj.getQueueFingerprint(party)).isNotEqualTo(shown);
+        assertThat(dj.getDashboardQueue(party)).as("read again, not from the cache").extracting(SongRequestEntity::getOtherVersions)
+                .containsExactly("Kult - Arahja (Live)");
     }
 
     /** The AI may give a name longer than the column: the request goes through, cut. */
@@ -767,6 +770,30 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
 
         assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1));
         assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName).contains("sanah - Szampan").doesNotContain("Wilki - Baśka");
+    }
+
+    /** One song cleared twice on a day, by two of its names: it waits once again, by the one more guests asked for. */
+    @Test
+    void aDayPutBack_hasEachSongOnce() {
+        String party = newParty();
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
+        clearedByTheApp(party, "Skaner - Lato w Kołobrzegu (DJ X Remix)", 2, day);
+        clearedByTheApp(party, "Skaner - Lato w Kołobrzegu", 5, day);
+
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1));
+        assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName).containsExactly("Skaner - Lato w Kołobrzegu");
+    }
+
+    /** More than one click takes: those past it are said to have stayed too. */
+    @Test
+    void aDayWithMoreThanTheQueueHolds_saysHowManyStayed() {
+        String party = newParty();
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
+        for (int i = 1; i <= SongRequestCommandService.QUEUE_READ + 3; i++) {
+            clearedByTheApp(party, "Song " + i, 1, day);
+        }
+
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(SongRequestCommandService.QUEUE_READ, 3));
     }
 
     private Long clearedByTheApp(String party, String name, int votes, java.time.LocalDate day) {

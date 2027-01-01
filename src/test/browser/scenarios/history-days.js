@@ -380,6 +380,14 @@ S2P.scenario({
             const box = button.getBoundingClientRect();
             t.check('inside the screen', box.left >= 0 && box.right <= document.documentElement.clientWidth);
             t.check('at least 44 px high (' + Math.round(box.height) + ')', box.height >= 43.5);
+            const heading = button.closest('td').getBoundingClientRect();
+            const card = document.querySelector('#history-content tr[data-decision]').getBoundingClientRect();
+            t.step('the heading as wide as the cards under it', [heading.left, heading.right].map(Math.round), [card.left, card.right].map(Math.round));
+            const day = button.closest('td').querySelector('span');
+            day.textContent = 'wczoraj — poniedziałek, 28.09.2026';
+            const wrapped = button.getBoundingClientRect();
+            t.check('under a long date too the button ends where the cards do (' + Math.round(card.right - wrapped.right) + ' px)',
+                wrapped.top >= day.getBoundingClientRect().bottom && card.right - wrapped.right < 8);
         }
     });
 })();

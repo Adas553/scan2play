@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -257,7 +258,7 @@ public class DjService {
     @Transactional
     public RestoredDay restoreCleared(String ownerPartyCode, LocalDate day) {
         songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
-        List<SongRequestEntity> cleared = songRequestRepository.findClearedByTheApp(ownerPartyCode,
+        Page<SongRequestEntity> cleared = songRequestRepository.findClearedByTheApp(ownerPartyCode,
                 day.atStartOfDay(Times.DISPLAY_ZONE).toInstant(), day.plusDays(1).atStartOfDay(Times.DISPLAY_ZONE).toInstant(),
                 PageRequest.of(0, SongRequestCommandService.QUEUE_READ));
         List<SongRequestEntity> waiting = getWaiting(ownerPartyCode);
@@ -276,12 +277,12 @@ public class DjService {
             evictDashboardQueueAfterCommit(ownerPartyCode);
         }
         log.info("Party [{}]: {} of {} request(s) the app cleared on {} restored to the queue by the DJ", ownerPartyCode, back.size(),
-                cleared.size(), day);
-        return new RestoredDay(back.size(), cleared.size() - back.size());
+                cleared.getTotalElements(), day);
+        return new RestoredDay(back.size(), cleared.getTotalElements() - back.size());
     }
 
     /** What {@link #restoreCleared} did: how many wait in the queue again, and how many stayed in the history. */
-    public record RestoredDay(int back, int left) {
+    public record RestoredDay(int back, long left) {
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.scan2play.repository;
 
 import com.scan2play.entity.SongRequestEntity;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -388,10 +389,10 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
             + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
     List<ClearedQueue> clearWaitingSinceBefore(@Param("cutoff") Instant cutoff, @Param("clearedAt") Instant clearedAt);
 
-    /** What the app's cleanup cleared from {@code from} until {@code to}, the most wanted first. */
+    /** What the app's cleanup cleared from {@code from} until {@code to}, the most wanted first, and how many there are in all. */
     @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'rejected' AND s.clearedByApp = true"
             + " AND s.clearedAt >= :from AND s.clearedAt < :to ORDER BY s.votes DESC, s.requestedAt, s.id")
-    List<SongRequestEntity> findClearedByTheApp(@Param("partyCode") String partyCode, @Param("from") Instant from,
+    Page<SongRequestEntity> findClearedByTheApp(@Param("partyCode") String partyCode, @Param("from") Instant from,
                                                 @Param("to") Instant to, Pageable pageable);
 
     /** Each run of the app's cleanup that took something off the party's queue: when, and how many of them may still go back. */

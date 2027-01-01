@@ -6,6 +6,7 @@ import com.scan2play.model.StaffPermission;
 import com.scan2play.service.DjService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.SongRequestCommandService;
+import com.scan2play.util.Times;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
@@ -161,6 +162,11 @@ public class DjSongController {
 
     private String restoredDay(LocalDate day, String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
         String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        // the days the history has: a request goes the night after its last day. A date far outside them fits no moment in time
+        LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
+        if (day.isAfter(today) || day.isBefore(today.minusDays(SongRequestEntity.MAX_AGE_DAYS + 1))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
         DjService.RestoredDay done = djService.restoreCleared(ownerPartyCode, day);
         return messageSource.getMessage(done.left() == 0 ? "history.restore.all.done" : "history.restore.all.left",
                 new Object[]{done.back(), done.left()}, locale);

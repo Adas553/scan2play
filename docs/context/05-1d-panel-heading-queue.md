@@ -65,7 +65,8 @@ the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zag
 **The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a remix or a live version was asked for too, "AI: …" the AI's comment in one line, ⭐ / ⚠),
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
 1280 px screen). Above it, while a request waits, one line (`#queueClearing`): "Prośby starsze niż 24 h znikają z kolejki i trafiają do
-historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some — counted by the server with the rows
+historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some ("Co najmniej …" under a full list of 400: more
+may wait past it) — counted by the server with the rows
 (`QueueClearing.goingTonight`, `data-clearing` of the `<tbody>`; `showClearing` of `polling.js`; the clearing's hour is part of the queue's
 version) —, with "Zbierasz piosenki przed imprezą? Użyj Wydarzeń →" for whom may open the events (WISHES, a plan that has them); not in the
 demo (`queue-clearing-line`). On a phone the rule has fewer words, two lines, so three cards stay in the first screen (`queue-cards-folded`). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka

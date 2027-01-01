@@ -42,6 +42,20 @@ class SongListTest {
         assertThat(list.matches("sanah, Dawid Podsiadło - Szampany")).isFalse();
     }
 
+    /** A line with a version is that recording alone: hosts who do not want the remix still hear the song. */
+    @Test
+    void aLineWithAVersion_isNotTheOriginal_norAnotherVersion() {
+        SongList list = SongList.of("Akcent - Gwiazda (Remix)\nPerfect - Autobiografia - karaoke\nModjo - Lady (Radio Edit)");
+
+        assertThat(list.matches("Akcent - Gwiazda (Remix)")).isTrue();
+        assertThat(list.matches("AKCENT – Gwiazda - remix")).as("the same version written another way").isTrue();
+        assertThat(list.matches("Perfect - Autobiografia (Karaoke)")).isTrue();
+        assertThat(list.matches("Akcent - Gwiazda")).as("the original").isFalse();
+        assertThat(list.matches("Akcent - Gwiazda (Live)")).as("another version").isFalse();
+        assertThat(list.matches("Perfect - Autobiografia")).isFalse();
+        assertThat(list.matches("Modjo & X - Lady")).as("\"(Radio Edit)\" is the recording everyone means").isTrue();
+    }
+
     @Test
     void accentsAndTheLetterL_areIgnored() {
         assertThat(SongList.of("Baśka").matches("Wilki - Baska")).isTrue();

@@ -31,6 +31,8 @@ class LibraryKeyTest {
             "Modjo - Lady (Remix)        | Modjo - Lady feat. Y (Remix)              | true",
             "Avicii - Livin' On Levels   | Avicii - Living on Levels                 | true",
             "Pink Floyd - Brick (Part 1) | Pink Floyd - Brick (Part 2)               | false",
+            "Weekend - Za miłość         | Weekend - Za miłość (remiks)              | false",
+            "Weekend - Za miłość - remiks | Weekend - Za miłość (Remiks)             | true",
             // one recording under two names
             "Kult - Arahja               | kult arahja                               | true",
             "Modjo - Lady                | Modjo - Lady (Hear Me Tonight)            | true",
@@ -52,6 +54,14 @@ class LibraryKeyTest {
             "Kult - Arahja (wersja akustyczna)                   | wersja akustyczna",
             "Taylor Swift - Love Story (Taylor’s Version)        | Taylor’s Version",
             "Modjo - Lady (Radio Edit) (Live) [Karaoke]          | Live, Karaoke",
+            "Skaner - Lato w Kołobrzegu (DJ Bocian remiks 2024)  | DJ Bocian remiks 2024",
+            "Weekend - Za miłość - NA ŻYWO                       | NA ŻYWO",
+            "Kult - Arahja (koncert w Jarocinie)                 | koncert w Jarocinie",
+            "Kult - Arahja (Nightcore)                           | Nightcore",
+            "Weekend - Za miłość (oryginalny miks)               | ''",
+            // a guest whose name has a version's word
+            "Jason Derulo - Secret Love Song (feat. Little Mix)  | ''",
+            "CNCO - Reggaetón Lento feat. Little Mix - Live      | Live",
             "Opus - Live Is Life                                 | ''",
             "Modjo - Lady (Album Version)                        | ''",
             "karaoke                                             | ''",
@@ -75,6 +85,12 @@ class LibraryKeyTest {
             "Avicii - Levels                                 | Avicii - Levels - Original Mix",
             "Queen - Don't Stop Me Now                       | Queen - Don't Stop Me Now - 2011 Remaster",
             "Lady Pank - Mniej niż zero - Live               | Lady Pank - Mniej niż zero",
+            // the same words in Polish (V101)
+            "Weekend - Za miłość - remiks                    | Weekend - Za miłość",
+            "Weekend - Za miłość - DJ Bocian REMIKS 2024     | Weekend - Za miłość",
+            "Lady Pank - Mniej niż zero - na żywo            | Lady Pank - Mniej niż zero",
+            "Lady Pank - Mniej niż zero - Na Żywo w Sopocie  | Lady Pank - Mniej niż zero",
+            "Kult - Arahja - wersja akustyczna               | Kult - Arahja",
             // the producer named in the title (V79), after a dash or in brackets
             "Bebeshito – Toketeo                             | Bebeshito, Dj Honda, DJ Jerry - Toketeo - Prod. by Dj Honda x DJ Jerry",
             "Bebeshito - Toketeo                             | Bebeshito - Toketeo - Prod by Dj Honda",

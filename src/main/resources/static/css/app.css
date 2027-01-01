@@ -1152,6 +1152,7 @@ th[data-sort].sort-desc::after {
     .page-dj .s2p-history-table thead tr { display: flex; gap: 1rem; }
     .page-dj .s2p-history-table thead th:not([data-sort]) { display: none; }
     .page-dj .s2p-history-table tbody > tr { display: block; }
+    .page-dj .s2p-history-table .s2p-day-heading > td { display: block; }   /* as wide as the cards: its button ends where they do */
     .page-dj .s2p-history-table tbody > tr[data-decision] {
         display: flex;
         flex-wrap: wrap;

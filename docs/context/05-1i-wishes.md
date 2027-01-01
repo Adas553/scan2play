@@ -28,7 +28,7 @@ pass it (`WishServiceIT`). Deleted `KEPT_DAYS_AFTER` = 7 days after its date, or
 
 **A wish** (`guest_wish`): one row per song of the event — `wish_key` "title|artists" by `LibraryKey` when it was written "Artist -
 Title" (the same song typed two ways, "Wilki – Baśka" and "wilki - baska (Radio Edit)", is one row; a change of `LibraryKey` — V60,
-V79 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
+V79, V101 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
 (`SongNames.comparable`): such a line is listed apart, "Bez wykonawcy" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
 `song_name` as the first guest wrote it (≤ 150, `SongNames.tidy`), `wishes` how many wrote it (`INSERT … ON CONFLICT DO UPDATE`), `votes`
 how many gave it a 👍 (what the lists go by, the guests read and the queue takes is the two together; `wish_count` and the event's ceiling

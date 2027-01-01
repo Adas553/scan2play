@@ -136,7 +136,7 @@
                             <span th:text="${times.weekday(req.at, #locale) + ', ' + times.day(req.at)}">sobota, 03.10</span>
                         </span>
                         <form th:if="${cleared != null and cleared > 1 and (access == null or access.may('QUEUE'))}"
-                              action="/dj/dashboard/restore-day" method="post" class="m-0"
+                              action="/dj/dashboard/restore-day" method="post" class="m-0 ms-auto"
                               th:attr="data-confirm=#{history.restore.all.confirm(${times.day(req.at)}, ${cleared})}">
                             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <input type="hidden" name="day" th:value="${times.dayKey(req.at)}" />

@@ -49,11 +49,12 @@ public record LibraryKey(String title, String artists) {
     /**
      * The last part after a dash when it names a version: "Original Mix", "2011 Remaster", "Live", or the producer: "Prod. by X",
      * "Produced by X" (Serato and the files from the internet write "Toketeo - Prod. by Dj Honda x DJ Jerry"; V79 cut the keys saved
-     * before the same way). The word "prod" alone is not one: "- Prodigy Tribute" is a title's own words.
+     * before the same way). The word "prod" alone is not one: "- Prodigy Tribute" is a title's own words. In Polish "remiks", "na żywo"
+     * and "wersja" (V101 for the keys saved before): a word added here needs such a migration.
      */
     private static final Pattern VERSION_AFTER_DASH = Pattern.compile(
-            "(?i)\\s-\\s[^-]*\\b(?:mix|edit|remix|version|remaster(?:ed)?|radio|extended|original|club|live|acoustic|instrumental"
-                    + "|rework|bootleg|vip|dub|prod(?:uced\\s+|\\.\\s*|\\s+)by)\\b[^-]*$");
+            "(?i)\\s-\\s[^-]*\\b(?:mix|edit|remix|remiks|version|wersja|na\\s+[żŻz]ywo|remaster(?:ed)?|radio|extended|original"
+                    + "|club|live|acoustic|instrumental|rework|bootleg|vip|dub|prod(?:uced\\s+|\\.\\s*|\\s+)by)\\b[^-]*$");
 
     /**
      * The spellings of one word written two ways, made one in a title's key — on the key as {@link SongNames#comparable} leaves it,
@@ -125,12 +126,12 @@ public record LibraryKey(String title, String artists) {
     }
 
     /** A word that makes the words in brackets or after the last dash a version, as {@link SongNames#comparable} leaves it. */
-    private static final Pattern VERSION_WORD = Pattern.compile("\\w*mix|rmx|edit|version|wersja|live|zywo|unplugged|acoustic|akustyczn\\w*"
-            + "|instrumental\\w*|karaoke|cover|rework|bootleg|mashup|vip|dub|demo|slowed|sped|part|pt|cz|czesc");
+    private static final Pattern VERSION_WORD = Pattern.compile("\\w*mi(?:x|ks)|rmx|edit|version|wersja|live|zywo|koncert\\w*|unplugged|acoustic"
+            + "|akustyczn\\w*|instrumental\\w*|karaoke|cover|rework|bootleg|mashup|vip|dub|demo|slowed|sped|nightcore|part|pt|cz|czesc");
 
     /** The words, with any number, of a version that is the recording everyone means: "(Radio Edit)", "(Original Mix)", "- 2011 Remaster". */
     private static final Pattern USUAL_WORD = Pattern.compile("original|oryginaln\\w*|extended|radio|radiow\\w*|album|albumow\\w*|single|full|long"
-            + "|studio|stereo|mono|digital|remaster|remastered|mix|edit|version|wersja");
+            + "|studio|stereo|mono|digital|remaster|remastered|mix|miks|edit|version|wersja");
 
     /**
      * Which version of its song the AI's one line names, as it writes it: "Lady (Hear Me Tonight) (DJ X Remix)" is "DJ X Remix", "Arahja -
