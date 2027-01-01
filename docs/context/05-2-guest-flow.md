@@ -43,8 +43,14 @@ under "Zarezerwuj tego DJ-a na swoją imprezę" (`components :: djBooking`; also
 with the DJ's e-mail and phone for bookings above them when given (V67, Section 4.1 `bookingEmail`).
 Until 2026-10-08 there were "🔥 Najwięcej głosów" and "Ostatnio wysłane" as well — one song showed up to three times (the owner:
 too much). Fetched again when the guest comes back to the page and on "↻ Odśwież", no timer; the keyboard's focus stays on its
-place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in). A 👍 on a page open longer
-than the session (30 minutes), or loaded twice at once without one, goes through at the first tap: refused (403), `guest-party.js` fetches the
+place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in).
+**A guest is remembered for 24 h without a visit** once they did something: a request, a 👍, an answer to the DJ's question, a bingo card
+(`RememberedGuest`, an interceptor; before, 30 minutes for everyone — the songs were no longer "Twoja" and a second 👍 counted). It is the
+same session, its id unchanged (the answers and the bingo cards hang on it): its own `MAX_INACTIVE_INTERVAL`, and its cookie sent again with
+`Max-Age` 24 h at each visit. Who only opens the page keeps the usual session; a person logged in keeps their login's, and a login from a
+remembered session is the usual one again; the kiosk is not among its pages, nor is anything shared caches keep (the logo)
+(`RememberedGuestTest`, `RememberedGuestIT`). The privacy policy says the 24 h. A 👍 on a page open longer
+than the session (30 minutes for a guest who has only looked), or loaded twice at once without one, goes through at the first tap: refused (403), `guest-party.js` fetches the
 list for a token of the session there is now — one fetch for all the 👍 waiting —, puts it in every form of the page and sends the vote
 once more; without JavaScript the guest is back on the page (`GuestFormExpiredHandler`, `GuestVoteSessionWebTest`, scenario
 `guest-vote-after-the-session`). A 👍 or a "↻ Odśwież" that does not go

@@ -3,6 +3,7 @@ package com.scan2play.controller;
 import com.scan2play.config.SecurityConfig;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.entity.SongRequestEntity;
+import com.scan2play.model.DjResponse;
 import com.scan2play.service.GuestQueueService;
 import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.GuestSessionService;
@@ -21,6 +22,9 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.session.MapSession;
 import org.springframework.session.MapSessionRepository;
+import org.springframework.session.Session;
+import org.springframework.session.web.http.CookieSerializer;
+import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,7 +32,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +45,7 @@ import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,6 +53,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,12 +70,20 @@ class GuestVoteSessionWebTest {
 
     private static final String PARTY = "ABC12";
 
+    private static final Map<String, Session> SESSIONS = new ConcurrentHashMap<>();
+
     @TestConfiguration
     static class Sessions {
         @Bean
         @Order(Ordered.HIGHEST_PRECEDENCE + 50)
         SessionRepositoryFilter<MapSession> springSessionRepositoryFilter() {
-            return new SessionRepositoryFilter<>(new MapSessionRepository(new ConcurrentHashMap<>()));
+            return new SessionRepositoryFilter<>(new MapSessionRepository(SESSIONS));
+        }
+
+        /** As Spring Boot's in the running app: the one {@code RememberedGuest} writes the longer cookie with. */
+        @Bean
+        CookieSerializer cookieSerializer() {
+            return new DefaultCookieSerializer();
         }
     }
 
@@ -150,5 +167,32 @@ class GuestVoteSessionWebTest {
         assertThat(session).as("the new session's cookie").isNotNull();
         vote(session, token(list)).andExpect(status().isOk());
         verify(guestVoteService, times(1)).vote(any(), eq(PARTY), eq(5L));
+    }
+
+    /**
+     * A song request waits for the AI in two passes of the filters: the session is a day long after both, its cookie written once, and
+     * the page opened again is the same guest's.
+     */
+    @Test
+    void aSongRequest_isRememberedForADay() throws Exception {
+        when(guestSessionService.tryAcquire(any(), anyString(), any())).thenReturn(Optional.empty());
+        when(guestRequestLimiter.tryAcquire(anyString(), anyString())).thenReturn(Optional.empty());
+        when(songEvaluationService.evaluateAndSaveSong(anyString(), anyString(), any(), any(), any(), anyBoolean(), anyBoolean()))
+                .thenReturn(new DjResponse("accepted", "OK", "Artysta - Piosenka", DjResponse.KIND_TITLE, 7L, 1, false, 7, null));
+        MvcResult page = mockMvc.perform(get("/p/" + PARTY)).andReturn();
+        Cookie session = page.getResponse().getCookie("SESSION");
+        assertThat(life(session)).isEqualTo(Duration.ofMinutes(30));
+
+        MvcResult sent = mockMvc.perform(post("/p/" + PARTY + "/request").cookie(session).param("_csrf", token(page))
+                .param("songName", "Artysta - Piosenka")).andReturn();
+        MvcResult answered = mockMvc.perform(asyncDispatch(sent)).andExpect(status().isOk()).andReturn();
+
+        assertThat(life(session)).isEqualTo(Duration.ofDays(1));
+        assertThat(answered.getResponse().getHeaders("Set-Cookie")).filteredOn(header -> header.startsWith("SESSION=")).singleElement()
+                .asString().startsWith("SESSION=" + session.getValue() + ";").contains("Max-Age=86400");
+    }
+
+    private static Duration life(Cookie session) {
+        return SESSIONS.get(new String(Base64.getDecoder().decode(session.getValue()), StandardCharsets.UTF_8)).getMaxInactiveInterval();
     }
 }

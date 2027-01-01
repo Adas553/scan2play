@@ -249,7 +249,9 @@ sesja ma inną kartę i ponowienie zmieniłoby pole na cudzej. Wersja kolejki ma
 - **8:** ta sama reguła działa też przy „Pomiń” (pominięty duet nie wraca pod drugą nazwą) i przy „↩ Przywróć”. Wersja w nawiasie, np.
   „(Radio Edit)”, liczy się jako ta sama piosenka, tak jak w życzeniach.
 
-Zadanie 9 czeka na decyzję właściciela.
+**Zrobione 2027-01-01 (9, decyzja właściciela).** Gość jest pamiętany 24 godziny od ostatniej wizyty, ale dopiero gdy coś zrobi: wyśle
+prośbę, da 👍, odpowie na pytanie DJ-a albo dostanie kartę bingo. Kto tylko otworzy stronę, ma dalej 30 minut. Logowanie DJ-a i kiosk bez
+zmian. Polityka prywatności (PL i EN) mówi o 24 godzinach.
 
 ### Po rozmowie z DJ-em
 
