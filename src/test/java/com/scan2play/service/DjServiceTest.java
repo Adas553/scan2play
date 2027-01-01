@@ -157,16 +157,36 @@ class DjServiceTest {
         verify(queue).evict(PARTY_CODE);
     }
 
+    /** "✓ Przyjmij": what the AI rejected gets what an accepted request has; its refusal is not said to the next guest who asks for it. */
     @Test
-    void restoreSong_leavesAnotherPartysSong_aRejectionByTheAi_andASongThatWaitsAlready() {
+    void restoreSong_takesARequestTheAiRejected_intoTheQueue() {
+        SongRequestEntity song = SongRequestEntity.builder().id(5L).partyCode(PARTY_CODE).songName("Łobuzy & Akcent - Mandacik")
+                .guestText("mandacik").decision(DECISION_REJECTED).djComment("Nie dziś").rejectReason(com.scan2play.model.RejectReason.OFF_VIBE).build();
+        when(songRequestRepository.findById(5L)).thenReturn(Optional.of(song));
+        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
+                .thenReturn(List.of());
+        when(songRequestRepository.nextRequestNumber(PARTY_CODE)).thenReturn(28);
+
+        assertThat(djService.restoreSong(5L, PARTY_CODE)).isTrue();
+
+        assertThat(song.getDecision()).isEqualTo(DECISION_ACCEPTED);
+        assertThat(song.getRequestNumber()).isEqualTo(28);
+        assertThat(song.getTrackUrl()).startsWith("https://www.youtube.com/results?search_query=").contains("Mandacik");
+        assertThat(song.getDjComment()).isNull();
+        assertThat(song.getRejectReason()).isNull();
+        verify(songRequestRepository).save(song);
+    }
+
+    @Test
+    void restoreSong_leavesAnotherPartysSong_aClearedOne_andASongThatWaitsAlready() {
         SongRequestEntity foreign = SongRequestEntity.builder().id(6L).partyCode("OTHER").songName("A")
                 .decision(DECISION_REJECTED).skippedAt(java.time.Instant.now()).build();
-        SongRequestEntity byTheAi = SongRequestEntity.builder().id(7L).partyCode(PARTY_CODE).songName("B")
-                .decision(DECISION_REJECTED).djComment("Not tonight").build();
+        SongRequestEntity cleared = SongRequestEntity.builder().id(7L).partyCode(PARTY_CODE).songName("B")
+                .decision(DECISION_REJECTED).clearedAt(java.time.Instant.now()).build();
         SongRequestEntity skipped = SongRequestEntity.builder().id(8L).partyCode(PARTY_CODE).songName("Wilki - Baśka")
                 .decision(DECISION_REJECTED).skippedAt(java.time.Instant.now()).build();
         when(songRequestRepository.findById(6L)).thenReturn(Optional.of(foreign));
-        when(songRequestRepository.findById(7L)).thenReturn(Optional.of(byTheAi));
+        when(songRequestRepository.findById(7L)).thenReturn(Optional.of(cleared));
         when(songRequestRepository.findById(8L)).thenReturn(Optional.of(skipped));
         when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
                 .thenReturn(List.of(SongRequestEntity.builder().id(9L).songName("wilki baśka").decision(DECISION_ACCEPTED).build()));
@@ -176,7 +196,7 @@ class DjServiceTest {
         assertThat(djService.restoreSong(8L, PARTY_CODE)).isFalse();
         assertThat(djService.restoreSong(99L, PARTY_CODE)).as("gone").isFalse();
 
-        assertThat(List.of(foreign, byTheAi, skipped)).extracting(SongRequestEntity::getDecision).containsOnly(DECISION_REJECTED);
+        assertThat(List.of(foreign, cleared, skipped)).extracting(SongRequestEntity::getDecision).containsOnly(DECISION_REJECTED);
         verify(songRequestRepository, never()).save(any());
     }
 

@@ -1,8 +1,9 @@
 /**
  * TABLE POLLING — refreshes the guest queue table every 3 seconds.
  *
- * Uses ETag / 304 Not Modified to skip DOM replacement when the queue hasn't changed. This preserves client-side sorting and
- * reduces bandwidth. Every answer, 304 too, also carries the server's guest limits (X-Guest-Limits, X-Guest-Limits-Use).
+ * The poll names the version of the queue it shows (X-Queue-Version, a header of our own: the proxies in front of the server take an
+ * ETag off the answer); unchanged, the answer is a 204 without the rows, and the table is left as it is. This preserves client-side
+ * sorting and reduces bandwidth. Every answer, a 204 too, also carries the server's guest limits (X-Guest-Limits, X-Guest-Limits-Use).
  *
  * A hidden window does not poll at all — the DJ's phone in a pocket, a second tab, the dashboard behind the DJ's own software: nobody
  * sees the list, and it is fetched at once when the window is shown again.
@@ -13,7 +14,8 @@ import { applyListFilters, reapplySort } from './list-tools.js';
 import { reopenCards } from './cards.js';
 import { keepChosen } from './queue-keys.js';
 
-let currentETag = null;
+// the version of the queue in the table; null until the first answer (the page's own rows carry none)
+let shownVersion = null;
 
 /**
  * Shows the warning of each server limit the header names (party-full) and hides the others. A missing
@@ -163,8 +165,8 @@ async function refreshTable() {
         if (!party) return;
 
         const headers = csrfHeaders();
-        if (currentETag) {
-            headers['If-None-Match'] = currentETag;
+        if (shownVersion) {
+            headers['X-Queue-Version'] = shownVersion;
         }
 
         const sentAt = Date.now();
@@ -174,7 +176,7 @@ async function refreshTable() {
             headers: headers
         });
 
-        // Every answer, 304 too, says which server limit stops guest songs now, and how much of each is used
+        // Every answer, a 204 too, says which server limit stops guest songs now, and how much of each is used
         applyGuestLimits(response.headers.get('X-Guest-Limits'));
         applyGuestLimitsUse(response.headers.get('X-Guest-Limits-Use'));
         // …and whether the party is open: it may have been ended or resumed in another window
@@ -193,8 +195,8 @@ async function refreshTable() {
             return;
         }
 
-        // 304 Not Modified — queue unchanged, skip DOM replacement
-        if (response.status === 304) {
+        // 204: the queue is the one shown, the table stays as it is
+        if (response.status === 204) {
             pollAnswered(true);
             return;
         }
@@ -216,11 +218,7 @@ async function refreshTable() {
         if (!newTbody) throw new Error('an answer without the queue');
         pollAnswered(true);
 
-        // Store new ETag for next poll
-        const newETag = response.headers.get('ETag');
-        if (newETag) {
-            currentETag = newETag;
-        }
+        shownVersion = response.headers.get('X-Queue-Version');
         const focusBack = focusSpot(document.getElementById('song-list'));
         document.getElementById('song-list').replaceWith(newTbody);
         focusBack(newTbody);   // the keyboard's focus where it was, not on the page's top

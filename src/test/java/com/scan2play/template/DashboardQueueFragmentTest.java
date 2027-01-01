@@ -284,9 +284,9 @@ class DashboardQueueFragmentTest {
         String free = engine.process("dashboard", Set.of("songTableBody"), context);
 
         for (String html : List.of(noLimit, limitOff)) {
-            assertThat(html).contains("title=\"AI nie działało, gdy przyszła:").doesNotContain("Free", "??");
+            assertThat(html).contains("title=\"AI nie działało, gdy przyszła, albo podało inną piosenkę niż wybrana z podpowiedzi:").doesNotContain("Free", "??");
         }
-        assertThat(free).contains("title=\"AI jej nie oceniło (nie działało albo oceny planu Free na ten wieczór się skończyły):")
+        assertThat(free).contains("title=\"AI jej nie oceniło (nie działało, oceny planu Free na ten wieczór się skończyły albo podało inną piosenkę niż wybrana z podpowiedzi):")
                 .doesNotContain("??");
     }
 

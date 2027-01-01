@@ -46,7 +46,7 @@ without the address; "Nie, dziękuję"), cancelled by the organiser, or with the
 songs of the organiser's own collection, so the queue marks each waiting request "✓ Masz", "? Podobny" or "✗ Nie masz", with the tempo
 and the key of the DJ's track beside "✓" and "?" ("128 BPM · 5A", V57).
 `dj_library`: one row per party (`party_code` PK, FK ON DELETE CASCADE), `track_count`, `format` (`M3U` / `REKORDBOX`), `uploaded_at`
-(part of the panel's ETag: a new upload marks the same queue anew), `playlist` (V42: the rekordbox playlist it is, by its folders —
+(part of the version the panel's poll compares: a new upload marks the same queue anew), `playlist` (V42: the rekordbox playlist it is, by its folders —
 "Kluby / Piątek"; null for a whole collection or an M3U; cut to its 200 characters — it is only shown), `with_details` (V57: uploaded
 with the columns below; false for the libraries of before — their marks work as they did, and the card asks a rekordbox one to be
 uploaded again: "Wgraj kolekcję jeszcze raz…", `LibraryDetailsMigrationIT`). `dj_library_track` (V42):
@@ -77,7 +77,7 @@ Windows-1250 (an old Windows playlist), a name with one " - " kept the other way
 `DjLibraryService.MAX_TRACKS` = 50 000 tracks kept and 64 MB replaces the whole library in one transaction under the party row's lock
 (`DjLibraryIT`: two uploads at once end as one of them). One file is read at a time on the whole server (`DjLibraryController`, a
 semaphore: a second upload waits up to 30 s, then 503 "try again"; the file must arrive within 5 minutes — `READ_LIMIT`, then 408
-"Wgrywanie trwało za długo" — so a body sent a byte at a time cannot hold the one turn). What the settings and the panel's ETag read of it (`Info`) is
+"Wgrywanie trwało za długo" — so a body sent a byte at a time cannot hold the one turn). What the settings and the panel's poll read of it (`Info`) is
 cached (`djLibrary`, evicted after an upload's or a deletion's commit and with the party). Goes when deleted ("Usuń bibliotekę", whatever the plan), with a new upload,
 or with the party; V42 deleted the libraries of V41 (their single key could not be made into a title and artists —
 `LibraryTitlesMigrationIT`). The playlists to choose from are read from the chosen file in the browser (`js/dashboard/library.js`,

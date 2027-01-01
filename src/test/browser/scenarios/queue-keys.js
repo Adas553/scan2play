@@ -50,7 +50,7 @@ function keysLegend() {
         name: 'queue-copy-button',
         title: '"Kopiuj" of a request puts its artist and title on the clipboard as words ("Daft Punk One More Time"), says "Skopiowano" for a moment and sends nothing',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },   // the rendered rows stay: the poll answers "unchanged"
+        setup: { updatesStatus: 204 },   // the rendered rows stay: the poll answers "unchanged"
         run: async function (t) {
             const copied = catchClipboard();
             const button = row(11).querySelector('.s2p-btn-copy');
@@ -70,7 +70,7 @@ function keysLegend() {
         name: 'queue-keys',
         title: 'the queue\'s keys: ↓ ↑ choose, C copies the chosen song, Enter is its "Zagrane" (once), S its "Pomiń", Esc chooses none, Ctrl+C copies the chosen song unless a text is selected — and the search box and a key with nothing chosen send nothing',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const copied = catchClipboard();
             t.step('the keys named under the queue: a title, each key drawn as a key with what it does', keysLegend(), {
@@ -134,7 +134,7 @@ function keysLegend() {
         name: 'queue-keys-enter-on-summary',
         title: 'Enter on a focused <summary> (the panel\'s bar, a folded part of the page) unfolds it — it is not "Zagrane" of the chosen request (review 2026-10-14)',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const details = document.createElement('details');
             details.innerHTML = '<summary>Klub Ola</summary><p>…</p>';
@@ -153,7 +153,7 @@ function keysLegend() {
         name: 'poll-keeps-the-focus',
         title: 'a poll that replaces the rows keeps the keyboard\'s focus where it was — the same button of the same request — not on the page\'s top (review 2026-10-14)',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const old = document.getElementById('song-list');
             row(12).querySelector('.s2p-btn-copy').focus();
@@ -189,7 +189,7 @@ function keysLegend() {
         name: 'queue-keys-click',
         title: 'on a computer a click on a request chooses it for the keys (its "Kopiuj" too), and Enter then plays that one',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             catchClipboard();
             row(12).querySelector('.song-title').click();
@@ -210,7 +210,7 @@ function keysLegend() {
         title: 'on a phone a tap on a card unfolds it, and chooses nothing (no frame)',
         page: 'dashboard-cards',
         viewport: '390,844',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             row(12).querySelector('.song-title').click();
             t.step('unfolded, not chosen', [row(12).classList.contains('s2p-open'), chosen()], [true, []]);
@@ -307,7 +307,7 @@ function keysLegend() {
         name: 'queue-keys-viewer',
         title: 'the staff\'s "Podgląd" (no buttons): the keys choose and copy, Enter and S send nothing, and the line under the queue names only those',
         page: 'dashboard-cards-viewer',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const copied = catchClipboard();
             t.step('the keys named: only what the viewer may do', keysLegend(), {
@@ -324,13 +324,13 @@ function keysLegend() {
     });
 
     // Enter / S is sent once — until the server answers. Refused (403: the session ran out; 5xx, no network: forms.js shows ✗), the
-    // request is still in the queue, and a poll answering 304 leaves the same row: Enter must send it again, not do nothing without
+    // request is still in the queue, and a poll answering 204 leaves the same row: Enter must send it again, not do nothing without
     // a word (review 2026-12-05, 7-B3)
     S2P.scenario({
         name: 'queue-keys-after-refused',
         title: 'Enter refused by the server (✗): the same row\'s Enter sends "Zagrane" again — the row is not held back as sent; accepted, Enter sends once',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304, postStatus: { '/dj/dashboard/play': 403 } },
+        setup: { updatesStatus: 204, postStatus: { '/dj/dashboard/play': 403 } },
         run: async function (t) {
             press('ArrowDown');
             t.step('a request chosen', chosen(), ['11']);

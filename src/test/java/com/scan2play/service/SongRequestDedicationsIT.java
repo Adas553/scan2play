@@ -70,7 +70,7 @@ class SongRequestDedicationsIT extends PostgresIntegrationTest {
                 new Dedication("jeszcze raz dla Ani", true));
         assertThat(own.outcome()).isEqualTo(Outcome.ALREADY_YOURS);
         assertThat(own.dedicationAdded()).isTrue();
-        assertThat(dj.getQueueFingerprint(party)).as("the ETag of the DJ's poll").isNotEqualTo(before);
+        assertThat(dj.getQueueFingerprint(party)).as("the version of the DJ's poll").isNotEqualTo(before);
 
         assertThat(rows(song)).extracting(row -> row.get("text")).containsExactly("dla Ani", "od świadków", "jeszcze raz dla Ani");
         assertThat(rows(song)).extracting(row -> row.get("checked")).containsExactly(true, false, true);

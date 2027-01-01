@@ -62,10 +62,10 @@ run.py ── copy of the repo ── mvnw test -Dtest=DashboardPageRenderTest,�
 * **The stand-in** knows nothing about music. `POST /__config` merges a JSON object into its state (`server.py`, `default_state()`,
   lists the keys: `delays`, `queue`, `guestLimits`, `guestLimitsUse`, `partyActive`, `historyStatus`, `updatesStatus`,
   `postStatus` — the status a POST path answers instead of its usual answer, e.g. a 403 for a session that ran out —, `updatesBody` — the
-  poll's body instead of the queue, e.g. a Wi-Fi login page —, `guestQueueStatus` — what the guest's "↻ Odśwież" gets instead of the list); a config is **merged**, so a key
+  poll's body instead of the queue, e.g. a Wi-Fi login page —, `guestQueueStatus` — what the guest's "↻ Odśwież" gets instead of the list —, `guestToken` — the CSRF token of the guest's session: the list fetched again carries it, a 👍 with another one is a 403); a config is **merged**, so a key
   is set back to its default value, not left out (`delays: {'/path': 0}`, not `delays: {}`). What the poll of the queue answers is a
   `<tbody>` of the rows the scenario names plus the real "nothing matches" row (taken from the rendered page: it is part of the polled
-  fragment); every answer, 304 too, carries `X-Guest-Limits`, `X-Guest-Limits-Use` and `X-Party-Active` from the state.
+  fragment); every answer, a 204 too, carries `X-Queue-Version` (sent back by the next poll: an unchanged queue is a 204), `X-Guest-Limits`, `X-Guest-Limits-Use` and `X-Party-Active` from the state.
 * **Bootstrap is the real one, served like the app serves it:** the stand-in reads `/webjars/bootstrap/…` from the webjar Maven fetched
   for the pom's version (`~/.m2`, or `M2_REPO`), so the pages have the real styles and script, and the policy is checked against them
   too. Nothing needs the network.

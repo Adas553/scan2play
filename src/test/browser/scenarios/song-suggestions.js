@@ -100,6 +100,33 @@
         }
     });
 
+    // The AI put another song in place of one picked from the list ("Akcent – Gwiazda" became "Przez twe oczy zielone"): the form says
+    // which suggestion was taken last, and the server keeps its title while the field still says it.
+    S2P.scenario({
+        name: 'song-suggestions-pick-told',
+        title: 'a suggestion taken from the list: the form tells the server which one; typed words alone tell of none',
+        page: 'guest',
+        run: async function (t) {
+            const pending = holdITunes();
+            const input = document.getElementById('songInput');
+            const sent = function () {
+                const form = new FormData(input.form);
+                return [form.get('songName'), form.get('picked')];
+            };
+            input.focus();
+            type(input, 'akcent gwiazda');
+            t.step('typed: no pick', sent(), ['akcent gwiazda', '']);
+            await t.waitFor(function () { return pending.length > 0; }, 'iTunes asked', 3000);
+            pending.forEach(function (one) { one.answer(['Akcent - Gwiazda', 'Akcent - Pragnienie']); });
+            await t.waitFor(open, 'the suggestions', 3000);
+            await t.sleep(600);   // a list that has just moved takes no tap
+            document.querySelectorAll('.song-autocomplete-item')[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+            t.step('picked: the song and the pick', sent(), ['Akcent – Gwiazda', 'Akcent – Gwiazda']);
+            type(input, 'Akcent – Gwiazda wieczoru');
+            t.step('changed since: no longer the same', sent(), ['Akcent – Gwiazda wieczoru', 'Akcent – Gwiazda']);
+        }
+    });
+
     S2P.scenario({
         name: 'song-suggestions-combobox',
         title: 'the song field is a combobox: it says whether its list is open, points at the list, and ↓ names the chosen suggestion',

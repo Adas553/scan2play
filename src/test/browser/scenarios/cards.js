@@ -26,7 +26,7 @@
         title: 'the queue on a phone: a card folds its dedications to "💌 4", a tap shows them, each on a line of its own',
         page: 'dashboard-cards',
         viewport: '390,844',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const row = queueRow(11);
             const lines = function () { return Array.from(row.querySelectorAll('.s2p-dedication')); };
@@ -48,7 +48,7 @@
         name: 'queue-dedications-wide',
         title: 'the queue on a wide screen: the dedications under the song as before, no "💌 4"',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const row = queueRow(11);
             t.step('the three shown, "+1 więcej", no count',
@@ -62,7 +62,7 @@
         title: 'the queue on a phone: a card folded to its song, ⚠ (with the guest\'s words) / ⭐, the votes, "Zagrane" / "Pomiń" and a counted "💸 2" — a tap unfolds the rest and sends nothing, a tap on "Pomiń" skips and unfolds nothing',
         page: 'dashboard-cards',
         viewport: '390,844',
-        setup: { updatesStatus: 304 },   // the rendered rows stay: the poll answers "unchanged"
+        setup: { updatesStatus: 204 },   // the rendered rows stay: the poll answers "unchanged"
         run: async function (t) {
             const tipped = queueRow(11), check = queueRow(12), wanted = queueRow(13);
             const visible = function (row, selector) { return shows(row.querySelector(selector)); };
@@ -162,7 +162,7 @@
         title: 'the queue of the staff\'s "Podgląd" on a phone: no buttons, so a card is its song alone — no empty row under it',
         page: 'dashboard-cards-viewer',
         viewport: '390,844',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             const rows = Array.from(document.querySelectorAll('#song-list tr[data-song-id]'));
             t.step('no "Zagrane", "Pomiń" or 💸', rows.some(function (row) { return row.querySelector('form'); }), false);
@@ -177,7 +177,7 @@
         name: 'queue-cards-wide-screen',
         title: 'the queue on a computer: the table as before — the guest\'s words, the AI\'s comment, "Podejrzyj", 💸 in every row, no "▾", a click on a row folds nothing',
         page: 'dashboard-cards',
-        setup: { updatesStatus: 304 },
+        setup: { updatesStatus: 204 },
         run: async function (t) {
             t.step('the window is a computer\'s', window.innerWidth >= 768, true);
             const row = queueRow(12);
@@ -243,6 +243,10 @@
             await t.waitFor(function () { return entry('Rejected Delta'); }, 'the older entries', 5000);
             t.step('after "Pokaż więcej" the same entry unfolded, the others folded',
                 [entry('Rejected Beat').classList.contains('s2p-open'), entry('Played Alpha').classList.contains('s2p-open')], [true, false]);
+            const accept = entry('Rejected Golf').querySelector('form[action="/dj/dashboard/restore"] button');
+            t.step('one the AI rejected: "✓" in the line, a tap\'s size, its words for a screen reader',
+                [getComputedStyle(accept, '::before').content, Math.round(accept.getBoundingClientRect().width) >= 44,
+                    Math.round(accept.getBoundingClientRect().height) >= 44, accept.textContent.trim()], ['"✓"', true, true, '✓ Przyjmij']);
         }
     });
 })();

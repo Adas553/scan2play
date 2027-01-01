@@ -6,6 +6,7 @@ import com.scan2play.service.GuestRequestLimiter;
 import com.scan2play.service.PasswordAccountService;
 import com.scan2play.service.PasswordAccountService.ChangeOutcome;
 import com.scan2play.service.PasswordAccountService.PasswordProblem;
+import com.scan2play.util.AccountIds;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -108,7 +109,7 @@ public class AccountController {
                 return backToTheCard(partyCode);
             }
         }
-        log.info("Account deletion requested by ownerId={}", ownerId);
+        log.info("Account deletion requested by ownerId={}", AccountIds.forLog(ownerId));
         deletion.deleteAllUserData(ownerId);
         HttpSession session = request.getSession(false);
         if (session != null) {

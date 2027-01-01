@@ -1246,7 +1246,7 @@ class DashboardPageRenderTest {
                 "https://www.youtube.com/results?search_query=sanah", "Pop", "played", null, null, 1, null, null, 9, 0, true);
         // and one from the wishes (V92): "📝" alone there too
         HistoryEntry wished = new HistoryEntry(12L, historyAt(1), "Ich Troje - Zawsze z Tobą", "https://www.youtube.com/results?search_query=troje",
-                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true);
+                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true, false);
         when(history.getHistory(PARTY, 50, HistoryFilter.ALL)).thenReturn(new PlayHistoryService.Page(List.of(
                 historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished), true));
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
@@ -1360,7 +1360,7 @@ class DashboardPageRenderTest {
         String staffs = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), kasia(),
                 mock(PartyStaffService.class), new MockHttpSession(),
                 new PartyStaffService.Access(party, false, StaffRole.CO_ORGANISER.permissions()), null, plans);
-        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła:")
+        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła, albo podało inną piosenkę")
                 .doesNotContain("planie Free", "planu Free");
         String owners = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(),
                 mock(PartyStaffService.class), new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()),

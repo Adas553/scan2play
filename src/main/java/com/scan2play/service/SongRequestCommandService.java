@@ -309,22 +309,26 @@ public class SongRequestCommandService {
         return new Saved(Outcome.NEW, songRequestRepository.save(request));
     }
 
-    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}: the same name ({@link SongNames#same}). */
+    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}, as {@link #sameSong} tells it. */
     private Optional<SongRequestEntity> sameSongSkippedByTheDj(SongRequestEntity request) {
-        List<SongRequestEntity> skipped = songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
-                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ));
-        return skipped.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+        return sameSong(songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
+                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ)), request.getSongName());
     }
 
-    /** The waiting song of the party that is the same as the request: the same name ({@link SongNames#same}). */
+    /** The waiting song of the party that is the same as the request, as {@link #sameSong} tells it. */
     private Optional<SongRequestEntity> sameSongWaiting(SongRequestEntity request) {
-        List<SongRequestEntity> waiting = songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                request.getPartyCode(), List.of(DECISION_ACCEPTED));
-        return waiting.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+        return sameSong(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
+                request.getPartyCode(), List.of(DECISION_ACCEPTED)), request.getSongName());
+    }
+
+    /**
+     * The one of {@code songs} that is {@code name}: the same name, or the same title with an artist in common ({@link SongIndex}) — a
+     * duet asked for by one of its artists and by both is one song, and its votes are not split between two rows.
+     */
+    static Optional<SongRequestEntity> sameSong(List<SongRequestEntity> songs, String name) {
+        SongIndex<SongRequestEntity> index = new SongIndex<>();
+        songs.forEach(song -> index.add(song, SongIndex.Key.of(song.getSongName())));
+        return index.find(SongIndex.Key.of(name));
     }
 
     /**

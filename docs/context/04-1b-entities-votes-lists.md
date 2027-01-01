@@ -1,7 +1,9 @@
 > Part of `PROJECT_CONTEXT.md` (the index, at the repo root: what is in each part) — Section 4.1 (cont.). Keep it to what is true now.
 
 **Votes** (`SongRequestCommandService.saveOrVote`, V15): an accepted request for a song that already waits in the party's queue (the
-same name by `util/SongNames.comparable` — case, accents, punctuation ignored) is not a row of its own: the waiting song gets
+same name by `util/SongNames.comparable` — case, accents, punctuation ignored —, or the same title with an artist in common, `SongIndex`
+over `LibraryKey`, as the wishes: a duet by one of its artists and by both is one song, a version in brackets too; the same title of
+another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
 keeps its name, link and first guest's words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
 back (`DjResponse.ownSong`). Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
@@ -22,13 +24,15 @@ again. **A skip or a "Zagrane" by mistake is undone** ("Cofnij" in a bar for 8 s
 Przywróć" at the request in the history, at any time; `POST /dj/dashboard/restore`, `DjService.restoreSong`, under the same lock):
 the request waits again in its old place with its votes, the guest's words and its tips, `skipped_at` / `played_at` cleared — a
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
-had no way back, and the AI then refused the song as played) — unless the same song waits already. Never a request the AI rejected
-or one cleared with the queue. "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
+had no way back, and the AI then refused the song as played) — unless the same song waits already. Never one
+cleared with the queue. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
+guest to ask for the song is a vote on it, and would hear a refusal beside a yes). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile
-(review 2026-10-14 W5). The queue's ETag follows every waiting row (`computeFingerprint`: count-maxId-md5 of each row's id, votes,
+(review 2026-10-14 W5). The queue's version in the DJ's poll follows every waiting row (`computeFingerprint`: count-maxId-md5 of each row's id, votes,
 tips and dedications — V38: a dedication on the guest's own waiting song changes no vote —, so a 👍 or 💸 moved from one song to another, or a "Zagrane" and a restore at once, changes it — review W6), and when it changed the
 poll renders the queue read now, not the 3 s cache (`DjService.getWaiting` — review K1: the cache the guests' page fills gave the old
-list under the new ETag, and every later poll was a 304 over it). The DJ's queue and
+list under the new version, and every later poll was "unchanged" over it). The DJ's queue and
 history have a "Głosy" column (sorted most-first on the first click, `data-sort-first="desc"`; the history sorted by it is the
 party's ranking); the guest page's list is sorted by them (below) and the result page says "Ktoś już o to prosił — dodaliśmy
 Twój głos! Głosów: N".
@@ -53,7 +57,7 @@ The song (one line, ≤ 150, `SongNames.tidy`) goes into the queue as an accepte
 "Podejrzyj" link, `checked` (the guests' list and the TV show it, the guests 👍 it), no guest's words, no AI's comment, no style; the
 same song waiting is a vote on it (the row stays the guest's; `SongRequestVotesIT`). No AI, no guest's limit, no notification; a song
 the DJ skipped lately comes back (the DJ asks for it — the guests still hear "not now"); the hosts' "🚫 nie grać" does not stop it:
-the queue marks a song on that list "🚫 Gospodarze: nie grać" (computed when shown, the list's hash in the ETag,
+the queue marks a song on that list "🚫 Gospodarze: nie grać" (computed when shown, the list's hash in the poll's version,
 as ⭐). The queue and the history mark the song "🎧 Dodana przez DJ-a" (a phone's folded line of the history "🎧" alone, as "⚠" —
 the whole badge cut the song to "sanah …"; 2026-10-28, `history-added-by-dj-phone`); the evening summary counts it in the requests and apart
 ("Dodane przez Ciebie"), its first vote left out of the guests' votes; the CSV's column "Dodana przez DJ-a" says "tak".
@@ -70,7 +74,7 @@ whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Pr
 out to a blocked song is refused after it — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie
 grać"), the guest's limit given back. A song on the wish list the AI rejected is **accepted** anyway, with `guest.host_wanted` as
 its comment (`withTheHostsWish`) — unless it played within the DJ's duplicate window: then the AI's refusal stands. The DJ's queue
-marks a song of the wish list "⭐ Życzenie gospodarzy" (computed when shown; the queue's ETag has the list's hash, so a change of it
+marks a song of the wish list "⭐ Życzenie gospodarzy" (computed when shown; the poll's version has the list's hash, so a change of it
 sends the queue again). The lists are edited in a card under the limits, side by side (`POST /dj/dashboard/host-lists`) and by the hosts
 themselves, **without an account**, on `/h/{token}` (`HostController`, `host.html`: two textareas, "Zapisz listę"; `noindex`,
 `no-referrer`; an unknown or old secret is a 404): the DJ makes the link ("🔗 Utwórz link"), a new one makes the old one dead (asks

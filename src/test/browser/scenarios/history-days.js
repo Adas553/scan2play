@@ -187,19 +187,48 @@ S2P.scenario({
 });
 
 // The owner (2026-10-10): with "↩ Przywróć" at the played ones too, the buttons stood at different places — right after "ZAGRANE",
-// further after the longer "POMINIĘTE". The words take one width (the longest of those with a button), so the buttons form a column.
+// further after the longer "POMINIĘTE". The words take one width (the longest of those with a button), so the buttons form a column —
+// with "✓ Przyjmij" of the ones the AI rejected.
 S2P.scenario({
     name: 'history-wide-restore-aligned',
-    title: 'the history on a wide screen: every "↩ Przywróć" (after "ZAGRANE" or "POMINIĘTE") starts at the same place',
+    title: 'the history on a wide screen: every "↩ Przywróć" (after "ZAGRANE" or "POMINIĘTE") and "✓ Przyjmij" (after "ODRZUCONE") starts at the same place',
     setup: {},
     run: async function (t) {
         document.querySelector('[data-dj-tab="history"]').click();
         await t.waitFor(function () { return document.querySelector('#history-content tr[data-song-name="Rejected Beat"]'); }, 'the history', 5000);
+        document.querySelector('#history-content [data-history-more]').click();   // the one the AI rejected is older than the first four
+        await t.waitFor(function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"]'); }, 'the older entries', 5000);
         const buttons = Array.from(document.querySelectorAll('#history-content form[action="/dj/dashboard/restore"] button'))
             .filter(function (b) { return b.getClientRects().length > 0; });
         const lefts = buttons.map(function (b) { return Math.round(b.getBoundingClientRect().left); });
         const words = buttons.map(function (b) { return b.closest('td').innerText.replace(b.innerText, '').trim(); });
-        t.step('after a played and a skipped one', [words.indexOf('ZAGRANE') >= 0, words.indexOf('POMINIĘTE') >= 0], [true, true]);
+        t.step('after a played, a skipped and a rejected one', ['ZAGRANE', 'POMINIĘTE', 'ODRZUCONE'].map(function (word) {
+            return words.indexOf(word) >= 0;
+        }), [true, true, true]);
         t.check('one column of buttons (left edges ' + lefts.join(', ') + ')', Math.max.apply(null, lefts) - Math.min.apply(null, lefts) <= 1);
+    }
+});
+
+// The AI rejected about one request in fourteen at the first real party, some of them songs the DJ then typed in by hand.
+S2P.scenario({
+    name: 'history-accept-rejected',
+    title: 'a request the AI rejected has "✓ Przyjmij" in the history: one click sends it to the queue in the background',
+    setup: {},
+    run: async function (t) {
+        document.querySelector('[data-dj-tab="history"]').click();
+        await t.waitFor(function () { return document.querySelector('#history-content [data-history-more]'); }, 'the history', 5000);
+        document.querySelector('#history-content [data-history-more]').click();
+        const row = function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"]'); };
+        await t.waitFor(row, 'the older entries', 5000);
+        const button = row().querySelector('form[action="/dj/dashboard/restore"] button');
+        t.step('what it says', [button.textContent.trim(), /mimo decyzji AI/.test(button.title)], ['✓ Przyjmij', true]);
+        const fetched = await t.stand.count('GET /dj/history-view/fragment');
+        button.click();
+        for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === 0; i++) await t.sleep(100);
+        t.step('sent: which request, of which party', (await t.stand.requests('POST /dj/dashboard/restore')).map(function (r) {
+            return [r.q.id, !!r.q.partyCode];
+        }), [['9', true]]);
+        for (let i = 0; i < 40 && await t.stand.count('GET /dj/history-view/fragment') === fetched; i++) await t.sleep(100);
+        t.check('the history fetched again', await t.stand.count('GET /dj/history-view/fragment') > fetched);
     }
 });
