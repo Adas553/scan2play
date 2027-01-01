@@ -261,7 +261,7 @@ S2P.scenario({
         t.step('the invitation waiting is on the list, after the staff',
             [!!ola, ola && ola.querySelector('[data-invitation-status]').textContent.trim(),
                 !!(ola && ola.compareDocumentPosition(document.querySelector('[data-staff-id="8"]')) & Node.DOCUMENT_POSITION_PRECEDING)],
-            [true, 'zaproszono 10.10 · czeka na zalogowanie', true]);
+            [true, 'zaproszono ' + t.day('10.10.2026') + ' · czeka na zalogowanie', true]);
 
         const form = document.getElementById('staffInviteForm');
         const select = form.querySelector('[data-role-select]');
