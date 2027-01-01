@@ -306,6 +306,7 @@ public class GuestController {
     @PostMapping("/{partyCode}/request")
     public Callable<String> requestSong(@PathVariable String partyCode,
                               @RequestParam String songName,
+                              @RequestParam(required = false) String picked,
                               @RequestParam(required = false) String dedication,
                               Model model,
                               HttpSession session,
@@ -322,7 +323,7 @@ public class GuestController {
                     return partyEnded(model, partyCode, settings);
                 }
 
-                Sent sent = guestRequestService.fromParty(partyCode, settings, songName, dedication, session, clientIp, locale);
+                Sent sent = guestRequestService.fromParty(partyCode, settings, songName, picked, dedication, session, clientIp, locale);
                 if (sent instanceof Sent.Refused refused) {
                     return refuse(redirectAttributes, partyCode, refused.messageKey(), refused.args());
                 }

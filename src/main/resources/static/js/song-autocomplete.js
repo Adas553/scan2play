@@ -766,6 +766,9 @@
         // --- Select item ---
         function selectItem(label) {
             input.value = label;
+            // the guests' forms tell the server which words were a pick (GuestRequestService), other forms have no such field
+            const picked = input.form && input.form.elements.picked;
+            if (picked) picked.value = label;
             closeDropdown();
             input.focus();
         }

@@ -93,7 +93,12 @@ public class SongRequestRetentionService {
     @Scheduled(cron = "0 40 4 * * *", zone = Times.SCHEDULE_ZONE)
     public void clearOldWaitingRequests() {
         Instant now = Instant.now();
-        int cleared = songRequestRepository.clearQuietAndOverlongQueues(now.minus(QUIET), now.minus(OLD), OLD_KEPT, now);
+        long cleared = 0;
+        for (SongRequestRepository.ClearedQueue queue : songRequestRepository.clearQuietAndOverlongQueues(now.minus(QUIET), now.minus(OLD),
+                OLD_KEPT, now)) {
+            log.info("Party [{}]: {} waiting request(s) cleared by the app", queue.getPartyCode(), queue.getRequests());
+            cleared += queue.getRequests();
+        }
         // a line also for none: the log shows that the cleanup ran
         log.info("Queue cleanup: {} request(s) cleared from the queues of parties quiet for {} h or with more than {} waiting over {} h",
                 cleared, QUIET.toHours(), OLD_KEPT, OLD.toHours());

@@ -129,7 +129,7 @@ public class KioskController {
      */
     @PostMapping("/{token}/request")
     public Callable<String> request(@PathVariable String token, @RequestParam String songName,
-                                    @RequestParam(required = false) String dedication, Model model, HttpSession session,
+                                    @RequestParam(required = false) String picked, @RequestParam(required = false) String dedication, Model model, HttpSession session,
                                     Principal loggedIn, RedirectAttributes redirectAttributes) {
         Locale locale = LocaleContextHolder.getLocale();
         return () -> {
@@ -138,8 +138,8 @@ public class KioskController {
                 return "redirect:/k/" + token;   // the page says it is closed
             }
             // the guest's limit as the organiser's plan has it (V35), as on the party page
-            Sent sent = guestRequestService.fromKiosk(party.getPartyCode(), planService.asPlanned(party), songName, dedication, session,
-                    locale);
+            Sent sent = guestRequestService.fromKiosk(party.getPartyCode(), planService.asPlanned(party), songName, picked, dedication,
+                    session, locale);
             if (sent instanceof Sent.Refused refused) {
                 redirectAttributes.addFlashAttribute(ERROR_MESSAGE,
                         messageSource.getMessage(refused.messageKey(), refused.args(), locale));

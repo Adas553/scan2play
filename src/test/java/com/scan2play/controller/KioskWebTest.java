@@ -99,7 +99,7 @@ class KioskWebTest {
                 song(7, "Wilki - Baśka", 5), song(8, "sanah - Szampan", 3), song(9, "Dawid Podsiadło - Małomiasteczkowy", 1)));
         when(guestVoteService.myVotes(any(), eq(partyCode))).thenReturn(Set.of());
         when(guestVoteService.vote(any(), eq(partyCode), eq(8L))).thenReturn(GuestVoteService.Result.COUNTED);
-        when(songEvaluationService.evaluateAndSaveSong(eq(partyCode), anyString(), anyString(), any(), any(), anyBoolean()))
+        when(songEvaluationService.evaluateAndSaveSong(eq(partyCode), anyString(), anyString(), any(), any(), anyBoolean(), anyBoolean()))
                 .thenAnswer(call -> new DjResponse("accepted", "Klasyk, sala zaśpiewa.", "Wilki - Baśka", "title", 7L));
     }
 
@@ -213,11 +213,17 @@ class KioskWebTest {
     void aRequest_goesTheGuestsWay_markedAsTheKiosks_andIsAnsweredOnTheKiosk() throws Exception {
         MockHttpSession session = new MockHttpSession();
         String html = send(session, "baśka wilki").getResponse().getContentAsString();
-        verify(songEvaluationService).evaluateAndSaveSong(eq(partyCode), eq("baśka wilki"), anyString(), any(), any(), eq(true));
+        verify(songEvaluationService).evaluateAndSaveSong(eq(partyCode), eq("baśka wilki"), anyString(), any(), any(), eq(true), anyBoolean());
         assertThat(html).contains("data-kiosk-state=\"result\"", "id=\"kioskVerdict\"", "Klasyk, sala zaśpiewa.", "id=\"kioskDone\"",
                 ">Gotowe — następny gość<").doesNotContain("id=\"requestForm\"", "<a ");
         assertThat(html).as("this turn's own song: no 👍 on it").doesNotContain("aria-label=\"Zagłosuj na Wilki - Baśka");
         write("kiosk-result.html", html);
+        // a suggestion picked at the kiosk is told apart from typed words, as on the guests' phones
+        MockHttpSession next = new MockHttpSession();
+        MvcResult started = mockMvc.perform(post(KIOSK + "/request").session(next).param("songName", "Akcent – Gwiazda")
+                .param("picked", "Akcent – Gwiazda").param("_csrf", csrf(page(next)))).andReturn();
+        mockMvc.perform(asyncDispatch(started));
+        verify(songEvaluationService).evaluateAndSaveSong(eq(partyCode), eq("Akcent – Gwiazda"), anyString(), any(), any(), eq(true), eq(true));
     }
 
     /**
@@ -234,7 +240,7 @@ class KioskWebTest {
         MvcResult refused = send(next, "song 4");
         assertThat(refused.getResponse().getRedirectedUrl()).isEqualTo(KIOSK);
         assertThat((String) refused.getFlashMap().get("errorMessage")).startsWith("Kiosk ma chwilę przerwy: spróbuj za ");
-        verify(songEvaluationService, times(3)).evaluateAndSaveSong(eq(partyCode), anyString(), anyString(), any(), any(), eq(true));
+        verify(songEvaluationService, times(3)).evaluateAndSaveSong(eq(partyCode), anyString(), anyString(), any(), any(), eq(true), anyBoolean());
     }
 
     /** "Następny gość": the session goes — the next guest has a new one (the DJ's limit and the 👍 again). */
@@ -268,7 +274,7 @@ class KioskWebTest {
                 .andExpect(redirectedUrl(KIOSK));
         assertThat(page(session)).as("the typed song back in the field").contains("value=\"Wilki - Baśka\"");
         mockMvc.perform(post(KIOSK + "/next").param("_csrf", "stale")).andExpect(redirectedUrl(KIOSK));
-        verify(songEvaluationService, never()).evaluateAndSaveSong(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
+        verify(songEvaluationService, never()).evaluateAndSaveSong(anyString(), anyString(), anyString(), any(), any(), anyBoolean(), anyBoolean());
     }
 
     /** The party closed: when it opens (V55) — no form, no list; the page loads itself again (kiosk.js). */
@@ -313,7 +319,7 @@ class KioskWebTest {
      */
     @Test
     void aRefusedRequestOrAVote_leavesTheTurnBegun_aFreshPageNone() throws Exception {
-        when(songEvaluationService.evaluateAndSaveSong(eq(partyCode), eq("coś skocznego"), anyString(), any(), any(), anyBoolean()))
+        when(songEvaluationService.evaluateAndSaveSong(eq(partyCode), eq("coś skocznego"), anyString(), any(), any(), anyBoolean(), anyBoolean()))
                 .thenReturn(new DjResponse("rejected", "", null, DjResponse.KIND_MOOD));
         MockHttpSession session = new MockHttpSession();
         String fresh = page(session);

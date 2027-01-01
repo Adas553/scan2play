@@ -13,9 +13,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -248,7 +250,12 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
 
     /** The cleanup as the service runs it at {@code now}: 48 h without a request, 200 of those waiting over a day. */
     private int clearQueues(Instant now) {
-        return requests.clearQuietAndOverlongQueues(now.minus(48, ChronoUnit.HOURS), now.minus(24, ChronoUnit.HOURS), 200, now);
+        return clearedByParty(now).values().stream().mapToInt(Long::intValue).sum();
+    }
+
+    private Map<String, Long> clearedByParty(Instant now) {
+        return requests.clearQuietAndOverlongQueues(now.minus(48, ChronoUnit.HOURS), now.minus(24, ChronoUnit.HOURS), 200, now).stream()
+                .collect(Collectors.toMap(SongRequestRepository.ClearedQueue::getPartyCode, SongRequestRepository.ClearedQueue::getRequests));
     }
 
     /**
@@ -267,7 +274,7 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         save(party, "skipped a week ago", "rejected", lastWeek, null, lastWeek);
         save(party, "no time", "accepted", null, null);
 
-        assertThat(clearQueues(Instant.now())).isGreaterThanOrEqualTo(3);
+        assertThat(clearedByParty(Instant.now())).as("how many at each party, for the log").containsEntry(party, 2L).containsEntry(other, 1L);
 
         assertThat(jdbc.queryForList("SELECT song_name || ' ' || decision || ' ' || (cleared_at IS NOT NULL) || ' ' || cleared_by_app"
                 + " FROM song_requests WHERE party_code IN (?, ?) ORDER BY id", String.class, party, other))

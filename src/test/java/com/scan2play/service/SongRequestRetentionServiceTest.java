@@ -10,12 +10,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import static com.scan2play.service.SongRequestRetentionService.BATCH_SIZE;
 import static com.scan2play.service.SongRequestRetentionService.MAX_BATCHES;
@@ -28,7 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class SongRequestRetentionServiceTest {
 
     @Mock
@@ -156,6 +159,33 @@ class SongRequestRetentionServiceTest {
         assertThat(Duration.between(quietSince.getValue(), before.minus(48, ChronoUnit.HOURS)).abs()).isLessThan(Duration.ofMinutes(1));
         assertThat(Duration.between(dayAgo.getValue(), before.minus(24, ChronoUnit.HOURS)).abs()).isLessThan(Duration.ofMinutes(1));
         assertThat(Duration.between(clearedAt.getValue(), before).abs()).isLessThan(Duration.ofMinutes(1));
+    }
+
+    @Test
+    @DisplayName("the log says how many requests each party lost, and that the cleanup ran when none did")
+    void shouldLogWhatEachPartyLost(CapturedOutput output) {
+        when(repository.clearQuietAndOverlongQueues(any(), any(), anyInt(), any()))
+                .thenReturn(List.of(cleared("ABCDE", 96), cleared("FGHJK", 4))).thenReturn(List.of());
+
+        service.clearOldWaitingRequests();
+        service.clearOldWaitingRequests();
+
+        assertThat(output).contains("Party [ABCDE]: 96 waiting request(s) cleared by the app", "Party [FGHJK]: 4 waiting",
+                "Queue cleanup: 100 request(s) cleared", "Queue cleanup: 0 request(s) cleared");
+    }
+
+    private static SongRequestRepository.ClearedQueue cleared(String party, long requests) {
+        return new SongRequestRepository.ClearedQueue() {
+            @Override
+            public String getPartyCode() {
+                return party;
+            }
+
+            @Override
+            public long getRequests() {
+                return requests;
+            }
+        };
     }
 
     @Test

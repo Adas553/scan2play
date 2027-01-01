@@ -354,6 +354,13 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
             + "WHERE s.partyCode = :partyCode AND s.decision = 'accepted'")
     int rejectWaiting(@Param("partyCode") String partyCode, @Param("clearedAt") Instant clearedAt);
 
+    /** The requests the app's cleanup took off one party's queue. */
+    interface ClearedQueue {
+        String getPartyCode();
+
+        long getRequests();
+    }
+
     /**
      * The app's own clearing of the queues: the waiting requests of every party nobody asked for a song at since {@code quietSince}, and
      * at any other party, of those waiting since before {@code dayAgo}, all but the {@code kept} with the most votes (the newest first
@@ -370,21 +377,21 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * The rows are picked in a CTE for the reason at {@code PartySettingsRepository.applyDueSchedule}; their places by votes in one
      * before it, as PostgreSQL locks no rows of a query with a window function.
      *
-     * @return how many were cleared
+     * @return how many were cleared at each party that had any
      */
     @Transactional
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "WITH waiting AS (SELECT id, row_number() OVER (PARTITION BY party_code"
             + "         ORDER BY votes DESC, requested_at DESC, id DESC) AS place"
             + "     FROM song_requests WHERE decision = 'accepted' AND requested_at < :dayAgo),"
             + " old AS MATERIALIZED (SELECT r.id FROM song_requests r JOIN waiting w ON w.id = r.id"
             + "     WHERE r.decision = 'accepted' AND (w.place > :kept OR NOT EXISTS (SELECT 1 FROM song_requests latest"
             + "         WHERE latest.party_code = r.party_code AND latest.requested_at >= :quietSince))"
-            + "     FOR UPDATE OF r SKIP LOCKED)"
-            + " UPDATE song_requests s SET decision = 'rejected', cleared_at = :clearedAt, cleared_by_app = true"
-            + " FROM old WHERE s.id = old.id", nativeQuery = true)
-    int clearQuietAndOverlongQueues(@Param("quietSince") Instant quietSince, @Param("dayAgo") Instant dayAgo, @Param("kept") int kept,
-                                    @Param("clearedAt") Instant clearedAt);
+            + "     FOR UPDATE OF r SKIP LOCKED),"
+            + " cleared AS (UPDATE song_requests s SET decision = 'rejected', cleared_at = :clearedAt, cleared_by_app = true"
+            + "     FROM old WHERE s.id = old.id RETURNING s.party_code)"
+            + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
+    List<ClearedQueue> clearQuietAndOverlongQueues(@Param("quietSince") Instant quietSince, @Param("dayAgo") Instant dayAgo, @Param("kept") int kept,
+                                                   @Param("clearedAt") Instant clearedAt);
 
     /**
      * The DJ clears the history: the party's requests that played or were rejected are deleted, guests' words with them — what the
