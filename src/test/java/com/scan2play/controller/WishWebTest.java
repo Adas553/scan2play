@@ -520,7 +520,7 @@ class WishWebTest {
         // without the script: back to the page, the note there
         mockMvc.perform(post(PAGE + "/vote").session(session).param("_csrf", token).param("id", "3").header("Accept-Language", "pl-PL"))
                 .andExpect(redirectedUrl(PAGE)).andExpect(flash().attribute(ViewAttributes.WISH_NOTE, "Tej piosenki nie ma już na liście."));
-        mockMvc.perform(post(PAGE + "/vote").session(session).param("id", "2")).andExpect(status().isForbidden());
+        mockMvc.perform(post(PAGE + "/vote").session(session).param("id", "2")).andExpect(redirectedUrl(PAGE));   // no token: not counted
 
         // the DJ switched the voting off, or the collecting has ended, with the page still open
         event = event(false);
@@ -582,5 +582,9 @@ class WishWebTest {
         assertThat(html(mockMvc.perform(get(PAGE).session(session)).andReturn()))
                 .contains("id=\"wishNote\"", "Strona była otwarta za długo — wyślij piosenkę jeszcze raz.");
         verify(wishService, never()).add(anyString(), anyString(), any(), any());
+        // a 👍 on another guest's song: the page again without the script, a 403 for guest-party.js, which sends it again with a new token
+        mockMvc.perform(post(PAGE + "/vote").session(session).param("_csrf", "an-old-token").param("id", "2")).andExpect(redirectedUrl(PAGE));
+        mockMvc.perform(post(PAGE + "/vote").session(session).param("_csrf", "an-old-token").param("id", "2")
+                .header("X-Requested-With", "fetch")).andExpect(status().isForbidden());
     }
 }

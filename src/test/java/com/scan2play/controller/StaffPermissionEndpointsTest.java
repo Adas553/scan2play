@@ -79,7 +79,7 @@ class StaffPermissionEndpointsTest {
         ReflectionTestUtils.setField(dashboard, "rawBaseUrl", "http://localhost:8080");
         dashboard.init();
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new DjSongController(mock(DjService.class), helper, com.scan2play.service.Plans.off(), songCommands),
+                        new DjSongController(DjSongControllerTest.restoring(), helper, com.scan2play.service.Plans.off(), songCommands, codesAsTexts()),
                         new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class))),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl/"),
@@ -113,6 +113,9 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/play").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/dismiss").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").param("id", "1").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").header("X-Requested-With", "fetch").param("id", "1").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").param("day", "2027-01-02").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").header("X-Requested-With", "fetch").param("day", "2027-01-02").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/add-song").param("song", "Wilki - Baśka").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.TIPS, post("/dj/dashboard/tip-count").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.CLEAR_QUEUE, post("/dj/dashboard/clear-queue").param("partyCode", PUB)),

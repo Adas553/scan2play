@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -162,8 +163,19 @@ class GuestNoSessionWebTest {
         });
 
         // anything else without its token is refused as before
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/p/ABC12/vote")
-                .param("id", "7")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/p/ABC12/anything").param("id", "7")).andExpect(status().isForbidden());
+    }
+
+    /**
+     * The answer to a request stands at the form's own address: a guest whose phone opened that tab again asked for it with a GET and got
+     * a 405. It leads to the party's page; what is no code is a 404, never a redirect to somewhere else.
+     */
+    @Test
+    void theRequestsAddressOpened_leadsToThePartysPage_withoutASession() throws Exception {
+        noSession(mockMvc.perform(get("/p/ABC12/request")).andExpect(redirectedUrl("/p/ABC12")).andReturn());
+        noSession(mockMvc.perform(get("/p/abc12/request")).andExpect(redirectedUrl("/p/ABC12")).andReturn());
+        mockMvc.perform(get("/p/{code}/request", "{x}")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/p/a-code-far-too-long/request")).andExpect(status().isNotFound());
     }
 
     @Test

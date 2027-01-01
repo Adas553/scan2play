@@ -26,6 +26,16 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   there for one event stay for every party until the DJ takes them out, "Nie grać" too. The privacy policy's wording changed; the terms not.
   PR #384, its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
   "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script. Not to be merged on an evening with parties.
+- **Waits for the owner — PR #386, the branch `claude/determined-fermat-tw8jmh`** (2027-01-01): the first real party read from the logs
+  (`docs/history/review-2027-01-01-first-party-logs.md`) and its tasks 1–9, 12–14. Until it is released the old cleanup runs at 4:40 and
+  at every deploy. After it: 204s in the log of `/dj/dashboard/updates`; `verdict=rejected` in the app's log after the next party.
+  9 changes the privacy policy (a guest who did something is remembered for 24 h). Left: 10 and 11 after a talk with that DJ.
+  Its review's fixes are on the branch (`docs/history/review-2027-01-01-pr-386.md`: 1–4, 6, 7, 9; migrations V98–V100); 5 (a duet's guest
+  named in the title) was tried and left out: it broke the DJ's program marking "Zagrane".
+  The second review's fixes are on it too (`docs/history/review-2027-01-01-pr-386-2.md`, "Co poprawiono"): the queue is cleared of what has
+  waited over 24 h again, and a line above it says so, with the way to "Wydarzenia"; "Inna wersja" shorter and only for a real version.
+  And: "↩ Przywróć wszystkie" at a day of the history, a line of the hosts' lists matches the song by its artist with others too, the queue
+  fits a tablet held upright (768 px).
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

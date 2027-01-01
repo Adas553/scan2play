@@ -1056,7 +1056,7 @@ th[data-sort].sort-desc::after {
     .page-dj #song-list .song-cell > div > span.d-flex { flex-flow: row wrap !important; align-items: center; gap: 0.15rem 0.4rem; }
     .page-dj #song-list .guest-text,
     .page-dj #song-list .s2p-queue-comment,
-    .page-dj #song-list :is(.s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
+    .page-dj #song-list :is(.s2p-other-version, .s2p-dedication, .s2p-dedication-more) { flex: 1 1 100%; }
     /* a waiting request is accepted: its ✔ says nothing */
     .page-dj #song-list td.status-accepted { display: none; }
     .page-dj #song-list td[data-sort-value="votes"] { display: flex; align-items: center; gap: 0.25rem; }
@@ -1079,7 +1079,7 @@ th[data-sort].sort-desc::after {
     .page-dj #song-list > tr:not(.s2p-open) .s2p-tip-count form:has(.s2p-btn-untip) { display: none !important; }
     /* nothing to tap in the row (the staff's "Podgląd"): no empty row under the song */
     .page-dj #song-list > tr:not(.s2p-open) > td:last-child:not(:has(.s2p-btn-played, .s2p-btn-skip, .s2p-btn-tip.btn-warning)) { display: none; }
-    .page-dj #song-list > tr.s2p-open .s2p-queue-comment { display: block; -webkit-line-clamp: none; line-clamp: none; }
+    .page-dj #song-list > tr.s2p-open :is(.s2p-queue-comment, .s2p-other-version) { display: block; -webkit-line-clamp: none; line-clamp: none; }
     /* the buttons: a row across the card, big enough for a thumb — "▶ Zagrane", the one used most, two thirds of it */
     .page-dj #song-list > tr > td:last-child { flex: 1 1 100%; }
     .page-dj #song-list > tr > td:last-child form { flex: 1 1 0; }
@@ -1117,8 +1117,8 @@ th[data-sort].sort-desc::after {
 .status-skipped { color: var(--s2p-warning) !important; font-weight: bold; white-space: nowrap; }
 /* one word in capitals, as "ZAGRANE" / "ODRZUCONE" (the owner, 2026-10-08) */
 .s2p-skipped-label { text-transform: uppercase; }
-/* the decision's word on a wide screen: its hidden copies of "ZAGRANE" and "POMINIĘTE" share its cell of the grid, so every word is
-   as wide as the longest of those with "↩ Przywróć" after them — the buttons stand in one column (the owner, 2026-10-10) */
+/* the decision's word on a wide screen: its hidden copies of "ZAGRANE", "POMINIĘTE" and "ODRZUCONE" share its cell of the grid, so every
+   word is as wide as the longest of those with a button after them — the buttons stand in one column (the owner, 2026-10-10) */
 .s2p-decision-word > * { grid-area: 1 / 1; }
 .s2p-decision-word > [aria-hidden="true"] { visibility: hidden; }
 
@@ -1133,6 +1133,8 @@ th[data-sort].sort-desc::after {
     }
     .s2p-history-table td[class*="status-"] { color: var(--s2p-text) !important; font-size: 0.8rem; letter-spacing: 0.04em; }
     .s2p-history-table .s2p-decision-word { position: relative; padding-left: 1.4em; }
+    /* "automatycznie" is a second line of the word: the button stands beside both */
+    .s2p-history-table :is(.s2p-decision-word, form[action$="/restore"]) { vertical-align: middle; }
     /* a circle of its own size, not the glyph "●" (7 px, its colour hard to tell — the owner, 2026-10-10): 10 px whatever the font */
     .s2p-history-table .s2p-decision-word::before {
         content: ""; position: absolute; left: 0; top: 50%; width: 10px; height: 10px; margin-top: -5px;
@@ -1203,6 +1205,7 @@ th[data-sort].sort-desc::after {
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-from-wishes::before { content: "\1F4DD"; font-size: 1rem; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn { width: 44px; padding: 0; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn::before { content: "\21A9"; font-size: 1.1rem; }
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .s2p-accept::before { content: "\2713"; }
     /* the decision, "↩" and "▾" in three fixed columns, "↩"'s empty where there is none: the votes and the signs stand one under
        another down the list (the owner's screenshot, 2026-10-28: they moved with each "↩") */
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) td[class*="status-"] {
@@ -1247,8 +1250,8 @@ th[data-sort].sort-desc::after {
 .s2p-number-cell { color: var(--s2p-text-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* "💸" and "💸 12" one width: the first tip does not widen the queue's last column (the owner, 2026-10-08) */
 .s2p-btn-tip { min-width: 4rem; font-variant-numeric: tabular-nums; }
-#queueList .s2p-clear-queue { display: none; }
-#queueList:has(#song-list > tr[data-song-id]) .s2p-clear-queue { display: block; }
+#queueList :is(.s2p-clear-queue, .s2p-clearing) { display: none; }
+#queueList:has(#song-list > tr[data-song-id]) :is(.s2p-clear-queue, .s2p-clearing) { display: block; }
 /* nothing waits: what to do next (the QR code, the print, the vibe) in place of the table, its search and "Ukryj „Nie masz”" (nothing
    to hide); "+ Dodaj piosenkę" stays — the DJ's first song may be one asked for at the booth */
 #queueList .s2p-queue-empty { display: none; }
@@ -1287,6 +1290,23 @@ th[data-sort].sort-desc::after {
     line-clamp: 1;
     overflow: hidden;
     max-width: 36rem;
+}
+/* the other versions asked for: two lines at most, the whole names in the title; on a phone an unfolded card has them all. Three on a
+   tablet: the song's column is narrow there, and two versions are to be read without a pointer */
+.s2p-other-version {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    max-width: 36rem;
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .s2p-other-version { -webkit-line-clamp: 3; line-clamp: 3; }
+    /* "Kopiuj" and "Podejrzyj" under the song, not beside it: the table is as wide as its card, with "⏭ Pomiń" and "💸" in sight */
+    .page-dj #song-list .song-cell { min-width: 0; }
+    .page-dj #song-list .song-cell > div { flex-direction: column !important; align-items: flex-start !important; gap: 0.15rem !important; }
+    .page-dj #song-list .s2p-song-tools .btn { padding-inline: 0; }
 }
 /* "Kopiuj" and "Podejrzyj" of a request on a wide screen: quiet — no edge, muted words — until the pointer, the keyboard's focus or
    the chosen row brings them out; the row's buttons to see are "▶ Zagrane" and "⏭ Pomiń". A phone's unfolded card keeps them edged. */

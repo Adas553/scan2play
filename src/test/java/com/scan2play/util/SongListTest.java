@@ -27,6 +27,21 @@ class SongListTest {
         assertThat(list.matches("Baśka")).isFalse();
     }
 
+    /** A line with an artist and a title is that song however many artists are named, as the queue tells songs apart. */
+    @Test
+    void anArtistAndATitle_matchTheSongByTheArtistWithOthersToo() {
+        SongList list = SongList.of("sanah – Szampan\nKygo & Selena Gomez - It Ain't Me");
+
+        assertThat(list.matches("sanah, Dawid Podsiadło - Szampan")).isTrue();
+        assertThat(list.matches("Dawid Podsiadło & Sanah - Szampan (Remix)")).as("in any order, any version").isTrue();
+        assertThat(list.matches("Dawid Podsiadło - Szampan (feat. sanah)")).as("a guest named in the title").isTrue();
+        assertThat(list.matches("Kygo - It Ain't Me")).as("the line names two, the request one").isTrue();
+
+        assertThat(list.matches("Dawid Podsiadło - Szampan")).as("another artist's song of the title").isFalse();
+        assertThat(list.matches("sanah, Dawid Podsiadło - Kolońska i szlugi")).as("another song of hers").isFalse();
+        assertThat(list.matches("sanah, Dawid Podsiadło - Szampany")).isFalse();
+    }
+
     @Test
     void accentsAndTheLetterL_areIgnored() {
         assertThat(SongList.of("Baśka").matches("Wilki - Baska")).isTrue();

@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The demo through the real security chain: its pages are public for a GET — no login, no redirect —, nothing else is; its poll
- * answers as the panel's does (the same headers, an ETag, a 304 when nothing changed).
+ * answers as the panel's does (the same headers, the queue's version, a 204 when nothing changed).
  */
 @WebMvcTest(DemoController.class)
 @Import({SecurityConfig.class, com.scan2play.service.PlansOffConfig.class})
@@ -63,10 +63,11 @@ class DemoWebTest {
 
     @Test
     void thePoll_isPublic_andAnswersAsThePanelsDoes() throws Exception {
-        // nothing waiting: the ETag of the empty list — the poll that has it gets a 304, without a login
-        mockMvc.perform(get("/demo/updates").param("partyCode", DemoParty.CODE).header("If-None-Match", "\"demo-0\""))
-                .andExpect(status().isNotModified())
-                .andExpect(header().string("ETag", "\"demo-0\""))
+        // nothing waiting: the version of the empty list — the poll that has it gets a 204, without a login
+        String empty = DjDashboardController.queueVersion("demo-0");
+        mockMvc.perform(get("/demo/updates").param("partyCode", DemoParty.CODE).header(DjDashboardController.QUEUE_VERSION_HEADER, empty))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(DjDashboardController.QUEUE_VERSION_HEADER, empty))
                 .andExpect(header().string("X-Panel-Access", "owner"))
                 .andExpect(header().string("X-Party-Active", "true"))
                 .andExpect(header().string("X-Guest-Limits", "none"));

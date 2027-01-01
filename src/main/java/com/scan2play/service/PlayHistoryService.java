@@ -4,6 +4,7 @@ import com.scan2play.entity.SongRequestEntity;
 import com.scan2play.model.HistoryEntry;
 import com.scan2play.model.HistoryFilter;
 import com.scan2play.repository.SongRequestRepository;
+import com.scan2play.util.Times;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.scan2play.service.DjService.DECISION_PLAYED;
@@ -69,6 +72,19 @@ public class PlayHistoryService {
         return new Page(hasMore ? entries.subList(0, limit) : entries, hasMore);
     }
 
+    /**
+     * How many requests the app's cleanup cleared on each day, by {@link Times#dayKey}: what "↩ Przywróć wszystkie" at the day's heading puts
+     * back. All of the day's, however many of them the page shows; asked for only when it shows one.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Long> clearedByTheApp(String partyCode, List<HistoryEntry> entries) {
+        if (entries.stream().noneMatch(HistoryEntry::clearedByApp)) {
+            return Map.of();
+        }
+        return songRequestRepository.countClearedByTheApp(partyCode).stream().collect(Collectors.groupingBy(
+                run -> Times.dayKey(run.getClearedAt()), Collectors.summingLong(SongRequestRepository.ClearedRun::getRequests)));
+    }
+
     private static HistoryEntry toEntry(SongRequestEntity song) {
         // the moment of the DJ's decision, as the history is ordered (SongRequestRepository.findHistory)
         Instant at = Stream.of(song.getPlayedAt(), song.getSkippedAt(), song.getClearedAt(), song.getRequestedAt())
@@ -76,6 +92,6 @@ public class PlayHistoryService {
         return new HistoryEntry(song.getId(), at, song.getSongName(), song.getTrackUrl(), song.getStyle(), song.getDecision(),
                 song.getDjComment(), song.getGuestText(), song.getVotes(), song.getSkippedAt(),
                 song.getClearedAt(), song.getRequestNumber(), song.getTips(), song.isAddedByDj(), song.isViaKiosk(),
-                song.isFromWishes());
+                song.isFromWishes(), song.isClearedByApp());
     }
 }
