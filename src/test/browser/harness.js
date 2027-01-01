@@ -98,7 +98,12 @@
     const t = {
         sleep: sleep, waitFor: waitFor, step: step, stand: stand, PLAY: PLAY,
         /** step(label, condition, true) */
-        check: function (label, condition) { step(label, !!condition, true); }
+        check: function (label, condition) { step(label, !!condition, true); },
+        /** A day ("29.09.2026") as the pages show it (Times.day): "29.09", with its year once that is over in Poland. */
+        day: function (full) {
+            const year = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Warsaw', year: 'numeric' }).format(new Date());
+            return full.slice(6) === year ? full.slice(0, 5) : full;
+        }
     };
 
     async function finish(definition) {

@@ -163,11 +163,13 @@ class BingoPageRenderTest {
         assertThat(html).contains("🎉 Zwycięzcy (2)", ">7K2<", ">23:41<", ">Wydaj nagrodę<", "aria-label=\"Wydaj nagrodę: 7K2\"",
                         "name=\"code\" value=\"7K2\"", ">✔ wydane 23:45<", "Przed wydaniem spójrz na telefon gościa")
                 .doesNotContain("name=\"code\" value=\"4QX\"");
+        // the day as the page says it: with its year once that is over
+        String day = com.scan2play.util.Times.day(earlier.startedAt());
         // a new game: folded while one runs, the last list in the field, the library's artists, the earlier lists, asks first
         assertThat(html).contains("id=\"bingoNewForm\"", ">Zacznij nową grę (kończy tę)<", "data-confirm=\"Zacząć nową grę?",
-                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-draw=\"25\"", ">🎲 Wylosuj 25 z biblioteki<", "Gra ruszy dopiero po „Zacznij grę”", "data-bingo-use=\"Queen;ABBA\"", ">22.11 · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
+                "data-bingo-add=\"Sanah\"", ">+ Sanah<", "data-bingo-draw=\"25\"", ">🎲 Wylosuj 25 z biblioteki<", "Gra ruszy dopiero po „Zacznij grę”", "data-bingo-use=\"Queen;ABBA\"", ">" + day + " · wykonawcy: 2<", "Wilki\nDżem\nArtist 2")
                 .doesNotContain("<details class=\"s2p-bingo-new\" open");
-        assertThat(html).contains("id=\"bingoGamesCard\"", "22.11 21:00 · wykonawcy: 2 · karty: 80 · zwycięzcy: 3", "action=\"/dj/bingo/4/delete\"");
+        assertThat(html).contains("id=\"bingoGamesCard\"", day + " 21:00 · wykonawcy: 2 · karty: 80 · zwycięzcy: 3", "action=\"/dj/bingo/4/delete\"");
         assertThat(html).as("the running card's badge only").contains("s2p-bingo-running").doesNotContain(">zakończona<");
         DashboardPageRenderTest.assertNothingInline(html);
         write("bingo.html", html);

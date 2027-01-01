@@ -232,7 +232,7 @@
             t.step('the one just saved unfolded with "Zapisano", the others folded', [picker(kasia),
                 kasia.querySelector('[data-staff-saved]').checkVisibility(), picker(tomek)], [true, true, false]);
             const line = kasia.querySelector('summary');
-            t.step('one line says who, the role and since when', line.textContent.replace(/\s+/g, ' ').trim(), 'Kasia Obsługa kolejki w obsłudze od 10.10');
+            t.step('one line says who, the role and since when', line.textContent.replace(/\s+/g, ' ').trim(), 'Kasia Obsługa kolejki w obsłudze od ' + t.day('10.10.2026'));
             t.check('the line is a thumb\'s target', line.getBoundingClientRect().height >= 44 - 0.5);
             tomek.querySelector('summary').click();
             await t.sleep(100);

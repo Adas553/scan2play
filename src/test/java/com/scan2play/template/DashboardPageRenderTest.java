@@ -897,7 +897,7 @@ class DashboardPageRenderTest {
                     .containsPattern("<a [^>]*(id=\"" + link + "\"[^>]*href=\"/jak-to-dziala\"|href=\"/jak-to-dziala\"[^>]*id=\"" + link + "\")");
         }
         assertThat(html).as("the time of a request: the clock, the day under it, the full moment in the title")
-                .contains("title=\"29.09.2026 20:00:01\"", ">20:00</span>", ">29.09</span>").doesNotContain(">29.09.2026 20:00:01<");
+                .contains("title=\"29.09.2026 20:00:01\"", ">20:00</span>", ">" + com.scan2play.util.Times.day(Instant.parse("2026-09-29T18:00:01Z")) + "</span>").doesNotContain(">29.09.2026 20:00:01<");
         assertThat(html).as("our logo above the page's heading").contains(
                 "<span class=\"s2p-logo\"><img src=\"/images/logo-small.svg\" alt=\"\" class=\"s2p-logo-mark\"><span>Scan<span class=\"s2p-logo-two\">2</span>Play</span></span>",
                 "<h1 class=\"visually-hidden\">Panel DJ-a</h1>");
