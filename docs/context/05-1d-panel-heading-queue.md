@@ -7,7 +7,7 @@ the queue and the history in place, `tabs.js`, the lit tab is the list that show
 too — the old "Kolejka" led where "Panel DJ-a" did; from another page a tab opens its page at the top — `#top` on the panel's and
 the history's link, so `scroll-restore.js` keeps a page's scroll only for a reload after a form or "Wstecz"), then the
 button "Impreza i kod QR" (named for what it holds, not "Ustawienia" — that is the tab; the staff without a settings card: "Kod QR"); the page's h1 "Panel DJ-a" is for screen readers — the first request
-of a phone is at 316 px (was 382). **The settings fold** under that button on every screen (`.s2p-settings`; folded by `app.css` alone,
+of a phone is at 366 px, under the two lines about the clearing (`dashboard-heading-one-row`). **The settings fold** under that button on every screen (`.s2p-settings`; folded by `app.css` alone,
 `settings-toggle.js` opens them and keeps the choice for the tab in `sessionStorage`) and hold only what the DJ uses during a party
 (they were seven cards, 4900 px of a phone): the card **"Impreza"** (the vibe and the AI's comments saved as soon as picked, the vibe
 note and "Kto gra" under one "Zapisz") and **"Kod QR"** (small, beside the guests' link, "Kopiuj", "Drukuj plakat i karty", "📺 Ekran na TV").
@@ -61,9 +61,13 @@ before (no "▾", a click on a row does nothing); its "Kopiuj" and "Podejrzyj" a
 the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zagrane" and "⏭ Pomiń" are what a row shows (2026-10-28,
 `queue-row-quiet-wide`).
 
-**The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a vote was for a remix or a live version, "AI: …" the AI's comment in one line, ⭐ / ⚠),
+**The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a remix or a live version was asked for too, "AI: …" the AI's comment in one line, ⭐ / ⚠),
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
-1280 px screen). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
+1280 px screen). Above it, while a request waits, one line (`#queueClearing`): "Prośby starsze niż 24 h znikają z kolejki i trafiają do
+historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some — counted by the server with the rows
+(`QueueClearing.goingTonight`, `data-clearing` of the `<tbody>`; `showClearing` of `polling.js`; the clearing's hour is part of the queue's
+version) —, with "Zbierasz piosenki przed imprezą? Użyj Wydarzeń →" for whom may open the events (WISHES, a plan that has them); not in the
+demo (`queue-clearing-line`). On a phone the rule has fewer words, two lines, so three cards stay in the first screen (`queue-cards-folded`). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
 jest pusta", the QR code, "Drukuj plakat i karty", "Kopiuj link" and, for the owner, "Ustaw klimat" (`data-open-settings`:
 `settings-toggle.js` opens the settings at the "Impreza" card), and "Pierwszy raz? Zobacz, jak to działa" (the guide, 2026-10-12); folded under them "🖨 Nie masz drukarki?" (`#noPrinter`, a
 `details`): the link to the guests' chat (the "Kopiuj link" above named), "📺 Ekran na TV", and the sheet to write by hand drawn as

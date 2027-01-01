@@ -2,9 +2,11 @@ package com.scan2play.util;
 
 import com.scan2play.model.LibraryMark;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -109,14 +111,43 @@ public record LibraryKey(String title, String artists) {
         return dash < 0 ? guestsIn(line) : guestsIn(line.substring(dash + 3));
     }
 
+    /** A word that makes the words in brackets or after the last dash a version, as {@link SongNames#comparable} leaves it. */
+    private static final Pattern VERSION_WORD = Pattern.compile("\\w*mix|rmx|edit|version|wersja|live|zywo|unplugged|acoustic|akustyczn\\w*"
+            + "|instrumental\\w*|karaoke|cover|rework|bootleg|mashup|vip|dub|demo|slowed|sped|part|pt|cz|czesc");
+
+    /** The words, with any number, of a version that is the recording everyone means: "(Radio Edit)", "(Original Mix)", "- 2011 Remaster". */
+    private static final Pattern USUAL_WORD = Pattern.compile("original|oryginaln\\w*|extended|radio|radiow\\w*|album|albumow\\w*|single|full|long"
+            + "|studio|stereo|mono|digital|remaster|remastered|mix|edit|version|wersja");
+
     /**
-     * The title of the AI's one line with its version, without its guests: "Lady (Radio Edit)" and "Lady" are one song ({@link #of(String)})
-     * and two versions, "Lady (feat. X)" is the same version as "Lady".
+     * Which version of its song the AI's one line names, as it writes it: "Lady (Hear Me Tonight) (DJ X Remix)" is "DJ X Remix", "Arahja -
+     * Live" is "Live". "" for the recording everyone means — no version named, the rest of a longer title in brackets, a guest artist, or
+     * {@link #USUAL_WORD}s alone.
      */
     public static String versionOf(String name) {
         String line = SongNames.tidy(name);
         int dash = line.indexOf(" - ");
-        return spelledOne(SongNames.comparable(GUESTS.matcher(dash < 0 ? line : line.substring(dash + 3)).replaceAll(" ")));
+        String title = GUESTS.matcher(dash < 0 ? line : line.substring(dash + 3))
+                .replaceAll(guest -> guest.group().endsWith("- ") ? " - " : " ");
+        List<String> parts = new ArrayList<>(BRACKETS.matcher(title).results()
+                .map(part -> part.group().substring(1, part.group().length() - 1).strip()).toList());
+        String unbracketed = BRACKETS.matcher(title).replaceAll(" ");
+        int lastDash = unbracketed.lastIndexOf(" - ");
+        if (lastDash >= 0) {
+            parts.add(unbracketed.substring(lastDash + 3).strip());
+        }
+        return parts.stream().filter(LibraryKey::namesAnotherVersion).collect(Collectors.joining(", "));
+    }
+
+    private static boolean namesAnotherVersion(String part) {
+        List<String> words = Arrays.stream(part.split("[^\\p{L}\\p{M}\\p{N}]+")).map(SongNames::comparable).filter(word -> !word.isEmpty()).toList();
+        return words.stream().anyMatch(word -> VERSION_WORD.matcher(word).matches())
+                && !words.stream().allMatch(word -> USUAL_WORD.matcher(word).matches() || word.chars().allMatch(Character::isDigit));
+    }
+
+    /** Whether two names of one song mean the same version of it ({@link #versionOf}), however each is written. */
+    public static boolean sameVersion(String one, String other) {
+        return SongNames.comparable(versionOf(one)).equals(SongNames.comparable(versionOf(other)));
     }
 
     /** No title left to match: a line of punctuation, a version alone. */

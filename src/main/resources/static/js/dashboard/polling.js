@@ -30,6 +30,23 @@ function applyGuestLimits(value) {
 }
 
 /**
+ * The line above the queue about requests leaving it after a day: what the rows say of the next night (data-clearing, "34 prośby znikną
+ * dziś w nocy …"), in yellow; the plain rule when it takes none.
+ */
+function showClearing(rows) {
+    const line = document.getElementById('queueClearing');
+    if (!line) return;
+    const tonight = rows.dataset.clearing || '';
+    const words = line.querySelector('[data-clearing-tonight]');
+    if (words.textContent === tonight) return;   // a status line: written again, a screen reader would say it again
+    words.textContent = tonight;
+    words.hidden = !tonight;
+    line.querySelector('[data-clearing-rule]').hidden = !!tonight;
+    line.classList.toggle('text-secondary', !tonight);
+    ['alert', 'alert-warning', 'py-2'].forEach(function (name) { line.classList.toggle(name, !!tonight); });
+}
+
+/**
  * The use of the server limits from '<busiest network>,<party>[,<the Free plan's AI checks tonight>]' (the third only where that
  * limit applies), for the warnings near a limit above the queue. A missing or malformed header changes nothing. The badges
  * "used/limit" are on the page "Ustawienia imprezy", which does not poll: its template sets them.
@@ -222,6 +239,7 @@ async function refreshTable() {
         const focusBack = focusSpot(document.getElementById('song-list'));
         document.getElementById('song-list').replaceWith(newTbody);
         focusBack(newTbody);   // the keyboard's focus where it was, not on the page's top
+        showClearing(newTbody);
 
         // Re-apply user's sort preference after table refresh
         reapplySort();
@@ -242,4 +260,5 @@ async function refreshTable() {
     }
 }
 
+showClearing(document.getElementById('song-list'));
 nextPoll = setTimeout(refreshTable, 3000);

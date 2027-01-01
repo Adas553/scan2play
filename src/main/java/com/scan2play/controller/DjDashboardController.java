@@ -28,6 +28,7 @@ import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.StaffInvitationService;
 import com.scan2play.service.QrCodeService;
+import com.scan2play.service.QueueClearing;
 import com.scan2play.service.WishPickList;
 import com.scan2play.service.WishService;
 import com.scan2play.service.PollService;
@@ -759,15 +760,15 @@ public class DjDashboardController {
     }
 
     /**
-     * The version of a queue whose rows {@code rows} stands for: with today's date, as the rows say "dziś" and "wczoraj" — a panel open
-     * past midnight gets them anew.
+     * The version of a queue whose rows {@code rows} stands for: with today's date, as the rows say "dziś" and "wczoraj", and the next
+     * clearing, as they say how many it takes — a panel open past midnight, or past the clearing, gets them anew.
      */
     static String queueVersion(String rows) {
-        return queueVersion(rows, LocalDate.now(Times.DISPLAY_ZONE));
+        return queueVersion(rows, Instant.now());
     }
 
-    static String queueVersion(String rows, LocalDate today) {
-        return "q-" + rows + "-d" + today.toEpochDay();
+    static String queueVersion(String rows, Instant now) {
+        return "q-" + rows + "-d" + now.atZone(Times.DISPLAY_ZONE).toLocalDate().toEpochDay() + "-c" + QueueClearing.next(now).getEpochSecond();
     }
 
     /** Puts the queue's version on the answer; when the poll already shows it, the answer is a 204 and nothing is to be rendered. */

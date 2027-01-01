@@ -305,3 +305,31 @@ S2P.scenario({
         t.step('put back: no words', note.hidden, true);
     }
 });
+
+S2P.scenario({
+    name: 'undo-waits-already',
+    title: '"Cofnij" of a song that waits again meanwhile: the panel says which one waits; a page in place of the answer (a Wi-Fi login) is no message',
+    setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }], restoreWaits: 'Ta piosenka już czeka w kolejce: Wilki - Baśka (#27)' },
+    run: async function (t) {
+        const note = document.getElementById('restoreNote');
+        const undo = document.getElementById('undoSkip');
+        // the rendered row has the buttons (the stand-in's polled rows do not)
+        const row = document.querySelector('#song-list tr[data-song-id="1"]').cloneNode(true);
+        const skipAndUndo = async function (what) {
+            const sent = await t.stand.count('POST /dj/dashboard/restore');
+            document.querySelector('#song-list').appendChild(row.cloneNode(true));
+            document.querySelector('#song-list tr:last-child form[action="/dj/dashboard/dismiss"] button').click();
+            await t.waitFor(function () { return !undo.hidden; }, '"Cofnij", ' + what, 5000);
+            undo.querySelector('[data-undo-button]').click();
+            for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === sent; i++) await t.sleep(100);
+        };
+        await skipAndUndo('first');
+        await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+        t.step('which one waits, in place of "Cofnij"', [note.textContent, undo.hidden], ['Ta piosenka już czeka w kolejce: Wilki - Baśka (#27)', true]);
+
+        await t.stand.config({ restoreWaits: '<h1>Wi-Fi</h1>', restoreWaitsType: 'text/html' });
+        await skipAndUndo('with a page for an answer');
+        await t.sleep(400);
+        t.step('nothing said', note.hidden, true);
+    }
+});

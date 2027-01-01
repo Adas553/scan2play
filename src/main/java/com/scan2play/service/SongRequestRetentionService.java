@@ -11,7 +11,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -44,40 +43,18 @@ public class SongRequestRetentionService {
     /** How long the evening summary keeps an evening's songs, its title and its link (V61): a year of parties and a month more. */
     static final int SUMMARY_MONTHS = 13;
 
-    /**
-     * A party nobody asked for a song at for this long is over, and what still waits there is not the next one's. Two days: a list
-     * collected before a party may have a day without a request, and losing it is worse than last night's requests seen again —
-     * "Wyczyść kolejkę" takes those away with one click.
-     */
-    static final Duration QUIET = Duration.ofHours(48);
-
-    /** Waiting longer than this, a request counts to {@link #OLD_KEPT}: never one of this evening's. */
-    static final Duration OLD = Duration.ofHours(24);
-
-    /**
-     * How many requests older than {@link #OLD} stay in the queue of a party that goes on, those with the most votes: the panel shows
-     * the 400 oldest waiting, so a list collected for weeks would leave no place for the evening's own.
-     */
-    static final int OLD_KEPT = 200;
-
-    /**
-     * How far ahead a party's date (a planned open or close, an event) keeps what was collected for it, however quiet the party is: as long
-     * as a request lives — one made now is gone by a later date.
-     */
-    static final int DATE_AHEAD_DAYS = SongRequestEntity.MAX_AGE_DAYS;
-
     private final SongRequestRepository songRequestRepository;
     private final EveningSummaryRepository eveningSummaryRepository;
     private final DeckSetService deckSetService;
 
     /**
      * Both cleanups after a start as well: a night the app was down at 04:40 (a deploy, a crash, a sleeping service) would leave
-     * the old requests a day longer. By the same rules as at night, so a deploy clears nothing of a list still being collected. A failure
-     * is logged and never stops the start; the night tries again.
+     * the old requests a day longer. The queues as the last night should have left them, whatever the hour of the start: a deploy takes
+     * nothing the panel says will go tonight. A failure is logged and never stops the start; the night tries again.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void atStart() {
-        runAtStart("Queue cleanup", this::clearOldWaitingRequests);
+        runAtStart("Queue cleanup", () -> clearQueues(QueueClearing.last(Instant.now())));
         runAtStart("Song request cleanup", this::purgeStaleRequests);
     }
 
@@ -90,25 +67,23 @@ public class SongRequestRetentionService {
     }
 
     /**
-     * Clears the queue of a party that has been {@link #QUIET}, and of one that goes on the old requests past the {@link #OLD_KEPT} most
-     * wanted — as "Wyczyść kolejkę" does: rejected, cleared, kept in the history, which says the app did it and has "↩ Przywróć". A quiet
-     * party with a date ahead ({@link #DATE_AHEAD_DAYS}) loses only what is left of the party before. The queue is the party's 400
-     * oldest waiting requests and a DJ keeps one party code for every event, so without "Wyczyść kolejkę" last Saturday's requests stood
-     * above tonight's and, past 400, hid them (and a song asked for again among the hidden ones became a second row). Runs daily at
-     * 04:40, before the purge.
+     * Takes off every queue what has waited over {@link QueueClearing#KEPT}, as "Wyczyść kolejkę" does: rejected, cleared, kept in the
+     * history, which says the app did it and has "↩ Przywróć". Songs collected for days before a party belong to its event, and the panel
+     * says so above the queue. Runs daily at 04:40, before the purge.
      */
-    @Scheduled(cron = "0 40 4 * * *", zone = Times.SCHEDULE_ZONE)
+    @Scheduled(cron = QueueClearing.CRON, zone = Times.SCHEDULE_ZONE)
     public void clearOldWaitingRequests() {
-        Instant now = Instant.now();
+        clearQueues(Instant.now());
+    }
+
+    private void clearQueues(Instant night) {
         long cleared = 0;
-        for (SongRequestRepository.ClearedQueue queue : songRequestRepository.clearQuietAndOverlongQueues(now.minus(QUIET), now.minus(OLD),
-                OLD_KEPT, now, EveningSummaryService.eveningOf(now), DATE_AHEAD_DAYS)) {
+        for (SongRequestRepository.ClearedQueue queue : songRequestRepository.clearWaitingSinceBefore(night.minus(QueueClearing.KEPT), Instant.now())) {
             log.info("Party [{}]: {} waiting request(s) cleared by the app", queue.getPartyCode(), queue.getRequests());
             cleared += queue.getRequests();
         }
         // a line also for none: the log shows that the cleanup ran
-        log.info("Queue cleanup: {} request(s) cleared from the queues of parties quiet for {} h or with more than {} waiting over {} h",
-                cleared, QUIET.toHours(), OLD_KEPT, OLD.toHours());
+        log.info("Queue cleanup: {} request(s) cleared from the queues, waiting over {} h", cleared, QueueClearing.KEPT.toHours());
     }
 
     /** Runs daily at 04:45. */

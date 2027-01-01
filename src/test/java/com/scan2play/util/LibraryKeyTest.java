@@ -24,16 +24,40 @@ class LibraryKeyTest {
     @ParameterizedTest(name = "\"{0}\" and \"{1}\": the same version {2}")
     @DisplayName("a version is what the title has beside the song, without its guests")
     @CsvSource(delimiter = '|', value = {
-            "Modjo - Lady                | Modjo - Lady (Radio Edit)                 | false",
+            "Modjo - Lady                | Modjo - Lady (Live)                       | false",
             "Modjo - Lady (Live)         | Modjo - Lady (Remix)                      | false",
             "Modjo - Lady - Remix        | MODJO – lady (remix)                      | true",
             "Modjo - Lady                | Modjo & X - Lady (feat. Y)                | true",
             "Modjo - Lady (Remix)        | Modjo - Lady feat. Y (Remix)              | true",
             "Avicii - Livin' On Levels   | Avicii - Living on Levels                 | true",
             "Pink Floyd - Brick (Part 1) | Pink Floyd - Brick (Part 2)               | false",
+            // one recording under two names
+            "Kult - Arahja               | kult arahja                               | true",
+            "Modjo - Lady                | Modjo - Lady (Hear Me Tonight)            | true",
+            "Modjo - Lady                | Modjo - Lady (Radio Edit)                 | true",
+            "Avicii - Levels             | Avicii - Levels - Original Mix            | true",
+            "Queen - Don't Stop Me Now   | Queen - Don't Stop Me Now - 2011 Remaster | true",
     })
     void tellsTheVersionsApart(String one, String other, boolean same) {
-        assertThat(LibraryKey.versionOf(one).equals(LibraryKey.versionOf(other))).isEqualTo(same);
+        assertThat(LibraryKey.sameVersion(one, other)).isEqualTo(same);
+    }
+
+    @ParameterizedTest(name = "\"{0}\": \"{1}\"")
+    @DisplayName("the version as the DJ reads it under the song")
+    @CsvSource(delimiter = '|', value = {
+            "Skaner - Lato w Kołobrzegu (DJ Sequence Remix)      | DJ Sequence Remix",
+            "Modjo - Lady (Hear Me Tonight) [Tiësto Radio Edit]  | Tiësto Radio Edit",
+            "Kult - Arahja - Live                                | Live",
+            "Kult - Arahja feat. Ktoś - Live at Wembley          | Live at Wembley",
+            "Kult - Arahja (wersja akustyczna)                   | wersja akustyczna",
+            "Taylor Swift - Love Story (Taylor’s Version)        | Taylor’s Version",
+            "Modjo - Lady (Radio Edit) (Live) [Karaoke]          | Live, Karaoke",
+            "Opus - Live Is Life                                 | ''",
+            "Modjo - Lady (Album Version)                        | ''",
+            "karaoke                                             | ''",
+    })
+    void namesTheVersion(String name, String version) {
+        assertThat(LibraryKey.versionOf(name)).isEqualTo(version);
     }
 
     @ParameterizedTest(name = "\"{0}\" is \"{1}\"")

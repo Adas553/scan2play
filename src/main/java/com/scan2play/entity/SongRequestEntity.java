@@ -153,13 +153,14 @@ public class SongRequestEntity {
 
     /**
      * When the DJ put the request back into the queue (V99, {@code DjService.restoreSong}); {@code null}: never. To the nightly cleanup it is
-     * as good as a new request: the party goes on.
+     * as good as a new request ({@link #waitsSince()}).
      */
     private Instant restoredAt;
 
     /**
      * The other versions guests asked for (V100): a request for the remix of a waiting song is a vote on it, and the DJ reads which one was
-     * meant. One name a line ({@link #otherVersionNames()}); a name may be a guest's own words, so only the DJ's panel shows it.
+     * meant. One song's name a line ({@link #otherVersionNames()}), of which the panel shows the version ({@code LibraryKey.versionOf}); a name
+     * may be a guest's own words, so only the DJ's panel shows it.
      */
     @Column(length = OTHER_VERSIONS_MAX)
     private String otherVersions;
@@ -168,6 +169,11 @@ public class SongRequestEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 16)
     private com.scan2play.model.RejectReason rejectReason;
+
+    /** Since when it waits in the queue: when it came, or when the DJ put it back; {@code null} for a request without a time. */
+    public Instant waitsSince() {
+        return restoredAt == null || requestedAt != null && requestedAt.isAfter(restoredAt) ? requestedAt : restoredAt;
+    }
 
     /** The names in {@link #otherVersions}, the first asked for first. */
     public List<String> otherVersionNames() {
@@ -192,6 +198,11 @@ public class SongRequestEntity {
         trackUrl = truncate(trackUrl, TRACK_URL_MAX);
         guestText = truncate(guestText, GUEST_TEXT_MAX);
         otherVersions = truncate(otherVersions, OTHER_VERSIONS_MAX);
+    }
+
+    /** A song's name as its column takes it, for an update that does not go through {@link #truncateFields()}. */
+    public static String fittingName(String songName) {
+        return truncate(songName, SONG_NAME_MAX);
     }
 
     private static String truncate(String value, int maxLength) {

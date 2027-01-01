@@ -283,6 +283,10 @@ public class SongRequestCommandService {
         if (waiting.isPresent()) {
             SongRequestEntity song = waiting.get();
             if (guestsOwnIds.contains(song.getId())) {
+                // no second vote, but the DJ is told which version the guest would rather have
+                if (noteVersion(song, request.getSongName())) {
+                    djService.refreshQueue(request.getPartyCode());
+                }
                 return new Saved(Outcome.ALREADY_YOURS, song);
             }
             if (songRequestRepository.addVote(song.getId()) > 0) {
@@ -290,7 +294,9 @@ public class SongRequestCommandService {
                 if (!song.isChecked() && request.isChecked() && DECISION_ACCEPTED.equals(request.getDecision())) {
                     // the AI has just accepted a song of the same name (V39): the guests' list and the TV may show it. Not on a
                     // rejection — the AI may have rejected the very words that must not be on the TV
-                    songRequestRepository.markChecked(song.getId());
+                    String name = SongRequestEntity.fittingName(request.getSongName());
+                    songRequestRepository.markChecked(song.getId(), name);
+                    song.setSongName(name);
                     song.setChecked(true);
                 }
                 noteVersion(song, request.getSongName());
@@ -317,18 +323,20 @@ public class SongRequestCommandService {
     }
 
     /**
-     * The request that has just become a vote on {@code song} was for another version of it — the remix, or the original where the remix
-     * waits: its name goes to the song's row for the DJ, each version once and at most {@value #VERSIONS_NAMED}.
+     * The request that joined the waiting {@code song} was for another version of it — the remix, or the original where the remix waits:
+     * its name goes to the song's row for the DJ, each version once and at most {@value #VERSIONS_NAMED}.
+     *
+     * @return whether the row names one more
      */
-    private void noteVersion(SongRequestEntity song, String askedFor) {
+    private boolean noteVersion(SongRequestEntity song, String askedFor) {
         List<String> named = song.otherVersionNames();
-        String version = LibraryKey.versionOf(askedFor);
-        if (named.size() >= VERSIONS_NAMED || version.equals(LibraryKey.versionOf(song.getSongName()))
-                || named.stream().map(LibraryKey::versionOf).anyMatch(version::equals)) {
-            return;
+        if (named.size() >= VERSIONS_NAMED || LibraryKey.sameVersion(askedFor, song.getSongName())
+                || named.stream().anyMatch(name -> LibraryKey.sameVersion(askedFor, name))) {
+            return false;
         }
-        song.setOtherVersions(Stream.concat(named.stream(), Stream.of(askedFor)).collect(Collectors.joining("\n")));
+        song.setOtherVersions(Stream.concat(named.stream(), Stream.of(SongRequestEntity.fittingName(askedFor))).collect(Collectors.joining("\n")));
         songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
+        return true;
     }
 
     /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}, as {@link #sameSong} tells it. */

@@ -55,12 +55,35 @@
             const row = queueRow(14);
             const line = row.querySelector('.s2p-other-version');
             t.step('folded: the line shows, the guest\'s words do not', [shows(line), shows(row.querySelector('.guest-text'))], [true, false]);
-            t.step('which versions', line.textContent, 'Inna wersja: Skaner - Lato w Kołobrzegu (DJ Sequence Remix) · Skaner - Lato w Kołobrzegu (Live)');
+            t.step('which versions, and the whole names for the pointer', [line.textContent, line.title], ['Inne wersje: DJ Sequence Remix · Live',
+                'Proszono też o: Skaner - Lato w Kołobrzegu (DJ Sequence Remix) · Skaner - Lato w Kołobrzegu (Live). Głosy liczą się razem']);
             const box = line.getBoundingClientRect();
             t.check('under the title', box.top >= row.querySelector('.song-title').getBoundingClientRect().bottom - 1);
             t.check('inside the card', box.right <= row.getBoundingClientRect().right);
+            const cell = row.querySelector('.song-title').getBoundingClientRect();
+            t.check('the whole width of the card\'s song, not beside a badge', Math.abs(box.width - cell.width) <= 1);
             row.querySelector('.s2p-card-toggle').click();
             t.step('unfolded: both', [shows(line), shows(row.querySelector('.guest-text'))], [true, true]);
+
+            const long = queueRow(15).querySelector('.s2p-other-version');
+            const lines = function () { return Math.round(long.getBoundingClientRect().height / parseFloat(getComputedStyle(long).lineHeight)); };
+            t.step('long names, folded: two lines', lines(), 2);
+            queueRow(15).querySelector('.s2p-card-toggle').click();
+            t.check('unfolded: all of them (' + lines() + ' lines)', lines() > 4 && long.scrollHeight <= long.clientHeight + 1);
+        }
+    });
+
+    S2P.scenario({
+        name: 'queue-other-version-tablet',
+        title: 'the queue on a tablet: two versions are read whole, and however long their names are, they take three lines at most',
+        page: 'dashboard-other-version',
+        viewport: '768,1024',
+        setup: { updatesStatus: 204 },
+        run: async function (t) {
+            const line = function (id) { return queueRow(id).querySelector('.s2p-other-version'); };
+            t.check('two versions, none cut', line(14).scrollHeight <= line(14).clientHeight + 1);
+            t.step('long names: three lines', Math.round(line(15).getBoundingClientRect().height / parseFloat(getComputedStyle(line(15)).lineHeight)), 3);
+            t.check('the rest in the title', line(15).title.length > 300);
         }
     });
 

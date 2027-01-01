@@ -93,12 +93,18 @@ class DjDashboardControllerGuestLimitsTest {
         assertThat(poll(false).getHeader("ETag")).isNull();
     }
 
-    /** The rows say "dziś" and "wczoraj": a panel open past midnight gets them anew, with the queue as it was. */
+    /**
+     * The rows say "dziś" and "wczoraj", and how many the next clearing takes: a panel open past midnight, or past the clearing at 04:40,
+     * gets them anew, with the queue as it was.
+     */
     @Test
-    void midnight_isANewVersionOfTheQueue() {
-        java.time.LocalDate evening = java.time.LocalDate.of(2026, 12, 31);
-        assertThat(DjDashboardController.queueVersion("3-42", evening.plusDays(1)))
-                .isNotEqualTo(DjDashboardController.queueVersion("3-42", evening));
+    void midnightAndTheClearing_areNewVersionsOfTheQueue() {
+        java.util.function.Function<String, String> version = polishTime -> DjDashboardController.queueVersion("3-42",
+                java.time.LocalDateTime.parse(polishTime).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant());
+
+        assertThat(version.apply("2026-12-31T20:00:00")).isEqualTo(version.apply("2026-12-31T23:59:59"));
+        assertThat(version.apply("2027-01-01T00:00:00")).isNotEqualTo(version.apply("2026-12-31T23:59:59"));
+        assertThat(version.apply("2027-01-01T04:40:00")).isNotEqualTo(version.apply("2027-01-01T04:39:59"));
     }
 
     @Test

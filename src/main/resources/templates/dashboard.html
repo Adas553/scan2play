@@ -454,6 +454,21 @@
                        th:placeholder="#{dashboard.list.search}" autocomplete="off">
             </div>
         </div>
+        <!--/* A request leaves the queue by itself after a day (QueueClearing): said where a DJ collecting songs before a party sees it, with
+             the way to the events, which keep them (for whom may open them, in a plan that has them). In yellow, with the number, while
+             the next night is to take some: showClearing (polling.js), from the rows' data-clearing. Shown while a request waits (app.css,
+             :has). On a phone the rule in fewer words: two lines, so that three cards stay in the first screen. Not in the demo: its queue
+             is its own. */-->
+        <div th:unless="${demo == true}" class="small text-secondary mb-2 s2p-clearing" id="queueClearing" role="status">
+            <span data-clearing-rule><span class="d-none d-md-inline" th:text="#{dashboard.queue.clearing}">Requests older than 24 h leave the
+                queue and go to the history.</span><span class="d-md-none" th:text="#{dashboard.queue.clearing.short}">Requests leave the queue
+                after 24 h.</span></span>
+            <strong data-clearing-tonight hidden></strong>
+            <th:block th:if="${(access == null or access.may('WISHES')) and (plan == null or plan.allows('WISHES'))}">
+                <span th:text="#{dashboard.queue.clearing.before}">Collecting songs before the party?</span>
+                <a class="link-info text-nowrap" th:href="@{/dj/wishes(party=${partyCode})}" th:text="#{dashboard.queue.clearing.events}">Use Events →</a>
+            </th:block>
+        </div>
         <!--/* The song as typed or picked from the suggestions (song-autocomplete.js, the guests' "Artist – Title"); sent in the
              background, the field emptied for the next one (forms.js). It waits as a guest's request, marked "🎧" in the row. */-->
         <form th:if="${access == null or access.may('QUEUE')}" th:action="@{/dj/dashboard/add-song}" method="post"
@@ -631,7 +646,12 @@
                 <th th:text="#{dashboard.table.header.action}">Action</th>
             </tr>
             </thead>
-            <tbody id="song-list" th:fragment="songTableBody">
+            <!--/* data-clearing: how many of these requests the next night takes, as the line above the queue says it; none, and the demo:
+                 no attribute */-->
+            <tbody id="song-list" th:fragment="songTableBody"
+                   th:with="going=${demo == true ? 0 : T(com.scan2play.service.QueueClearing).goingTonight(history)},
+                            clearingKey=${'dashboard.queue.clearing.' + T(com.scan2play.util.Texts).polishPlural(going, 'one', 'few', 'many')}"
+                   th:attr="data-clearing=${going == 0} ? null : #{${clearingKey}(${going})}">
             <tr th:each="req : ${history}" th:with="shownAt=${T(com.scan2play.util.Times).display(req.requestedAt)},
                           sortAt=${T(com.scan2play.util.Times).sortKey(req.requestedAt)}"
                 th:attr="data-song-id=${req.id},data-song-name=${req.songName},data-track-url=${req.trackUrl},data-song-number=${req.requestNumber}">
@@ -698,11 +718,15 @@
                                   th:text="#{dashboard.request.unchecked}">not checked by the AI</span>
                             <span th:unless="${#strings.isEmpty(req.guestText)}" class="small text-secondary fst-italic text-break guest-text"
                                   th:text="#{dashboard.guest_text(${req.guestText})}">Guest: “…”</span>
-                            <!--/* another guest asked for the remix, live … version: a vote on this row, and the DJ is told which one before
-                                 playing or skipping it — on a phone's folded card too. Not in the demo: a name may be another visitor's words */-->
+                            <!--/* the remix, live … version was asked for too, a vote on this row: the DJ is told which one before playing or
+                                 skipping it — on a phone's folded card too. The version alone, the whole names in the title. Not in the demo: a
+                                 name may be another visitor's words */-->
                             <span th:unless="${#strings.isEmpty(req.otherVersions) or demo == true}" class="small text-warning text-break s2p-other-version"
-                                  th:title="#{dashboard.other_version.title}"
-                                  th:text="#{dashboard.other_version(${#strings.listJoin(req.otherVersionNames(), ' · ')})}">Another version: …</span>
+                                  th:with="names=${req.otherVersionNames()}"
+                                  th:title="#{dashboard.other_version.title(${#strings.listJoin(names, ' · ')})}"><th:block
+                                  th:text="${names.size() == 1} ? #{dashboard.other_version} : #{dashboard.other_versions}">Other versions:</th:block> <th:block
+                                  th:each="name, at : ${names}" th:with="version=${T(com.scan2play.util.LibraryKey).versionOf(name)}"
+                                  th:text="${at.first ? '' : ' · '} + (${version.isEmpty()} ? #{dashboard.other_version.original} : ${version})">Live</th:block></span>
                             <!--/* the guests' dedications (V38): the newest few, "niesprawdzona" when the AI was down, "+N" for the rest */-->
                             <th:block th:if="${dedications != null}" th:with="notes=${dedications.get(req.id)}">
                                 <span th:each="note : ${notes}" class="small text-break s2p-dedication"><th:block

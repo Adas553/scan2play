@@ -1016,6 +1016,8 @@ class DashboardPageRenderTest {
                 numbered(11, 12, "Daft Punk - One More Time", "daft punk one more time", 4, 2),
                 numbered(12, 13, "sanah - Szampan", "orła cień", 1, 0),
                 numbered(13, 14, "Golec uOrkiestra - Hej sokoły", "hej sokoły dla babci", 2, 0));
+        // this evening's: the line above them is the quiet rule, not the yellow one about tonight
+        queue.forEach(request -> request.setRequestedAt(java.time.Instant.now()));
         // the first one with four guests' dedications (V38): the newest three shown, "+1 więcej"; a phone folds them to "💌 4"
         queue.getFirst().setDedications(4);
         dedications = Map.of(11L, List.of(dedication(11, "Dla Zosi"), dedication(11, "Dla Ani"),
@@ -1034,6 +1036,7 @@ class DashboardPageRenderTest {
         assertThat(owner).contains("s2p-btn-copy", ">Kopiuj<", "data-copied=\"Skopiowano\"",
                 "id=\"queueKeys\"", ">Skróty klawiszowe<", "<kbd>Enter</kbd> <span class=\"s2p-key-what\">zagrane</span>",
                 "<kbd>S</kbd> <span class=\"s2p-key-what\">pomiń</span>", "<kbd>Backspace</kbd> <span class=\"s2p-key-what\">cofnij</span>");
+        assertThat(owner).contains("id=\"queueClearing\"", ">Prośby znikają z kolejki po 24\u00A0h.<").doesNotContain("data-clearing=");
         assertThat(owner).as("the way out of a spent day (W4)").contains(">Odblokuj prośby gości<");
         write("dashboard-cards.html", owner);
 
@@ -1048,10 +1051,31 @@ class DashboardPageRenderTest {
                         "action=\"/dj/dashboard/guest-limit-reset\"");
         write("dashboard-cards-viewer.html", viewer);
 
-        // a remix asked for after the original: the DJ reads it on the folded card too ({@code queue-other-version})
+        // a remix asked for after the original: the DJ reads it on the folded card too ({@code queue-other-version}), however long its name
         SongRequestEntity song = numbered(14, 15, "Skaner - Lato w Kołobrzegu", "lato w kołobrzegu", 3, 0);
         song.setOtherVersions("Skaner - Lato w Kołobrzegu (DJ Sequence Remix)\nSkaner - Lato w Kołobrzegu (Live)");
-        write("dashboard-other-version.html", renderDashboard(party(), List.of(song), PL));
+        SongRequestEntity longNames = numbered(15, 16, "Modjo - Lady (Hear Me Tonight)", "modjo lady", 4, 0);
+        longNames.setOtherVersions("Modjo - Lady (" + "Bardzo Długa Nazwa Wersji ".repeat(6) + "Remix)\nModjo - Lady ("
+                + "Jeszcze Dłuższa Nazwa Wersji ".repeat(6) + "Edit)\nModjo - Lady (Live)");
+        write("dashboard-other-version.html", renderDashboard(party(), List.of(song, longNames), PL));
+    }
+
+    /**
+     * The line above the queue: requests leave it after a day. The way to the events is for whom may open them, in a plan that has them;
+     * the rest read the rule alone.
+     */
+    @Test
+    void theQueueSaysItsRequestsLeaveAfterADay_withTheWayToTheEvents_forWhomMayOpenThem() {
+        String rule = "Prośby starsze niż 24\u00a0h znikają z kolejki i trafiają do historii.";
+        String events = "href=\"/dj/wishes?party=" + PARTY + "\">Użyj Wydarzeń →</a>";
+        List<SongRequestEntity> queue = List.of(song(1, "Alpha"));
+        PartySettingsEntity party = party();
+
+        assertThat(renderDashboard(party, queue, PL)).contains("id=\"queueClearing\"", rule, "Zbierasz piosenki przed imprezą?", events);
+        assertThat(renderStaffPanel(StaffRole.QUEUE, List.of())).contains(rule).doesNotContain(events);
+        assertThat(renderDashboard(party, queue, PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(), mock(PartyStaffService.class),
+                new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()), null,
+                com.scan2play.service.Plans.enforced())).as("the Free plan").contains(rule).doesNotContain(events);
     }
 
     /**

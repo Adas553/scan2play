@@ -281,7 +281,10 @@ public class SongEvaluationService {
         if (keptAsPicked) {
             log.info("Party [{}]: '{}' picked from the suggestions, the AI named '{}' — the guest's pick stays", partyCode, songName,
                     aiResponse.songName());
-            aiResponse = aiResponse.withSongName(SongNames.tidy(asTyped(guestText)));
+            // …and its comment is about that other song: a plain sentence in its place
+            String plainly = DECISION_ACCEPTED.equals(aiResponse.decision()) ? "ai.limit.to_dj" : "ai.rejected.plainly";
+            aiResponse = aiResponse.withSongName(SongNames.tidy(asTyped(guestText)))
+                    .withVerdict(aiResponse.decision(), messageSource.getMessage(plainly, null, locale));
         }
         aiResponse = withTheHostsWish(partyCode, aiResponse, lists, recentlyPlayed, locale);
         // the song the AI worked out ("baśka wilki", a line of the lyrics) may be one of the set too: the guest is told the truth

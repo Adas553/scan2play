@@ -374,18 +374,33 @@ class SongEvaluationServiceTest {
     void aSongPickedFromTheSuggestions_keepsItsTitle_whenTheAiNamesAnother() {
         aParty(0);
         ArgumentCaptor<SongRequestEntity> saved = savesWithId();
+        when(messageSource.getMessage(eq("ai.limit.to_dj"), any(), any(Locale.class))).thenReturn("It went to the DJ");
 
         DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT)
                 .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
         answering(ANOTHER_SONG_OF_AKCENT).evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, false);
 
         assertThat(picked.songName()).isEqualTo("Akcent - Gwiazda");
+        assertThat(picked.comment()).as("the AI's is about the other song").isEqualTo("It went to the DJ");
         assertThat(saved.getAllValues()).extracting(SongRequestEntity::getSongName, SongRequestEntity::isChecked, SongRequestEntity::getTrackUrl)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("Akcent - Gwiazda", false,
                                 "https://www.youtube.com/results?search_query=Akcent+-+Gwiazda"),
                         // typed, not picked: the AI works the song out
                         org.assertj.core.groups.Tuple.tuple("Akcent - Przez twe oczy zielone", true,
                                 "https://www.youtube.com/results?search_query=Akcent+-+Przez+twe+oczy+zielone"));
+    }
+
+    /** A refusal stays one — "picked" is the word of the guest's browser —, without the AI's words about the other song. */
+    @Test
+    void aSongPickedFromTheSuggestions_refusedAsAnother_hearsNothingOfTheOther() {
+        aParty(0);
+        savesWithId();
+        when(messageSource.getMessage(eq("ai.rejected.plainly"), any(), any(Locale.class))).thenReturn("Not this time");
+
+        DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT.replace("accepted", "rejected"))
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+
+        assertThat(List.of(picked.decision(), picked.comment(), picked.songName())).containsExactly("rejected", "Not this time", "Akcent - Gwiazda");
     }
 
     /** The AI may still correct the artist of a cover and leave a version out; only another title is its mistake. */
@@ -1287,7 +1302,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository).markChecked(5L);
+        verify(songRequestRepository).markChecked(5L, "Wilki - Baśka");
         assertThat(waiting.isChecked()).isTrue();
     }
 
@@ -1301,7 +1316,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository, never()).markChecked(any());
+        verify(songRequestRepository, never()).markChecked(any(), any());
         assertThat(waiting.isChecked()).isFalse();
     }
 

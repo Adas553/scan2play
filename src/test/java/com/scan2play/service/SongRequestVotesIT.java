@@ -395,22 +395,49 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
     void anotherVersion_isAVote_andTheRowNamesIt() {
         String party = newParty();
         Long song = commands.saveOrVote(request(party, "Skaner - Lato w Kołobrzegu", "accepted", LINK), Set.of()).request().getId();
-        for (String same : List.of("skaner – lato w kolobrzegu", "Skaner & DJ X - Lato w Kołobrzegu", "Skaner - Lato w Kołobrzegu (feat. Ktoś)")) {
+        for (String same : List.of("skaner – lato w kolobrzegu", "skaner lato w kołobrzegu", "Skaner & DJ X - Lato w Kołobrzegu",
+                "Skaner - Lato w Kołobrzegu (feat. Ktoś)", "Skaner - Lato w Kołobrzegu (Extended Mix)", "Skaner - Lato w Kołobrzegu (Nad Morzem)")) {
             assertThat(commands.saveOrVote(request(party, same, "accepted", LINK), Set.of()).outcome()).as(same).isEqualTo(Outcome.VOTE);
         }
         assertThat(versionsOf(song)).as("the same version by another name").isNull();
 
         for (String version : List.of("Skaner - Lato w Kołobrzegu (Remix)", "SKANER - Lato w Kołobrzegu - remix", "Skaner - Lato w Kołobrzegu (Live)",
-                "Skaner - Lato w Kołobrzegu (Karaoke)", "Skaner - Lato w Kołobrzegu (Extended Mix)")) {
+                "Skaner - Lato w Kołobrzegu (Karaoke)", "Skaner - Lato w Kołobrzegu (DJ X Edit)")) {
             assertThat(commands.saveOrVote(request(party, version, "accepted", LINK), Set.of()).outcome()).as(version).isEqualTo(Outcome.VOTE);
         }
         assertThat(versionsOf(song)).isEqualTo("Skaner - Lato w Kołobrzegu (Remix)\nSkaner - Lato w Kołobrzegu (Live)\nSkaner - Lato w Kołobrzegu (Karaoke)");
 
         Long remix = commands.saveOrVote(request(party, "Modjo - Lady (Remix)", "accepted", LINK), Set.of()).request().getId();
-        assertThat(commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of(remix)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
-        assertThat(versionsOf(remix)).as("no new guest").isNull();
         commands.saveOrVote(request(party, "Modjo - Lady", "accepted", LINK), Set.of());
         assertThat(versionsOf(remix)).as("the original, where the remix waits").isEqualTo("Modjo - Lady");
+    }
+
+    /** Another version of the guest's own waiting song is no second vote, but the DJ reads it, in every window of the panel. */
+    @Test
+    void anotherVersionOfTheGuestsOwnSong_isNoVote_andTheRowNamesIt() {
+        String party = newParty();
+        Long song = commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of()).request().getId();
+        String shown = dj.getQueueFingerprint(party);
+
+        assertThat(commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of(song)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
+        assertThat(dj.getQueueFingerprint(party)).as("nothing new").isEqualTo(shown);
+        assertThat(commands.saveOrVote(request(party, "Kult - Arahja (Live)", "accepted", LINK), Set.of(song)).outcome()).isEqualTo(Outcome.ALREADY_YOURS);
+
+        assertThat(versionsOf(song)).isEqualTo("Kult - Arahja (Live)");
+        assertThat(jdbc.queryForObject("SELECT votes FROM song_requests WHERE id = ?", Integer.class, song)).isEqualTo(1);
+        assertThat(dj.getQueueFingerprint(party)).isNotEqualTo(shown);
+    }
+
+    /** The AI may give a name longer than the column: the request goes through, cut. */
+    @Test
+    void aVersionWithAVeryLongName_isCut() {
+        String party = newParty();
+        Long song = commands.saveOrVote(request(party, "Kult - Arahja", "accepted", LINK), Set.of()).request().getId();
+        for (String dj : List.of("A", "B", "C")) {
+            assertThat(commands.saveOrVote(request(party, "Kult - Arahja (" + dj + " Remix " + "x".repeat(400) + ")", "accepted", LINK), Set.of()).outcome())
+                    .isEqualTo(Outcome.VOTE);
+        }
+        assertThat(versionsOf(song).lines()).hasSize(3).allSatisfy(name -> assertThat(name).hasSize(255));
     }
 
     private String versionsOf(Long id) {
@@ -449,9 +476,12 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         SongRequestEntity kult = request(party, "Kult - Arahja", "accepted", LINK);
         kult.setChecked(false);
         commands.saveOrVote(kult, Set.of());
-        SongRequestCommandService.Saved same = commands.saveOrVote(request(party, "kult – arahja", "accepted", LINK), Set.of());
+        SongRequestCommandService.Saved same = commands.saveOrVote(request(party, "KULT - Arahja", "accepted", LINK), Set.of());
         assertThat(same.outcome()).isEqualTo(Outcome.VOTE);
         assertThat(same.request().isChecked()).as("the same name, let through by the AI").isTrue();
+        assertThat(same.request().getSongName()).isEqualTo("KULT - Arahja");
+        assertThat(jdbc.queryForObject("SELECT song_name FROM song_requests WHERE id = ?", String.class, same.request().getId()))
+                .as("as the AI writes it, like every checked song").isEqualTo("KULT - Arahja");
     }
 
     /**

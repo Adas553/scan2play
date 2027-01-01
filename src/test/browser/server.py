@@ -93,6 +93,8 @@ def default_state():
         # {card: true} adds what a phone's card folds (cards.js): the guest's words, the AI's comment, the votes and the "▾".
         # The rendered page itself has two rows, but the first poll replaces them with these.
         'queue': [],
+        # What the rows say of the next night's clearing (data-clearing, e.g. "34 prośby znikną dziś w nocy …"); None: it takes none
+        'clearing': None,
         # The X-Guest-Limits header of every poll answer: 'none', or the server limits that stop guest songs now, e.g.
         # 'party-full' (the dashboard shows a warning for each)
         'guestLimits': 'none',
@@ -105,8 +107,10 @@ def default_state():
         'kioskList': 'kiosk-list',
         'kioskVoteAnswer': 'kiosk-list-voted',
         'kioskVoteStatus': None,
-        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back)
+        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back);
+        # its type — 'text/html' stands for a Wi-Fi login page in its place
         'restoreWaits': None,
+        'restoreWaitsType': 'text/plain',
         # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
         # whether the tablet has the kiosk's cookie: without it /k is a 404 (the real KioskController.kioskByCookie)
@@ -448,6 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 if state['updatesBody'] is not None:
                     return self._send(200, state['updatesBody'], 'text/html; charset=utf-8')
                 queue = list(state['queue'])
+                clearing = state['clearing']
                 limits = {'X-Guest-Limits': state['guestLimits'], 'X-Guest-Limits-Use': state['guestLimitsUse'],
                           'X-Party-Active': 'true' if state['partyActive'] else 'false'}
                 if state['panelAccess'] is not None:
@@ -456,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
                     limits['X-Party-Schedule'] = state['partySchedule']
             # Like the real server: the version stands for the guest queue only, and X-Guest-Limits(-Use) is on every answer, a 204 too. No
             # ETag: the proxies in front of the real server take it off.
-            limits['X-Queue-Version'] = 'q-%08x' % zlib.crc32(json.dumps(queue, sort_keys=True).encode('utf-8'))
+            limits['X-Queue-Version'] = 'q-%08x' % zlib.crc32(json.dumps([queue, clearing], sort_keys=True).encode('utf-8'))
             if self.headers.get('X-Queue-Version') == limits['X-Queue-Version']:
                 return self._send(204, headers=limits)
             # a row has the song cell that the column sort reads (data-sort-value / data-val) and, after the rows, the real
@@ -478,7 +483,8 @@ class Handler(BaseHTTPRequestHandler):
                                '<button type="submit" class="btn btn-sm s2p-btn-tip">%s</button></form></td>'
                                % (r['id'], '💸 %d' % r.get('tips', 0) if r.get('tips', 0) else '💸')) if 'number' in r else '')
                            for r in queue)
-            body = '<tbody id="song-list">%s%s</tbody>' % (rows, stand.nomatch_row())
+            body = '<tbody id="song-list"%s>%s%s</tbody>' % (' data-clearing="%s"' % html.escape(clearing, True) if clearing else '',
+                                                              rows, stand.nomatch_row())
             return self._send(200, body, 'text/html; charset=utf-8', limits)
         if path == '/dj/history-view/fragment':
             # the REAL history fragment as DashboardPageRenderTest renders it through the real controller: one file per filter
@@ -602,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(302, headers={'Location': '/dj/dashboard'})
         if path == '/dj/dashboard/restore':           # a skipped or played request back in the queue ("Cofnij", "↩ Przywróć")
             if state.get('restoreWaits'):
-                return self._send(200, state['restoreWaits'], 'text/plain; charset=utf-8')
+                return self._send(200, state['restoreWaits'], state['restoreWaitsType'] + '; charset=utf-8')
             with stand.lock:
                 back = [r for r in state.get('skipped', []) if str(r['id']) == str(fields.get('id'))]
                 state['skipped'] = [r for r in state.get('skipped', []) if str(r['id']) != str(fields.get('id'))]

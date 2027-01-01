@@ -6,10 +6,13 @@ over `LibraryKey`, as the wishes: a duet by one of its artists and by both is on
 another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
 keeps its name, link and first guest's words. **Another version** of it — the remix, or the original where the remix waits
-(`LibraryKey.versionOf`: the title with its version, without its guests) — goes to the row's `other_versions` (V100, `noteVersion`: each
-once, at most three), and the DJ reads "Inna wersja: …" under the song, on a phone's folded card too (`queue-other-version`); the guests, the
-TV and the demo's visitors never do: it may be a guest's own words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
-back (`DjResponse.ownSong`). Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
+(`LibraryKey.versionOf`: what the brackets or the last dash name with a version's word, "DJ X Remix", "Live"; another spelling, a longer
+title, "(Radio Edit)" or "- 2011 Remaster" is no other version) — goes by its whole name to the row's `other_versions` (V100, `noteVersion`:
+each once, at most three), and the DJ reads "Inna wersja: Live" / "Inne wersje: DJ X Remix · Live" under the song, two lines at most, the whole
+names in the title, on a phone's folded card too (`queue-other-version`); the guests, the TV and the demo's visitors never do: it may be a
+guest's own words. A song the AI did not check that gets a vote from a request it accepted takes the AI's spelling (`markChecked`). The
+guest's own waiting song asked for again is no vote and gives the guest's limit back (`DjResponse.ownSong`); another version of it is named all
+the same. Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
 a character, so two parties never share a key: `lockKey`, `RequestsLockKeyTest`), so guests asking at once make one row (`SongRequestVotesIT`,
 20 rounds × 16 guests — red without the lock). A request the AI rejected this time for a song that waits is a vote too, and the
 guest hears the verdict the song was taken with (the AI does not judge a song the same way every time — 2026-10-04, a song accepted

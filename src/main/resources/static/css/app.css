@@ -1079,7 +1079,7 @@ th[data-sort].sort-desc::after {
     .page-dj #song-list > tr:not(.s2p-open) .s2p-tip-count form:has(.s2p-btn-untip) { display: none !important; }
     /* nothing to tap in the row (the staff's "Podgląd"): no empty row under the song */
     .page-dj #song-list > tr:not(.s2p-open) > td:last-child:not(:has(.s2p-btn-played, .s2p-btn-skip, .s2p-btn-tip.btn-warning)) { display: none; }
-    .page-dj #song-list > tr.s2p-open .s2p-queue-comment { display: block; -webkit-line-clamp: none; line-clamp: none; }
+    .page-dj #song-list > tr.s2p-open :is(.s2p-queue-comment, .s2p-other-version) { display: block; -webkit-line-clamp: none; line-clamp: none; }
     /* the buttons: a row across the card, big enough for a thumb — "▶ Zagrane", the one used most, two thirds of it */
     .page-dj #song-list > tr > td:last-child { flex: 1 1 100%; }
     .page-dj #song-list > tr > td:last-child form { flex: 1 1 0; }
@@ -1250,8 +1250,8 @@ th[data-sort].sort-desc::after {
 .s2p-number-cell { color: var(--s2p-text-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* "💸" and "💸 12" one width: the first tip does not widen the queue's last column (the owner, 2026-10-08) */
 .s2p-btn-tip { min-width: 4rem; font-variant-numeric: tabular-nums; }
-#queueList .s2p-clear-queue { display: none; }
-#queueList:has(#song-list > tr[data-song-id]) .s2p-clear-queue { display: block; }
+#queueList :is(.s2p-clear-queue, .s2p-clearing) { display: none; }
+#queueList:has(#song-list > tr[data-song-id]) :is(.s2p-clear-queue, .s2p-clearing) { display: block; }
 /* nothing waits: what to do next (the QR code, the print, the vibe) in place of the table, its search and "Ukryj „Nie masz”" (nothing
    to hide); "+ Dodaj piosenkę" stays — the DJ's first song may be one asked for at the booth */
 #queueList .s2p-queue-empty { display: none; }
@@ -1290,6 +1290,19 @@ th[data-sort].sort-desc::after {
     line-clamp: 1;
     overflow: hidden;
     max-width: 36rem;
+}
+/* the other versions asked for: two lines at most, the whole names in the title; on a phone an unfolded card has them all. Three on a
+   tablet: the song's column is narrow there, and two versions are to be read without a pointer */
+.s2p-other-version {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    max-width: 36rem;
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .s2p-other-version { -webkit-line-clamp: 3; line-clamp: 3; }
 }
 /* "Kopiuj" and "Podejrzyj" of a request on a wide screen: quiet — no edge, muted words — until the pointer, the keyboard's focus or
    the chosen row brings them out; the row's buttons to see are "▶ Zagrane" and "⏭ Pomiń". A phone's unfolded card keeps them edged. */

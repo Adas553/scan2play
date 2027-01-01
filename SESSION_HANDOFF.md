@@ -32,6 +32,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   9 changes the privacy policy (a guest who did something is remembered for 24 h). Left: 10 and 11 after a talk with that DJ.
   Its review's fixes are on the branch (`docs/history/review-2027-01-01-pr-386.md`: 1–4, 6, 7, 9; migrations V98–V100); 5 (a duet's guest
   named in the title) was tried and left out: it broke the DJ's program marking "Zagrane".
+- **Waits for the owner — the second review's fixes, on top of #386: the branch `claude/friendly-einstein-645u2w`**
+  (`docs/history/review-2027-01-01-pr-386-2.md`, "Co poprawiono"): the queue is cleared of what has waited over 24 h again, and a line above
+  it says so, with the way to "Wydarzenia"; "Inna wersja" shorter and only for a real version. To be merged with #386, not without it. Left
+  for the owner: "nie grać" and a second artist, the cut "💸" at 768 px.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

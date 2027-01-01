@@ -128,8 +128,8 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
                                                  @Param("to") Instant to, Pageable pageable);
 
     /**
-     * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips and
-     * dedications (the DJ's tips change no row count; a guest's dedication on their own waiting song changes no vote, V38). Part of
+     * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips, dedications and
+     * other versions (the DJ's tips change no row count; what a guest adds to their own waiting song changes no vote). Part of
      * the version the panel's poll compares (a 204 when nothing changed). The hash, not sums of them: a "Zagrane" and a restore of an
      * older request with as many votes, or a 👍 moved from one song to another, leaves the sums as they are and the DJ's other windows
      * on the old list. One pass over the ≤ 400 rows the queue reads; {@code idx_party_decision_time} finds them.
@@ -139,7 +139,7 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
      * @return A string like "12-487-9e107d9d372bb6826bd81d3542a419d6" (count-maxId-md5); "0-0-" and the md5 of nothing if empty.
      */
     @Query(value = "SELECT CONCAT_WS('-', COUNT(*), COALESCE(MAX(id), 0),"
-            + " md5(COALESCE(string_agg(CONCAT_WS(':', id, votes, tips, dedications), ',' ORDER BY id), '')))"
+            + " md5(COALESCE(string_agg(CONCAT_WS(':', id, votes, tips, dedications, other_versions), ',' ORDER BY id), '')))"
             + " FROM song_requests WHERE party_code = :partyCode AND decision IN (:decisions)", nativeQuery = true)
     String computeFingerprint(@Param("partyCode") String partyCode,
                               @Param("decisions") Collection<String> decisions);
@@ -268,13 +268,13 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
     /**
      * The AI judged a request for this song after all (V39): a request that went to the DJ unchecked, with the guest's own words, got
-     * a vote from a request the AI accepted under the same name — it may be on the guests' list and the TV screen now. Called under
-     * the party's requests' lock with {@link #addVote}.
+     * a vote from a request the AI accepted under the same name — it may be on the guests' list and the TV screen now, as the AI writes
+     * it ({@code name}), like every checked song. Called under the party's requests' lock with {@link #addVote}.
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SongRequestEntity s SET s.checked = true WHERE s.id = :id")
-    int markChecked(@Param("id") Long id);
+    @Query("UPDATE SongRequestEntity s SET s.checked = true, s.songName = :name WHERE s.id = :id")
+    int markChecked(@Param("id") Long id, @Param("name") String name);
 
     /**
      * One dedication more on a song (V38): its count, which the queue's fingerprint reads. Atomic, as {@link #addVote}; called under
@@ -369,51 +369,24 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     }
 
     /**
-     * The app's own clearing of the queues: the waiting requests of every party nobody asked for a song at since {@code quietSince}, and
-     * at any other party, of those waiting since before {@code dayAgo}, all but the {@code kept} with the most votes (the newest first
-     * among equals). They leave the queue as {@link #rejectWaiting} takes them — rejected, with {@code cleared_at} —, marked
-     * {@code cleared_by_app}: the history does not name the DJ.
-     * <p>
-     * The party's last request counts, not each one's age: a DJ may collect requests for days before the party, and a list cleared by age
-     * loses the oldest songs, the ones with the most votes. Any request counts, an AI's rejection or the DJ's own song too, and one the DJ
-     * put back ({@code restored_at}); a 👍 leaves no time, so a party with votes alone is a quiet one.
-     * <p>
-     * A quiet party with a date within {@code daysAhead} days — a planned open or close, an event of the wishes — keeps what was collected
-     * for it: the requests since the last song played there. The ones before are what is left of the party before, and a DJ with a wedding
-     * every Saturday always has a date ahead.
-     * <p>
-     * One statement over every party, once a night: the waiting rows are few, and
-     * the retention keeps the table to 30 days of requests.
+     * The app's own clearing of the queues ({@code QueueClearing}): every waiting request that came, or that the DJ put back, before
+     * {@code cutoff}. They leave the queue as {@link #rejectWaiting} takes them — rejected, with {@code cleared_at} —, marked
+     * {@code cleared_by_app}: the history does not name the DJ. One statement over every party, once a night: the waiting rows are few,
+     * and the retention keeps the table to 30 days of requests.
      * <p>
      * Over every party's rows at once, it takes no party's lock ({@link #lockRequests}); a row someone is writing is skipped until the next
      * run instead. Waiting for it while holding others was a deadlock with a DJ's own write of several rows, which failed one of the two.
-     * The rows are picked in a CTE for the reason at {@code PartySettingsRepository.applyDueSchedule}; their places by votes in one
-     * before it, as PostgreSQL locks no rows of a query with a window function.
+     * The rows are picked in a CTE for the reason at {@code PartySettingsRepository.applyDueSchedule}.
      *
-     * @param evening the evening it is now: an event of that day is still to come, or going on
      * @return how many were cleared at each party that had any
      */
     @Transactional
-    @Query(value = "WITH waiting AS (SELECT id, party_code, GREATEST(requested_at, restored_at) AS asked_at, row_number() OVER (PARTITION BY"
-            + "         party_code ORDER BY votes DESC, requested_at DESC, id DESC) AS place"
-            + "     FROM song_requests WHERE decision = 'accepted' AND GREATEST(requested_at, restored_at) < :dayAgo),"
-            + " planned AS (SELECT party_code FROM party_settings WHERE next_open_at <= CAST(:clearedAt AS timestamptz) + :daysAhead * INTERVAL '1 day'"
-            + "         OR next_close_at <= CAST(:clearedAt AS timestamptz) + :daysAhead * INTERVAL '1 day'"
-            + "     UNION SELECT party_code FROM wish_event WHERE event_date BETWEEN :evening AND CAST(:evening AS date) + :daysAhead),"
-            + " old AS MATERIALIZED (SELECT r.id FROM song_requests r JOIN waiting w ON w.id = r.id"
-            + "     WHERE r.decision = 'accepted' AND (w.place > :kept"
-            + "         OR (NOT EXISTS (SELECT 1 FROM song_requests latest WHERE latest.party_code = w.party_code"
-            + "                 AND (latest.requested_at >= :quietSince OR latest.restored_at >= :quietSince))"
-            + "             AND (w.party_code NOT IN (SELECT party_code FROM planned)"
-            + "                 OR EXISTS (SELECT 1 FROM song_requests played WHERE played.party_code = w.party_code"
-            + "                     AND played.decision = 'played' AND played.played_at >= w.asked_at))))"
-            + "     FOR UPDATE OF r SKIP LOCKED),"
+    @Query(value = "WITH old AS MATERIALIZED (SELECT id FROM song_requests"
+            + "     WHERE decision = 'accepted' AND GREATEST(requested_at, restored_at) < :cutoff FOR UPDATE SKIP LOCKED),"
             + " cleared AS (UPDATE song_requests s SET decision = 'rejected', cleared_at = :clearedAt, cleared_by_app = true"
             + "     FROM old WHERE s.id = old.id RETURNING s.party_code)"
             + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
-    List<ClearedQueue> clearQuietAndOverlongQueues(@Param("quietSince") Instant quietSince, @Param("dayAgo") Instant dayAgo, @Param("kept") int kept,
-                                                   @Param("clearedAt") Instant clearedAt, @Param("evening") LocalDate evening,
-                                                   @Param("daysAhead") int daysAhead);
+    List<ClearedQueue> clearWaitingSinceBefore(@Param("cutoff") Instant cutoff, @Param("clearedAt") Instant clearedAt);
 
     /**
      * The DJ clears the history: the party's requests that played or were rejected are deleted, guests' words with them — what the
