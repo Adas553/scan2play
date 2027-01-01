@@ -40,8 +40,12 @@ under "Zarezerwuj tego DJ-a na swoją imprezę" (`components :: djBooking`; also
 with the DJ's e-mail and phone for bookings above them when given (V67, Section 4.1 `bookingEmail`).
 Until 2026-10-08 there were "🔥 Najwięcej głosów" and "Ostatnio wysłane" as well — one song showed up to three times (the owner:
 too much). Fetched again when the guest comes back to the page and on "↻ Odśwież", no timer; the keyboard's focus stays on its
-place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in). A 👍 or a "↻ Odśwież" that does not go
-through (no network, the session ran out) shows the floating note "Nie udało się. Sprawdź połączenie albo odśwież stronę."
+place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in). A 👍 on a page open longer
+than the session (30 minutes), or loaded twice at once without one, goes through at the first tap: refused (403), `guest-party.js` fetches the
+list for a token of the session there is now — one fetch for all the 👍 waiting —, puts it in every form of the page and sends the vote
+once more; without JavaScript the guest is back on the page (`GuestFormExpiredHandler`, `GuestVoteSessionWebTest`, scenario
+`guest-vote-after-the-session`). A 👍 or a "↻ Odśwież" that does not go
+through (no network, refused again) shows the floating note "Nie udało się. Sprawdź połączenie albo odśwież stronę."
 (`guest.queue.failed`, `guest-party.js`); the button works again. In the installed app (the dashboard on
 the Home Screen) the guest page, the result page and the "party ended" page have "← Twój panel DJ-a" (`components.html`,
 `back-to-dashboard`; shown by `@media (display-mode: standalone)` only): the app takes every address of the site (`scope: "/"`), so

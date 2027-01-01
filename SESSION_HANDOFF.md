@@ -26,6 +26,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   there for one event stay for every party until the DJ takes them out, "Nie grać" too. The privacy policy's wording changed; the terms not.
   PR #384, its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
   "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script. Not to be merged on an evening with parties.
+- **Waits for the owner — a review: the branch `claude/determined-fermat-tw8jmh`** (2027-01-01): the first real party read from the logs
+  (`docs/history/review-2027-01-01-first-party-logs.md`) and its tasks 1–4: the queue's cleanup by a quiet party (V98), the poll's own
+  version header (after the release: 204s in the log of `/dj/dashboard/updates`), the 👍 after the session, GET of `…/request`.
+  Until it is released the old cleanup runs at 4:40 and at every deploy. Next: task 5 (log the AI's decisions), then 6–9.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

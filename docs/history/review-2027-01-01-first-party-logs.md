@@ -228,6 +228,10 @@ S — do pół dnia, M — dzień lub dwa, L — więcej. Żadnego z nich nie ma
 | 3 | Głos kończy się 403: 6 z 61 w noc imprezy | Skrypt pobiera świeży token i raz ponawia. Bez JavaScriptu powrót na stronę imprezy. To samo dla „⇄ Wymień” w bingo. CSRF zostaje | S |
 | 4 | GET na adresie wyniku → 405: 1 gość | GET przekierowuje na stronę imprezy, w kiosku na stronę kiosku | S |
 
+**Zrobione 2027-01-01 (1–4).** Inaczej niż w tabeli: próg to 48 h bez prośby (głos nie zostawia godziny, więc się nie liczy), a z próśb
+starszych niż doba zostaje 200 z największą liczbą głosów; „⇄ Wymień” w bingo po wygaśnięciu sesji wczytuje stronę od nowa, bo nowa
+sesja ma inną kartę i ponowienie zmieniłoby pole na cudzej. Wersja kolejki ma w sobie dzień („dziś” / „wczoraj” po północy).
+
 ### Następne
 
 | # | Problem i dowód | Rozwiązanie | Wielkość |
