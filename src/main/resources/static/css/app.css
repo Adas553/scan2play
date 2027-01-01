@@ -1117,8 +1117,8 @@ th[data-sort].sort-desc::after {
 .status-skipped { color: var(--s2p-warning) !important; font-weight: bold; white-space: nowrap; }
 /* one word in capitals, as "ZAGRANE" / "ODRZUCONE" (the owner, 2026-10-08) */
 .s2p-skipped-label { text-transform: uppercase; }
-/* the decision's word on a wide screen: its hidden copies of "ZAGRANE" and "POMINIĘTE" share its cell of the grid, so every word is
-   as wide as the longest of those with "↩ Przywróć" after them — the buttons stand in one column (the owner, 2026-10-10) */
+/* the decision's word on a wide screen: its hidden copies of "ZAGRANE", "POMINIĘTE" and "ODRZUCONE" share its cell of the grid, so every
+   word is as wide as the longest of those with a button after them — the buttons stand in one column (the owner, 2026-10-10) */
 .s2p-decision-word > * { grid-area: 1 / 1; }
 .s2p-decision-word > [aria-hidden="true"] { visibility: hidden; }
 
@@ -1203,6 +1203,7 @@ th[data-sort].sort-desc::after {
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) .s2p-from-wishes::before { content: "\1F4DD"; font-size: 1rem; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn { width: 44px; padding: 0; }
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .btn::before { content: "\21A9"; font-size: 1.1rem; }
+    .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) form[action$="/restore"] .s2p-accept::before { content: "\2713"; }
     /* the decision, "↩" and "▾" in three fixed columns, "↩"'s empty where there is none: the votes and the signs stand one under
        another down the list (the owner's screenshot, 2026-10-28: they moved with each "↩") */
     .page-dj .s2p-history-table tbody > tr[data-decision]:not(.s2p-open) td[class*="status-"] {

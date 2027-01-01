@@ -243,6 +243,10 @@
             await t.waitFor(function () { return entry('Rejected Delta'); }, 'the older entries', 5000);
             t.step('after "Pokaż więcej" the same entry unfolded, the others folded',
                 [entry('Rejected Beat').classList.contains('s2p-open'), entry('Played Alpha').classList.contains('s2p-open')], [true, false]);
+            const accept = entry('Rejected Golf').querySelector('form[action="/dj/dashboard/restore"] button');
+            t.step('one the AI rejected: "✓" in the line, a tap\'s size, its words for a screen reader',
+                [getComputedStyle(accept, '::before').content, Math.round(accept.getBoundingClientRect().width) >= 44,
+                    Math.round(accept.getBoundingClientRect().height) >= 44, accept.textContent.trim()], ['"✓"', true, true, '✓ Przyjmij']);
         }
     });
 })();

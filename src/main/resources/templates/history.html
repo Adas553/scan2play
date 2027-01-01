@@ -184,33 +184,35 @@
                     th:title="${#strings.isEmpty(req.style)} ? null : #{dashboard.table.header.vibe} + ': ' + (${req.style == 'ANY'} ? #{table.style.any} : ${req.style})"
                     th:classappend="${leftTheQueue ? 'status-skipped' : (req.decision == 'accepted' ? 'status-accepted' : (req.decision == 'rejected' ? 'status-rejected' : 'status-played'))}">
                     <th:block th:unless="${leftTheQueue}">
-                        <span class="d-none d-md-inline-grid s2p-decision-word"><span th:text="${req.decision == 'played' ? #messages.msg('dashboard.table.status.played') : (req.decision == 'accepted' ? #messages.msg('dashboard.table.status.accepted') : (req.decision == 'rejected' ? #messages.msg('dashboard.table.status.rejected') : req.decision))}">Decision</span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.played}">Played</span><span class="text-uppercase" aria-hidden="true" th:text="#{history.skipped}">Skipped</span></span>
+                        <span class="d-none d-md-inline-grid s2p-decision-word"><span th:text="${req.decision == 'played' ? #messages.msg('dashboard.table.status.played') : (req.decision == 'accepted' ? #messages.msg('dashboard.table.status.accepted') : (req.decision == 'rejected' ? #messages.msg('dashboard.table.status.rejected') : req.decision))}">Decision</span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.played}">Played</span><span class="text-uppercase" aria-hidden="true" th:text="#{history.skipped}">Skipped</span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.rejected}">Rejected</span></span>
                         <span class="d-inline d-md-none s2p-decision-icon" th:text="${req.decision == 'played' ? '▶' : (req.decision == 'accepted' ? '✔' : (req.decision == 'rejected' ? '✖' : req.decision))}"></span>
                     </th:block>
                     <!--/* On a wide screen one word, as "ZAGRANE" / "ODRZUCONE" (the owner, 2026-10-08: the long words stretched the
                          column and squeezed the songs); on a phone the icon alone, beside the votes as ▶ / ✖. What it means: the title.
-                         Each word is as wide as the longest of the two that have "↩ Przywróć" after them, "ZAGRANE" and "POMINIĘTE" (the
+                         Each word is as wide as the longest of those with a button after them, "ZAGRANE", "POMINIĘTE" and "ODRZUCONE" (the
                          hidden copies; app.css .s2p-decision-word), so the buttons stand in one column (the owner, 2026-10-10). */-->
                     <th:block th:if="${leftTheQueue}" th:with="byTheApp=${!req.skippedByDj() and req.clearedByApp()},
                               leftTitle=${req.skippedByDj() ? #messages.msg('history.skipped.title') : (byTheApp ? #messages.msg('history.cleared.auto.title') : #messages.msg('history.cleared.title'))}">
                         <span class="d-none d-md-inline-grid s2p-decision-word"><span class="text-nowrap s2p-skipped-label" th:title="${leftTitle}"><span
                               th:text="${req.skippedByDj() ? #messages.msg('history.skipped') : #messages.msg('history.cleared')}">Skipped</span><span
-                              th:if="${byTheApp}" class="d-block text-lowercase fw-normal text-secondary" th:text="#{history.cleared.auto}">automatically</span></span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.played}">Played</span><span class="text-uppercase" aria-hidden="true" th:text="#{history.skipped}">Skipped</span></span>
+                              th:if="${byTheApp}" class="d-block text-lowercase fw-normal text-secondary" th:text="#{history.cleared.auto}">automatically</span></span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.played}">Played</span><span class="text-uppercase" aria-hidden="true" th:text="#{history.skipped}">Skipped</span><span class="text-uppercase" aria-hidden="true" th:text="#{dashboard.table.status.rejected}">Rejected</span></span>
                         <span class="d-inline d-md-none s2p-decision-icon" th:title="${leftTitle}" th:attr="aria-label=${leftTitle}"
                               th:text="${req.skippedByDj() ? '⏭' : (byTheApp ? '⌛' : '🧹')}">⏭</span>
                     </th:block>
                     <!--/* It can go back to the queue — a skip or a "Zagrane" by mistake, at any time (DjService.restoreSong; the owner,
                          2026-10-10: a song marked played by mistake was gone, and the AI then refused it as played). In the History tab forms.js sends
-                         it in the background; on the standalone page it lands on the dashboard. Beside the word, on the same line. */-->
-                    <form th:if="${(req.skippedByDj() or req.decision == 'played') and (access == null or access.may('QUEUE'))}" action="/dj/dashboard/restore" method="post" class="d-inline-block m-0 ms-md-2">
+                         it in the background; on the standalone page it lands on the dashboard. Beside the word, on the same line.
+                         "✓ Przyjmij" at one the AI rejected is the same form: the DJ decides, not the AI. */-->
+                    <form th:if="${(req.skippedByDj() or req.decision == 'played' or req.refusedByTheAi()) and (access == null or access.may('QUEUE'))}" action="/dj/dashboard/restore" method="post" class="d-inline-block m-0 ms-md-2">
                         <!--/* the CSRF field by hand: the fragment is rendered without a web context too (HistoryFragmentTest) */-->
                         <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                         <input type="hidden" name="id" th:value="${req.id}" />
                         <input type="hidden" name="partyCode" th:value="${partyCode}" />
-                        <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap" th:title="#{history.restore.title}"
-                                th:text="#{history.restore}">↩ Restore</button>
+                        <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap" th:classappend="${req.refusedByTheAi()} ? 's2p-accept'"
+                                th:title="${req.refusedByTheAi()} ? #{history.accept.title} : #{history.restore.title}"
+                                th:text="${req.refusedByTheAi()} ? #{history.accept} : #{history.restore}">↩ Restore</button>
                     </form>
-                    <!--/* On a phone the entry is one line (cards.js, app.css): the song, the votes, the decision and "↩" of a skip or a played one — this "▾"
+                    <!--/* On a phone the entry is one line (cards.js, app.css): the song, the votes, the decision and "↩" of a skip or a played one, "✓" of a rejected one — this "▾"
                          (or a tap on the line) unfolds the rest. A wide screen shows it all. */-->
                     <button type="button" class="btn btn-sm d-md-none s2p-card-toggle" aria-expanded="false"
                             th:attr="aria-label=#{dashboard.card.toggle}" th:title="#{dashboard.card.toggle}"></button>

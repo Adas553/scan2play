@@ -7,6 +7,7 @@ import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
+import com.scan2play.util.YouTubeSearchLinks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
@@ -181,8 +182,11 @@ public class DjService {
      * Undoes a skip or a "Zagrane" ("Cofnij" right after it, "↩ Przywróć" in the history — at any time, the owner 2026-10-10): the
      * request waits in the queue again, in its old place (by its request time), with its votes, the guest's words and its tips. A skip
      * no longer keeps the song out of the queue; a "Zagrane" by mistake no longer counts as played — the AI's duplicate rule ("już
-     * leciała") reads only the played ones, so the guests may ask for it again. Only a request skipped by the DJ or played — not one
-     * the AI rejected, not one cleared with the queue — and only the DJ's own.
+     * leciała") reads only the played ones, so the guests may ask for it again.
+     * <p>
+     * A request the AI rejected goes into the queue the same way ("✓ Przyjmij" in the history: the DJ decides, not the AI), with what an
+     * accepted one has: the party's next number, its "Podejrzyj" link. The AI's comment goes: it says no, and the next guest to ask for
+     * the song would hear it beside a yes. Not one cleared with the queue, and only the DJ's own.
      * <p>
      * Under the party's lock of the guests' requests ({@code SongRequestCommandService}): when the same song waits in the queue
      * already (asked for again meanwhile), nothing changes — the song is in the queue.
@@ -198,21 +202,30 @@ public class DjService {
             return false;
         }
         boolean skipped = DECISION_REJECTED.equals(song.getDecision()) && song.getSkippedAt() != null;
-        if (!skipped && !DECISION_PLAYED.equals(song.getDecision())) {
+        boolean refusedByTheAi = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.getClearedAt() == null;
+        if (!skipped && !refusedByTheAi && !DECISION_PLAYED.equals(song.getDecision())) {
             return false;
         }
-        boolean alreadyWaiting = getWaiting(ownerPartyCode).stream()
-                .anyMatch(waiting -> SongNames.same(waiting.getSongName(), song.getSongName()));
-        if (alreadyWaiting) {
+        if (SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName()).isPresent()) {
             log.info("Party [{}]: '{}' not restored — the same song waits already", ownerPartyCode, song.getSongName());
             return false;
         }
         song.setDecision(DECISION_ACCEPTED);
         song.setSkippedAt(null);   // with the AI's comment, as before the skip
         song.setPlayedAt(null);    // …or the "Zagrane"
+        if (refusedByTheAi) {
+            log.info("Party [{}]: the DJ takes '{}' the AI rejected ({})", ownerPartyCode, song.getSongName(), song.getRejectReason());
+            song.setRejectReason(null);
+            song.setDjComment(null);
+            song.setTrackUrl(YouTubeSearchLinks.forQuery(SongNames.sharesNoWord(song.getGuestText(), song.getSongName())
+                    ? song.getGuestText() : song.getSongName()));
+            Integer number = songRequestRepository.nextRequestNumber(ownerPartyCode);
+            song.setRequestNumber(number != null ? number : songRequestRepository.maxRequestNumber(ownerPartyCode) + 1);
+        }
         songRequestRepository.save(song);
         evictDashboardQueueAfterCommit(ownerPartyCode);
-        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id, skipped ? "skipped" : "played", ownerPartyCode);
+        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
+                skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : "played", ownerPartyCode);
         return true;
     }
 

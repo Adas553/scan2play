@@ -63,6 +63,11 @@ public record HistoryEntry(Long id, Instant at, String title, String trackUrl, S
         return skippedAt != null && "rejected".equals(decision);
     }
 
+    /** Whether the AI rejected this request: the history offers the DJ to take it into the queue all the same ("✓ Przyjmij"). */
+    public boolean refusedByTheAi() {
+        return "rejected".equals(decision) && skippedAt == null && clearedAt == null;
+    }
+
     /** Whether this request was cleared from the queue, by the DJ or the app — the history says so in place of the AI's verdict. */
     public boolean cleared() {
         return clearedAt != null && "rejected".equals(decision);

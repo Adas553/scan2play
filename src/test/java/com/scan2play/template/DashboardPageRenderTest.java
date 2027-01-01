@@ -1360,7 +1360,7 @@ class DashboardPageRenderTest {
         String staffs = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), kasia(),
                 mock(PartyStaffService.class), new MockHttpSession(),
                 new PartyStaffService.Access(party, false, StaffRole.CO_ORGANISER.permissions()), null, plans);
-        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła:")
+        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła, albo podało inną piosenkę")
                 .doesNotContain("planie Free", "planu Free");
         String owners = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(),
                 mock(PartyStaffService.class), new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()),
