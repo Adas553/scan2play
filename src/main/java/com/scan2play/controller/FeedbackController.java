@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.scan2play.entity.FeedbackEntity;
 import com.scan2play.repository.FeedbackRepository;
+import com.scan2play.util.AccountIds;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +66,7 @@ public class FeedbackController {
 
         String ownerId = authentication.getName();   // /dj/** needs the login; validateAccess has used it already
         if (sentThisHour.get(ownerId, id -> new AtomicInteger()).incrementAndGet() > MAX_PER_HOUR) {
-            log.warn("Feedback refused: more than {} an hour from ownerId={}", MAX_PER_HOUR, ownerId);
+            log.warn("Feedback refused: more than {} an hour from ownerId={}", MAX_PER_HOUR, AccountIds.forLog(ownerId));
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", "Too many messages — try again later"));
         }
 
@@ -77,7 +78,7 @@ public class FeedbackController {
                 .build();
 
         feedbackRepository.save(feedback);
-        log.info("Feedback saved: partyCode={}, ownerId={}, chars={}", partyCode, ownerId, message.length());
+        log.info("Feedback saved: partyCode={}, ownerId={}, chars={}", partyCode, AccountIds.forLog(ownerId), message.length());
 
         return ResponseEntity.ok(Map.of("status", "ok"));
     }

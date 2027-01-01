@@ -7,6 +7,7 @@ import com.scan2play.model.StaffRole;
 import com.scan2play.repository.PartySettingsRepository;
 import com.scan2play.repository.PartyStaffRepository;
 import com.scan2play.repository.StaffInvitationRepository;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.Texts;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -142,7 +143,7 @@ public class PartyStaffService {
         staffRepository.save(PartyStaffEntity.builder().partyCode(party.getPartyCode()).memberId(userId)
                 .memberName(kept.isEmpty() ? null : kept).joinedAt(Instant.now())
                 .permissions(permissions.isEmpty() ? EnumSet.noneOf(StaffPermission.class) : EnumSet.copyOf(permissions)).build());
-        log.info("Party [{}]: {} joined the staff as {}", party.getPartyCode(), userId, StaffPermission.format(permissions));
+        log.info("Party [{}]: {} joined the staff as {}", party.getPartyCode(), AccountIds.forLog(userId), StaffPermission.format(permissions));
         return JoinOutcome.JOINED;
     }
 
@@ -197,7 +198,7 @@ public class PartyStaffService {
     public boolean leave(String partyCode, String userId) {
         boolean left = staffRepository.deleteMember(partyCode, userId) > 0;
         if (left) {
-            log.info("Party [{}]: {} left the staff", partyCode, userId);
+            log.info("Party [{}]: {} left the staff", partyCode, AccountIds.forLog(userId));
         }
         return left;
     }

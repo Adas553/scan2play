@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.regex.Pattern;
 
 /**
  * Where browsers report what the Content-Security-Policy would block ({@code report-uri}, see {@code SecurityConfig}; review item
@@ -22,8 +23,11 @@ import java.time.Instant;
  * Public, without CSRF (a browser sends the report on its own) — so anyone can post here: the body is read up to
  * {@value #MAX_BODY} bytes, each distinct violation is logged once per {@link #REPEAT} (a page with a blocked script reports it on
  * every load), at most {@value #MAX_LOGGED_PER_HOUR} distinct ones an hour are logged (then one line says the rest is not — a
- * flood of made-up reports cannot fill the log; review 2026-10-14), the logged fields are cut short, and the address of the page
- * loses its query.
+ * flood of made-up reports cannot fill the log; review 2026-10-14), the logged fields are cut short, and the addresses of the page
+ * and of the source lose their query (a link shared on Facebook has the visitor's click id in it).
+ * <p>
+ * Not logged: the script Facebook's own browser puts into every page it opens ({@link #FACEBOOKS_OWN}) — the policy stops it, nothing of
+ * ours is missing, and most guests who come from a post have it.
  */
 @RestController
 @Slf4j
@@ -33,6 +37,7 @@ public class CspReportController {
     static final int MAX_LOGGED_PER_HOUR = 100;
     private static final Duration REPEAT = Duration.ofHours(1);
     private static final int MAX_FIELD = 200;
+    private static final Pattern FACEBOOKS_OWN = Pattern.compile("https://connect\\.facebook\\.net/[a-z]{2}_[A-Z]{2}/pcm\\.js");
 
     /** Only reads a tree: no configuration of the app's mapper is needed. */
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -50,7 +55,10 @@ public class CspReportController {
                 String directive = field(report, "effective-directive", field(report, "violated-directive", "?"));
                 String blocked = field(report, "blocked-uri", "?");
                 String page = withoutQuery(field(report, "document-uri", "?"));
-                String source = field(report, "source-file", "") + ":" + report.path("line-number").asText("");
+                String source = withoutQuery(field(report, "source-file", "")) + ":" + report.path("line-number").asText("");
+                if (FACEBOOKS_OWN.matcher(blocked).matches()) {
+                    return ResponseEntity.noContent().build();
+                }
                 if (logged.asMap().putIfAbsent(directive + ' ' + blocked + ' ' + page, Boolean.TRUE) == null && mayLog()) {
                     log.warn("CSP violation: {} blocked '{}' on {} (from {})", directive, blocked, page, source);
                 }

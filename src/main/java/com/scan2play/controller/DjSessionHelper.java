@@ -7,6 +7,7 @@ import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartySettingsQueryService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PartyStaffService.Access;
+import com.scan2play.util.AccountIds;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -94,7 +95,7 @@ public class DjSessionHelper {
             }
             boolean wasTheirs = code.equals(session.getAttribute(SESSION_PARTY_CODE));
             if (party.isPresent()) {
-                log.info("{} has no access to party {} — another panel", userId, code);
+                log.info("{} has no access to party {} — another panel", AccountIds.forLog(userId), code);
                 // named only when the person did work there (the session's panel): a code typed in the address names nothing
                 note(session, wasTheirs ? new Note("dashboard.staff.removed", PartyStaffService.nameOf(party.get()), true)
                         : new Note("dashboard.staff.no_access", null, true));
@@ -140,7 +141,7 @@ public class DjSessionHelper {
         }
         PartySettingsEntity party = find(partyCode).orElseThrow(() -> new AccessDeniedException("No such party: " + partyCode));
         return partyStaffService.accessOf(party, authentication.getName()).orElseThrow(() -> {
-            log.warn("IDOR attempt (or an access taken away): {} at party {}", authentication.getName(), partyCode);
+            log.warn("IDOR attempt (or an access taken away): {} at party {}", AccountIds.forLog(authentication.getName()), partyCode);
             return new AccessDeniedException("Not a party of this person: " + partyCode);
         });
     }
@@ -150,7 +151,7 @@ public class DjSessionHelper {
                                        HttpSession session) {
         Access access = access(partyCode, authentication, session);
         if (!access.may(permission)) {
-            log.warn("{} (staff of party {}) tried {} without the permission", authentication.getName(),
+            log.warn("{} (staff of party {}) tried {} without the permission", AccountIds.forLog(authentication.getName()),
                     access.party().getPartyCode(), permission);
             throw new AccessDeniedException("Not allowed: " + permission);
         }
@@ -161,7 +162,7 @@ public class DjSessionHelper {
     public PartySettingsEntity requireOwner(String partyCode, OAuth2AuthenticationToken authentication, HttpSession session) {
         Access access = access(partyCode, authentication, session);
         if (!access.owner()) {
-            log.warn("{} (staff of party {}) tried what only the owner may", authentication.getName(), access.party().getPartyCode());
+            log.warn("{} (staff of party {}) tried what only the owner may", AccountIds.forLog(authentication.getName()), access.party().getPartyCode());
             throw new AccessDeniedException("Only the party's owner may do this");
         }
         return access.party();
@@ -216,7 +217,7 @@ public class DjSessionHelper {
                 if (attempt >= PARTY_CREATE_ATTEMPTS) {
                     throw e;
                 }
-                log.info("DJ {}: the party was made at the same moment elsewhere (or its code was taken) — looking again", ownerId);
+                log.info("DJ {}: the party was made at the same moment elsewhere (or its code was taken) — looking again", AccountIds.forLog(ownerId));
             }
         }
     }

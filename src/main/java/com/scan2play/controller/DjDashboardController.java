@@ -11,6 +11,7 @@ import com.scan2play.service.AiHealthMonitor;
 import com.scan2play.service.DemoParty;
 import com.scan2play.service.DjLibraryParser;
 import com.scan2play.service.DjLibraryService;
+import com.scan2play.util.AccountIds;
 import com.scan2play.service.DjService;
 import com.scan2play.service.EveningLists;
 import com.scan2play.service.EventPlanService;
@@ -205,7 +206,7 @@ public class DjDashboardController {
         String partyCode = settings.getPartyCode();
         boolean owner = access.owner();
 
-        log.info("DJ Dashboard access: ownerId={}, partyCode={}, owner={}", authentication.getName(), partyCode, owner);
+        log.info("DJ Dashboard access: ownerId={}, partyCode={}, owner={}", AccountIds.forLog(authentication.getName()), partyCode, owner);
         if (owner) {
             keepOwner(settings, authentication);
             // logged in while the news is there: its e-mail would only repeat their own panel (one write a news, not one a load)
