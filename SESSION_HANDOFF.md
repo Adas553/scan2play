@@ -17,7 +17,7 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 
 ## Start here
 
-- **2027-01-01 — the state.** `main` = `d44717c0` (#384, #385 merged 2027-01-01); open PRs: #386 (below) and #259 (the guide's videos, old).
+- **2027-01-01 — the state.** `main` = `d44717c0` (#384, #385 merged 2027-01-01); open PRs: #387 (all of #386 and more, below), #386 and #259 (the guide's videos, old).
   Every release #363 … #381 and their items: `docs/history/session-handoff-2026-12-31.md`.
 - **Waits for the owner — a look at the events, PR #384, merged** (the events seen through a DJ's eyes, one commit a
   point): "Wydarzenia" a list first, an event on three pages ("Piosenki gości" · "Plan" · "Ustawienia"), its name and date changed
@@ -39,10 +39,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   The third review (`docs/history/review-2027-01-01-pr-386-3.md`, "Co poprawiono") and its fixes 1–7 are on it
   too. Polish "remiks" and "na żywo" are versions (V101), a hosts' line with a version
   leaves the original alone.
-- **Waits for the owner — the branch `claude/pensive-cori-2ixrp0`, on top of PR #386** (2027-01-02, no PR): the check of #386 against the
+- **Waits for the owner — PR #387, the branch `claude/pensive-cori-2ixrp0`, on top of PR #386** (2027-01-02): the check of #386 against the
   party (`docs/history/review-2027-01-02-party-fixes-check.md`) and its seven fixes, V102: "Zostaw na kolejną dobę", "W nocy zniknęły …
   ↩ Przywróć" above the queue, votes joined when put back, more than 400 requests, the DJ's "✓ Przyjmij" remembered for 5 days, a dedication
-  kept with a rejected song, the log of a bingo not started. The privacy policy has half a sentence more. Merge #386 first, or this branch whole.
+  kept with a rejected song, the log of a bingo not started. The privacy policy has half a sentence more. Merge #387 instead of #386.
   And "Zacznij nową imprezę" under the same code (no migration; `05-1e-party-hours-theme.md`): asks what becomes of the waiting requests,
   the earlier "✓ Przyjmij" end — a change of the vibe ends them too. Several codes for one DJ: later, `docs/ideas.md` item 23.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
