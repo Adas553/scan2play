@@ -36,8 +36,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   waited over 24 h again, and a line above it says so, with the way to "Wydarzenia"; "Inna wersja" shorter and only for a real version.
   And: "↩ Przywróć wszystkie" at a day of the history, a line of the hosts' lists matches the song by its artist with others too, the queue
   fits a tablet held upright (768 px).
-  The third review (`docs/history/review-2027-01-01-pr-386-3.md`, "Co poprawiono") and its fixes 1–7 are on `claude/gifted-euler-kvax41`, over
-  that branch: to be merged into it before the release. Polish "remiks" and "na żywo" are versions (V101), a hosts' line with a version
+  The third review (`docs/history/review-2027-01-01-pr-386-3.md`, "Co poprawiono") and its fixes 1–7 are on it
+  too. Polish "remiks" and "na żywo" are versions (V101), a hosts' line with a version
   leaves the original alone.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
