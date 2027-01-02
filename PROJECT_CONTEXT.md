@@ -54,7 +54,7 @@ entity/       JPA entities        model/   enums, records        config/  Spring
 util/         AfterCommit, CodeGenerator, EmailAddresses, PartyCodes, SocialLinks, SongList, SongNames, Texts, Times, TipLinks, YouTubeSearchLinks
 ```
 
-Server-rendered pages with AJAX: the DJ dashboard polls the guest queue every 3 s (ETag / 304) and sends its forms by `fetch` (the
+Server-rendered pages with AJAX: the DJ dashboard polls the guest queue every 3 s (`X-Queue-Version`, unchanged → 204) and sends its forms by `fetch` (the
 DJ keeps their place in the list; on a phone the settings stay as they were). A hidden window does not poll (review 3.4) and asks at
 once when it is shown again. **Single instance by design** (Section 13): the caches and the guest limits are in memory. The HTTP
 sessions are in PostgreSQL (Spring Session JDBC, `V11`; review 2.3): a deploy or a restart does not log the DJs out.

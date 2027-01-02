@@ -10,6 +10,7 @@ import com.scan2play.repository.PartyStaffRepository;
 import com.scan2play.repository.PushSubscriptionRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.repository.StaffInvitationRepository;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.AfterCommit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,7 +63,7 @@ public class AccountDeletionService {
      */
     @Transactional
     public void deleteAllUserData(String ownerId) {
-        log.info("Starting account deletion for ownerId={}", ownerId);
+        log.info("Starting account deletion for ownerId={}", AccountIds.forLog(ownerId));
 
         // 1. Find party settings to get partyCode (needed for song request cleanup) — and take its locks
         Optional<PartySettingsEntity> partyOpt = partySettingsRepository.findByOwnerId(ownerId);
@@ -88,7 +89,7 @@ public class AccountDeletionService {
 
         // 4. Delete all feedback from this owner
         feedbackRepository.deleteByOwnerId(ownerId);
-        log.info("Deleted feedback for ownerId={}", ownerId);
+        log.info("Deleted feedback for ownerId={}", AccountIds.forLog(ownerId));
 
         // 5. The devices that took notifications of new requests
         pushSubscriptionRepository.deleteByOwnerId(ownerId);
@@ -117,7 +118,7 @@ public class AccountDeletionService {
         // 9. Every session of the account, after the commit: another device logged in would make the deleted account a new party
         AfterCommit.run(() -> accountSessions.endAll(ownerId));
 
-        log.info("Account deletion completed for ownerId={}", ownerId);
+        log.info("Account deletion completed for ownerId={}", AccountIds.forLog(ownerId));
     }
 
     /**

@@ -81,7 +81,7 @@ guest's "–" back as a backspace; the AI is given the guest's words with "-" to
 (150, V14: what the guest typed, as typed — one line, what the AI is given; null for older requests; the queue and the history always show
 it under the song — the DJ checks the AI, 2026-10-04; when the AI's song has none of the guest's words — `SongNames.sharesNoWord`: a
 word of 3+ letters, its stem — the first max(3, length − 2) letters — looked for in the `comparable` name — the queue and the history mark it
-"⚠ Sprawdź", `needsCheck()`, computed when shown; 2026-10-07 "orła cień" became another song by its mood), `checked` (V39, NOT NULL, default true: false when the AI could not be asked and the request went to the DJ with the guest's own words — the guests' list shows it only to the guest who sent it, the TV screen never, the DJ's row says "bez oceny AI"; an accepted request of the same name counted on it marks it checked, `SongRequestRepository.markChecked` — the review of 2026-10-21, S1), `addedByDj` (V44, NOT NULL, default false: the DJ or the staff added it in the panel — "Dodaj piosenkę", below), `viaKiosk` (V56, NOT NULL, default false: a guest sent it at the venue's kiosk — the queue marks it "🖥 kiosk"), `fromWishes` (V92, NOT NULL, default false, only with `addedByDj`: put into the queue from the event's wishes, its votes the guests' from the first — `05-1i-wishes.md`), `votes` (V15, ≥ 1: how many guests asked for it — see below), `dedications` (V38: how many guests' dedications it has —
+"⚠ Sprawdź", `needsCheck()`, computed when shown; 2026-10-07 "orła cień" became another song by its mood), `checked` (V39, NOT NULL, default true: false when the AI could not be asked and the request went to the DJ with the guest's own words, or when the AI named another song than the suggestion the guest picked, which then stays (`05-2-guest-flow.md`) — the guests' list shows it only to the guest who sent it, the TV screen never, the DJ's row says "bez oceny AI"; an accepted request of the same name — the name itself, not its title alone: these are a guest's own words — counted on it marks it checked, `SongRequestRepository.markChecked` — the review of 2026-10-21, S1), `addedByDj` (V44, NOT NULL, default false: the DJ or the staff added it in the panel — "Dodaj piosenkę", below), `viaKiosk` (V56, NOT NULL, default false: a guest sent it at the venue's kiosk — the queue marks it "🖥 kiosk"), `fromWishes` (V92, NOT NULL, default false, only with `addedByDj`: put into the queue from the event's wishes, its votes the guests' from the first — `05-1i-wishes.md`), `votes` (V15, ≥ 1: how many guests asked for it — see below), `dedications` (V38: how many guests' dedications it has —
 `SongRequestDedicationEntity`),
 `requestNumber` (V28: the song's number at its party, "#27" — given to a request that reaches the queue, from the party's
 `request_counter` raised in the same statement under the party's advisory lock (`UPDATE … RETURNING`; `SongRequestVotesIT`: 16 new
@@ -92,19 +92,24 @@ tips" below),
 `style` (the vibe it was judged against), `decision` (`accepted` / `rejected` / `played`), `djComment` (500), `requestedAt`, `trackUrl` (500; the "Podejrzyj" link — YouTube's search results for the song, `util/YouTubeSearchLinks`: a page the
 DJ's browser opens, no API; a `lyrics` request, and a song with none of the guest's words, is searched by the guest's own words,
 everything else by the AI's name — decided when saved), `playedAt`
-(V6; set only when the DJ marks it played), `skippedAt` (V20, "Pomiń"), `clearedAt` (V25: cleared with the whole queue — the AI's
-comment kept, the history says "WYCZYSZCZONE" — on a phone 🧹; unlike a skip, no song kept out and no "↩ Przywróć"), `rejectReason`
+(V6; set only when the DJ marks it played), `skippedAt` (V20, "Pomiń"), `clearedAt` (V25: cleared from the queue — the AI's
+comment kept, the history says "WYCZYSZCZONE" — on a phone 🧹; unlike a skip, no song kept out and no "↩ Przywróć"), `clearedByApp`
+(V98: the app's own cleanup did it, not the DJ — the history says "automatycznie" under the word, on a phone ⌛, and has "↩ Przywróć"),
+`restoredAt` (V99: when the DJ last put it back into the queue — the cleanup counts from then), `otherVersions` (V100, 800: the other
+versions later guests asked for, Section 4.1 "Votes"), `rejectReason`
 (V62, `RejectReason`: DUPLICATE — the song was on the recently played list the AI was given —, OFF_VIBE — any other refusal; set by
 `SongEvaluationService.rejectReason` when an AI's rejection is saved, the prompt unchanged; null otherwise and before V62; the evening
 summary counts them). Index `idx_party_decision_time (party_code, decision, requested_at DESC)`. `@PrePersist`
 truncates the long fields. **Retention: 30 days from `requestedAt`** — `SongRequestRetentionService` deletes nightly at 04:45 Polish time (`@Scheduled(zone = Times.SCHEDULE_ZONE)` — without it the hours were the JVM's, UTC on Railway) in
-batches of 1000, at most 200 batches a night; and with the account. **A request waits at most a day:** at 04:40 (Polish time) the same service clears from every queue what has waited
-more than 24 h (`clearOldWaitingRequests` → `clearWaitingRequestedBefore`: rejected with `cleared_at`, as "Wyczyść kolejkę" — the history
-shows it cleared; a row someone is writing at that moment is left for the next run, `SKIP LOCKED`: waiting for it was a deadlock with
-"Dodaj zaznaczone", `WishQueueIT`). The queue is the party's 300 oldest waiting requests and a DJ keeps one code for every event, so last week's requests
-stood above tonight's and, past 300, hid them (review 2026-10-14 W10, decided for the owner: "zrób jak uważasz"). Within a day the
-party's own limit is 300, so no "more than 300" note is needed. Both also run after every start (`atStart`, `ApplicationReadyEvent`;
-a failure is logged and never stops the start), so a night the app was down skips nothing. Each run writes its INFO line also when
-it removed nothing ("Queue cleanup: 0 …", "Song request cleanup: deleted 0 …", "Staff invitation cleanup: deleted 0 …"): the log
+batches of 1000, at most 200 batches a night; and with the account. **What has waited over 24 hours leaves the queue by itself:** at 04:40 (Polish time) the same service clears it from every
+queue (`QueueClearing`, `clearOldWaitingRequests` → `SongRequestRepository.clearWaitingSinceBefore`: rejected with `cleared_at` and
+`cleared_by_app`; a row someone is writing at that moment is left for the next run, `SKIP LOCKED`: waiting for it was a deadlock with
+"Dodaj zaznaczone", `WishQueueIT`), counted from when the request came or the DJ put it back (`waitsSince()`). The queue is the party's 400
+oldest waiting requests and a DJ keeps one code for every event, so last week's would stand above tonight's and, past 400, hide them. Songs
+collected for days before a party belong to its event (the wishes, `05-1i-wishes.md`), and the panel says so above the queue (`#queueClearing`,
+`05-1d-panel-heading-queue.md`). Both also run after every start (`atStart`, `ApplicationReadyEvent`; a failure is logged and never stops the
+start), so a night the app was down skips nothing; the queues as the last night should have left them, so a deploy in the evening takes
+nothing the panel says will go tonight (`QueueClearingTest`, `SongRequestRepositoryIT`). Each run writes its INFO line also when
+it removed nothing ("Queue cleanup: 0 …", before it a line for each party that lost any, with how many; "Song request cleanup: deleted 0 …", "Staff invitation cleanup: deleted 0 …"): the log
 shows that the 30-day purge of the privacy policy ran.
 

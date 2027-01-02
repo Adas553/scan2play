@@ -16,12 +16,13 @@ and the loudest, the songs broke inside words — "Małomiasteczk / owy" —, fo
 "Klimat" ("Dowolny" in every row) — the vibe the AI judged by is the decision's title ("Klimat: Wesele"); the decision a coloured dot
 and one quiet word in capitals (eight colours of text competed in a row). Browser scenario `history-wide-calm`.
 On a phone (narrower than 768 px) every entry is **one line** (2026-10-10, `cards.js`; 52 px, was a card of 191 px): the song (cut with
-"…"), "⚠", the votes, the decision ▶ / ⏭ / ✖ / 🧹 and, for a skip or a played one, "↩" (44 × 44 — the one thing done in the history, so still one tap;
+"…"), "⚠", the votes, the decision ▶ / ⏭ / ✖ / 🧹 / ⌛ and, for a skip, a played one or one the app cleared (⌛), "↩", for one the AI rejected "✓" (44 × 44 — the one thing done in the history, so still one tap;
 its words kept for a screen reader). A tap on the line (or its "▾") unfolds the card: the whole song across it, "⚠ Sprawdź", the guest's
-words, "Podejrzyj", the number, "↩ Przywróć" in words and the AI's whole comment; it stays unfolded after "Pokaż więcej", a filter or
+words, "Podejrzyj", the number, "↩ Przywróć" or "✓ Przyjmij" in words and the AI's whole comment; it stays unfolded after "Pokaż więcej", a filter or
 a skip put back (`tabs.js` → `reopenCards`). The column sort stays as a row of buttons.
 `list-tools.js`: the search hides a heading with no row left under it; a sort by a column hides them all (`.s2p-sorted`), undoing it
-puts the server's order back. On the standalone page (`/dj/history-view?party=`) a filter and "Pokaż więcej" load the page again with
+puts the server's order back. The heading of a day on which the app's cleanup cleared more than one request has "↩ Przywróć wszystkie
+(34)" (Section 4.1; `PlayHistoryService.clearedByTheApp` counts the whole day, asked only when the page shows such a request). On the standalone page (`/dj/history-view?party=`) a filter and "Pokaż więcej" load the page again with
 the party it shows (its `#partyCode`; the review of 2026-10-14 W7 — without it the server showed the person's default party under this
 one's heading). **"Wyczyść historię"** (shown while the history is not empty; asks first — `data-confirm`) sends
 `POST /dj/dashboard/clear-history` (`DjService.clearHistory`, under the party's lock "S2PR"): the party's played and rejected requests

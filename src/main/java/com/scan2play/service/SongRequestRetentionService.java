@@ -11,7 +11,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -44,21 +43,18 @@ public class SongRequestRetentionService {
     /** How long the evening summary keeps an evening's songs, its title and its link (V61): a year of parties and a month more. */
     static final int SUMMARY_MONTHS = 13;
 
-    /** How long a request may wait in the queue: past it, it is not the evening's any more (W10). */
-    static final Duration WAITING_KEPT = Duration.ofHours(24);
-
     private final SongRequestRepository songRequestRepository;
     private final EveningSummaryRepository eveningSummaryRepository;
     private final DeckSetService deckSetService;
 
     /**
      * Both cleanups after a start as well: a night the app was down at 04:40 (a deploy, a crash, a sleeping service) would leave
-     * the old requests a day longer. Only what has waited a day or is a month old is touched — never tonight's queue. A failure is
-     * logged and never stops the start; the night tries again.
+     * the old requests a day longer. The queues as the last night should have left them, whatever the hour of the start: a deploy takes
+     * nothing the panel says will go tonight. A failure is logged and never stops the start; the night tries again.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void atStart() {
-        runAtStart("Queue cleanup", this::clearOldWaitingRequests);
+        runAtStart("Queue cleanup", () -> clearQueues(QueueClearing.last(Instant.now())));
         runAtStart("Song request cleanup", this::purgeStaleRequests);
     }
 
@@ -71,18 +67,23 @@ public class SongRequestRetentionService {
     }
 
     /**
-     * Clears from every queue what has waited more than {@link #WAITING_KEPT} (review 2026-10-14 W10) — as "Wyczyść kolejkę" does:
-     * rejected, cleared, kept in the history. The queue is the party's 400 oldest waiting requests and a DJ keeps one party code for
-     * every event, so without "Wyczyść kolejkę" last Saturday's requests stood above tonight's and, past 400, hid them (and a song
-     * asked for again among the hidden ones became a second row). A day is longer than any evening and shorter than the gap to the
-     * next one. Runs daily at 04:40, before the purge.
+     * Takes off every queue what has waited over {@link QueueClearing#KEPT}, as "Wyczyść kolejkę" does: rejected, cleared, kept in the
+     * history, which says the app did it and has "↩ Przywróć". Songs collected for days before a party belong to its event, and the panel
+     * says so above the queue. Runs daily at 04:40, before the purge.
      */
-    @Scheduled(cron = "0 40 4 * * *", zone = Times.SCHEDULE_ZONE)
+    @Scheduled(cron = QueueClearing.CRON, zone = Times.SCHEDULE_ZONE)
     public void clearOldWaitingRequests() {
-        Instant now = Instant.now();
-        int cleared = songRequestRepository.clearWaitingRequestedBefore(now.minus(WAITING_KEPT), now);
-        // a line also for none: the log shows that the cleanup ran (the privacy policy promises it)
-        log.info("Queue cleanup: {} request(s) waiting more than {} h cleared from the queues", cleared, WAITING_KEPT.toHours());
+        clearQueues(Instant.now());
+    }
+
+    private void clearQueues(Instant night) {
+        long cleared = 0;
+        for (SongRequestRepository.ClearedQueue queue : songRequestRepository.clearWaitingSinceBefore(night.minus(QueueClearing.KEPT), Instant.now())) {
+            log.info("Party [{}]: {} waiting request(s) cleared by the app", queue.getPartyCode(), queue.getRequests());
+            cleared += queue.getRequests();
+        }
+        // a line also for none: the log shows that the cleanup ran
+        log.info("Queue cleanup: {} request(s) cleared from the queues, waiting over {} h", cleared, QueueClearing.KEPT.toHours());
     }
 
     /** Runs daily at 04:45. */

@@ -96,6 +96,8 @@ class DemoPageRenderTest {
         List<SongRequestEntity> waiting = List.of(request(code, 1, "Wilki - Baśka", true, 1), request(code, 2, "ABBA - Dancing Queen", true, 2),
                 request(code, 98, "Another visitor's words", false, 3), request(code, 99, "My own request", false, 4));
 
+        waiting.getFirst().setOtherVersions("Wilki - Baśka (Another visitor's words)");
+
         DjService djService = mock(DjService.class);
         when(djService.getWaiting(code)).thenReturn(waiting);
         PartyStaffService staff = mock(PartyStaffService.class);

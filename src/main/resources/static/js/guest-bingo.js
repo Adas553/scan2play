@@ -4,7 +4,7 @@
 // that is not the card (the session ended, a Wi-Fi login page) leaves the card as it was. "⇄ Wymień" (V90): a tap on a field opens the
 // form with that field picked (outlined on the card); the form goes in the background, once — its button off until the answer — and
 // the card comes back in place — the card is not fetched again meanwhile, and one fetched before it never covers its answer; an expired
-// form reloads the page, a failure says so under the form (without the script: a page load).
+// form reloads the page (the card is drawn from the session: a new one has another card, so the swap is not sent again), a failure says so under the form (without the script: a page load).
 // A file of its own for the CSP.
 (function () {
     const box = document.getElementById('guestBingo');

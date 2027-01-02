@@ -2,9 +2,11 @@ package com.scan2play.util;
 
 import com.scan2play.model.LibraryMark;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -47,11 +49,12 @@ public record LibraryKey(String title, String artists) {
     /**
      * The last part after a dash when it names a version: "Original Mix", "2011 Remaster", "Live", or the producer: "Prod. by X",
      * "Produced by X" (Serato and the files from the internet write "Toketeo - Prod. by Dj Honda x DJ Jerry"; V79 cut the keys saved
-     * before the same way). The word "prod" alone is not one: "- Prodigy Tribute" is a title's own words.
+     * before the same way). The word "prod" alone is not one: "- Prodigy Tribute" is a title's own words. In Polish "remiks", "na żywo"
+     * and "wersja" (V101 for the keys saved before): a word added here needs such a migration.
      */
     private static final Pattern VERSION_AFTER_DASH = Pattern.compile(
-            "(?i)\\s-\\s[^-]*\\b(?:mix|edit|remix|version|remaster(?:ed)?|radio|extended|original|club|live|acoustic|instrumental"
-                    + "|rework|bootleg|vip|dub|prod(?:uced\\s+|\\.\\s*|\\s+)by)\\b[^-]*$");
+            "(?i)\\s-\\s[^-]*\\b(?:mix|edit|remix|remiks|version|wersja|na\\s+[żŻz]ywo|remaster(?:ed)?|radio|extended|original"
+                    + "|club|live|acoustic|instrumental|rework|bootleg|vip|dub|prod(?:uced\\s+|\\.\\s*|\\s+)by)\\b[^-]*$");
 
     /**
      * The spellings of one word written two ways, made one in a title's key — on the key as {@link SongNames#comparable} leaves it,
@@ -107,6 +110,58 @@ public record LibraryKey(String title, String artists) {
         String line = SongNames.tidy(name);
         int dash = line.indexOf(" - ");
         return dash < 0 ? guestsIn(line) : guestsIn(line.substring(dash + 3));
+    }
+
+    /** {@link #of(String)} with the guests its title names among the artists: "X - Y (feat. Z)" is a song of X and of Z. */
+    public static LibraryKey withGuests(String name) {
+        LibraryKey song = of(name);
+        Set<String> artists = new TreeSet<>(guestsOf(name));
+        if (artists.isEmpty()) {
+            return song;
+        }
+        if (!song.artists.isEmpty()) {
+            artists.addAll(Arrays.asList(song.artists.split("\\+")));
+        }
+        return new LibraryKey(song.title, cut(String.join("+", artists)));
+    }
+
+    /** A word that makes the words in brackets or after the last dash a version, as {@link SongNames#comparable} leaves it. */
+    private static final Pattern VERSION_WORD = Pattern.compile("\\w*mi(?:x|ks)|rmx|edit|version|wersja|live|zywo|koncert\\w*|unplugged|acoustic"
+            + "|akustyczn\\w*|instrumental\\w*|karaoke|cover|rework|bootleg|mashup|vip|dub|demo|slowed|sped|nightcore|part|pt|cz|czesc");
+
+    /** The words, with any number, of a version that is the recording everyone means: "(Radio Edit)", "(Original Mix)", "- 2011 Remaster". */
+    private static final Pattern USUAL_WORD = Pattern.compile("original|oryginaln\\w*|extended|radio|radiow\\w*|album|albumow\\w*|single|full|long"
+            + "|studio|stereo|mono|digital|remaster|remastered|mix|miks|edit|version|wersja");
+
+    /**
+     * Which version of its song the AI's one line names, as it writes it: "Lady (Hear Me Tonight) (DJ X Remix)" is "DJ X Remix", "Arahja -
+     * Live" is "Live". "" for the recording everyone means — no version named, the rest of a longer title in brackets, a guest artist, or
+     * {@link #USUAL_WORD}s alone.
+     */
+    public static String versionOf(String name) {
+        String line = SongNames.tidy(name);
+        int dash = line.indexOf(" - ");
+        String title = GUESTS.matcher(dash < 0 ? line : line.substring(dash + 3))
+                .replaceAll(guest -> guest.group().endsWith("- ") ? " - " : " ");
+        List<String> parts = new ArrayList<>(BRACKETS.matcher(title).results()
+                .map(part -> part.group().substring(1, part.group().length() - 1).strip()).toList());
+        String unbracketed = BRACKETS.matcher(title).replaceAll(" ");
+        int lastDash = unbracketed.lastIndexOf(" - ");
+        if (lastDash >= 0) {
+            parts.add(unbracketed.substring(lastDash + 3).strip());
+        }
+        return parts.stream().filter(LibraryKey::namesAnotherVersion).collect(Collectors.joining(", "));
+    }
+
+    private static boolean namesAnotherVersion(String part) {
+        List<String> words = Arrays.stream(part.split("[^\\p{L}\\p{M}\\p{N}]+")).map(SongNames::comparable).filter(word -> !word.isEmpty()).toList();
+        return words.stream().anyMatch(word -> VERSION_WORD.matcher(word).matches())
+                && !words.stream().allMatch(word -> USUAL_WORD.matcher(word).matches() || word.chars().allMatch(Character::isDigit));
+    }
+
+    /** Whether two names of one song mean the same version of it ({@link #versionOf}), however each is written. */
+    public static boolean sameVersion(String one, String other) {
+        return SongNames.comparable(versionOf(one)).equals(SongNames.comparable(versionOf(other)));
     }
 
     /** No title left to match: a line of punctuation, a version alone. */

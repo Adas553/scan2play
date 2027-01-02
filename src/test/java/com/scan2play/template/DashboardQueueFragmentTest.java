@@ -80,6 +80,47 @@ class DashboardQueueFragmentTest {
     }
 
     @Test
+    @DisplayName("a song asked for in another version too names it for the DJ; nobody asked: no such line")
+    void shouldNameTheOtherVersions() {
+        SongRequestEntity song = accepted(1, "Skaner - Lato w Kołobrzegu");
+        song.setOtherVersions("Skaner - Lato w Kołobrzegu (DJ <b> Remix)\nSkaner - Lato w Kołobrzegu");
+
+        assertThat(render(List.of(song), PL)).contains("s2p-other-version", "Inne wersje: DJ &lt;b&gt; Remix · oryginał</span>",
+                "title=\"Proszono też o: Skaner - Lato w Kołobrzegu (DJ &lt;b&gt; Remix) · Skaner - Lato w Kołobrzegu. Głosy liczą się razem\"");
+        assertThat(render(List.of(song), Locale.ENGLISH)).contains("Other versions: DJ &lt;b&gt; Remix · original</span>");
+        song.setOtherVersions("Skaner - Lato w Kołobrzegu (Live)");
+        assertThat(render(List.of(song), PL)).contains("Inna wersja: Live</span>");
+        assertThat(render(List.of(accepted(2, "Wilki - Baśka")), PL)).doesNotContain("s2p-other-version");
+    }
+
+    @Test
+    @DisplayName("the rows say how many of them the next night takes off the queue; none: nothing said")
+    void shouldCountWhatTheNextNightTakes() {
+        SongRequestEntity tonight = accepted(9, "Alpha");
+        tonight.setRequestedAt(java.time.Instant.now());
+
+        assertThat(render(List.of(tonight), PL)).doesNotContain("data-clearing");
+        assertThat(render(List.of(accepted(1, "Alpha"), tonight), PL)).contains("data-clearing=\"1 prośba zniknie dziś w nocy i trafi do historii.\"");
+        assertThat(render(java.util.stream.IntStream.range(0, 22).mapToObj(i -> accepted(i, "Alpha")).toList(), PL))
+                .contains("data-clearing=\"22 prośby znikną dziś w nocy i trafią do historii.\"");
+        assertThat(render(java.util.stream.IntStream.range(0, 12).mapToObj(i -> accepted(i, "Alpha")).toList(), PL))
+                .contains("data-clearing=\"12 próśb zniknie dziś w nocy i trafi do historii.\"");
+        assertThat(render(List.of(accepted(1, "Alpha"), accepted(2, "Beta")), Locale.ENGLISH))
+                .contains("data-clearing=\"2 requests will leave the queue tonight and go to the history.\"");
+    }
+
+    @Test
+    @DisplayName("a full list, maybe with more waiting past it: \"at least\"")
+    void shouldSayAtLeast_whereTheQueueHasMoreThanItShows() {
+        List<SongRequestEntity> full = java.util.stream.IntStream.range(0, com.scan2play.service.SongRequestCommandService.QUEUE_READ)
+                .mapToObj(i -> accepted(i, "Alpha")).toList();
+
+        assertThat(render(full, PL)).contains("data-clearing=\"Co najmniej 400 próśb zniknie dziś w nocy i trafi do historii.\"");
+        assertThat(render(full, Locale.ENGLISH)).contains("data-clearing=\"At least 400 requests will leave the queue tonight and go to the history.\"");
+        assertThat(render(full.subList(1, full.size()), PL)).contains("data-clearing=\"399 próśb zniknie");
+    }
+
+    @Test
     @DisplayName("V29: a song on the hosts' \"koniecznie zagrać\" list is marked ⭐ in the queue")
     void shouldMarkTheSongsTheHostsWant() {
         String html = render(List.of(accepted(1, "Golec uOrkiestra - Hej sokoły"), accepted(2, "Beta")), PL,
@@ -284,9 +325,9 @@ class DashboardQueueFragmentTest {
         String free = engine.process("dashboard", Set.of("songTableBody"), context);
 
         for (String html : List.of(noLimit, limitOff)) {
-            assertThat(html).contains("title=\"AI nie działało, gdy przyszła:").doesNotContain("Free", "??");
+            assertThat(html).contains("title=\"AI nie działało, gdy przyszła, albo podało inną piosenkę niż wybrana z podpowiedzi:").doesNotContain("Free", "??");
         }
-        assertThat(free).contains("title=\"AI jej nie oceniło (nie działało albo oceny planu Free na ten wieczór się skończyły):")
+        assertThat(free).contains("title=\"AI jej nie oceniło (nie działało, oceny planu Free na ten wieczór się skończyły albo podało inną piosenkę niż wybrana z podpowiedzi):")
                 .doesNotContain("??");
     }
 

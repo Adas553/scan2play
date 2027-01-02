@@ -15,6 +15,7 @@ import com.scan2play.service.PartyScheduleService;
 import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.BookingContact;
 import com.scan2play.util.CodeGenerator;
 import com.scan2play.util.PartySchedule;
@@ -107,7 +108,7 @@ public class DjPartySettingsController {
     public String endParty(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication,
                            HttpSession session) {
         PartySettingsEntity settings = sessionHelper.require(partyCode, StaffPermission.OPEN_CLOSE, authentication, session);
-        log.info("Ending party {} by {}", settings.getPartyCode(), authentication.getName());
+        log.info("Ending party {} by {}", settings.getPartyCode(), AccountIds.forLog(authentication.getName()));
         partyScheduleService.setActive(settings.getPartyCode(), false);
         return REDIRECT_DASHBOARD;
     }
