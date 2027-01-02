@@ -4,13 +4,13 @@ import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.VibeType;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.AfterCommit;
+import com.scan2play.util.SongNames;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -65,7 +65,7 @@ public class NewPartyService {
         } else if (waiting > 0) {
             djService.keepWaiting(partyCode);   // the next night must not take the list the DJ has just kept
         }
-        int forgotten = songRequestRepository.forgetAcceptedByTheDj(partyCode);
+        int forgotten = forgetAcceptedByTheDj(partyCode);
         deckSetService.repeatsCountedFrom(partyCode, Instant.now());
         settingsCommands.updateSettings(partyCode, s -> {
             s.setGlobalVibe(vibe);
@@ -81,21 +81,29 @@ public class NewPartyService {
     /**
      * A change of the party's settings that may change its vibe (the genre, the DJ's note). When it does, the DJ's earlier
      * "✓ Przyjmij" no longer hold: they were said about another vibe. The songs that wait keep theirs — they are in the queue because
-     * the DJ wants them there.
+     * the DJ wants them there. A note put right — a comma, a capital letter, a space — says the same vibe.
+     *
+     * @return how many of them the change ended: the DJ is told, as the next guest may hear a no to a song the DJ has taken
      */
     @Transactional
-    public void changeVibe(String partyCode, Consumer<PartySettingsEntity> change) {
+    public int changeVibe(String partyCode, Consumer<PartySettingsEntity> change) {
         songRequestRepository.lockRequests(SongRequestCommandService.lockKey(partyCode));
         boolean[] changed = new boolean[1];
         settingsCommands.updateSettings(partyCode, s -> {
             VibeType vibe = s.getGlobalVibe();
-            String note = s.getVibeNote();
+            String words = SongNames.comparable(s.getVibeNote());
             change.accept(s);
-            changed[0] = vibe != s.getGlobalVibe() || !Objects.equals(note, s.getVibeNote());
+            changed[0] = vibe != s.getGlobalVibe() || !words.equals(SongNames.comparable(s.getVibeNote()));
         });
-        if (changed[0]) {
-            int forgotten = songRequestRepository.forgetAcceptedByTheDj(partyCode);
-            log.info("Party [{}]: the vibe changed — {} earlier acceptance(s) by the DJ forgotten", partyCode, forgotten);
+        if (!changed[0]) {
+            return 0;
         }
+        int forgotten = forgetAcceptedByTheDj(partyCode);
+        log.info("Party [{}]: the vibe changed — {} earlier acceptance(s) by the DJ forgotten", partyCode, forgotten);
+        return forgotten;
+    }
+
+    private int forgetAcceptedByTheDj(String partyCode) {
+        return songRequestRepository.forgetAcceptedByTheDj(partyCode, Instant.now().minus(SongEvaluationService.DJ_ACCEPTED_REMEMBERED));
     }
 }

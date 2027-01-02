@@ -101,7 +101,7 @@ class PlanFeatureEndpointsTest {
         dashboard.init();
         return MockMvcBuilders.standaloneSetup(
                         new DjSongController(DjSongControllerTest.restoring(), helper, plans, mock(com.scan2play.service.SongRequestCommandService.class), codesAsTexts()),
-                        new DjPartySettingsController(settings, mock(com.scan2play.service.PartyCodeService.class), helper, plans, com.scan2play.service.PartySchedules.of(settings), com.scan2play.service.NewParties.of(settings)),
+                        new DjPartySettingsController(settings, mock(com.scan2play.service.PartyCodeService.class), helper, plans, com.scan2play.service.PartySchedules.of(settings), com.scan2play.service.NewParties.of(settings), codesAsTexts()),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), plans, "https://www.scan2play.com.pl/"),
                         new DjLibraryController(mock(com.scan2play.service.DjLibraryService.class), helper, plans, codesAsTexts(),

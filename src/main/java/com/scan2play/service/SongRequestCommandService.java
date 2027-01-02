@@ -42,14 +42,14 @@ import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 public class SongRequestCommandService {
 
     /**
-     * What happened to a request: a new row, a vote on a waiting song, or nothing — the guest's own song already waits, or the DJ
-     * skipped this song lately.
+     * What happened to a request: a new row, a vote on a waiting song, or nothing — the guest's own song already waits, the DJ
+     * skipped this song lately, or the AI rejected it as it rejected the same guest's request for it before.
      */
-    public enum Outcome { NEW, VOTE, ALREADY_YOURS, SKIPPED_BY_DJ }
+    public enum Outcome { NEW, VOTE, ALREADY_YOURS, SKIPPED_BY_DJ, REJECTED_AGAIN }
 
     /**
      * @param request the row the request is in now: the new one, or the waiting song it was counted on (with its votes), or the
-     *                request the DJ skipped ({@link Outcome#SKIPPED_BY_DJ}; nothing was saved)
+     *                request the DJ skipped ({@link Outcome#SKIPPED_BY_DJ}; nothing was saved), or the guest's earlier rejected one
      */
     public record Saved(Outcome outcome, SongRequestEntity request, boolean dedicationAdded) {
 
@@ -94,7 +94,7 @@ public class SongRequestCommandService {
     public static final int QUEUE_READ = 2000;
 
     /** The most of the DJ's skips a request is compared with (a bounded read; two hours have far fewer). */
-    private static final int SKIPS_READ = 100;
+    static final int SKIPS_READ = 100;
 
     private final SongRequestRepository songRequestRepository;
     private final SongRequestDedicationRepository dedicationRepository;
@@ -106,7 +106,9 @@ public class SongRequestCommandService {
      * (and keeps its name, its link, its verdict and the words of the guest who asked first). A guest's own waiting song is not
      * counted again ({@link Outcome#ALREADY_YOURS}). That holds for a request the AI rejected too: the AI does not judge a song the
      * same way every time, and the party took this one already — the caller tells the guest the verdict the song was taken with.
-     * A rejected request for a song that does not wait is a row of its own — the history shows it.
+     * A rejected request for a song that does not wait is a row of its own — the history shows it —, but one a guest: the DJ may take
+     * each row ("✓ Przyjmij"), and each brings its vote, so a guest who asked three times would have three
+     * ({@link Outcome#REJECTED_AGAIN}).
      * <p>
      * A song the DJ skipped ("Pomiń" — usually "I do not have it") within {@link #SKIP_REMEMBERED} is not saved again: it would
      * come back to the queue with every guest who asks for it ({@link Outcome#SKIPPED_BY_DJ}). Clearing the whole queue is not
@@ -321,8 +323,19 @@ public class SongRequestCommandService {
             request.setRequestNumber(number != null ? number : songRequestRepository.maxRequestNumber(request.getPartyCode()) + 1);
             // the guests' list shows the new song with its next read, not up to 3 s later (review 2026-10-14 K1)
             djService.refreshQueue(request.getPartyCode());
+        } else {
+            Optional<SongRequestEntity> before = rejectedBefore(request, guestsOwnIds);
+            if (before.isPresent()) {
+                return new Saved(Outcome.REJECTED_AGAIN, before.get());
+            }
         }
         return new Saved(Outcome.NEW, songRequestRepository.save(request));
+    }
+
+    /** The guest's own earlier request for the same song that the AI rejected and the DJ has not taken, if any. */
+    private Optional<SongRequestEntity> rejectedBefore(SongRequestEntity request, Set<Long> guestsOwnIds) {
+        return guestsOwnIds.isEmpty() ? Optional.empty()
+                : sameSong(songRequestRepository.findRejectedByTheAi(request.getPartyCode(), guestsOwnIds), request.getSongName());
     }
 
     /**

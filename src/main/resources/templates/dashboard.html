@@ -491,10 +491,10 @@
                 <button type="submit" class="btn btn-sm btn-warning text-nowrap" th:title="#{dashboard.queue.clearing.keep.title}"
                         th:text="#{dashboard.queue.clearing.keep}">Keep for another day</button>
             </form>
-            <th:block th:if="${(access == null or access.may('WISHES')) and (plan == null or plan.allows('WISHES'))}">
+            <span th:if="${(access == null or access.may('WISHES')) and (plan == null or plan.allows('WISHES'))}" class="s2p-clearing-events">
                 <span th:text="#{dashboard.queue.clearing.before}">Collecting songs before the party?</span>
                 <a class="link-info text-nowrap" th:href="@{/dj/wishes(party=${partyCode})}" th:text="#{dashboard.queue.clearing.events}">Use Events →</a>
-            </th:block>
+            </span>
         </div>
         <!--/* More wait than the table shows (PanelQueue): how many, and which are shown — from the rows' data-over (polling.js) */-->
         <p id="queueOver" class="small text-secondary mb-2" role="status" hidden></p>
@@ -922,8 +922,8 @@
         <button type="button" class="btn btn-action flex-shrink-0 ms-auto" data-undo-button
                 th:text="#{dashboard.undo.button}">Undo</button>
     </div>
-    <!--/* "↩ Przywróć", "✓ Przyjmij" or "Cofnij" of a song that waits already: nothing changed, and the server's line says which one
-         waits (forms.js) */-->
+    <!--/* What a form did that the page alone does not show, in the server's one line: the song put back is in the queue, or waits there
+         already; how many requests stay another day; how many songs the AI judges again (forms.js, sayWhatHappened) */-->
     <div id="restoreNote" class="s2p-undo-toast text-break" role="status" aria-live="polite" hidden></div>
     <div th:replace="~{fragments/components :: formRefused}"></div>
 </div>

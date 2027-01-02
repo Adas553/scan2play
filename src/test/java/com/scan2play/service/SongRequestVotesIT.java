@@ -328,6 +328,37 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
     }
 
     /**
+     * A guest who asks three times for a song the AI rejects has one request, so "✓ Przyjmij" gives it one vote; another guest's is a
+     * row of its own, and so is one the DJ has skipped or cleared since.
+     */
+    @Test
+    void aGuestRejectedThreeTimes_hasOneRequest_andOneVoteOnceTheDjTakesIt() {
+        String party = newParty();
+        SongRequestEntity refused = request(party, "Łobuzy & Akcent - Mandacik", "rejected", null);
+        refused.setChecked(true);
+        Long first = commands.saveOrVote(refused, Set.of()).request().getId();
+        for (int i = 0; i < 2; i++) {
+            SongRequestCommandService.Saved again = commands.saveOrVote(request(party, "Akcent - Mandacik", "rejected", null), Set.of(first),
+                    new SongRequestCommandService.Dedication("Dla Kasi", true));
+            assertThat(again.outcome()).isEqualTo(Outcome.REJECTED_AGAIN);
+            assertThat(again.request().getId()).isEqualTo(first);
+            assertThat(again.dedicationAdded()).isTrue();
+        }
+        assertThat(commands.saveOrVote(request(party, "Wilki - Baśka", "rejected", null), Set.of(first)).outcome()).as("another song")
+                .isEqualTo(Outcome.NEW);
+        Long another = commands.saveOrVote(request(party, "Łobuzy - Mandacik", "rejected", null), Set.of()).request().getId();
+        assertThat(another).as("another guest").isNotEqualTo(first);
+
+        dj.restoreSong(first, party);
+        dj.restoreSong(another, party);
+
+        assertThat(jdbc.queryForMap("SELECT votes, dedications FROM song_requests WHERE id = ?", first).values()).containsExactly(2, 2);
+        dj.clearQueue(party);
+        assertThat(commands.saveOrVote(request(party, "Łobuzy - Mandacik", "rejected", null), Set.of(first)).outcome())
+                .as("cleared from the queue: the DJ has dealt with that one").isEqualTo(Outcome.NEW);
+    }
+
+    /**
      * "✓ Przyjmij" in the history: a request the AI rejected waits in the queue, with the party's next number — and the next guest's
      * request for it, rejected by the AI again, is a vote on it and hears no refusal.
      */
@@ -835,22 +866,26 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
     void theLastNightThatTookRequests_isToldUntilTheyAreBack() {
         String party = newParty();
         java.time.LocalDate today = java.time.LocalDate.now(com.scan2play.util.Times.DISPLAY_ZONE);
-        assertThat(dj.lastCleared(party)).isEmpty();
+        assertThat(dj.lastCleared(party, null)).isEmpty();
         clearedByTheApp(party, "Kult - Arahja", 1, today.minusDays(4));
-        assertThat(dj.lastCleared(party)).as("too long ago").isEmpty();
+        assertThat(dj.lastCleared(party, null)).as("too long ago").isEmpty();
         clearedByTheApp(party, "Wilki - Baśka", 2, today.minusDays(2));
         clearedByTheApp(party, "sanah - Szampan", 2, today.minusDays(1));
         clearedByTheApp(party, "Perfect - Autobiografia", 2, today.minusDays(1));
 
-        DjService.ClearedNight night = dj.lastCleared(party).orElseThrow();
+        DjService.ClearedNight night = dj.lastCleared(party, null).orElseThrow();
         assertThat(com.scan2play.util.Times.dayKey(night.at())).isEqualTo(today.minusDays(1).toString());
         assertThat(night.requests()).isEqualTo(2);
 
+        // "Zacznij nową imprezę" after that night: its requests are the last party's; one begun before the night changes nothing
+        assertThat(dj.lastCleared(party, night.at().plusSeconds(60))).isEmpty();
+        assertThat(dj.lastCleared(party, night.at().minusSeconds(60))).contains(night);
+
         dj.restoreCleared(party, today.minusDays(1));
-        assertThat(dj.lastCleared(party)).map(before -> com.scan2play.util.Times.dayKey(before.at())).as("then the night before it")
+        assertThat(dj.lastCleared(party, null)).map(before -> com.scan2play.util.Times.dayKey(before.at())).as("then the night before it")
                 .contains(today.minusDays(2).toString());
         dj.restoreCleared(party, today.minusDays(2));
-        assertThat(dj.lastCleared(party)).isEmpty();
+        assertThat(dj.lastCleared(party, null)).isEmpty();
     }
 
     /** "✓ Przyjmij" is remembered past "Zagrane" and the night, not past the DJ's own skip; undone, the skip is forgotten. */

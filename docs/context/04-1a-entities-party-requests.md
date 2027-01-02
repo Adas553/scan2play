@@ -109,7 +109,7 @@ queue (`QueueClearing`, `clearOldWaitingRequests` → `SongRequestRepository.cle
 code for every event, so last week's would stand among tonight's. **"Zostaw na kolejną dobę"** in the yellow line keeps what the next
 night would take (`POST /dj/dashboard/keep-queue`, `DjService.keepWaiting` → `SongRequestRepository.keepWaiting`: `restored_at` = now, on
 those rows alone); the night after takes them unless kept again. **What the last night took is said above the queue** ("W nocy 30.12 zniknęły
-z kolejki 152 prośby", `DjService.lastCleared`: the latest night of the last 3 days with a request that may still go back), with that day's "↩ Przywróć". Songs
+z kolejki 152 prośby", `DjService.lastCleared`: the latest night of the last 3 days, and since "Zacznij nową imprezę", with a request that may still go back), with that day's "↩ Przywróć". Songs
 collected for days before a party belong to its event (the wishes, `05-1i-wishes.md`), and the panel says so above the queue (`#queueClearing`,
 `05-1d-panel-heading-queue.md`). Both also run after every start (`atStart`, `ApplicationReadyEvent`; a failure is logged and never stops the
 start), so a night the app was down skips nothing; the queues as the last night should have left them, so a deploy in the evening takes

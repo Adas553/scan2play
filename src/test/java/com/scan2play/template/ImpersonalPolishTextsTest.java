@@ -19,9 +19,9 @@ class ImpersonalPolishTextsTest {
 
     /**
      * "-łeś" / "-łaś" (you did, by gender), "-łbyś" / "-łabyś" (you would) and "gotowy" / "gotowa" (ready, by gender), as whole words,
-     * in any case.
+     * in any case. Not "Nowa impreza gotowa": that is the party.
      */
-    private static final Pattern GENDERED = Pattern.compile("\\p{L}+(łeś|łaś|łbyś|łabyś)\\b|\\bgotow[ya]\\b",
+    private static final Pattern GENDERED = Pattern.compile("\\p{L}+(łeś|łaś|łbyś|łabyś)\\b|(?<!impreza )\\bgotow[ya]\\b",
             Pattern.UNICODE_CHARACTER_CLASS | Pattern.CASE_INSENSITIVE);
 
     /**

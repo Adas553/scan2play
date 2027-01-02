@@ -150,6 +150,38 @@ S2P.scenario({
 });
 
 S2P.scenario({
+    name: 'skip-undo-late-answer',
+    title: 'a slow connection: the answer to "Cofnij" comes after the next song is marked — that song keeps its own "Cofnij"',
+    setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }, { id: 2, name: 'sanah - Szampan', url: '' }] },
+    run: async function (t) {
+        const bar = document.getElementById('undoSkip');
+        const names = function () { return bar.hidden ? null : bar.querySelector('[data-undo-song]').textContent; };
+        const skip = function (id) { return document.querySelector('#song-list tr[data-song-id="' + id + '"] form[action="/dj/dashboard/dismiss"] button'); };
+        // the rendered rows have the buttons: the second one is kept, and the polls wait, until both songs are marked
+        const second = skip(2);
+        const real = window.fetch;
+        let answer = null;
+        window.fetch = function (url, options) {
+            const sent = String(url);
+            if (sent.indexOf('/dj/dashboard/updates') >= 0) return new Promise(function () {});
+            const response = real.call(window, url, options);
+            return sent.indexOf('/dj/dashboard/restore') < 0 ? response
+                : response.then(function (r) { return new Promise(function (resolve) { answer = function () { resolve(r); }; }); });
+        };
+        skip(1).click();
+        await t.waitFor(function () { return names() === 'Wilki - Baśka'; }, '"Cofnij" of the first song', 2500);
+        bar.querySelector('[data-undo-button]').click();
+        await t.waitFor(function () { return answer; }, 'the server to have answered', 2500);
+        second.click();
+        await t.waitFor(function () { return names() === 'sanah - Szampan'; }, '"Cofnij" of the second song', 2500);
+        answer();
+        await t.sleep(300);
+        t.step('the second song keeps its "Cofnij"', names(), 'sanah - Szampan');
+        t.step('no line of the first one in its place', document.getElementById('restoreNote').hidden, true);
+    }
+});
+
+S2P.scenario({
     name: 'skip-undo-goes',
     title: 'the "Cofnij" bar goes by itself after a few seconds, and nothing is put back',
     setup: { queue: [{ id: 2, name: 'sanah - Szampan', url: 'https://www.youtube.com/results?search_query=sanah' }] },

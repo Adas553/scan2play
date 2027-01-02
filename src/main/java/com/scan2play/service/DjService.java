@@ -244,17 +244,16 @@ public class DjService {
         evictDashboardQueueAfterCommit(ownerPartyCode);
         log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
                 skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : clearedByTheApp ? "cleared by the app" : "played", ownerPartyCode);
-        return Restored.BACK;
+        return new Restored(true, song, 0);
     }
 
     /**
-     * What {@link #restoreSong} did: the request waits in the queue ({@code done}), or not. {@code waiting}: the same song that waits
-     * already, when that is why — the DJ is told which, as it may be there by another of its names —, else null; {@code votes}: how many
-     * the request brought to it, 0 when nothing changed.
+     * What {@link #restoreSong} did: the request waits in the queue again ({@code done}), or not. {@code song}: that request, or the same
+     * song that waited already — the DJ is told which, as it may be there by another of its names —, null when there is neither;
+     * {@code votes}: how many the request brought to the song that waited, 0 when nothing changed.
      */
-    public record Restored(boolean done, SongRequestEntity waiting, int votes) {
+    public record Restored(boolean done, SongRequestEntity song, int votes) {
 
-        static final Restored BACK = new Restored(true, null, 0);
         static final Restored NOT = new Restored(false, null, 0);
     }
 
@@ -356,10 +355,17 @@ public class DjService {
     public record ClearedNight(Instant at, long requests) {
     }
 
-    /** The latest such night within {@link #CLEARED_TOLD}, for the line above the queue; empty when nothing of it is left to put back. */
+    /**
+     * The latest such night within {@link #CLEARED_TOLD}, for the line above the queue; empty when nothing of it is left to put back.
+     *
+     * @param partySince since when the party is this one ({@code historyClearedAt}; null: always): a night before "Zacznij nową
+     *                   imprezę" took the last party's requests, and one tap on the line would bring them to this one. The history
+     *                   still has them.
+     */
     @Transactional(readOnly = true)
-    public Optional<ClearedNight> lastCleared(String partyCode) {
-        Instant since = Instant.now().minus(CLEARED_TOLD);
+    public Optional<ClearedNight> lastCleared(String partyCode, Instant partySince) {
+        Instant told = Instant.now().minus(CLEARED_TOLD);
+        Instant since = partySince != null && partySince.isAfter(told) ? partySince : told;
         List<SongRequestRepository.ClearedRun> runs = songRequestRepository.countClearedByTheApp(partyCode);
         return runs.stream().map(SongRequestRepository.ClearedRun::getClearedAt).filter(at -> at.isAfter(since)).max(Comparator.naturalOrder())
                 .map(latest -> new ClearedNight(latest, runs.stream()

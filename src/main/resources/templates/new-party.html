@@ -36,13 +36,13 @@
                 <input class="form-check-input" type="radio" name="queue" id="newPartyKeep" value="KEEP" required
                        th:classappend="${newPartyAsk == true} ? 'is-invalid'">
                 <label class="form-check-label text-light" for="newPartyKeep"><span><span th:text="#{newparty.queue.keep}">Leave them in the queue</span>
-                    <span class="d-block small text-secondary" th:text="#{newparty.queue.keep.help}">Guests collected them for this party.</span></span></label>
+                    <span class="d-block small text-secondary" th:text="#{newparty.queue.keep.help}">If guests collected them for this party.</span></span></label>
             </div>
             <div class="form-check s2p-switch-row mb-0">
                 <input class="form-check-input" type="radio" name="queue" id="newPartyMove" value="TO_HISTORY" required
                        th:classappend="${newPartyAsk == true} ? 'is-invalid'">
                 <label class="form-check-label text-light" for="newPartyMove"><span><span th:text="#{newparty.queue.move}">Move them to the history</span>
-                    <span class="d-block small text-secondary" th:text="#{newparty.queue.move.help}">They are left from the last party. They cannot be put back.</span></span></label>
+                    <span class="d-block small text-secondary" th:text="#{newparty.queue.move.help}">If they are left from the last party. They cannot be put back later.</span></span></label>
             </div>
         </fieldset>
 
@@ -68,6 +68,13 @@
                 th:text="${schedule.openText != null} ? ${schedule.openText} + '.' : #{newparty.what.opens}">The party opens at once.</li>
             <li th:if="${schedule.closeText != null}" id="newPartyCloses" th:text="${schedule.closeText} + '.'">Closes today at 3:00.</li>
             <li th:text="#{newparty.what.stays}">The history, the summaries and the settings stay.</li>
+            <!--/* a game or a question of the last party goes on into this one: whoever scans the code sees it */-->
+            <li th:if="${newPartyBingo or newPartyPoll}" id="newPartyRuns" class="text-light"><span
+                    th:text="${newPartyBingo and newPartyPoll} ? #{newparty.what.runs.both} : (${newPartyBingo} ? #{newparty.what.runs.bingo} : #{newparty.what.runs.poll})">The bingo and the question go on.</span>
+                <a th:if="${newPartyBingo}" class="link-info text-nowrap" th:href="@{/dj/bingo(party=${partyCode})}"
+                   th:text="#{newparty.what.runs.bingo.open}">Bingo →</a>
+                <a th:if="${newPartyPoll}" class="link-info text-nowrap" th:href="@{/dj/polls(party=${partyCode})}"
+                   th:text="#{newparty.what.runs.poll.open}">Question →</a></li>
             <li th:if="${hostBlockedCount + hostWantedCount > 0}" id="newPartyLists" class="text-light"><span
                     th:text="#{newparty.what.lists(${hostBlockedCount}, ${hostWantedCount})}">The hosts' lists stay too: don't play 2, must play 1.</span>
                 <a class="link-info text-nowrap" th:href="@{/dj/settings(party=${partyCode})} + '#hostListsCard'"

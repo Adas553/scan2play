@@ -75,9 +75,23 @@ class DjSongControllerTest {
                 SongRequestEntity.builder().songName("Skaner - Lato <b>").requestNumber(number).build(), 0));
     }
 
+    /** The row leaves the history, and on a phone its button is a bare ✓: the DJ hears where the song went. */
     @Test
-    void aRequestPutBack_needsNoWords() throws Exception {
-        when(djService.restoreSong(5L, PARTY)).thenReturn(BACK);
+    void aRequestPutBack_isNamed_asInTheQueueNow() throws Exception {
+        when(djService.restoreSong(5L, PARTY)).thenReturn(new DjService.Restored(true,
+                SongRequestEntity.builder().songName("Skaner - Lato").requestNumber(27).build(), 0));
+
+        mockMvc.perform(restore().header("X-Requested-With", "fetch")).andExpect(status().isOk())
+                .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)))
+                .andExpect(content().string("Skaner - Lato (#27): w kolejce."));
+        mockMvc.perform(restore()).andExpect(redirectedUrl("/dj/dashboard"));
+
+        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said", "Skaner - Lato (#27): w kolejce.", false));
+    }
+
+    @Test
+    void nothingToPutBack_needsNoWords() throws Exception {
+        when(djService.restoreSong(5L, PARTY)).thenReturn(new DjService.Restored(false, null, 0));
 
         mockMvc.perform(restore().header("X-Requested-With", "fetch")).andExpect(status().isNoContent()).andExpect(content().string(""));
         mockMvc.perform(restore()).andExpect(redirectedUrl("/dj/dashboard"));
@@ -114,12 +128,22 @@ class DjSongControllerTest {
         when(djService.keepWaiting(PARTY)).thenReturn(152);
         MockHttpServletRequestBuilder keep = post("/dj/dashboard/keep-queue").param("partyCode", PARTY).session(session)
                 .locale(Locale.forLanguageTag("pl"));
-        String said = "Dziś w nocy nic nie zniknie. Na kolejną dobę zostaje: 152";
+        String said = "Zostają na kolejną dobę: 152. Dziś w nocy nic nie zniknie.";
 
         mockMvc.perform(keep).andExpect(redirectedUrl("/dj/dashboard"));
         assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said", said, false));
         mockMvc.perform(keep.header("X-Requested-With", "fetch")).andExpect(status().isOk())
                 .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))).andExpect(content().string(said));
+    }
+
+    /** A page opened before the night's run and clicked after it: "stay: 0" would read as if the queue were safe. */
+    @Test
+    void nothingLeftToKeep_isSaidInWords_notAsAZero() throws Exception {
+        when(djService.keepWaiting(PARTY)).thenReturn(0);
+
+        mockMvc.perform(post("/dj/dashboard/keep-queue").param("partyCode", PARTY).session(session).locale(Locale.forLanguageTag("pl"))
+                        .header("X-Requested-With", "fetch"))
+                .andExpect(content().string("Nie ma już próśb do zostawienia — najbliższej nocy nic nie zniknie."));
     }
 
     @Test
@@ -148,6 +172,16 @@ class DjSongControllerTest {
         assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said",
                 "Wróciło do kolejki: 11. Dołączyło do piosenek, które już czekały: 13 (głosy dodane). W historii zostało: 2 — w kolejce nie ma już"
                         + " miejsca.", false));
+    }
+
+    /** All of them joined songs that wait: no "back in the queue: 0". */
+    @Test
+    void aDayWhoseSongsAllWaitAlready_saysSo() throws Exception {
+        LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
+        when(djService.restoreCleared(PARTY, today)).thenReturn(new DjService.RestoredDay(0, 6, 0));
+
+        mockMvc.perform(restoreDay(today.toString()).header("X-Requested-With", "fetch"))
+                .andExpect(content().string("Te piosenki już czekały w kolejce: 6. Głosy dodane."));
     }
 
     /** A day the history never has is the sender's mistake, whatever its size: the farthest ones do not fit a moment in time. */

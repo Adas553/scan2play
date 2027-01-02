@@ -264,7 +264,7 @@ S2P.scenario({
 
 S2P.scenario({
     name: 'history-accept-waits-already',
-    title: '"✓ Przyjmij" of a song that waits already: the panel says which one waits, for a few seconds, where "Cofnij" stands and never over it; put back, it says nothing',
+    title: '"✓ Przyjmij" of a song that waits already: the panel says which one waits, for a few seconds, where "Cofnij" stands and never over it; put back, it says that the song is in the queue',
     setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }], restoreWaits: 'Ta piosenka już czeka w kolejce: Golf <b> (#27)' },
     run: async function (t) {
         const note = document.getElementById('restoreNote');
@@ -298,11 +298,9 @@ S2P.scenario({
         await accept('before one put back');
         await t.waitFor(function () { return !note.hidden; }, 'the line before one put back', 5000);
         await t.stand.config({ restoreWaits: null });
-        const sent = await t.stand.count('POST /dj/dashboard/restore');
         await accept('put back');
-        for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === sent; i++) await t.sleep(100);
-        await t.sleep(300);
-        t.step('put back: no words', note.hidden, true);
+        await t.waitFor(function () { return !note.hidden && /w kolejce\.$/.test(note.textContent); }, 'the line after one put back', 5000);
+        t.step('put back: which one, and where it is', note.textContent, 'Rejected Golf (#28): w kolejce.');
     }
 });
 

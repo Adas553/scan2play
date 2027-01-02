@@ -167,6 +167,9 @@ class GuestSessionServiceTest {
             service.rememberRequest(session, PARTY_CODE, id);
         }
         assertThat(service.myRequestIds(session, PARTY_CODE)).hasSize(GuestSessionService.MY_REQUESTS_KEPT).doesNotContain(7L);
+
+        service.rememberRequest(session, PARTY_CODE, 105L);   // the same one again takes no other's place
+        assertThat(service.myRequestIds(session, PARTY_CODE)).hasSize(GuestSessionService.MY_REQUESTS_KEPT).contains(100L, 105L);
     }
 
     /**

@@ -62,6 +62,9 @@
             form.addEventListener('submit', function (e) { e.preventDefault(); sent++; });
             document.getElementById('newPartyStart').click();
             t.step('sent at once', sent, 1);
+            const start = document.getElementById('newPartyStart');
+            t.check('closed: the one button that starts a party, in its colour', !document.querySelector('form[action="/dj/start-party"]')
+                && getComputedStyle(start).backgroundColor !== 'rgba(0, 0, 0, 0)');
             t.check('nothing sideways', fits());
         }
     });

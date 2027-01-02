@@ -43,7 +43,8 @@
            th:text="${schedule != null and schedule.guestOpensText != null} ? #{dashboard.alert.party_closed.opens(${schedule.guestOpensText})} : #{dashboard.alert.party_closed.description}">Guests scanning your QR code will see that the party has ended. They cannot add new songs.</p>
 
         <!--/* every form of the panel names the party it shows (V32: two tabs, two parties) */-->
-        <form th:if="${access == null or access.may('OPEN_CLOSE')}" th:action="@{/dj/start-party}" method="POST">
+        <!--/* not on the page that starts the next party: there it would be the bigger of two buttons, and it starts nothing new */-->
+        <form th:if="${(access == null or access.may('OPEN_CLOSE')) and newPartyTyped == null}" th:action="@{/dj/start-party}" method="POST">
             <input type="hidden" name="partyCode" th:value="${partyCode}">
             <button type="submit" class="btn btn-action btn-lg" th:text="#{dashboard.button.resume_party}">
                 ▶ Resume Party and Open the Dancefloor

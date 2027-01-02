@@ -57,9 +57,18 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
                                                Pageable pageable);
 
     /**
+     * Those of {@code ids} — what one guest's session remembers, so a bounded list — that the AI rejected at this party and that are
+     * still so: not skipped, nor cleared from the queue.
+     */
+    @Query("SELECT s FROM SongRequestEntity s WHERE s.id IN :ids AND s.partyCode = :partyCode AND s.decision = 'rejected' "
+            + "AND s.skippedAt IS NULL AND s.clearedAt IS NULL")
+    List<SongRequestEntity> findRejectedByTheAi(@Param("partyCode") String partyCode, @Param("ids") Collection<Long> ids);
+
+    /**
      * The party's songs the DJ took though the AI had rejected them ("✓ Przyjmij", V102) after {@code since}, the latest first: played
-     * since, cleared by the night or waiting, all the same. Not one the DJ skipped afterwards. Asked for only when the AI rejects a
-     * request ({@code SongEvaluationService}); {@code idx_party_decision_time} narrows it to the party's rows.
+     * since, cleared by the night or waiting, all the same. Not one that was itself skipped afterwards; a skip of another request for
+     * the same song is the caller's to look for. Asked for only when the AI rejects a request ({@code SongEvaluationService});
+     * {@code idx_party_decision_time} narrows it to the party's rows.
      */
     @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.djAcceptedAt > :since AND s.skippedAt IS NULL "
             + "ORDER BY s.djAcceptedAt DESC")
@@ -67,15 +76,16 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
     /**
      * The DJ's "✓ Przyjmij" of the party's songs no longer hold (another vibe, the next party: {@code NewPartyService}) — but for those
-     * that wait, which the DJ has in the queue. Under the party's requests' lock.
+     * that wait, which the DJ has in the queue. Only the ones after {@code since}: an older one holds no longer anyway, and the DJ is
+     * told the number. Under the party's requests' lock.
      *
      * @return how many there were
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SongRequestEntity s SET s.djAcceptedAt = NULL WHERE s.partyCode = :partyCode AND s.djAcceptedAt IS NOT NULL "
+    @Query("UPDATE SongRequestEntity s SET s.djAcceptedAt = NULL WHERE s.partyCode = :partyCode AND s.djAcceptedAt > :since "
             + "AND s.decision <> 'accepted'")
-    int forgetAcceptedByTheDj(@Param("partyCode") String partyCode);
+    int forgetAcceptedByTheDj(@Param("partyCode") String partyCode, @Param("since") Instant since);
 
     /** How many requests wait in the party's queue. */
     @Query("SELECT COUNT(s) FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'accepted'")

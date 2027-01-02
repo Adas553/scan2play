@@ -139,6 +139,7 @@ public class GuestSessionService {
             return;
         }
         List<Long> kept = new ArrayList<>(myRequestList(session, partyCode));
+        kept.remove(requestId);   // a rejected song asked for again is the same request
         kept.add(requestId);
         if (kept.size() > MY_REQUESTS_KEPT) {
             kept = new ArrayList<>(kept.subList(kept.size() - MY_REQUESTS_KEPT, kept.size()));

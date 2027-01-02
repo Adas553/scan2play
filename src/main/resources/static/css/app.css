@@ -1256,7 +1256,11 @@ th[data-sort].sort-desc::after {
 /* the lines above the queue, each with its button: what the next night takes, what the last one took (also over an empty queue) */
 .s2p-clearing.alert .s2p-clearing-keep { display: inline-block; margin: 0.25rem 0.5rem 0.25rem 0.25rem !important; }
 /* on a phone a line of its own: in the middle of the wrapped sentence it pushed the lines apart */
-@media (max-width: 767.98px) { .s2p-clearing.alert .s2p-clearing-keep { display: block; margin: 0.375rem 0 !important; } }
+@media (max-width: 767.98px) {
+    .s2p-clearing.alert .s2p-clearing-keep { display: block; margin: 0.375rem 0 !important; }
+    /* the yellow line has its own button; the way to the events would take two more lines from the queue, and the quiet line has it */
+    .s2p-clearing.alert .s2p-clearing-events { display: none; }
+}
 .s2p-clearing .s2p-clearing-keep[hidden] { display: none; }
 .s2p-cleared:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 /* nothing waits: what to do next (the QR code, the print, the vibe) in place of the table, its search and "Ukryj „Nie masz”" (nothing

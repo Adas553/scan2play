@@ -9,7 +9,11 @@ is "Wyczyść kolejkę" (no way back). Without an answer nothing is changed and 
 server, which counts under the party's lock: a request may have come since the page was opened). Then, in one transaction: the DJ's earlier "✓ Przyjmij" are forgotten but of the
 songs that wait; songs played so far are no repeats (`history_cleared_at`); the guests' 24 h limit starts again; the party opens — unless
 it is closed with an opening planned, which then opens it (`PartyScheduleService.openUnlessPlanned`). What stays: the code, every other setting, the hosts' lists (the page says how many
-lines, with the way to them), the history, the summaries (one an evening: two parties of one day share it). The panel says once what became of the requests. In the log:
+lines, with the way to them), the history, the summaries (one an evening: two parties of one day share it) — and a bingo or a question to
+the guests that runs: the page says so, with the way to end it (`#newPartyRuns`). The panel says once "Nowa impreza zaczęta." — or "Nowa
+impreza gotowa. Otworzy się dziś o 20:59." while a planned opening keeps it closed — and what became of the requests. The line of the
+night before ("W nocy … zniknęło") goes: those were the last party's (`lastCleared`, Section 4.1). On this page the banner of a closed party
+has no "Wznów imprezę": one button starts a party. In the log:
 `a new party started — vibe …, N waiting request(s) kept | moved to the history`. Tests: `NewPartyIT`, `NewPartyPageRenderTest`,
 `scenarios/new-party.js`.
 

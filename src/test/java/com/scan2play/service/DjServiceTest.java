@@ -210,8 +210,8 @@ class DjServiceTest {
         assertThat(djService.restoreSong(6L, PARTY_CODE).done()).isFalse();
         assertThat(djService.restoreSong(7L, PARTY_CODE).done()).isFalse();
         assertThat(djService.restoreSong(8L, PARTY_CODE).done()).isFalse();
-        assertThat(djService.restoreSong(8L, PARTY_CODE).waiting().getId()).as("the DJ is told which one waits").isEqualTo(9L);
-        assertThat(djService.restoreSong(6L, PARTY_CODE).waiting()).as("nothing of another party's queue").isNull();
+        assertThat(djService.restoreSong(8L, PARTY_CODE).song().getId()).as("the DJ is told which one waits").isEqualTo(9L);
+        assertThat(djService.restoreSong(6L, PARTY_CODE).song()).as("nothing of another party's queue").isNull();
         assertThat(djService.restoreSong(99L, PARTY_CODE).done()).as("gone").isFalse();
 
         assertThat(List.of(foreign, cleared, skipped)).extracting(SongRequestEntity::getDecision).containsOnly(DECISION_REJECTED);

@@ -3,28 +3,37 @@ package com.scan2play.controller;
 import com.scan2play.entity.PartySettingsEntity;
 import com.scan2play.model.CommentStyle;
 import com.scan2play.model.VibeType;
+import com.scan2play.service.NewPartyService;
 import com.scan2play.service.PartySettingsCommandService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -46,7 +55,7 @@ class DjPartySettingsControllerVibeTest {
         settingsService = mock(PartySettingsCommandService.class);
         sessionHelper = mock(DjSessionHelper.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(
-                settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(settingsService), com.scan2play.service.NewParties.of(settingsService))).build();
+                settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(settingsService), com.scan2play.service.NewParties.of(settingsService), com.scan2play.service.PartySchedules.messages())).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "owner"), "sub"),
                 AuthorityUtils.createAuthorityList("ROLE_USER"), "google");
@@ -180,5 +189,41 @@ class DjPartySettingsControllerVibeTest {
         PartySettingsEntity party = PartySettingsEntity.builder().partyCode(PARTY).dedicationsOn(!on).build();
         updater.getValue().accept(party);
         assertThat(party.isDedicationsOn()).isEqualTo(on);
+    }
+
+    /** The controller over a {@link NewPartyService} whose every change of the vibe ends {@code consents} "✓ Przyjmij". */
+    private MockMvc endingConsents(int consents) {
+        NewPartyService newParties = mock(NewPartyService.class);
+        when(newParties.changeVibe(eq(PARTY), any())).thenReturn(consents);
+        return MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(com.scan2play.service.PartyCodeService.class),
+                sessionHelper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(settingsService), newParties,
+                com.scan2play.service.PartySchedules.messages())).build();
+    }
+
+    private MockHttpServletRequestBuilder inPolish(String path, String field, String value) {
+        return post(path).param("partyCode", PARTY).param(field, value).principal(token).session(session).locale(Locale.forLanguageTag("pl"));
+    }
+
+    /** The AI says no again to songs the DJ has taken: the DJ hears it where the change is made, not from a guest. */
+    @Test
+    void aChangeThatEndsTheDjsConsents_saysHowMany_inTheBackgroundAndAsThePanelsNote() throws Exception {
+        String said = "Zapisane. AI oceni od nowa piosenki przyjęte wcześniej przyciskiem „✓ Przyjmij”: 3.";
+        for (String[] form : new String[][]{{"/dj/dashboard/vibe", "newVibe", "LATINO"}, {"/dj/dashboard/party-words", "vibeNote", "wesele"}}) {
+            endingConsents(3).perform(inPolish(form[0], form[1], form[2]).header("X-Requested-With", "fetch")).andExpect(status().isOk())
+                    .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))).andExpect(content().string(said));
+            verify(sessionHelper, never()).note(any(), any());
+
+            endingConsents(3).perform(inPolish(form[0], form[1], form[2])).andExpect(redirectedUrl("/dj/dashboard"));
+            verify(sessionHelper).note(session, new DjSessionHelper.Note("history.restore.all.said", said, false));
+            clearInvocations(sessionHelper);
+        }
+    }
+
+    @Test
+    void aChangeThatEndsNone_needsNoWords() throws Exception {
+        endingConsents(0).perform(inPolish("/dj/dashboard/vibe", "newVibe", "LATINO").header("X-Requested-With", "fetch"))
+                .andExpect(status().isNoContent());
+        endingConsents(0).perform(inPolish("/dj/dashboard/party-words", "vibeNote", "wesele")).andExpect(redirectedUrl("/dj/dashboard"));
+        verify(sessionHelper, never()).note(any(), any());
     }
 }

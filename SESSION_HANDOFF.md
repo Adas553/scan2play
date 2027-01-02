@@ -45,6 +45,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   kept with a rejected song, the log of a bingo not started. The privacy policy has half a sentence more. Merge #387 instead of #386.
   And "Zacznij nową imprezę" under the same code (no migration; `05-1e-party-hours-theme.md`): asks what becomes of the waiting requests,
   the earlier "✓ Przyjmij" end — a change of the vibe ends them too. Several codes for one DJ: later, `docs/ideas.md` item 23.
+  Its independent review (`docs/history/review-2027-01-02-pr-387.md`) and the fixes 1–7 are on `claude/gallant-mendel-o5wfwb`, on top of #387:
+  without them the browser tests on GitHub are red and Railway deploys nothing. Findings 8, 9, 11, 12 and 14 of it: later.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

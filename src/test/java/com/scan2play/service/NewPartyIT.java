@@ -160,11 +160,15 @@ class NewPartyIT extends PostgresIntegrationTest {
     void anotherVibe_forgetsWhatTheDjTook_butOfTheSongsThatWait_andTheSameVibeForgetsNothing() {
         anEvening();
 
-        newParties.changeVibe(party, s -> s.setDjName("DJ Koko"));
-        newParties.changeVibe(party, s -> s.setGlobalVibe(VibeType.DISCO_POLO));
-        assertThat(takenByTheDj()).as("the vibe is the same").hasSize(2);
+        song("Kult - Arahja", "played", now.minus(Duration.ofDays(6)), now.minus(Duration.ofDays(6)));   // ended by itself: not counted
 
-        newParties.changeVibe(party, s -> s.setVibeNote("wesele 40+"));
+        assertThat(newParties.changeVibe(party, s -> s.setDjName("DJ Koko"))).isZero();
+        assertThat(newParties.changeVibe(party, s -> s.setGlobalVibe(VibeType.DISCO_POLO))).isZero();
+        assertThat(newParties.changeVibe(party, s -> s.setVibeNote("Disco  polo."))).as("a full stop and a capital letter").isZero();
+        assertThat(takenByTheDj()).as("the vibe is the same").hasSize(2);
+        assertThat(queries.getSettings(party).getVibeNote()).as("saved all the same").isEqualTo("Disco  polo.");
+
+        assertThat(newParties.changeVibe(party, s -> s.setVibeNote("wesele 40+"))).as("the one played").isEqualTo(1);
         assertThat(takenByTheDj()).containsExactly("Boys - Wolność");
         assertThat(queries.getSettings(party).getVibeNote()).isEqualTo("wesele 40+");
         assertThat(queries.getSettings(party).getDjName()).isEqualTo("DJ Koko");

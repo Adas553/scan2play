@@ -333,7 +333,7 @@ public class SongEvaluationService {
                 pushNotificationService.notifyNewRequest(member, partyCode, savedRequest.getSongName());
             }
         }
-        if (saved.outcome() != SongRequestCommandService.Outcome.NEW && !DECISION_ACCEPTED.equalsIgnoreCase(aiResponse.decision())) {
+        if (DECISION_ACCEPTED.equals(savedRequest.getDecision()) && !DECISION_ACCEPTED.equalsIgnoreCase(aiResponse.decision())) {
             // The AI rejected this time a song the party took already and that still waits: the guest hears the verdict it was taken with
             log.info("Party [{}]: '{}' rejected this time, but it waits in the queue — counted on it", partyCode, savedRequest.getSongName());
             aiResponse = aiResponse.withVerdict(savedRequest.getDecision(), savedRequest.getDjComment());
@@ -426,12 +426,18 @@ public class SongEvaluationService {
     /**
      * The AI's verdict, unless it rejected a song the DJ took lately though it had been rejected ("✓ Przyjmij", V102): the DJ has decided,
      * and the next guest who asks for it after it played, or after the night cleared it, must not be refused. As {@link #withTheHostsWish},
-     * not when the song played lately — the DJ's rule of no repeats stands.
+     * not when the song played lately — the DJ's rule of no repeats stands. Nor when the DJ skipped the song since: the later word counts.
      */
     DjResponse withTheDjsYes(String partyCode, DjResponse aiResponse, List<String> recentlyPlayed, Locale locale) {
-        if (DECISION_ACCEPTED.equals(aiResponse.decision()) || playedLately(aiResponse.songName(), recentlyPlayed)
-                || SongRequestCommandService.sameSong(songRequestRepository.findAcceptedByTheDj(partyCode,
-                        Instant.now().minus(DJ_ACCEPTED_REMEMBERED), PageRequest.of(0, DJ_ACCEPTED_READ)), aiResponse.songName()).isEmpty()) {
+        String song = aiResponse.songName();
+        if (DECISION_ACCEPTED.equals(aiResponse.decision()) || playedLately(song, recentlyPlayed)) {
+            return aiResponse;
+        }
+        // the latest first, so this is the DJ's last yes to the song
+        Optional<SongRequestEntity> taken = SongRequestCommandService.sameSong(songRequestRepository.findAcceptedByTheDj(partyCode,
+                Instant.now().minus(DJ_ACCEPTED_REMEMBERED), PageRequest.of(0, DJ_ACCEPTED_READ)), song);
+        if (taken.isEmpty() || SongRequestCommandService.sameSong(songRequestRepository.findSkippedByTheDj(partyCode,
+                taken.get().getDjAcceptedAt(), PageRequest.of(0, SongRequestCommandService.SKIPS_READ)), song).isPresent()) {
             return aiResponse;
         }
         log.info("Party [{}]: '{}' rejected by the AI, but the DJ took it before — accepted", partyCode, aiResponse.songName());

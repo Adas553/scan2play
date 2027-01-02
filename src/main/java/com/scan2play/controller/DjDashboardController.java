@@ -242,7 +242,7 @@ public class DjDashboardController {
         model.addAttribute(SITE_ADDRESS, siteAddress());   // "Nie masz drukarki?": where a guest types the code
 
         // --- Active Queue (Accepted songs only) ---
-        List<SongRequestEntity> queue = addQueue(model, partyCode, djService.getDashboardQueue(partyCode));
+        List<SongRequestEntity> queue = addQueue(model, settings, djService.getDashboardQueue(partyCode));
         model.addAttribute(DEDICATIONS, djService.dedicationsOf(queue));   // the guests' dedications under their songs (V38)
         model.addAttribute(LIBRARY_MARKS, libraryMarks(settings, queue));   // "✓" / "?" / "✗" by the DJ's library (V41, V42)
         // "Ukryj „Nie masz”" beside the search: for anyone of the panel, while the party has a library its plan marks by
@@ -278,10 +278,10 @@ public class DjDashboardController {
      * @param waiting all of the party's waiting requests
      * @return the rows: all of them, or the part of a very long queue the panel shows ({@link PanelQueue})
      */
-    private List<SongRequestEntity> addQueue(Model model, String partyCode, List<SongRequestEntity> waiting) {
+    private List<SongRequestEntity> addQueue(Model model, PartySettingsEntity settings, List<SongRequestEntity> waiting) {
         PanelQueue queue = PanelQueue.of(waiting);
         model.addAttribute(PANEL_QUEUE, queue);
-        model.addAttribute(CLEARED_NIGHT, djService.lastCleared(partyCode).orElse(null));
+        model.addAttribute(CLEARED_NIGHT, djService.lastCleared(settings.getPartyCode(), settings.getHistoryClearedAt()).orElse(null));
         model.addAttribute(HISTORY, queue.shown());
         return queue.shown();
     }
@@ -748,7 +748,7 @@ public class DjDashboardController {
         // --- Full render (queue changed) ---
         // The list read now, not the 3 s cache the guests' page fills: a request committed after the cache was filled would get
         // the new version over the old list, and every later poll a 204 — the request never shown (review 2026-10-14 K1)
-        List<SongRequestEntity> waiting = addQueue(model, partyCode, djService.getWaiting(partyCode));
+        List<SongRequestEntity> waiting = addQueue(model, settings, djService.getWaiting(partyCode));
         model.addAttribute(DEDICATIONS, djService.dedicationsOf(waiting));
         model.addAttribute(LIBRARY_MARKS, libraryMarks(settings, waiting));
         model.addAttribute(EVENING_LISTS, EveningLists.of(planned, evening));

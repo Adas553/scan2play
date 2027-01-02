@@ -28,7 +28,7 @@ S2P.scenario({
         button.click();
         const note = document.getElementById('restoreNote');
         await t.waitFor(function () { return !note.hidden; }, 'the answer', 5000);
-        t.step('it says what it did', note.textContent, 'Dziś w nocy nic nie zniknie. Na kolejną dobę zostaje: 152');
+        t.step('it says what it did', note.textContent, 'Zostają na kolejną dobę: 152. Dziś w nocy nic nie zniknie.');
         await t.waitFor(function () { return !rule.hidden; }, 'the line quiet again, without waiting for the next poll', 2000);
         t.step('the rule again, no button', [state(), keep.getClientRects().length], [[true, false, true, false, ''], 0]);
         t.step('sent once, for this party', (await t.stand.requests('POST /dj/dashboard/keep-queue')).map(function (r) { return !!r.q.partyCode; }), [true]);
@@ -48,6 +48,8 @@ S2P.scenario({
     run: async function (t) {
         const line = document.getElementById('queueClearing');
         t.step('the page\'s own rows say it', line.querySelector('[data-clearing-tonight]').textContent, '2 prośby znikną dziś w nocy i trafią do historii.');
+        t.step('its own button only: the way to the events waits for the quiet line', [line.querySelector('[data-clearing-keep] button').getClientRects().length,
+            line.querySelector('a').getClientRects().length], [1, 0]);
         const box = line.getBoundingClientRect();
         t.check('inside the screen', box.left >= 0 && box.right <= document.documentElement.clientWidth);
         t.check('above the list', box.bottom <= document.getElementById('song-list').getBoundingClientRect().top);

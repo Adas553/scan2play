@@ -1073,8 +1073,9 @@ class SongEvaluationServiceTest {
     void aSongTheDjTook_rejectedByTheAi_goesToTheDjAnyway_unlessItPlayedLately() {
         aParty(2);
         savesWithId();
+        java.time.Instant taken = java.time.Instant.now().minusSeconds(3 * 3600);
         when(songRequestRepository.findAcceptedByTheDj(eq(PARTY_CODE), any(), any())).thenReturn(List.of(
-                SongRequestEntity.builder().songName("Łobuzy & Akcent - Mandacik").decision("played").build()));
+                SongRequestEntity.builder().songName("Łobuzy & Akcent - Mandacik").decision("played").djAcceptedAt(taken).build()));
         when(messageSource.getMessage(eq("guest.dj_took"), any(), any(Locale.class))).thenReturn("Taken before");
         String rejected = "{\"decision\":\"rejected\",\"comment\":\"Nie ten klimat\",\"songName\":\"Łobuzy - Mandacik\"}";
 
@@ -1089,10 +1090,31 @@ class SongEvaluationServiceTest {
 
         assertThat(answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "Club").decision()).as("another song").isEqualTo("rejected");
 
+        // the DJ skipped another guest's request for it after the yes: the later word counts
+        when(songRequestRepository.findSkippedByTheDj(eq(PARTY_CODE), any(), any())).thenAnswer(call -> taken.equals(call.getArgument(1))
+                ? List.of(SongRequestEntity.builder().songName("Łobuzy - Mandacik").decision("rejected").build()) : List.of());
+        assertThat(answering(rejected).evaluateAndSaveSong(PARTY_CODE, "mandacik", "Club").decision()).as("skipped since").isEqualTo("rejected");
+        when(songRequestRepository.findSkippedByTheDj(eq(PARTY_CODE), any(), any())).thenReturn(List.of());
+
         when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), eq(PageRequest.of(0, 2))))
                 .thenReturn(List.of(SongRequestEntity.builder().songName("Łobuzy - Mandacik").build()));
         assertThat(answering(rejected).evaluateAndSaveSong(PARTY_CODE, "ten o mandaciku", "Club").decision()).as("no repeats")
                 .isEqualTo("rejected");
+    }
+
+    /** The guest's own request, rejected as before: no second row, and the guest hears what the AI says now. */
+    @Test
+    void theGuestsOwnRejectedSong_rejectedAgain_isTheSameRequest_withTheFreshComment() {
+        aParty(0);
+        when(songRequestRepository.findRejectedByTheAi(PARTY_CODE, Set.of(7L))).thenReturn(List.of(SongRequestEntity.builder().id(7L)
+                .songName("Wilki - Baśka").decision("rejected").djComment("Wczorajszy komentarz").checked(true).build()));
+
+        DjResponse again = answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "Club", Set.of(7L));
+
+        assertThat(again.requestId()).isEqualTo(7L);
+        assertThat(List.of(again.decision(), again.comment())).containsExactly("rejected", "Nie na ten parkiet");
+        assertThat(again.ownSong()).as("it does not wait in the queue").isFalse();
+        verify(songRequestRepository, never()).save(any());
     }
 
     /** The DJ's taken songs are read only when the AI rejects: an accepted request costs no query more. */

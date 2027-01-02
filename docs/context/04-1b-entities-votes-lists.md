@@ -45,9 +45,13 @@ the leftovers of earlier parties stay where they are. **A request the AI rejecte
 the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). **The AI does not refuse that song again** for 5 days
 (`dj_accepted_at`, V102; `SongEvaluationService.withTheDjsYes`, `DJ_ACCEPTED_REMEMBERED`): after it was played or cleared the next guest's
-request goes through, with "Ta piosenka ma już zgodę DJ-a" in the AI's place — unless the AI says it played lately, or the DJ skipped it since;
-"Wyczyść historię" forgets it with the row. Another vibe — the genre or the DJ's note changed (`NewPartyService.changeVibe`) — and "Zacznij
-nową imprezę" end it too (`SongRequestRepository.forgetAcceptedByTheDj`), but not for a song that waits: that one the DJ has in the queue. **The queue reads up to 2000 waiting requests**, the newest first
+request goes through, with "Ta piosenka ma już zgodę DJ-a" in the AI's place — unless the AI says it played lately, or the DJ skipped the song
+since, this request or another for it ("Cofnij" of that skip brings the yes back); "Wyczyść historię" forgets it with the row. Another vibe — the genre or the DJ's
+note changed (`NewPartyService.changeVibe`; not a comma or a capital letter of the note) — and "Zacznij nową imprezę" end it too
+(`SongRequestRepository.forgetAcceptedByTheDj`), but not for a song that waits: that one the DJ has in the queue. After a change of the vibe the
+DJ reads how many ended ("Zapisane. AI oceni od nowa piosenki przyjęte wcześniej …: 3."). **A guest the AI refuses three times has one
+request** (`Outcome.REJECTED_AGAIN`, by the requests the guest's session remembers): every rejected row may be taken, and each brings its
+vote. **The queue reads up to 2000 waiting requests**, the newest first
 (`SongRequestCommandService.QUEUE_READ`, `DjService.getWaiting`): a song is the same song, and gets its votes, however long the list. The panel
 draws 400 of them (`PanelQueue`: the 100 newest and the most voted of the rest) and says so ("Pokazujemy 400 z 430 próśb …", `#queueOver`),
 the guests' list the 400 most voted (`GuestQueueService.LISTED`). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of

@@ -48,6 +48,15 @@ class PanelQueueTest {
         assertThat(shown).as("the oldest with one vote are the ones left out").doesNotContain(3L, 32L).contains(33L);
     }
 
+    /** A request just sent must not be missing, however many older ones have more votes. */
+    @Test
+    void theNewest_showWithOneVote_besideAnyNumberOfMoreWantedOnes() {
+        List<SongRequestEntity> waiting = waiting(600);
+        waiting.subList(0, 550).forEach(song -> song.setVotes(5));
+
+        assertThat(PanelQueue.of(waiting).shown()).containsAll(waiting.subList(550, 600));
+    }
+
     /** One the DJ has just put back is old by its request: of those with as many votes it is the first to show. */
     @Test
     void aRequestJustPutBack_shows() {

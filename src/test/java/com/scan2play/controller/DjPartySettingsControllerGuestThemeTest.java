@@ -59,7 +59,7 @@ class DjPartySettingsControllerGuestThemeTest {
         when(sessionHelper.require(eq(PARTY), eq(StaffPermission.VIBE), any(), any())).thenReturn(row);
         when(sessionHelper.access(eq(PARTY), any(), any())).thenAnswer(call -> new PartyStaffService.Access(row, false, StaffPermission.all()));
         mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.enforced(),   // the plans enforced, no Pro: any plan may pick a theme
-                PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(settingsService))).build();
+                PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(settingsService), com.scan2play.service.PartySchedules.messages())).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "kasia"), "sub"),
                 AuthorityUtils.createAuthorityList("ROLE_USER"), "google");

@@ -112,10 +112,12 @@ def default_state():
         'kioskList': 'kiosk-list',
         'kioskVoteAnswer': 'kiosk-list-voted',
         'kioskVoteStatus': None,
-        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back);
-        # its type — 'text/html' stands for a Wi-Fi login page in its place
+        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back,
+        # with the line that says so); its type — 'text/html' stands for a Wi-Fi login page in its place
         'restoreWaits': None,
         'restoreWaitsType': 'text/plain',
+        # POST /dj/dashboard/vibe and /party-words: the line the real server answers when the change ended the DJ's "✓ Przyjmij" (None: 204)
+        'vibeSaid': None,
         'historyPage': None,           # another rendered history for the History tab (e.g. 'history-cleared.html') than its filter's
         # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
@@ -624,7 +626,7 @@ class Handler(BaseHTTPRequestHandler):
                 back = [r for r in state.get('skipped', []) if str(r['id']) == str(fields.get('id'))]
                 state['skipped'] = [r for r in state.get('skipped', []) if str(r['id']) != str(fields.get('id'))]
                 state['queue'] = sorted(state['queue'] + back, key=lambda r: int(r['id']))
-            return self._send(204)
+            return self._send(200, '%s: w kolejce.' % (back[0]['name'] if back else 'Rejected Golf (#28)'), 'text/plain; charset=utf-8')
         if path == '/dj/dashboard/restore-day':       # all that the app cleared on a day back in the queue ("↩ Przywróć wszystkie"): how many
             with stand.lock:
                 state['cleared'] = None
@@ -632,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/dj/dashboard/keep-queue':        # "Zostaw na kolejną dobę": the next night takes nothing, and how many stay
             with stand.lock:
                 state['clearing'] = None
-            return self._send(200, 'Dziś w nocy nic nie zniknie. Na kolejną dobę zostaje: 152', 'text/plain; charset=utf-8')
+            return self._send(200, 'Zostają na kolejną dobę: 152. Dziś w nocy nic nie zniknie.', 'text/plain; charset=utf-8')
         if path == '/dj/dashboard/clear-history':     # the history gone, and with it what the night took; a redirect, as the real server
             with stand.lock:
                 state['cleared'] = None
@@ -725,7 +727,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(302, headers={'Location': '/dj/dashboard'})
         if path == '/dj/dashboard/party-code':        # a new party code (V49): the page "Ustawienia imprezy" again, as the real server
             return self._send(302, headers={'Location': '/dj/settings'})
-        if path in ('/dj/dashboard/limits', '/dj/dashboard/vibe', '/dj/dashboard/party-words', '/dj/dashboard/comment-style',
+        if path in ('/dj/dashboard/vibe', '/dj/dashboard/party-words'):
+            return self._send(200, state['vibeSaid'], 'text/plain; charset=utf-8') if state['vibeSaid'] else self._send(204)
+        if path in ('/dj/dashboard/limits', '/dj/dashboard/comment-style',
                     '/dj/end-party', '/dj/start-party'):
             return self._json({})
         return self._send(404, b'not found', 'text/plain')

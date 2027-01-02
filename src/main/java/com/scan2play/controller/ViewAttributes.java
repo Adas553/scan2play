@@ -450,6 +450,10 @@ public final class ViewAttributes {
     public static final String NEW_PARTY_TYPED = "newPartyTyped";
     /** Flash: requests wait and the DJ has not said what with them; nothing was started. */
     public static final String NEW_PARTY_ASK = "newPartyAsk";
+    /** Whether a bingo game runs now: it would go on into the new party. */
+    public static final String NEW_PARTY_BINGO = "newPartyBingo";
+    /** The same of a question to the guests. */
+    public static final String NEW_PARTY_POLL = "newPartyPoll";
 
     // --- "Bingo muzyczne" (V88) ---
     /** Whether the party may play bingo at all (its plan): the guests' page keeps a place for a card only then. */

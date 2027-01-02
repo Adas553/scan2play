@@ -186,7 +186,8 @@ class SettingsPageRenderTest {
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
                 mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
-                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands));
+                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands),
+                com.scan2play.service.PartySchedules.messages());
         ConcurrentModel model = new ConcurrentModel();
         org.springframework.context.i18n.LocaleContextHolder.setLocale(PL);
         String view;
@@ -611,7 +612,8 @@ class SettingsPageRenderTest {
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
                 mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
-                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands));
+                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands),
+                com.scan2play.service.PartySchedules.messages());
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateGuestTheme(PARTY, "WEDDING", "fetch", user("owner"), new MockHttpSession(), model);
         assertThat(view).isEqualTo("settings :: guestThemeCard");
@@ -669,7 +671,8 @@ class SettingsPageRenderTest {
         when(sessionHelper.requireOwner(any(), any(), any())).thenReturn(party);
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
                 mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
-                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands));
+                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands),
+                com.scan2play.service.PartySchedules.messages());
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateNewsEmails(PARTY, true, "fetch", user("owner"), new MockHttpSession(), model);
         assertThat(view).isEqualTo("settings :: newsEmailsCard");
@@ -708,7 +711,8 @@ class SettingsPageRenderTest {
         when(sessionHelper.requireOwner(any(), any(), any())).thenReturn(party);
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
                 mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
-                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands));
+                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(commands, com.scan2play.service.PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(commands),
+                com.scan2play.service.PartySchedules.messages());
         ConcurrentModel model = new ConcurrentModel();
         String view = controller.updateMorningSummary(PARTY, false, "fetch", user("owner"), new MockHttpSession(), model);
         assertThat(view).isEqualTo("settings :: morningSummaryCard");
@@ -843,7 +847,8 @@ class SettingsPageRenderTest {
         when(sessionHelper.access(any(), any(), any())).thenReturn(new PartyStaffService.Access(row, true, StaffPermission.all()));
         com.scan2play.controller.DjPartySettingsController controller = new com.scan2play.controller.DjPartySettingsController(commands,
                 mock(com.scan2play.service.PartyCodeService.class), sessionHelper,
-                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.texts(), com.scan2play.service.NewParties.of(commands));
+                com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.texts(), com.scan2play.service.NewParties.of(commands),
+                com.scan2play.service.PartySchedules.messages());
         ReflectionTestUtils.setField(controller, "rawBaseUrl", "http://localhost:8080/");
         ConcurrentModel model = new ConcurrentModel();
         assertThat(controller.updateKioskLink(PARTY, "new", "fetch", user("owner"), new MockHttpSession(), model))

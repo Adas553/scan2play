@@ -144,7 +144,7 @@ class DashboardPageRenderTest {
         when(djService.dedicationsOf(queue)).thenReturn(dedications);
         when(djService.libraryMarksOf(PARTY, queue)).thenReturn(libraryMarks);
         when(djService.libraryOf(PARTY)).thenReturn(library);
-        when(djService.lastCleared(PARTY)).thenReturn(java.util.Optional.ofNullable(clearedNight));
+        when(djService.lastCleared(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.ofNullable(clearedNight));
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),

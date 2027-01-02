@@ -80,7 +80,7 @@ class StaffPermissionEndpointsTest {
         dashboard.init();
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new DjSongController(DjSongControllerTest.restoring(), helper, com.scan2play.service.Plans.off(), songCommands, codesAsTexts()),
-                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)), com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class))),
+                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)), com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class)), codesAsTexts()),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl/"),
                         new StaffController(staff, mock(PartySettingsCommandService.class), helper,
@@ -96,7 +96,8 @@ class StaffPermissionEndpointsTest {
                         WishControllers.djQueue(PUB, helper, com.scan2play.service.Plans.off()),
                         new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         new DjNewPartyController(com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class)), helper,
-                                com.scan2play.service.PartySchedules.texts(), com.scan2play.service.Plans.off()),
+                                com.scan2play.service.PartySchedules.texts(), com.scan2play.service.Plans.off(),
+                                mock(com.scan2play.service.BingoService.class), mock(com.scan2play.service.PollService.class), codesAsTexts()),
                         new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
     }
@@ -127,6 +128,10 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.OPEN_CLOSE, post("/dj/start-party").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.HISTORY, get("/dj/history-view/fragment").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.HISTORY, get("/dj/history-view").param("party", PUB)),
+                Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/vibe").header("X-Requested-With", "fetch").param("partyCode", PUB)
+                        .param("newVibe", "ANY")),
+                Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/party-words").header("X-Requested-With", "fetch").param("partyCode", PUB)
+                        .param("vibeNote", "wesele")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/vibe").param("partyCode", PUB).param("newVibe", "ANY")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/comment-style").param("partyCode", PUB).param("commentStyle", "FUNNY")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/dedications").param("partyCode", PUB).param("on", "false")),
