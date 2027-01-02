@@ -361,7 +361,7 @@ S2P.scenario({
             button.click();
             const note = document.getElementById('restoreNote');
             await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
-            t.step('how many', note.textContent, 'Wróciło do kolejki: 34');
+            t.step('how many', note.textContent, 'Wróciło do kolejki: 34.');
             t.step('sent: which day, of which party', (await t.stand.requests('POST /dj/dashboard/restore-day')).map(function (r) {
                 return [r.q.day, !!r.q.partyCode];
             }), [['2026-09-29', true]]);

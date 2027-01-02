@@ -31,6 +31,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -193,7 +194,8 @@ public class SongEvaluationService {
      * The same, with the guest's dedication (V38; null or blank: none): one line of at most
      * {@value SongRequestDedicationEntity#TEXT_MAX} characters, checked by the AI in the same call. It goes to the DJ with the song —
      * unchecked when the AI could not be asked —, unless the AI found it offensive; the answer says which
-     * ({@link DjResponse#dedicationOk()}). A request without one is asked exactly as before V38.
+     * ({@link DjResponse#dedicationOk()}). With a song the AI rejected it is kept for when the DJ takes the song, and the answer says nothing
+     * of it. A request without one is asked exactly as before V38.
      */
     public DjResponse evaluateAndSaveSong(String partyCode, String guestText, String style, Set<Long> guestsOwnIds,
                                           String dedication) {
@@ -287,6 +289,7 @@ public class SongEvaluationService {
                     .withVerdict(aiResponse.decision(), messageSource.getMessage(plainly, null, locale));
         }
         aiResponse = withTheHostsWish(partyCode, aiResponse, lists, recentlyPlayed, locale);
+        aiResponse = withTheDjsYes(partyCode, aiResponse, recentlyPlayed, locale);
         // the song the AI worked out ("baśka wilki", a line of the lyrics) may be one of the set too: the guest is told the truth
         if (DECISION_ACCEPTED.equalsIgnoreCase(aiResponse.decision()) && !SongNames.same(aiResponse.songName(), songName)) {
             repeat = alreadyPlayed(partyCode, aiResponse.songName(), settings, locale);
@@ -338,11 +341,11 @@ public class SongEvaluationService {
 
         // what the guest hears of the dedication: it went to the DJ, or the AI kept it out of a song that went; else nothing
         boolean inTheQueue = DECISION_ACCEPTED.equals(savedRequest.getDecision());
-        Boolean dedicationOk = saved.dedicationAdded() ? Boolean.TRUE
+        Boolean dedicationOk = saved.dedicationAdded() && inTheQueue ? Boolean.TRUE
                 : dedicationText != null && !dedicationLetThrough && inTheQueue ? Boolean.FALSE : null;
         if (dedicationText != null) {
             log.info("Party [{}]: a dedication ({} characters) {}", partyCode, dedicationText.length(),
-                    saved.dedicationAdded() ? "went to the DJ" : dedicationOk == Boolean.FALSE ? "refused by the AI" : "not saved");
+                    saved.dedicationAdded() ? inTheQueue ? "went to the DJ" : "kept with the rejected song" : dedicationOk == Boolean.FALSE ? "refused by the AI" : "not saved");
         }
         return aiResponse.savedAs(savedRequest.getId(), savedRequest.getRequestNumber(), savedRequest.getSongName(),
                 savedRequest.getVotes(), saved.outcome() == SongRequestCommandService.Outcome.ALREADY_YOURS).withDedication(dedicationOk);
@@ -409,6 +412,30 @@ public class SongEvaluationService {
                 wanted ? "hosts want" : "DJ picked");
         return aiResponse.withVerdict(DECISION_ACCEPTED,
                 messageSource.getMessage(wanted ? "guest.host_wanted" : "guest.dj_picked", null, locale));
+    }
+
+    /**
+     * How long the DJ's "✓ Przyjmij" holds for a song: longer than songs are collected before a party, shorter than the gap to the next
+     * week's one, which is another crowd under the same code.
+     */
+    static final Duration DJ_ACCEPTED_REMEMBERED = Duration.ofDays(5);
+
+    /** The most of the songs the DJ took that a rejected one is compared with (a bounded read). */
+    private static final int DJ_ACCEPTED_READ = 200;
+
+    /**
+     * The AI's verdict, unless it rejected a song the DJ took lately though it had been rejected ("✓ Przyjmij", V102): the DJ has decided,
+     * and the next guest who asks for it after it played, or after the night cleared it, must not be refused. As {@link #withTheHostsWish},
+     * not when the song played lately — the DJ's rule of no repeats stands.
+     */
+    DjResponse withTheDjsYes(String partyCode, DjResponse aiResponse, List<String> recentlyPlayed, Locale locale) {
+        if (DECISION_ACCEPTED.equals(aiResponse.decision()) || playedLately(aiResponse.songName(), recentlyPlayed)
+                || SongRequestCommandService.sameSong(songRequestRepository.findAcceptedByTheDj(partyCode,
+                        Instant.now().minus(DJ_ACCEPTED_REMEMBERED), PageRequest.of(0, DJ_ACCEPTED_READ)), aiResponse.songName()).isEmpty()) {
+            return aiResponse;
+        }
+        log.info("Party [{}]: '{}' rejected by the AI, but the DJ took it before — accepted", partyCode, aiResponse.songName());
+        return aiResponse.withVerdict(DECISION_ACCEPTED, messageSource.getMessage("guest.dj_took", null, locale));
     }
 
     /**

@@ -87,8 +87,11 @@ public class SongRequestCommandService {
     /** The most wishes put into the queue at once (V92): more would bury the requests of the guests in the room. */
     public static final int WISHES_AT_ONCE = 50;
 
-    /** The most requests that wait: as many as the queue reads ({@code findTop400…}) — a song past them would find no match. */
-    public static final int QUEUE_READ = 400;
+    /**
+     * The most requests that wait: as many as the queue reads ({@code DjService.getWaiting}) — a song past them would find no match. Five
+     * days of the most a party may send in one ({@code guest.limit.per-party-daily-pro}), as the DJ may keep them past the night.
+     */
+    public static final int QUEUE_READ = 2000;
 
     /** The most of the DJ's skips a request is compared with (a bounded read; two hours have far fewer). */
     private static final int SKIPS_READ = 100;
@@ -125,14 +128,14 @@ public class SongRequestCommandService {
 
     /**
      * The same, with the guest's dedication (V38; null: none): saved on the song's row — the new one, the waiting song a vote was
-     * counted on, or the guest's own waiting song asked again — and counted there, under the same lock. Not with a rejected request
-     * (not in the queue) nor a song the DJ skipped; not past {@link #DEDICATIONS_PER_SONG} on one song.
+     * counted on, or the guest's own waiting song asked again — and counted there, under the same lock. With a rejected request too: the
+     * DJ may take it ("✓ Przyjmij") and then reads it in the queue. Not with a song the DJ skipped (nothing is saved); not past
+     * {@link #DEDICATIONS_PER_SONG} on one song.
      */
     @Transactional
     public Saved saveOrVote(SongRequestEntity request, Set<Long> guestsOwnIds, Dedication dedication) {
         Saved saved = save(request, guestsOwnIds);
-        boolean inTheQueue = saved.outcome() != Outcome.SKIPPED_BY_DJ && DECISION_ACCEPTED.equals(saved.request().getDecision());
-        if (dedication == null || !inTheQueue || saved.request().getDedications() >= DEDICATIONS_PER_SONG) {
+        if (dedication == null || saved.outcome() == Outcome.SKIPPED_BY_DJ || saved.request().getDedications() >= DEDICATIONS_PER_SONG) {
             return saved;
         }
         SongRequestEntity song = saved.request();
@@ -329,13 +332,21 @@ public class SongRequestCommandService {
      * @return whether the row names one more
      */
     private boolean noteVersion(SongRequestEntity song, String askedFor) {
+        boolean added = addVersion(song, askedFor);
+        if (added) {
+            songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
+        }
+        return added;
+    }
+
+    /** {@link #noteVersion} on the entity alone: whether it names one version more; the caller saves it. */
+    static boolean addVersion(SongRequestEntity song, String askedFor) {
         List<String> named = song.otherVersionNames();
         if (named.size() >= VERSIONS_NAMED || LibraryKey.sameVersion(askedFor, song.getSongName())
                 || named.stream().anyMatch(name -> LibraryKey.sameVersion(askedFor, name))) {
             return false;
         }
         song.setOtherVersions(Stream.concat(named.stream(), Stream.of(SongRequestEntity.fittingName(askedFor))).collect(Collectors.joining("\n")));
-        songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
         return true;
     }
 
@@ -347,8 +358,7 @@ public class SongRequestCommandService {
 
     /** The waiting song of the party that is the same as the request, as {@link #sameSong} tells it. */
     private Optional<SongRequestEntity> sameSongWaiting(SongRequestEntity request) {
-        return sameSong(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                request.getPartyCode(), List.of(DECISION_ACCEPTED)), request.getSongName());
+        return sameSong(djService.getWaiting(request.getPartyCode()), request.getSongName());
     }
 
     /**

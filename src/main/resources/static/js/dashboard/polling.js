@@ -29,9 +29,63 @@ function applyGuestLimits(value) {
     });
 }
 
+/** What the rows say of the queue as a whole, in the lines above it. */
+function showQueueLines(rows) {
+    showClearing(rows);
+    showCleared(rows);
+    const over = document.getElementById('queueOver');
+    if (over && over.textContent !== (rows.dataset.over || '')) {
+        over.textContent = rows.dataset.over || '';
+        over.hidden = !rows.dataset.over;
+    }
+}
+
+const CLEARED_SEEN = 's2p-cleared-seen';   // this device's: the night whose line was closed
+
+/** The party and the night, as CLEARED_SEEN keeps it: a DJ works more than one panel. */
+function clearedNight(day) {
+    return partyCode() + ':' + day;
+}
+
+function clearedSeen() {
+    try {
+        return window.localStorage.getItem(CLEARED_SEEN);
+    } catch (e) {
+        return null;   // storage switched off: the line stays until it is put back
+    }
+}
+
+/**
+ * The line about what the last night took off the queue (data-cleared, "W nocy 31.12 zniknęły z kolejki 152 prośby.") and its
+ * "↩ Przywróć" for that day; gone once they are back, or closed with ✕.
+ */
+function showCleared(rows) {
+    const line = document.getElementById('queueCleared');
+    if (!line) return;
+    const day = rows.dataset.clearedDay || '';
+    const said = day && clearedSeen() !== clearedNight(day) ? rows.dataset.cleared : '';
+    const words = line.querySelector('[data-cleared-words]');
+    if (words.textContent !== said) words.textContent = said;   // a status line: written again, a screen reader would say it again
+    line.hidden = !said;
+    line.dataset.day = day;
+    const form = line.querySelector('form');
+    if (form) form.elements.day.value = day;
+}
+
+const clearedClose = document.querySelector('[data-cleared-close]');
+if (clearedClose) {
+    clearedClose.addEventListener('click', function () {
+        const line = clearedClose.closest('#queueCleared');
+        line.hidden = true;
+        try {
+            window.localStorage.setItem(CLEARED_SEEN, clearedNight(line.dataset.day));
+        } catch (e) { /* storage switched off: closed until the next change of the queue */ }
+    });
+}
+
 /**
  * The line above the queue about requests leaving it after a day: what the rows say of the next night (data-clearing, "34 prośby znikną
- * dziś w nocy …"), in yellow; the plain rule when it takes none.
+ * dziś w nocy …"), in yellow with "Zostaw na kolejną dobę"; the plain rule when it takes none.
  */
 function showClearing(rows) {
     const line = document.getElementById('queueClearing');
@@ -42,6 +96,8 @@ function showClearing(rows) {
     words.textContent = tonight;
     words.hidden = !tonight;
     line.querySelector('[data-clearing-rule]').hidden = !!tonight;
+    const keep = line.querySelector('[data-clearing-keep]');
+    if (keep) keep.hidden = !tonight;
     line.classList.toggle('text-secondary', !tonight);
     ['alert', 'alert-warning', 'py-2'].forEach(function (name) { line.classList.toggle(name, !!tonight); });
 }
@@ -170,6 +226,11 @@ function pollNow() {
     refreshTable();
 }
 on(EVENTS.GUEST_QUEUE_CHANGED, pollNow);
+// the history cleared: the queue is the one shown, yet what the last night took can no longer be put back — the rows are asked for anew
+on(EVENTS.HISTORY_CHANGED, function () {
+    shownVersion = null;
+    pollNow();
+});
 
 document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') pollNow();
@@ -239,7 +300,7 @@ async function refreshTable() {
         const focusBack = focusSpot(document.getElementById('song-list'));
         document.getElementById('song-list').replaceWith(newTbody);
         focusBack(newTbody);   // the keyboard's focus where it was, not on the page's top
-        showClearing(newTbody);
+        showQueueLines(newTbody);
 
         // Re-apply user's sort preference after table refresh
         reapplySort();
@@ -260,5 +321,5 @@ async function refreshTable() {
     }
 }
 
-showClearing(document.getElementById('song-list'));
+showQueueLines(document.getElementById('song-list'));
 nextPoll = setTimeout(refreshTable, 3000);

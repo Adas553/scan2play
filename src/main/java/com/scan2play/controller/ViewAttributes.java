@@ -147,6 +147,10 @@ public final class ViewAttributes {
     public static final String LIBRARY_HINTS_SAVED = "libraryHintsSaved";
     /** Whether the guests may add a dedication (V38, {@code PartySettingsEntity.dedicationsOn}). */
     public static final String DEDICATIONS_ON = "dedicationsOn";
+    /** What the panel says of the queue as a whole ({@code PanelQueue}: how many wait, how many the next night takes); not in the demo. */
+    public static final String PANEL_QUEUE = "panelQueue";
+    /** The latest night that took requests off the queue and left some to put back ({@code DjService.lastCleared}); null for none. */
+    public static final String CLEARED_NIGHT = "clearedNight";
     /** The newest dedications of the queue's songs (V38), by the song's id ({@code DjService.dedicationsOf}). */
     public static final String DEDICATIONS = "dedications";
     /**

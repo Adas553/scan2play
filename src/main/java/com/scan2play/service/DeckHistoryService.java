@@ -2,7 +2,6 @@ package com.scan2play.service;
 
 import com.scan2play.entity.SongRequestEntity;
 import com.scan2play.model.LibraryMark;
-import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.LibraryKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +49,6 @@ public class DeckHistoryService {
     /** A song older than this is no news of tonight's set: a history file read again, a day's file of yesterday. */
     public static final Duration OLDEST = Duration.ofHours(12);
 
-    private final SongRequestRepository songRequestRepository;
     private final DjService djService;
     private final NowPlayingService nowPlaying;
 
@@ -68,7 +66,7 @@ public class DeckHistoryService {
     }
 
     /**
-     * Marks played each of the party's waiting requests that one of the songs is (see the class); one read of the queue (its 400),
+     * Marks played each of the party's waiting requests that one of the songs is (see the class); one read of the queue,
      * one conditional {@code UPDATE} a request marked. {@code clockKnown}: the songs' times were moved to the server's clock
      * ({@code sentAt}), so the shorter slack ({@link #SLACK_CLOCK_KNOWN}).
      *
@@ -89,8 +87,7 @@ public class DeckHistoryService {
         }
         List<String> marked = new ArrayList<>();
         NowPlayingService.Song shown = null;
-        for (SongRequestEntity request : songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                partyCode, List.of("accepted"))) {
+        for (SongRequestEntity request : djService.getWaiting(partyCode)) {
             LibraryKey wanted = LibraryKey.of(request.getSongName());
             Instant asked = request.getRequestedAt() == null ? Instant.EPOCH : request.getRequestedAt().minus(slack);
             Optional<Instant> played = songs.stream().filter(song -> !song.at().isBefore(asked)

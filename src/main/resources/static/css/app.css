@@ -1253,6 +1253,10 @@ th[data-sort].sort-desc::after {
 .s2p-btn-tip { min-width: 4rem; font-variant-numeric: tabular-nums; }
 #queueList :is(.s2p-clear-queue, .s2p-clearing) { display: none; }
 #queueList:has(#song-list > tr[data-song-id]) :is(.s2p-clear-queue, .s2p-clearing) { display: block; }
+/* the lines above the queue, each with its button: what the next night takes, what the last one took (also over an empty queue) */
+.s2p-clearing.alert .s2p-clearing-keep { display: inline-block; margin: 0.25rem 0.5rem 0.25rem 0.25rem !important; }
+.s2p-clearing .s2p-clearing-keep[hidden] { display: none; }
+.s2p-cleared:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 /* nothing waits: what to do next (the QR code, the print, the vibe) in place of the table, its search and "Ukryj „Nie masz”" (nothing
    to hide); "+ Dodaj piosenkę" stays — the DJ's first song may be one asked for at the booth */
 #queueList .s2p-queue-empty { display: none; }

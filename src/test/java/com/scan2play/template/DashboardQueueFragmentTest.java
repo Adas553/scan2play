@@ -58,6 +58,14 @@ class DashboardQueueFragmentTest {
                 .trackUrl("https://www.youtube.com/results?search_query=" + songName).build();
     }
 
+    /** What the last night took ({@code DjService.lastCleared}); none unless a test says so. */
+    private static com.scan2play.service.DjService.ClearedNight clearedNight;
+
+    @org.junit.jupiter.api.AfterEach
+    void noNight() {
+        clearedNight = null;
+    }
+
     private static String render(List<SongRequestEntity> queue, Locale locale) {
         return render(queue, locale, null);
     }
@@ -73,7 +81,10 @@ class DashboardQueueFragmentTest {
                 JakartaServletWebApplication.buildApplication(servletContext)
                         .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()),
                 locale);
-        context.setVariable("history", queue);
+        com.scan2play.service.PanelQueue panel = com.scan2play.service.PanelQueue.of(queue);
+        context.setVariable("panelQueue", panel);
+        context.setVariable("history", panel.shown());
+        context.setVariable("clearedNight", clearedNight);
         context.setVariable("eveningLists", com.scan2play.service.EveningLists.of(com.scan2play.entity.PartySettingsEntity.builder()
                 .hostWanted(wanted).hostBlocked(blocked).build(), java.util.Optional.ofNullable(tonight)));
         return engine.process("dashboard", Set.of("songTableBody"), context);
@@ -110,14 +121,32 @@ class DashboardQueueFragmentTest {
     }
 
     @Test
-    @DisplayName("a full list, maybe with more waiting past it: \"at least\"")
-    void shouldSayAtLeast_whereTheQueueHasMoreThanItShows() {
-        List<SongRequestEntity> full = java.util.stream.IntStream.range(0, com.scan2play.service.SongRequestCommandService.QUEUE_READ)
-                .mapToObj(i -> accepted(i, "Alpha")).toList();
+    @DisplayName("more wait than the table shows: how many in all, and all of them counted for the night")
+    void shouldSayHowManyWait_whereTheQueueHasMoreThanItShows() {
+        List<SongRequestEntity> full = java.util.stream.IntStream.range(0, 430).mapToObj(i -> accepted(i, "Alpha")).toList();
 
-        assertThat(render(full, PL)).contains("data-clearing=\"Co najmniej 400 próśb zniknie dziś w nocy i trafi do historii.\"");
-        assertThat(render(full, Locale.ENGLISH)).contains("data-clearing=\"At least 400 requests will leave the queue tonight and go to the history.\"");
-        assertThat(render(full.subList(1, full.size()), PL)).contains("data-clearing=\"399 próśb zniknie");
+        assertThat(render(full, PL)).contains("data-over=\"Pokazujemy 400 z 430 próśb: najnowsze i te z największą liczbą głosów.\"",
+                "data-waiting=\"430\"", "data-clearing=\"430 próśb zniknie dziś w nocy i trafi do historii.\"");
+        assertThat(render(full, Locale.ENGLISH)).contains("data-over=\"Showing 400 of 430 requests: the newest and the most voted.\"");
+        assertThat(render(full.subList(0, 400), PL)).doesNotContain("data-over", "data-waiting");
+    }
+
+    @Test
+    @DisplayName("the rows say what the last night took off the queue, and its day for \"↩ Przywróć\"; also with nothing waiting")
+    void shouldSayWhatTheLastNightTook() {
+        assertThat(render(List.of(), PL)).doesNotContain("data-cleared");
+        java.time.Instant night = java.time.LocalDate.now(com.scan2play.util.Times.DISPLAY_ZONE).atTime(4, 40)
+                .atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant();
+        String day = com.scan2play.util.Times.day(night);
+        clearedNight = new com.scan2play.service.DjService.ClearedNight(night, 152);
+
+        assertThat(render(List.of(), PL)).contains("data-cleared=\"W nocy " + day + " zniknęły z kolejki 152 prośby.\"",
+                "data-cleared-day=\"" + com.scan2play.util.Times.dayKey(night) + "\"");
+        assertThat(render(List.of(), Locale.ENGLISH)).contains("data-cleared=\"On the night of " + day + ", 152 requests left the queue.\"");
+        clearedNight = new com.scan2play.service.DjService.ClearedNight(night, 1);
+        assertThat(render(List.of(), PL)).contains("zniknęła z kolejki 1 prośba.");
+        clearedNight = new com.scan2play.service.DjService.ClearedNight(night, 89);
+        assertThat(render(List.of(), PL)).contains("zniknęło z kolejki 89 próśb.");
     }
 
     @Test

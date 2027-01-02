@@ -728,7 +728,8 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
 
     /**
      * "↩ Przywróć wszystkie" at a day of the history: all that the app's cleanup cleared that day, and nothing else — not what the DJ
-     * cleared, another day's, another party's. A song asked for again meanwhile waits once; each comes back with its votes and number.
+     * cleared, another day's, another party's. Each comes back with its votes and number; one asked for again meanwhile joins the song that
+     * waits, whose votes are then all of them, once: a second click has nothing to add.
      */
     @Test
     void whatTheAppClearedOnADay_goesBackAtOnce() {
@@ -737,27 +738,161 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
         Long wilki = clearedByTheApp(party, "Wilki - Baśka", 3, day);
         Long sanah = clearedByTheApp(party, "sanah - Szampan", 1, day);
-        clearedByTheApp(party, "Kult - Arahja", 2, day);
-        commands.saveOrVote(request(party, "KULT & Kazik - Arahja", "accepted", LINK), Set.of());   // asked for again: it waits
+        Long arahja = clearedByTheApp(party, "Kult - Arahja (Live)", 9, day);
+        jdbc.update("UPDATE song_requests SET tips = 1, dedications = 1 WHERE id = ?", arahja);
+        jdbc.update("INSERT INTO song_request_dedications (song_request_id, text, checked, created_at) VALUES (?, 'dla Ani', true, now())", arahja);
+        Long waits = commands.saveOrVote(request(party, "KULT & Kazik - Arahja", "accepted", LINK), Set.of()).request().getId();   // asked for again
         Long dayBefore = clearedByTheApp(party, "Lady Pank - Mniej niż zero", 1, day.minusDays(1));
         Long byTheDj = clearedByTheApp(party, "Perfect - Autobiografia", 1, day);
         jdbc.update("UPDATE song_requests SET cleared_by_app = false WHERE id = ?", byTheDj);
         Long theirs = clearedByTheApp(other, "Ich Troje - Powiedz", 1, day);
         assertThat(requests.countClearedByTheApp(party)).extracting(SongRequestRepository.ClearedRun::getRequests).containsExactlyInAnyOrder(3L, 1L);
 
-        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(2, 1));
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(2, 1, 0));
 
         assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName)
                 .containsExactlyInAnyOrder("Wilki - Baśka", "sanah - Szampan", "KULT & Kazik - Arahja");
+        assertThat(jdbc.queryForMap("SELECT votes, tips, dedications, other_versions FROM song_requests WHERE id = ?", waits))
+                .containsEntry("votes", 10).containsEntry("tips", 1).containsEntry("dedications", 1)
+                .containsEntry("other_versions", "Kult - Arahja (Live)");
+        assertThat(jdbc.queryForList("SELECT text FROM song_request_dedications WHERE song_request_id = ?", String.class, waits)).containsExactly("dla Ani");
+        assertThat(requests.existsById(arahja)).as("one row, so the summary counts the votes once").isFalse();
         assertThat(jdbc.queryForMap("SELECT votes, request_number, cleared_at, cleared_by_app, restored_at > now() - interval '1 minute' AS now"
                 + " FROM song_requests WHERE id = ?", wilki)).containsEntry("votes", 3).containsEntry("request_number", wilki.intValue())
                 .containsEntry("cleared_at", null).containsEntry("cleared_by_app", false).containsEntry("now", true);
         assertThat(jdbc.queryForList("SELECT id FROM song_requests WHERE decision = 'rejected' AND party_code IN (?, ?)", Long.class, party, other))
                 .contains(dayBefore, byTheDj, theirs).doesNotContain(wilki, sanah);
-        assertThat(dj.restoreCleared(party, day)).as("a second click").isEqualTo(new DjService.RestoredDay(0, 1));
+        assertThat(dj.restoreCleared(party, day)).as("a second click").isEqualTo(new DjService.RestoredDay(0, 0, 0));
+        assertThat(jdbc.queryForObject("SELECT votes FROM song_requests WHERE id = ?", Integer.class, waits)).isEqualTo(10);
     }
 
-    /** The panel shows the 400 oldest waiting requests: a day put back never hides this evening's; the most wanted go first. */
+    /** One request put back alone ("↩ Przywróć", "✓ Przyjmij") joins the same song that waits, with its votes; a played one does not: they were served. */
+    @Test
+    void oneRequestPutBack_joinsTheSameSongThatWaits() {
+        String party = newParty();
+        Long cleared = clearedByTheApp(party, "Wilki - Baśka", 7, java.time.LocalDate.of(2026, 12, 30));
+        Long rejected = commands.saveOrVote(request(party, "Wilki - Baśka", "rejected", null), Set.of(),
+                new SongRequestCommandService.Dedication("dla Ani", true)).request().getId();
+        Long played = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of()).request().getId();
+        dj.markSongAsPlayed(played, party);
+        Long waits = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of()).request().getId();
+
+        assertThat(dj.restoreSong(cleared, party)).extracting(DjService.Restored::done, DjService.Restored::votes).containsExactly(false, 7);
+        assertThat(dj.restoreSong(rejected, party)).extracting(DjService.Restored::done, DjService.Restored::votes).containsExactly(false, 1);
+        assertThat(dj.restoreSong(played, party)).extracting(DjService.Restored::done, DjService.Restored::votes).containsExactly(false, 0);
+
+        assertThat(jdbc.queryForMap("SELECT votes, dedications, dj_accepted_at IS NOT NULL AS taken FROM song_requests WHERE id = ?", waits))
+                .containsEntry("votes", 9).containsEntry("dedications", 1).containsEntry("taken", true);
+        assertThat(requests.existsById(cleared) || requests.existsById(rejected)).isFalse();
+        assertThat(requests.existsById(played)).isTrue();
+    }
+
+    /** The wishes of one event put into the queue on two evenings are the same guests: as many votes as guests, not twice. */
+    @Test
+    void theSameWishesPutBack_areNotCountedTwice() {
+        String party = newParty();
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 30);
+        Long cleared = clearedByTheApp(party, "Wilki - Baśka", 6, day);
+        Long waits = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of()).request().getId();
+        jdbc.update("UPDATE song_requests SET added_by_dj = true, from_wishes = true WHERE id IN (?, ?)", cleared, waits);
+        jdbc.update("UPDATE song_requests SET votes = 5 WHERE id = ?", waits);
+
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(0, 1, 0));
+        assertThat(jdbc.queryForObject("SELECT votes FROM song_requests WHERE id = ?", Integer.class, waits)).isEqualTo(6);
+    }
+
+    /**
+     * "Zostaw na kolejną dobę": what the coming night would take stays through it, and goes the night after; a fresh request, another party's
+     * and one no longer waiting are not touched. The night's run right after has nothing of this party to take.
+     */
+    @Test
+    void theQueueKeptForAnotherDay_livesThroughTheNight_andGoesTheNextOne() {
+        String party = newParty();
+        String other = newParty();
+        Instant now = Instant.now();
+        Instant night = QueueClearing.next(now);
+        Long old = requests.save(request(party, "Wilki - Baśka", "accepted", LINK)).getId();
+        Long fresh = requests.save(request(party, "sanah - Szampan", "accepted", LINK)).getId();
+        Long theirs = requests.save(request(other, "Kult - Arahja", "accepted", LINK)).getId();
+        Long rejected = requests.save(request(party, "Perfect - Autobiografia", "rejected", LINK)).getId();
+        jdbc.update("UPDATE song_requests SET requested_at = now() - interval '30 hours' WHERE id IN (?, ?, ?)", old, theirs, rejected);
+        jdbc.update("UPDATE song_requests SET requested_at = ? WHERE id = ?", java.sql.Timestamp.from(QueueClearing.cutoff(now).plusSeconds(60)), fresh);
+        assertThat(QueueClearing.goingTonight(dj.getWaiting(party))).isEqualTo(1);
+        String version = dj.getQueueFingerprint(party);
+
+        assertThat(dj.keepWaiting(party)).isEqualTo(1);
+
+        assertThat(QueueClearing.goingTonight(dj.getWaiting(party))).isZero();
+        assertThat(dj.getQueueFingerprint(party)).as("the DJ's other windows get the rows anew").isNotEqualTo(version);
+        assertThat(jdbc.queryForList("SELECT id FROM song_requests WHERE restored_at IS NOT NULL AND party_code IN (?, ?)", Long.class, party, other))
+                .containsExactly(old);
+        assertThat(QueueClearing.goingTonight(dj.getWaiting(party), night.plusSeconds(3600))).as("the next evening the panel says so again").isEqualTo(2);
+        assertThat(dj.keepWaiting(party)).as("a second click").isZero();
+    }
+
+    /** The line above the queue in the morning: the latest night with something to put back, three days at most, its whole day. */
+    @Test
+    void theLastNightThatTookRequests_isToldUntilTheyAreBack() {
+        String party = newParty();
+        java.time.LocalDate today = java.time.LocalDate.now(com.scan2play.util.Times.DISPLAY_ZONE);
+        assertThat(dj.lastCleared(party)).isEmpty();
+        clearedByTheApp(party, "Kult - Arahja", 1, today.minusDays(4));
+        assertThat(dj.lastCleared(party)).as("too long ago").isEmpty();
+        clearedByTheApp(party, "Wilki - Baśka", 2, today.minusDays(2));
+        clearedByTheApp(party, "sanah - Szampan", 2, today.minusDays(1));
+        clearedByTheApp(party, "Perfect - Autobiografia", 2, today.minusDays(1));
+
+        DjService.ClearedNight night = dj.lastCleared(party).orElseThrow();
+        assertThat(com.scan2play.util.Times.dayKey(night.at())).isEqualTo(today.minusDays(1).toString());
+        assertThat(night.requests()).isEqualTo(2);
+
+        dj.restoreCleared(party, today.minusDays(1));
+        assertThat(dj.lastCleared(party)).map(before -> com.scan2play.util.Times.dayKey(before.at())).as("then the night before it")
+                .contains(today.minusDays(2).toString());
+        dj.restoreCleared(party, today.minusDays(2));
+        assertThat(dj.lastCleared(party)).isEmpty();
+    }
+
+    /** "✓ Przyjmij" is remembered past "Zagrane" and the night, not past the DJ's own skip; undone, the skip is forgotten. */
+    @Test
+    void aSongTheDjTook_isRemembered_untilTheDjSkipsIt() {
+        String party = newParty();
+        Long song = commands.saveOrVote(request(party, "Łobuzy - Mandacik", "rejected", null), Set.of()).request().getId();
+        Long plain = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of()).request().getId();
+        assertThat(taken(party)).isEmpty();
+
+        assertThat(dj.restoreSong(song, party).done()).isTrue();
+        assertThat(taken(party)).containsExactly("Łobuzy - Mandacik");
+        dj.markSongAsPlayed(song, party);
+        dj.markSongAsPlayed(plain, party);
+        assertThat(taken(party)).as("played").containsExactly("Łobuzy - Mandacik");
+        dj.restoreSong(song, party);
+        dj.dismissSong(song, party);
+        assertThat(taken(party)).as("skipped").isEmpty();
+        dj.restoreSong(song, party);
+        assertThat(taken(party)).as("the skip undone").containsExactly("Łobuzy - Mandacik");
+        assertThat(requests.findAcceptedByTheDj(party, Instant.now().plusSeconds(60), org.springframework.data.domain.PageRequest.of(0, 10))).isEmpty();
+    }
+
+    private List<String> taken(String party) {
+        return requests.findAcceptedByTheDj(party, Instant.now().minusSeconds(3600), org.springframework.data.domain.PageRequest.of(0, 10)).stream()
+                .map(SongRequestEntity::getSongName).toList();
+    }
+
+    /** A song past the 400 rows the panel shows is still the same song: asked for again, it gets a vote. */
+    @Test
+    void aSongPastWhatThePanelShows_stillGetsTheVote() {
+        String party = newParty();
+        Long first = requests.save(request(party, "Wilki - Baśka", "accepted", LINK)).getId();
+        for (int i = 1; i <= PanelQueue.SHOWN; i++) {
+            requests.save(request(party, "Song " + i, "accepted", LINK));
+        }
+        SongRequestCommandService.Saved again = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted", LINK), Set.of());
+        assertThat(again.outcome()).isEqualTo(Outcome.VOTE);
+        assertThat(again.request().getId()).isEqualTo(first);
+    }
+
+    /** What the queue has no room for stays in the history; the most wanted go first. */
     @Test
     void aDayPutBack_takesOnlyTheRoomTheQueueHas() {
         String party = newParty();
@@ -768,11 +903,11 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         clearedByTheApp(party, "Wilki - Baśka", 1, day);
         clearedByTheApp(party, "sanah - Szampan", 5, day);
 
-        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1));
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 0, 1));
         assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName).contains("sanah - Szampan").doesNotContain("Wilki - Baśka");
     }
 
-    /** One song cleared twice on a day, by two of its names: it waits once again, by the one more guests asked for. */
+    /** One song cleared twice on a day, by two of its names: it waits once again, by the one more guests asked for, with the votes of both. */
     @Test
     void aDayPutBack_hasEachSongOnce() {
         String party = newParty();
@@ -780,8 +915,8 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
         clearedByTheApp(party, "Skaner - Lato w Kołobrzegu (DJ X Remix)", 2, day);
         clearedByTheApp(party, "Skaner - Lato w Kołobrzegu", 5, day);
 
-        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1));
-        assertThat(dj.getWaiting(party)).extracting(SongRequestEntity::getSongName).containsExactly("Skaner - Lato w Kołobrzegu");
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(1, 1, 0));
+        assertThat(dj.getWaiting(party)).extracting(song -> song.getSongName() + " " + song.getVotes()).containsExactly("Skaner - Lato w Kołobrzegu 7");
     }
 
     /** More than one click takes: those past it are said to have stayed too. */
@@ -793,7 +928,7 @@ class SongRequestVotesIT extends PostgresIntegrationTest {
             clearedByTheApp(party, "Song " + i, 1, day);
         }
 
-        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(SongRequestCommandService.QUEUE_READ, 3));
+        assertThat(dj.restoreCleared(party, day)).isEqualTo(new DjService.RestoredDay(SongRequestCommandService.QUEUE_READ, 0, 3));
     }
 
     private Long clearedByTheApp(String party, String name, int votes, java.time.LocalDate day) {

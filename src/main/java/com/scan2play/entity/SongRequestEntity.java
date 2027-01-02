@@ -80,8 +80,8 @@ public class SongRequestEntity {
 
     /**
      * How many guests' dedications the song has (V38, {@code SongRequestDedicationEntity}): the queue shows the newest few and
-     * "+N", and its fingerprint counts this, so a dedication added without a vote reaches the DJ's open panel. Changed only by one
-     * atomic {@code UPDATE} ({@code SongRequestRepository.addDedication}).
+     * "+N", and its fingerprint counts this, so a dedication added without a vote reaches the DJ's open panel. A request the AI rejected
+     * keeps its guest's one too, for when the DJ takes it. Changed only by one atomic {@code UPDATE} ({@code SongRequestRepository.addDedication}).
      */
     @Column(nullable = false)
     @Builder.Default
@@ -152,10 +152,17 @@ public class SongRequestEntity {
     private boolean clearedByApp;
 
     /**
-     * When the DJ put the request back into the queue (V99, {@code DjService.restoreSong}); {@code null}: never. To the nightly cleanup it is
-     * as good as a new request ({@link #waitsSince()}).
+     * When the DJ put the request back into the queue (V99, {@code DjService.restoreSong}) or kept it there for another day
+     * ({@code DjService.keepWaiting}); {@code null}: never. To the nightly cleanup it is as good as a new request ({@link #waitsSince()}).
      */
     private Instant restoredAt;
+
+    /**
+     * When the DJ took it into the queue though the AI had rejected it ("✓ Przyjmij", V102); {@code null}: never. Stays on the row once the
+     * song has played or the night has cleared it: for a few days the AI does not refuse the same song again
+     * ({@code SongEvaluationService.DJ_ACCEPTED_REMEMBERED}).
+     */
+    private Instant djAcceptedAt;
 
     /**
      * The other versions guests asked for (V100): a request for the remix of a waiting song is a vote on it, and the DJ reads which one was
@@ -170,7 +177,7 @@ public class SongRequestEntity {
     @Column(length = 16)
     private com.scan2play.model.RejectReason rejectReason;
 
-    /** Since when it waits in the queue: when it came, or when the DJ put it back; {@code null} for a request without a time. */
+    /** Since when it waits in the queue: when it came, or when the DJ put it back or kept it; {@code null} for a request without a time. */
     public Instant waitsSince() {
         return restoredAt == null || requestedAt != null && requestedAt.isAfter(restoredAt) ? requestedAt : restoredAt;
     }

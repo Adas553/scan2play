@@ -115,6 +115,8 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").header("X-Requested-With", "fetch").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").param("day", "2027-01-02").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/keep-queue").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/keep-queue").header("X-Requested-With", "fetch").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").header("X-Requested-With", "fetch").param("day", "2027-01-02").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/add-song").param("song", "Wilki - Baśka").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.TIPS, post("/dj/dashboard/tip-count").param("id", "1").param("partyCode", PUB)),

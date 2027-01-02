@@ -83,12 +83,15 @@ class SongRequestDedicationsIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void aRejectedSong_andASongTheDjSkipped_takeNoDedication() {
+    void aRejectedSong_keepsItsDedicationForTheDj_aSongTheDjSkippedTakesNone() {
         String party = newParty();
         SongRequestCommandService.Saved rejected = commands.saveOrVote(request(party, "Nirvana - Lithium", "rejected"), Set.of(),
                 new Dedication("dla Ani", true));
-        assertThat(rejected.dedicationAdded()).isFalse();
-        assertThat(rows(rejected.request().getId())).isEmpty();
+        assertThat(rejected.dedicationAdded()).isTrue();
+        assertThat(dj.dedicationsOf(dj.getWaiting(party))).as("not in the queue: shown nowhere").isEmpty();
+        assertThat(dj.restoreSong(rejected.request().getId(), party).done()).isTrue();   // "✓ Przyjmij"
+        assertThat(dj.dedicationsOf(dj.getWaiting(party)).get(rejected.request().getId())).extracting(SongRequestDedicationEntity::getText)
+                .containsExactly("dla Ani");
 
         long skipped = commands.saveOrVote(request(party, "Wilki - Baśka", "accepted"), Set.of()).request().getId();
         dj.dismissSong(skipped, party);

@@ -16,8 +16,8 @@ import java.util.Collection;
 public final class QueueClearing {
 
     /**
-     * Longer than any evening and shorter than the gap to the next one. A DJ keeps one party code for every event, and the queue is the
-     * party's 400 oldest waiting requests: left there, last Saturday's stand above tonight's and, past 400, hide them.
+     * Longer than any evening and shorter than the gap to the next one. A DJ keeps one party code for every event: left in the queue, last
+     * Saturday's requests stand above tonight's.
      */
     static final Duration KEPT = Duration.ofHours(24);
 
@@ -47,13 +47,18 @@ public final class QueueClearing {
         return day.atTime(AT).atZone(Times.DISPLAY_ZONE).toInstant();
     }
 
+    /** The next night takes what has waited since before this moment. */
+    static Instant cutoff(Instant now) {
+        return next(now).minus(KEPT);
+    }
+
     /** How many of the {@code waiting} requests the next night takes off the queue. */
     public static long goingTonight(Collection<SongRequestEntity> waiting) {
         return goingTonight(waiting, Instant.now());
     }
 
     static long goingTonight(Collection<SongRequestEntity> waiting, Instant now) {
-        Instant cutoff = next(now).minus(KEPT);
+        Instant cutoff = cutoff(now);
         return waiting.stream().map(SongRequestEntity::waitsSince).filter(since -> since != null && since.isBefore(cutoff)).count();
     }
 }

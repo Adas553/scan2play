@@ -49,8 +49,8 @@ import static com.scan2play.controller.ViewAttributes.REDIRECT_DASHBOARD;
 @RequiredArgsConstructor
 public class DjSongController {
 
-    /** The message of a request not put back, as the same song waits already: {0} the one that waits. */
-    private static final String WAITS_ALREADY = "history.restore.waits";
+    /** A text worked out already, as the panel's note shows it. */
+    private static final String SAID = "history.restore.all.said";
 
     private final DjService djService;
     private final DjSessionHelper sessionHelper;
@@ -116,24 +116,22 @@ public class DjSongController {
      */
     @PostMapping("/dashboard/restore")
     public String restore(@RequestParam Long id, @RequestParam(required = false) String partyCode,
-                          OAuth2AuthenticationToken authentication, HttpSession session) {
+                          OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
         String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
-        alreadyWaiting(djService.restoreSong(id, ownerPartyCode))
-                .ifPresent(song -> sessionHelper.note(session, new DjSessionHelper.Note(WAITS_ALREADY, song, false)));
+        alreadyWaiting(djService.restoreSong(id, ownerPartyCode), locale)
+                .ifPresent(said -> sessionHelper.note(session, new DjSessionHelper.Note(SAID, said, false)));
         return REDIRECT_DASHBOARD;
     }
 
     /**
      * {@link #restore} sent in the background (forms.js, {@code X-Requested-With: fetch}: the panel's History tab, "Cofnij"): 204, or one
-     * line of text for the DJ when nothing changed, as the same song waits already.
+     * line of text for the DJ when it is not in the queue as a row of its own, as the same song waits already.
      */
     @PostMapping(path = "/dashboard/restore", headers = "X-Requested-With=fetch")
     public ResponseEntity<String> restoreInPlace(@RequestParam Long id, @RequestParam(required = false) String partyCode,
                                                  OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
         String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
-        return alreadyWaiting(djService.restoreSong(id, ownerPartyCode))
-                .map(song -> ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
-                        .body(messageSource.getMessage(WAITS_ALREADY, new Object[]{song}, locale)))
+        return alreadyWaiting(djService.restoreSong(id, ownerPartyCode), locale).map(DjSongController::said)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -147,7 +145,7 @@ public class DjSongController {
     public String restoreDay(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
                              @RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
                              Locale locale) {
-        sessionHelper.note(session, new DjSessionHelper.Note("history.restore.all.said", restoredDay(day, partyCode, authentication, session, locale), false));
+        sessionHelper.note(session, new DjSessionHelper.Note(SAID, restoredDay(day, partyCode, authentication, session, locale), false));
         return REDIRECT_DASHBOARD;
     }
 
@@ -156,8 +154,37 @@ public class DjSongController {
     public ResponseEntity<String> restoreDayInPlace(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
                                                     @RequestParam(required = false) String partyCode,
                                                     OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
-        return ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
-                .body(restoredDay(day, partyCode, authentication, session, locale));
+        return said(restoredDay(day, partyCode, authentication, session, locale));
+    }
+
+    /**
+     * "Zostaw na kolejną dobę" in the line above the queue: what the next night would clear waits for one day more
+     * ({@link DjService#keepWaiting}), for whom may work the queue.
+     *
+     * @return to the dashboard, with how many stay as the panel's note
+     */
+    @PostMapping("/dashboard/keep-queue")
+    public String keepQueue(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
+                            Locale locale) {
+        sessionHelper.note(session, new DjSessionHelper.Note(SAID, kept(partyCode, authentication, session, locale), false));
+        return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #keepQueue} sent in the background (forms.js): the same words as one line of text. */
+    @PostMapping(path = "/dashboard/keep-queue", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> keepQueueInPlace(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication,
+                                                   HttpSession session, Locale locale) {
+        return said(kept(partyCode, authentication, session, locale));
+    }
+
+    private String kept(String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        return messageSource.getMessage("dashboard.queue.clearing.kept", new Object[]{djService.keepWaiting(ownerPartyCode)}, locale);
+    }
+
+    /** One line of plain text for the DJ, as forms.js shows it. */
+    private static ResponseEntity<String> said(String line) {
+        return ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)).body(line);
     }
 
     private String restoredDay(LocalDate day, String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
@@ -168,15 +195,28 @@ public class DjSongController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         DjService.RestoredDay done = djService.restoreCleared(ownerPartyCode, day);
-        return messageSource.getMessage(done.left() == 0 ? "history.restore.all.done" : "history.restore.all.left",
-                new Object[]{done.back(), done.left()}, locale);
+        StringBuilder said = new StringBuilder(messageSource.getMessage("history.restore.all.done", new Object[]{done.back()}, locale));
+        if (done.joined() > 0) {
+            said.append(' ').append(messageSource.getMessage("history.restore.all.joined", new Object[]{done.joined()}, locale));
+        }
+        if (done.left() > 0) {
+            said.append(' ').append(messageSource.getMessage("history.restore.all.left", new Object[]{done.left()}, locale));
+        }
+        return said.toString();
     }
 
-    /** The song that kept a request out of the queue, as the panel names it: "Wilki - Baśka (#27)". */
-    private static Optional<String> alreadyWaiting(DjService.Restored restored) {
+    /**
+     * What the DJ is told of a request that is not in the queue as a row of its own, as the same song waits already: which one, as the panel
+     * names it ("Wilki - Baśka (#27)"), and how many votes the request brought to it.
+     */
+    private Optional<String> alreadyWaiting(DjService.Restored restored, Locale locale) {
         SongRequestEntity song = restored.waiting();
-        return song == null ? Optional.empty()
-                : Optional.of(song.getSongName() + (song.getRequestNumber() == null ? "" : " (#" + song.getRequestNumber() + ")"));
+        if (song == null) {
+            return Optional.empty();
+        }
+        String named = song.getSongName() + (song.getRequestNumber() == null ? "" : " (#" + song.getRequestNumber() + ")");
+        return Optional.of(messageSource.getMessage(restored.votes() > 0 ? "history.restore.joined" : "history.restore.waits",
+                new Object[]{named, restored.votes()}, locale));
     }
 
     /**

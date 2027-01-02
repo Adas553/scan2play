@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DjSongControllerTest {
 
     private static final String PARTY = "ABC12";
-    private static final DjService.Restored BACK = new DjService.Restored(true, null);
+    private static final DjService.Restored BACK = new DjService.Restored(true, null, 0);
 
     private final DjService djService = mock(DjService.class);
     private final MockHttpSession session = new MockHttpSession();
@@ -51,7 +51,7 @@ class DjSongControllerTest {
     static DjService restoring() {
         DjService service = mock(DjService.class);
         when(service.restoreSong(any(), any())).thenReturn(BACK);
-        when(service.restoreCleared(any(), any())).thenReturn(new DjService.RestoredDay(1, 0));
+        when(service.restoreCleared(any(), any())).thenReturn(new DjService.RestoredDay(1, 0, 0));
         return service;
     }
 
@@ -72,7 +72,7 @@ class DjSongControllerTest {
 
     private void waitsAlready(Integer number) {
         when(djService.restoreSong(anyLong(), eq(PARTY))).thenReturn(new DjService.Restored(false,
-                SongRequestEntity.builder().songName("Skaner - Lato <b>").requestNumber(number).build()));
+                SongRequestEntity.builder().songName("Skaner - Lato <b>").requestNumber(number).build(), 0));
     }
 
     @Test
@@ -95,7 +95,31 @@ class DjSongControllerTest {
         assertThat(helper.takeNote(session)).as("said at once, not again on the next page").isEmpty();
 
         mockMvc.perform(restore()).andExpect(redirectedUrl("/dj/dashboard"));
-        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.waits", "Skaner - Lato <b> (#27)", false));
+        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said",
+                "Ta piosenka już czeka w kolejce: Skaner - Lato <b> (#27)", false));
+    }
+
+    /** A request the night cleared, for a song asked for again since: the DJ hears that its votes are not lost. */
+    @Test
+    void aRequestThatJoinedTheWaitingSong_saysHowManyVotesItBrought() throws Exception {
+        when(djService.restoreSong(5L, PARTY)).thenReturn(new DjService.Restored(false,
+                SongRequestEntity.builder().songName("Kult - Arahja").requestNumber(27).build(), 9));
+
+        mockMvc.perform(restore().header("X-Requested-With", "fetch"))
+                .andExpect(content().string("Ta piosenka już czeka w kolejce: Kult - Arahja (#27). Dodane do niej głosy: 9"));
+    }
+
+    @Test
+    void theQueueKeptForAnotherDay_saysHowMany_inTheBackgroundAndAsThePanelsNote() throws Exception {
+        when(djService.keepWaiting(PARTY)).thenReturn(152);
+        MockHttpServletRequestBuilder keep = post("/dj/dashboard/keep-queue").param("partyCode", PARTY).session(session)
+                .locale(Locale.forLanguageTag("pl"));
+        String said = "Dziś w nocy nic nie zniknie. Na kolejną dobę zostaje: 152";
+
+        mockMvc.perform(keep).andExpect(redirectedUrl("/dj/dashboard"));
+        assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said", said, false));
+        mockMvc.perform(keep.header("X-Requested-With", "fetch")).andExpect(status().isOk())
+                .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))).andExpect(content().string(said));
     }
 
     @Test
@@ -113,16 +137,17 @@ class DjSongControllerTest {
     @Test
     void aDayPutBack_saysHowMany_andHowManyStayed() throws Exception {
         LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
-        when(djService.restoreCleared(PARTY, today)).thenReturn(new DjService.RestoredDay(34, 0));
+        when(djService.restoreCleared(PARTY, today)).thenReturn(new DjService.RestoredDay(34, 0, 0));
         mockMvc.perform(restoreDay(today.toString()).header("X-Requested-With", "fetch")).andExpect(status().isOk())
                 .andExpect(content().contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8)))
-                .andExpect(content().string("Wróciło do kolejki: 34"));
+                .andExpect(content().string("Wróciło do kolejki: 34."));
         assertThat(helper.takeNote(session)).isEmpty();
 
-        when(djService.restoreCleared(PARTY, today.minusDays(30))).thenReturn(new DjService.RestoredDay(11, 2));
+        when(djService.restoreCleared(PARTY, today.minusDays(30))).thenReturn(new DjService.RestoredDay(11, 13, 2));
         mockMvc.perform(restoreDay(today.minusDays(30).toString())).andExpect(redirectedUrl("/dj/dashboard"));
         assertThat(helper.takeNote(session)).contains(new DjSessionHelper.Note("history.restore.all.said",
-                "Wróciło do kolejki: 11. W historii zostało: 2 — te piosenki już czekają albo nie ma dla nich miejsca.", false));
+                "Wróciło do kolejki: 11. Dołączyło do piosenek, które już czekały: 13 (głosy dodane). W historii zostało: 2 — w kolejce nie ma już"
+                        + " miejsca.", false));
     }
 
     /** A day the history never has is the sender's mistake, whatever its size: the farthest ones do not fit a moment in time. */

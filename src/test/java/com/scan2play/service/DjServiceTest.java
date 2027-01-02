@@ -163,8 +163,7 @@ class DjServiceTest {
         SongRequestEntity song = SongRequestEntity.builder().id(5L).partyCode(PARTY_CODE).songName("Łobuzy & Akcent - Mandacik")
                 .guestText("mandacik").decision(DECISION_REJECTED).djComment("Nie dziś").rejectReason(com.scan2play.model.RejectReason.OFF_VIBE).build();
         when(songRequestRepository.findById(5L)).thenReturn(Optional.of(song));
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
-                .thenReturn(List.of());
+        when(songRequestRepository.findNewestWaiting(eq(PARTY_CODE), any())).thenReturn(List.of());
         when(songRequestRepository.nextRequestNumber(PARTY_CODE)).thenReturn(28);
 
         assertThat(djService.restoreSong(5L, PARTY_CODE).done()).isTrue();
@@ -174,6 +173,7 @@ class DjServiceTest {
         assertThat(song.getTrackUrl()).startsWith("https://www.youtube.com/results?search_query=").contains("Mandacik");
         assertThat(song.getDjComment()).isNull();
         assertThat(song.getRejectReason()).isNull();
+        assertThat(song.getDjAcceptedAt()).as("the AI does not refuse it to the next guest").isNotNull();
         verify(songRequestRepository).save(song);
     }
 
@@ -204,7 +204,7 @@ class DjServiceTest {
         when(songRequestRepository.findById(6L)).thenReturn(Optional.of(foreign));
         when(songRequestRepository.findById(7L)).thenReturn(Optional.of(cleared));
         when(songRequestRepository.findById(8L)).thenReturn(Optional.of(skipped));
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
+        when(songRequestRepository.findNewestWaiting(eq(PARTY_CODE), any()))
                 .thenReturn(List.of(SongRequestEntity.builder().id(9L).songName("wilki baśka").decision(DECISION_ACCEPTED).build()));
 
         assertThat(djService.restoreSong(6L, PARTY_CODE).done()).isFalse();

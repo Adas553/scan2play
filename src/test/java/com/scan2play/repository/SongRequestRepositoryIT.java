@@ -124,8 +124,12 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE song_requests SET request_number = 1 WHERE id = ?", first.getId());
         assertThat(requests.addTip(first.getId(), party)).isEqualTo(1);
         assertThat(requests.computeFingerprint(party, List.of("accepted"))).isNotEqualTo(voted);
-        assertThat(requests.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(party, List.of("accepted")))
-                .extracting(SongRequestEntity::getSongName).containsExactly("one", "two");
+        String tipped = requests.computeFingerprint(party, List.of("accepted"));
+        assertThat(requests.keepWaiting(party, Instant.now().plusSeconds(60), Instant.now())).isEqualTo(2);
+        assertThat(requests.computeFingerprint(party, List.of("accepted"))).as("kept for another day: the yellow line goes").isNotEqualTo(tipped);
+        assertThat(requests.findNewestWaiting(party, PageRequest.of(0, 10))).extracting(SongRequestEntity::getSongName).containsExactly("two", "one");
+        assertThat(requests.findNewestWaiting(party, PageRequest.of(0, 1))).as("a bound leaves out the oldest")
+                .extracting(SongRequestEntity::getSongName).containsExactly("two");
     }
 
     /** V39: a request is saved checked unless it says otherwise; one that went unchecked is checked by {@code markChecked}, as the AI writes it. */
@@ -193,14 +197,14 @@ class SongRequestRepositoryIT extends PostgresIntegrationTest {
 
         assertThat(requests.rejectWaiting(party, clearedAt)).isEqualTo(2);
 
-        assertThat(requests.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(party, List.of("accepted"))).isEmpty();
+        assertThat(requests.findNewestWaiting(party, PageRequest.of(0, 10))).isEmpty();
         // the AI's comment stays (V25: no note over it); only the cleared ones are marked
         assertThat(jdbc.queryForList("SELECT song_name || ':' || decision || ':' || coalesce(dj_comment, '') || ':' "
                 + "|| coalesce(to_char(cleared_at AT TIME ZONE 'UTC', 'HH24:MI'), '-') FROM song_requests "
                 + "WHERE party_code = ? ORDER BY song_name", String.class, party))
                 .containsExactly("played:played:played!:-", "rejected by the AI:rejected:rejected by the AI!:-",
                         "waiting one:rejected:waiting one!:20:00", "waiting two:rejected:waiting two!:20:00");
-        assertThat(requests.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(other, List.of("accepted")))
+        assertThat(requests.findNewestWaiting(other, PageRequest.of(0, 10)))
                 .as("another party's queue is untouched").hasSize(1);
         assertThat(requests.rejectWaiting(party, Instant.now())).as("nothing left to clear").isZero();
     }

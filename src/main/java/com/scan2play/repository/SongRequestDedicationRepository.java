@@ -2,9 +2,11 @@ package com.scan2play.repository;
 
 import com.scan2play.entity.SongRequestDedicationEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
@@ -22,4 +24,10 @@ public interface SongRequestDedicationRepository extends JpaRepository<SongReque
             + " FROM song_request_dedications d WHERE d.song_request_id IN (:ids)) newest"
             + " WHERE newest.place <= :perSong ORDER BY song_request_id, id", nativeQuery = true)
     List<SongRequestDedicationEntity> findNewest(@Param("ids") Collection<Long> ids, @Param("perSong") int perSong);
+
+    /** The dedications of one request become another's, as its row joins that one ({@code SongRequestRepository.joinWaiting}). */
+    @Transactional
+    @Modifying
+    @Query("UPDATE SongRequestDedicationEntity d SET d.songRequestId = :to WHERE d.songRequestId = :from")
+    int moveTo(@Param("to") Long to, @Param("from") Long from);
 }

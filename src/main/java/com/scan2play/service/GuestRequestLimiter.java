@@ -30,7 +30,7 @@ import java.util.function.Predicate;
  *     <li><b>party</b> — {@code guest.limit.per-party-daily} requests per 24 hours, whatever the address, so one party (or a
  *         script that fakes addresses) cannot spend more than its own share; a party whose organiser has Pro:
  *         {@code guest.limit.per-party-daily-pro} ({@link #perPartyLimit}). The DJ's queue shows as many waiting requests
- *         ({@code SongRequestRepository.findTop400…}): raise that bound with the larger of the two.</li>
+ *         ({@code PanelQueue.SHOWN}) and reads five days of them ({@code SongRequestCommandService.QUEUE_READ}): raise both with it.</li>
  * </ul>
  * Each limit is a fixed window that starts with the first request after the previous one ended. A limit of 0 or less is off.
  * <p>

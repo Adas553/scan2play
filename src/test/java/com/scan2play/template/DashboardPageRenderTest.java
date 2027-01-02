@@ -103,6 +103,9 @@ class DashboardPageRenderTest {
     private static com.scan2play.service.WishService wishEvents = mock(com.scan2play.service.WishService.class);
 
     /** What the controller does for a DJ with these settings, rendered like the view resolver would. */
+    /** What the last night took off the queue ({@code DjService.lastCleared}); none unless a test says so. */
+    private static DjService.ClearedNight clearedNight;
+
     private static String renderDashboard(PartySettingsEntity settings, List<SongRequestEntity> queue, Locale locale) {
         return renderDashboard(settings, queue, locale, new GuestRequestLimiter(30, 10, 300, ""));
     }
@@ -141,6 +144,7 @@ class DashboardPageRenderTest {
         when(djService.dedicationsOf(queue)).thenReturn(dedications);
         when(djService.libraryMarksOf(PARTY, queue)).thenReturn(libraryMarks);
         when(djService.libraryOf(PARTY)).thenReturn(library);
+        when(djService.lastCleared(PARTY)).thenReturn(java.util.Optional.ofNullable(clearedNight));
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
@@ -547,7 +551,7 @@ class DashboardPageRenderTest {
         ConcurrentModel full = new ConcurrentModel();
         controller.add(5L, PARTY, ticked("Kult - Arahja"), full, ownerToken(), new MockHttpSession());
         assertThat(engine.process("fragments/wishes-queue", java.util.Set.of("done"), new org.thymeleaf.context.Context(PL, full.asMap())))
-                .contains("Dodane do kolejki: 3.", "Już w kolejce albo dziś zagrane: 2.", "Nie zmieściło się: 45 — kolejka jest pełna (400).");
+                .contains("Dodane do kolejki: 3.", "Już w kolejce albo dziś zagrane: 2.", "Nie zmieściło się: 45 — kolejka jest pełna (2\u00A0000).");
 
         assertThatThrownBy(() -> controller.list(6L, PARTY, new ConcurrentModel(), ownerToken(), new MockHttpSession()))
                 .as("another evening's event").hasMessageContaining("404");
@@ -1076,6 +1080,28 @@ class DashboardPageRenderTest {
         assertThat(renderDashboard(party, queue, PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(), mock(PartyStaffService.class),
                 new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()), null,
                 com.scan2play.service.Plans.enforced())).as("the Free plan").contains(rule).doesNotContain(events);
+    }
+
+    /**
+     * The morning of a DJ who collects songs: a night has taken 152 requests, the next one takes two more. One button puts the first back,
+     * one keeps the others; who may only look reads both lines without them. {@code dashboard-morning.html} for the browser tests.
+     */
+    @Test
+    void aCollectedQueueInTheMorning_offersToPutBackAndToKeep() throws IOException {
+        List<SongRequestEntity> queue = List.of(numbered(11, 12, "Wilki - Baśka", "baśka", 3, 0), numbered(12, 13, "sanah - Szampan", "szampan", 1, 0));
+        clearedNight = new DjService.ClearedNight(java.time.LocalDate.of(2026, 12, 30).atTime(4, 40)
+                .atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant(), 152);
+        try {
+            String html = renderDashboard(party(), queue, PL);
+            assertThat(html).contains("id=\"queueCleared\"", "action=\"/dj/dashboard/restore-day\"", ">↩ Przywróć<", "action=\"/dj/dashboard/keep-queue\"",
+                    ">Zostaw na kolejną dobę<", "data-cleared-day=\"2026-12-30\"", "data-clearing=\"2 prośby znikną");
+            write("dashboard-morning.html", html);
+
+            assertThat(renderStaffPanel(StaffRole.VIEWER, List.of())).contains("id=\"queueCleared\"", "data-cleared-day=\"2026-12-30\"")
+                    .doesNotContain("/dj/dashboard/restore-day", "/dj/dashboard/keep-queue");
+        } finally {
+            clearedNight = null;
+        }
     }
 
     /**

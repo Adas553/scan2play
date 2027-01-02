@@ -208,6 +208,14 @@
             await reads(t);
         }
     });
+    S2P.scenario({
+        name: 'day-theme-reads-queue-cleared', page: 'dashboard-morning', title: READS + 'what the night took, and the two buttons',
+        setup: { updatesStatus: 204 },
+        run: async function (t) {
+            t.check('the line is there', document.getElementById('queueCleared').getClientRects().length > 0);
+            await reads(t);
+        }
+    });
     S2P.scenario({ name: 'day-theme-reads-staff', page: 'staff', title: READS + 'staff', run: reads });
     S2P.scenario({ name: 'day-theme-reads-bingo', page: 'bingo', title: READS + 'bingo', run: reads });
     S2P.scenario({ name: 'day-theme-reads-polls', page: 'polls', title: READS + 'polls', run: reads });

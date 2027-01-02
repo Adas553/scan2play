@@ -1,7 +1,6 @@
 package com.scan2play.service;
 
 import com.scan2play.entity.SongRequestEntity;
-import com.scan2play.repository.SongRequestRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,10 +24,9 @@ class DeckHistoryServiceTest {
     private static final String PARTY = "AB123";
     private static final Instant NOW = Instant.parse("2026-11-21T21:00:00Z");
 
-    private final SongRequestRepository repository = mock(SongRequestRepository.class);
     private final DjService dj = mock(DjService.class);
     private final NowPlayingService nowPlaying = new NowPlayingService();
-    private final DeckHistoryService service = new DeckHistoryService(repository, dj, nowPlaying);
+    private final DeckHistoryService service = new DeckHistoryService(dj, nowPlaying);
 
     @BeforeEach
     void setUp() {
@@ -36,7 +34,7 @@ class DeckHistoryServiceTest {
     }
 
     private void waiting(SongRequestEntity... requests) {
-        when(repository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY, List.of("accepted"))).thenReturn(List.of(requests));
+        when(dj.getWaiting(PARTY)).thenReturn(List.of(requests));
     }
 
     private static SongRequestEntity request(long id, String song, Duration ago) {
@@ -109,7 +107,7 @@ class DeckHistoryServiceTest {
                 new DeckHistoryService.Play(null, null, null));
 
         assertThat(service.markPlayed(PARTY, plays, NOW, false)).isEmpty();
-        verifyNoInteractions(repository, dj);
+        verifyNoInteractions(dj);
     }
 
     @Test

@@ -39,16 +39,12 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
 
     /**
-     * Finds the 400 oldest song requests for the DJ dashboard queue (FIFO order) — as many as a party may send in a day
-     * ({@code guest.limit.per-party-daily-pro}, the larger of the two limits), so every waiting request is in it: the DJ's queue, the guests' list and their 👍, and
-     * the match of a request for a song that waits already (a vote, not a second row). Past the bound a song asked
-     * for again would become a second row instead of a vote. Bounded; {@code idx_party_decision_time} finds the rows.
-     *
-     * @param partyCode The unique code of the party.
-     * @param decisions The list of statuses to include (e.g., ["accepted"]).
-     * @return A list of the 400 oldest matching song requests, ordered by oldest first.
+     * The party's waiting requests, the newest first, so that a bound reached leaves out the oldest and never the one just sent. Read through
+     * {@code DjService.getWaiting}, which bounds it with {@code SongRequestCommandService.QUEUE_READ}: the match of a request for a song
+     * that waits already (a vote, not a second row) needs every one of them. {@code idx_party_decision_time} finds the rows.
      */
-    List<SongRequestEntity> findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(String partyCode, Collection<String> decisions);
+    @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'accepted' ORDER BY s.requestedAt DESC, s.id DESC")
+    List<SongRequestEntity> findNewestWaiting(@Param("partyCode") String partyCode, Pageable pageable);
 
     /**
      * The party's requests the DJ skipped ("Pomiń", {@code skipped_at}, V20) after {@code since}, the latest skip first — a request
@@ -59,6 +55,15 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
             + "ORDER BY s.skippedAt DESC")
     List<SongRequestEntity> findSkippedByTheDj(@Param("partyCode") String partyCode, @Param("since") Instant since,
                                                Pageable pageable);
+
+    /**
+     * The party's songs the DJ took though the AI had rejected them ("✓ Przyjmij", V102) after {@code since}, the latest first: played
+     * since, cleared by the night or waiting, all the same. Not one the DJ skipped afterwards. Asked for only when the AI rejects a
+     * request ({@code SongEvaluationService}); {@code idx_party_decision_time} narrows it to the party's rows.
+     */
+    @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.djAcceptedAt > :since AND s.skippedAt IS NULL "
+            + "ORDER BY s.djAcceptedAt DESC")
+    List<SongRequestEntity> findAcceptedByTheDj(@Param("partyCode") String partyCode, @Param("since") Instant since, Pageable pageable);
 
     /**
      * The party's songs that played most recently — the ones the AI must not accept again (its duplicate rule). By the moment they
@@ -129,18 +134,20 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
                                                  @Param("to") Instant to, Pageable pageable);
 
     /**
-     * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips, dedications and
-     * other versions (the DJ's tips change no row count; what a guest adds to their own waiting song changes no vote). Part of
+     * A fingerprint of the queue state: how many wait, the newest id, and an md5 of every waiting row's id, votes, tips, dedications,
+     * other versions and the moment it was put back or kept (the DJ's tips change no row count; what a guest adds to their own waiting song
+     * changes no vote; the line of what the next night takes changes with that moment alone). Part of
      * the version the panel's poll compares (a 204 when nothing changed). The hash, not sums of them: a "Zagrane" and a restore of an
      * older request with as many votes, or a 👍 moved from one song to another, leaves the sums as they are and the DJ's other windows
-     * on the old list. One pass over the ≤ 400 rows the queue reads; {@code idx_party_decision_time} finds them.
+     * on the old list. One pass over the party's waiting rows; {@code idx_party_decision_time} finds them.
      *
      * @param partyCode The unique code of the party.
      * @param decisions The list of statuses to include.
      * @return A string like "12-487-9e107d9d372bb6826bd81d3542a419d6" (count-maxId-md5); "0-0-" and the md5 of nothing if empty.
      */
     @Query(value = "SELECT CONCAT_WS('-', COUNT(*), COALESCE(MAX(id), 0),"
-            + " md5(COALESCE(string_agg(CONCAT_WS(':', id, votes, tips, dedications, other_versions), ',' ORDER BY id), '')))"
+            + " md5(COALESCE(string_agg(CONCAT_WS(':', id, votes, tips, dedications, other_versions, EXTRACT(EPOCH FROM restored_at)),"
+            + " ',' ORDER BY id), '')))"
             + " FROM song_requests WHERE party_code = :partyCode AND decision IN (:decisions)", nativeQuery = true)
     String computeFingerprint(@Param("partyCode") String partyCode,
                               @Param("decisions") Collection<String> decisions);
@@ -197,6 +204,19 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     @Query("UPDATE SongRequestEntity s SET s.votes = s.votes + 1 WHERE s.id = :id AND s.decision = 'accepted'")
     int addVote(@Param("id") Long id);
 
+    /**
+     * Another row of the same song joins this one ({@code DjService.join}): its votes, its tips and the count of its dedications are added —
+     * only while this one still waits, as {@link #addVote} — and the DJ's own yes to the song goes with them (null: it had none).
+     *
+     * @return 1 when they were added, 0 when the song no longer waits
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.votes = s.votes + :votes, s.tips = s.tips + :tips, s.dedications = s.dedications + :dedications, "
+            + "s.djAcceptedAt = COALESCE(:djAcceptedAt, s.djAcceptedAt) WHERE s.id = :id AND s.decision = 'accepted'")
+    int joinWaiting(@Param("id") Long id, @Param("votes") int votes, @Param("tips") int tips, @Param("dedications") int dedications,
+                    @Param("djAcceptedAt") Instant djAcceptedAt);
+
     /** The other versions guests asked for of a waiting song (V100), as {@code SongRequestCommandService.noteVersion} worked them out. */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -216,8 +236,7 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
 
     /**
      * What the event's wishes are compared with ({@code WishQueue}, V92), a row {@code [id, song name, votes, place]}: {@code WAITING}
-     * — as {@link #findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc} reads them, at most {@code queueLimit}; {@code OVER} —
-     * played or skipped since {@code from}, the evening's start, whenever it was asked for; {@code CLEARED} — a wish put into the queue
+     * — at most {@code queueLimit}; {@code OVER} — played or skipped since {@code from}, the evening's start, whenever it was asked for; {@code CLEARED} — a wish put into the queue
      * since then and cleared with it: one of the evening before is that evening's, whose summary it would leave with its votes. One
      * statement, so one snapshot: read apart, a song played between the two reads was in neither and came back to the queue.
      * {@code idx_party_decision_time} finds the party's rows.
@@ -388,6 +407,18 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
             + "     FROM old WHERE s.id = old.id RETURNING s.party_code)"
             + " SELECT party_code AS \"partyCode\", count(*) AS requests FROM cleared GROUP BY party_code", nativeQuery = true)
     List<ClearedQueue> clearWaitingSinceBefore(@Param("cutoff") Instant cutoff, @Param("clearedAt") Instant clearedAt);
+
+    /**
+     * "Zostaw na kolejną dobę": what the next night would take of the party's queue ({@link #clearWaitingSinceBefore} with this
+     * {@code cutoff}) waits from {@code at} on, as if put back then. Under the party's requests' lock.
+     *
+     * @return how many stay
+     */
+    @Transactional
+    @Modifying
+    @Query(value = "UPDATE song_requests SET restored_at = :at WHERE party_code = :partyCode AND decision = 'accepted'"
+            + " AND GREATEST(requested_at, restored_at) < :cutoff", nativeQuery = true)
+    int keepWaiting(@Param("partyCode") String partyCode, @Param("cutoff") Instant cutoff, @Param("at") Instant at);
 
     /** What the app's cleanup cleared from {@code from} until {@code to}, the most wanted first, and how many there are in all. */
     @Query("SELECT s FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'rejected' AND s.clearedByApp = true"

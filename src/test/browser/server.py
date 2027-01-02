@@ -95,6 +95,11 @@ def default_state():
         'queue': [],
         # What the rows say of the next night's clearing (data-clearing, e.g. "34 prośby znikną dziś w nocy …"); None: it takes none
         'clearing': None,
+        # …and of the last one (data-cleared, data-cleared-day): ["W nocy 30.12 zniknęły z kolejki 152 prośby.", "2026-12-30"]; None: nothing
+        # to put back. Not in the version, as in the real server.
+        'cleared': None,
+        # More wait than the table shows (data-over, data-waiting): ["Pokazujemy 400 z 430 …", 430]; None: it shows them all
+        'over': None,
         # The X-Guest-Limits header of every poll answer: 'none', or the server limits that stop guest songs now, e.g.
         # 'party-full' (the dashboard shows a warning for each)
         'guestLimits': 'none',
@@ -454,6 +459,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, state['updatesBody'], 'text/html; charset=utf-8')
                 queue = list(state['queue'])
                 clearing = state['clearing']
+                cleared = state['cleared']
+                over = state['over']
                 limits = {'X-Guest-Limits': state['guestLimits'], 'X-Guest-Limits-Use': state['guestLimitsUse'],
                           'X-Party-Active': 'true' if state['partyActive'] else 'false'}
                 if state['panelAccess'] is not None:
@@ -484,8 +491,10 @@ class Handler(BaseHTTPRequestHandler):
                                '<button type="submit" class="btn btn-sm s2p-btn-tip">%s</button></form></td>'
                                % (r['id'], '💸 %d' % r.get('tips', 0) if r.get('tips', 0) else '💸')) if 'number' in r else '')
                            for r in queue)
-            body = '<tbody id="song-list"%s>%s%s</tbody>' % (' data-clearing="%s"' % html.escape(clearing, True) if clearing else '',
-                                                              rows, stand.nomatch_row())
+            says = {'data-clearing': clearing, 'data-cleared': cleared and cleared[0], 'data-cleared-day': cleared and cleared[1],
+                    'data-over': over and over[0], 'data-waiting': over and over[1]}
+            body = '<tbody id="song-list"%s>%s%s</tbody>' % (''.join(' %s="%s"' % (name, html.escape(str(said), True))
+                                                                     for name, said in says.items() if said), rows, stand.nomatch_row())
             return self._send(200, body, 'text/html; charset=utf-8', limits)
         if path == '/dj/history-view/fragment':
             # the REAL history fragment as DashboardPageRenderTest renders it through the real controller: one file per filter
@@ -617,7 +626,17 @@ class Handler(BaseHTTPRequestHandler):
                 state['queue'] = sorted(state['queue'] + back, key=lambda r: int(r['id']))
             return self._send(204)
         if path == '/dj/dashboard/restore-day':       # all that the app cleared on a day back in the queue ("↩ Przywróć wszystkie"): how many
-            return self._send(200, 'Wróciło do kolejki: 34', 'text/plain; charset=utf-8')
+            with stand.lock:
+                state['cleared'] = None
+            return self._send(200, 'Wróciło do kolejki: 34.', 'text/plain; charset=utf-8')
+        if path == '/dj/dashboard/keep-queue':        # "Zostaw na kolejną dobę": the next night takes nothing, and how many stay
+            with stand.lock:
+                state['clearing'] = None
+            return self._send(200, 'Dziś w nocy nic nie zniknie. Na kolejną dobę zostaje: 152', 'text/plain; charset=utf-8')
+        if path == '/dj/dashboard/clear-history':     # the history gone, and with it what the night took; a redirect, as the real server
+            with stand.lock:
+                state['cleared'] = None
+            return self._send(302, headers={'Location': '/dj/history-view'})
         if path == '/dj/dashboard/add-song':          # a song the DJ added (V44): at the end of the queue, and a redirect, as the real server
             with stand.lock:
                 taken = [int(r['id']) for r in state['queue'] + state.get('skipped', [])]

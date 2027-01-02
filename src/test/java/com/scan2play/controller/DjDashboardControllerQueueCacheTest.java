@@ -112,8 +112,8 @@ class DjDashboardControllerQueueCacheTest {
     /** The queue in the database is now {@code songs}, with the fingerprint {@code fingerprint}. */
     private void queueIs(String fingerprint, SongRequestEntity... songs) {
         when(songRequestRepository.computeFingerprint(eq(PARTY), anyCollection())).thenReturn(fingerprint);
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(eq(PARTY), anyCollection()))
-                .thenReturn(List.of(songs));
+        when(songRequestRepository.findNewestWaiting(eq(PARTY), any()))
+                .thenReturn(List.of(songs).reversed());
     }
 
     private record Answer(int status, String version, List<SongRequestEntity> queue) {

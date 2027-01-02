@@ -29,20 +29,23 @@ const RELOADS = new Set(['/dj/logout', '/dj/delete-account', '/dj/dashboard/host
     '/dj/library/delete', '/dj/logo/delete', '/dj/dashboard/party-code', '/dj/dashboard/schedule', '/dj/dashboard/kiosk-link',
     '/dj/dashboard/guest-theme', '/dj/dashboard/morning-summary', '/dj/dashboard/news-emails', '/dj/library/hints',
     '/dj/account/password']);
-/** The forms after which the queue is fetched at once (a song played, skipped, put back; the hosts' lists; a tip; ...). */
+/** The forms after which the queue is fetched at once (a song played, skipped, put back, kept; the hosts' lists; a tip; ...). */
 const CHANGE_THE_QUEUE = new Set(['/dj/dashboard/play', '/dj/dashboard/dismiss', '/dj/dashboard/clear-queue', '/dj/dashboard/restore',
-    '/dj/dashboard/restore-day', '/dj/dashboard/host-lists', '/dj/dashboard/guest-limit-reset', '/dj/dashboard/tip-count', '/dj/dashboard/add-song',
+    '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue', '/dj/dashboard/host-lists', '/dj/dashboard/guest-limit-reset', '/dj/dashboard/tip-count', '/dj/dashboard/add-song',
     '/dj/dashboard/schedule/cancel', '/dj/end-party', '/dj/start-party']);
 /** The forms after which the history is fetched again. */
 const CHANGE_THE_HISTORY = new Set(['/dj/dashboard/restore', '/dj/dashboard/restore-day', '/dj/dashboard/clear-history']);
 /** The forms whose button does not say ✓: what follows shows it (the history fetched again, the new count, the party's state). */
-const NO_FLASH = new Set(['/dj/dashboard/restore', '/dj/dashboard/restore-day', '/dj/dashboard/tip-count', '/dj/dashboard/clear-history', '/dj/end-party',
+const NO_FLASH = new Set(['/dj/dashboard/restore', '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue', '/dj/dashboard/tip-count', '/dj/dashboard/clear-history', '/dj/end-party',
     '/dj/start-party', '/dj/dashboard/schedule/cancel']);
 
 /** A request back into the queue, or one the AI rejected into it. */
 const RESTORE = '/dj/dashboard/restore';
-/** The forms sent as a fetch the server can answer with a line for the DJ (sayWhatWaits): RESTORE, all of a day's ("↩ Przywróć wszystkie"). */
-const ANSWERED = new Set([RESTORE, '/dj/dashboard/restore-day']);
+/**
+ * The forms sent as a fetch the server can answer with a line for the DJ (sayWhatWaits): RESTORE, all of a day's ("↩ Przywróć wszystkie"),
+ * "Zostaw na kolejną dobę".
+ */
+const ANSWERED = new Set([RESTORE, '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue']);
 const IN_PLACE = { 'X-Requested-With': 'fetch' };
 
 /** The form's path ("/dj/dashboard/play"), without the address and the query. */
@@ -224,8 +227,8 @@ function hideWhatWaits() {
 }
 
 /**
- * The server's answer is a line for the DJ (204: none) — nothing was put into the queue, as the same song waits there already; how many of
- * a day's requests went back —, shown where "Cofnij" stands. Only its plain text: a Wi-Fi login page in its place is not a message for the DJ.
+ * The server's answer is a line for the DJ (204: none) — which song waits there already and got the votes; how many of a day's requests went
+ * back; how many stay for another day —, shown where "Cofnij" stands. Only its plain text: a Wi-Fi login page in its place is not a message for the DJ.
  */
 async function sayWhatWaits(response) {
     hideWhatWaits();
