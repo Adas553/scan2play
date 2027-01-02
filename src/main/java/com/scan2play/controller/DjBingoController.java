@@ -101,12 +101,18 @@ public class DjBingoController {
         if (kept == null) {
             done(redirectAttributes, "invalid");
             // as the server counted them: repeats by the queue's keys ("The Beatles" / "Beatles") count once, the page's count does not
-            redirectAttributes.addFlashAttribute(BINGO_DONE_COUNT, BingoService.distinctArtists(artists).size());
+            int counted = BingoService.distinctArtists(artists).size();
+            redirectAttributes.addFlashAttribute(BINGO_DONE_COUNT, counted);
+            log.info("Party [{}]: bingo not started — {} different artist(s) in the list, {} to {} needed", partyCode, counted,
+                    BingoService.MIN_ARTISTS, BingoService.MAX_ARTISTS);
             return back(partyCode);
         }
         switch (bingoService.start(partyCode, kept)) {
             case STARTED -> done(redirectAttributes, "started");
-            case TOO_MANY -> done(redirectAttributes, "too_many");
+            case TOO_MANY -> {
+                done(redirectAttributes, "too_many");
+                log.info("Party [{}]: bingo not started — the party has its {} games already", partyCode, BingoService.MAX_GAMES);
+            }
             case NO_PARTY -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return back(partyCode);

@@ -247,6 +247,21 @@ class BingoPageRenderTest {
         verify(bingo, org.mockito.Mockito.times(1)).start(anyString(), anyList());
     }
 
+    /** A game that did not start leaves its reason in the log: at the first party the form was sent and nothing said why no game began. */
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void aGameNotStarted_saysWhyInTheLog(org.springframework.boot.test.system.CapturedOutput output) {
+        DjBingoController controller = controller(Plans.off());
+        controller.start(PARTY, "Wilki\nsanah\nWILKI", user("owner"), new MockHttpSession(), new RedirectAttributesModelMap());
+        assertThat(output).contains("Party [" + PARTY + "]: bingo not started — 2 different artist(s) in the list, 12 to 60 needed")
+                .doesNotContain("sanah");
+
+        when(bingo.start(anyString(), anyList())).thenReturn(BingoService.Started.TOO_MANY);
+        controller.start(PARTY, String.join("\n", IntStream.range(0, 12).mapToObj(i -> "Artist " + (char) ('A' + i)).toList()), user("owner"),
+                new MockHttpSession(), new RedirectAttributesModelMap());
+        assertThat(output).contains("bingo not started — the party has its " + BingoService.MAX_GAMES + " games already");
+    }
+
     @Test
     void withoutPro_noGameIsStarted_butOneRunningMayBeEnded() throws IOException {
         String html = render(Plans.enforced(), Map.of());
