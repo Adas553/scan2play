@@ -1,4 +1,4 @@
-# Session Handoff — 2026-12-31
+# Session Handoff — 2027-01-01
 
 The current state only: the branch, what waits for the owner, what comes next. **Kept short: the whole file ≤ 15 KB, "Start here"
 ≤ 4 KB, an item ≤ 4 lines.** After each release move to `docs/history/session-handoff-<date>.md`, word for word: the released
@@ -17,15 +17,28 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
 
 ## Start here
 
-- **2026-12-31 — the state.** `main` = `74bbcc46`; the only open PR is #259 (the guide's videos, old). Every release #363 … #381 and their
-  items: `docs/history/session-handoff-2026-12-31.md`.
-- **Waits for the owner — a review and a PR: the branch `claude/dreamy-newton-abfq8w`** (the events seen through a DJ's eyes, one commit a
+- **2027-01-01 — the state.** `main` = `d44717c0` (#384, #385 merged 2027-01-01); open PRs: #386 (below) and #259 (the guide's videos, old).
+  Every release #363 … #381 and their items: `docs/history/session-handoff-2026-12-31.md`.
+- **Waits for the owner — a look at the events, PR #384, merged** (the events seen through a DJ's eyes, one commit a
   point): "Wydarzenia" a list first, an event on three pages ("Piosenki gości" · "Plan" · "Ustawienia"), its name and date changed
   later, ★ on the event (V97), its own lists working by themselves on its day, one card "Dziś: …", one name for one thing, four steps for a new DJ
   (`05-1i-wishes.md`). On the way: V97 marks ★ from the party's "⭐ Koniecznie zagrać" and leaves that list as it is — the lines put
   there for one event stay for every party until the DJ takes them out, "Nie grać" too. The privacy policy's wording changed; the terms not.
-  PR #384, its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
-  "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script. Not to be merged on an evening with parties.
+  Its review's fixes in it: the card says "Na każdej imprezie: …" of those lists, an event is
+  "dziś" until 6:00, a ★ of a song gone says so, "Otwórz plan →" without a script.
+- **Waits for the owner — PR #386, the branch `claude/determined-fermat-tw8jmh`** (2027-01-01): the first real party read from the logs
+  (`docs/history/review-2027-01-01-first-party-logs.md`) and its tasks 1–9, 12–14. Until it is released the old cleanup runs at 4:40 and
+  at every deploy. After it: 204s in the log of `/dj/dashboard/updates`; `verdict=rejected` in the app's log after the next party.
+  9 changes the privacy policy (a guest who did something is remembered for 24 h). Left: 10 and 11 after a talk with that DJ.
+  Its review's fixes are on the branch (`docs/history/review-2027-01-01-pr-386.md`: 1–4, 6, 7, 9; migrations V98–V100); 5 (a duet's guest
+  named in the title) was tried and left out: it broke the DJ's program marking "Zagrane".
+  The second review's fixes are on it too (`docs/history/review-2027-01-01-pr-386-2.md`, "Co poprawiono"): the queue is cleared of what has
+  waited over 24 h again, and a line above it says so, with the way to "Wydarzenia"; "Inna wersja" shorter and only for a real version.
+  And: "↩ Przywróć wszystkie" at a day of the history, a line of the hosts' lists matches the song by its artist with others too, the queue
+  fits a tablet held upright (768 px).
+  The third review (`docs/history/review-2027-01-01-pr-386-3.md`, "Co poprawiono") and its fixes 1–7 are on it
+  too. Polish "remiks" and "na żywo" are versions (V101), a hosts' line with a version
+  leaves the original alone.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

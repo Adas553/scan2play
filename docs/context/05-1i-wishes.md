@@ -28,7 +28,7 @@ pass it (`WishServiceIT`). Deleted `KEPT_DAYS_AFTER` = 7 days after its date, or
 
 **A wish** (`guest_wish`): one row per song of the event — `wish_key` "title|artists" by `LibraryKey` when it was written "Artist -
 Title" (the same song typed two ways, "Wilki – Baśka" and "wilki - baska (Radio Edit)", is one row; a change of `LibraryKey` — V60,
-V79 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
+V79, V101 — leaves the keys saved before: a wish written before it and the same after it may be two rows), else `?` and its words
 (`SongNames.comparable`): such a line is listed apart, "Bez wykonawcy" — a title alone or a line of the lyrics, the DJ corrects or removes it (below);
 `song_name` as the first guest wrote it (≤ 150, `SongNames.tidy`), `wishes` how many wrote it (`INSERT … ON CONFLICT DO UPDATE`), `votes`
 how many gave it a 👍 (what the lists go by, the guests read and the queue takes is the two together; `wish_count` and the event's ceiling
@@ -92,7 +92,7 @@ two rows of the DJ's list —, an address and
 an event in the address window (10 min; an office's Wi-Fi is one address) `GuestRequestLimiter.WISHES_PER_ADDRESS` = 30 or six
 guests' worth where that is more (`wishesPerAddress`: 60 at ten songs a guest), 2 000 an event;
 an empty line goes back unsent. A form left open past the session comes back to the page with "Strona była otwarta za długo…"
-(`GuestFormExpiredHandler`). Closed, past or full: no field, a farewell. The log has the event's id, never the song.
+(`GuestFormExpiredHandler`); a 👍 on the list goes through at the first tap, as on the party's page (5.2). Closed, past or full: no field, a farewell. The log has the event's id, never the song.
 
 **The way in**: "📅 Wydarzenia" by the QR code in the panel (`#eventsLink`, WISHES and the plan with it), the row "Wydarzenia" on "Ustawienia
 imprezy" (its state how many collect songs now), and a new DJ's welcome card ("Zbierz piosenki gości przed imprezą →"). Without Pro the
@@ -203,10 +203,10 @@ another zone counts right), every 30 s; under it the event's lists ("Na dziś: �
 "Plan (N)", a ✓ for each moment, "Otwórz plan →" (without a script that link alone, in a `noscript`). The ticks are this
 device's (localStorage `s2p-plan-done-<event>`, by the moment's name and time — a moment added or removed does not move them):
 nothing is sent. `tonight` is kept 30 s by party (the queue's poll asks every 3 s), a save forgets it. The card is drawn with
-the page: every answer of the poll, 304 too, carries tonight's plan's version (`X-Plan-Tonight`, `DjDashboardController.planVersion`;
+the page: every answer of the poll, a 204 too, carries tonight's plan's version (`X-Plan-Tonight`, `DjDashboardController.planVersion`;
 "-" for none), and one other than the page's (`#planTonightVersion`) shows "📋 Plan na dziś się zmienił. Odśwież" above the card —
 not a reload by itself, the DJ may be typing (scenario `plan-card-changed-notice`). A request for a song of tonight's plan is marked "📋 z planu" in the
-queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's ETag carries the songs' hash and the lists' and the ★ (`EveningLists.version`; the ★ alone are no change of the plan), so a plan
+queue (`EventPlanService.tonightSongs`, matched as the hosts' lists, `SongList`); the poll's version carries the songs' hash and the lists' and the ★ (`EveningLists.version`; the ★ alone are no change of the plan), so a plan
 saved during the party marks the queue as it was (`DjDashboardControllerQueueCacheTest`). Scenario `plan-card-next-and-ticks`.
 
 **The guests' songs on that card** (V92, Pro, whoever has WISHES and QUEUE; `DjWishQueueController`, `WishPickList`,
@@ -247,7 +247,7 @@ or skipped one stays without them (`takeTheirVotesFromTheKept`): the same guests
 The queue and the history mark it "📝 Życzenie" (💌 is a dedication). The summary counts all its votes, says "z życzeń przed imprezą: N", and
 leaves the click out of the half-hours, the waits (the CSV's too) and the first request; the morning e-mail, its threshold of 5 and the
 owner's report count it among the guests' requests. The nightly
-clearing of what waits over 24 h counts from the click. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
+clearing (what has waited over 24 h, Section 4.1) counts from the click. While the list is unfolded the queue's keys do nothing on the card (`queue-keys.js`; its button and
 words too), Enter on a box sends nothing, and the button that sends only says it waits (`aria-disabled`): disabled it lost the focus, and
 a second Enter was the queue's "Zagrane". Read out: the line of what was done, and the one under the list. `WishQueueIT` (two clicks and guests at once, "Zagrane"
 or "Wyczyść kolejkę" in the middle, 6:00, a full queue, cleared and added again), `WishQueueTest`, `DjWishQueueControllerTest`; scenarios `wishes-card-*`, `day-theme-reads-dashboard-wishes-list`.

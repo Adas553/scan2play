@@ -123,8 +123,8 @@
         noteTimer = setTimeout(function () { note.remove(); }, 4000);
     }
     /**
-     * A 👍 or "↻ Odśwież" that did not go through (no network, the session ran out — the form's token with it): the note says so,
-     * as the server's own notes do (review 2026-10-14: nothing happened, and the guest could not tell).
+     * A 👍 or "↻ Odśwież" that did not go through (no network, no current token to send it with): the note says so, as the server's own
+     * notes do (review 2026-10-14: nothing happened, and the guest could not tell).
      */
     function showFailed() {
         const note = document.createElement('div');
@@ -178,6 +178,38 @@
         }
         return false;
     }
+    let renewing = null;
+    /**
+     * A page open longer than the session lives (30 minutes) has the token of a session that is gone: the list fetched again brings the
+     * current one, which every form of the page gets. Several 👍 refused at once share one fetch — each on its own would be given a
+     * session of its own, and only the last one's token is good. False when none came.
+     */
+    function renewToken() {
+        if (!renewing) renewing = fetchToken().finally(function () { renewing = null; });
+        return renewing;
+    }
+    async function fetchToken() {
+        const response = await fetch(box.dataset.url, { headers: { 'Accept': 'text/html' }, cache: 'no-store' });
+        if (!response.ok || response.redirected) return false;
+        const list = document.createElement('template');
+        list.innerHTML = await response.text();
+        const fresh = list.content.querySelector('input[name="_csrf"]');
+        if (!fresh) return false;
+        document.querySelectorAll('input[name="_csrf"]').forEach(function (field) { field.value = fresh.value; });
+        return true;
+    }
+    /** Sends the 👍; refused for its token (a 403, nothing counted), once more with the current one. */
+    async function sendVote(form) {
+        const send = function () {
+            return fetch(form.action, {
+                method: 'POST',
+                body: new URLSearchParams(new FormData(form)),
+                headers: { 'Accept': 'text/html', 'X-Requested-With': 'fetch' }
+            });
+        };
+        const response = await send();
+        return response.status === 403 && await renewToken() ? send() : response;
+    }
     // A 👍 (or taking it back) goes in the background (GuestController.vote). The button waits meanwhile, so a double tap sends one.
     box.addEventListener('submit', async function (e) {
         const form = e.target.closest('.s2p-vote-form');
@@ -189,11 +221,7 @@
         const hadFocus = document.activeElement === button;
         button.disabled = true;
         try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                body: new URLSearchParams(new FormData(form)),
-                headers: { 'Accept': 'text/html', 'X-Requested-With': 'fetch' }
-            });
+            const response = await sendVote(form);
             if (response.ok && !response.redirected) {
                 applyVote(await response.text(), form.elements.id.value, hadFocus);
                 return;

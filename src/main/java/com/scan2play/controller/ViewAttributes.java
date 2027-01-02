@@ -66,6 +66,9 @@ public final class ViewAttributes {
     // --- Dashboard Attributes ---
     public static final String HISTORY = "history";
     public static final String HISTORY_HAS_MORE = "historyHasMore";
+
+    /** How many requests the app's cleanup cleared on each of the history's days ({@code PlayHistoryService.clearedByTheApp}). */
+    public static final String HISTORY_CLEARED = "historyCleared";
     /**
      * Whether the party has any history, whatever the filter shows: "Podsumowanie wieczoru" and "Wyczyść historię" are about all
      * of it, so a filter with nothing in it ("Zagrane" before a song played) does not take them away.

@@ -364,6 +364,88 @@ class SongEvaluationServiceTest {
         return saved;
     }
 
+    // ---- a song picked from the suggestions ----
+
+    private static final String ANOTHER_SONG_OF_AKCENT = "{\"decision\":\"accepted\",\"comment\":\"Jasne!\","
+            + "\"songName\":\"Akcent - Przez twe oczy zielone\",\"requestKind\":\"title\"}";
+
+    /** A suggestion is a song that exists: the AI putting another one in its place is wrong. Unchecked — the name is not the AI's. */
+    @Test
+    void aSongPickedFromTheSuggestions_keepsItsTitle_whenTheAiNamesAnother() {
+        aParty(0);
+        ArgumentCaptor<SongRequestEntity> saved = savesWithId();
+        when(messageSource.getMessage(eq("ai.limit.to_dj"), any(), any(Locale.class))).thenReturn("It went to the DJ");
+
+        DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT)
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+        answering(ANOTHER_SONG_OF_AKCENT).evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, false);
+
+        assertThat(picked.songName()).isEqualTo("Akcent - Gwiazda");
+        assertThat(picked.comment()).as("the AI's is about the other song").isEqualTo("It went to the DJ");
+        assertThat(saved.getAllValues()).extracting(SongRequestEntity::getSongName, SongRequestEntity::isChecked, SongRequestEntity::getTrackUrl)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Akcent - Gwiazda", false,
+                                "https://www.youtube.com/results?search_query=Akcent+-+Gwiazda"),
+                        // typed, not picked: the AI works the song out
+                        org.assertj.core.groups.Tuple.tuple("Akcent - Przez twe oczy zielone", true,
+                                "https://www.youtube.com/results?search_query=Akcent+-+Przez+twe+oczy+zielone"));
+    }
+
+    /** A refusal stays one — "picked" is the word of the guest's browser —, without the AI's words about the other song. */
+    @Test
+    void aSongPickedFromTheSuggestions_refusedAsAnother_hearsNothingOfTheOther() {
+        aParty(0);
+        savesWithId();
+        when(messageSource.getMessage(eq("ai.rejected.plainly"), any(), any(Locale.class))).thenReturn("Not this time");
+
+        DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT.replace("accepted", "rejected"))
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+
+        assertThat(List.of(picked.decision(), picked.comment(), picked.songName())).containsExactly("rejected", "Not this time", "Akcent - Gwiazda");
+    }
+
+    /** The AI may still correct the artist of a cover and leave a version out; only another title is its mistake. */
+    @Test
+    void onlyAnotherTitle_isTheAisMistake() {
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda", "Akcent - Przez twe oczy zielone")).isTrue();
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda (Radio Edit)", "Akcent - Radio Hello")).as("the version is no word of the title").isTrue();
+
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda", "Akcent - Moja Gwiazda")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Karaoke Hits - Sweet Caroline (Live)", "Neil Diamond - Sweet Caroline")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Кино - Группа крови", "Kino - Gruppa krovi")).as("written in our alphabet").isFalse();
+        assertThat(SongEvaluationService.anotherTitle("U2 - One", "U2 - One")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Gwiazda", "Akcent - Przez twe oczy zielone")).as("no artist: no suggestion").isFalse();
+    }
+
+    /** "Picked" is the word of the guest's browser: the hosts' "do not play" is asked about the song the AI worked out too. */
+    @Test
+    void aPickedSong_theAiReadsAsOneTheHostsBlocked_isRefused() {
+        aParty(0).setHostBlocked("Przez twe oczy zielone");
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(ANOTHER_SONG_OF_AKCENT)
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent - Ta z oczami", "ANY", Set.of(), null, false, true);
+
+        assertThat(response.decision()).isEqualTo("rejected");
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        verify(songRequestRepository, never()).save(any());
+    }
+
+    /** What the AI decided is in the log, a line a request — a rejection used to be seen only by counting what was missing. */
+    @Test
+    void everyVerdict_isOneLineOfTheLog(org.springframework.boot.test.system.CapturedOutput output) {
+        aParty(0);
+        savesWithId();
+        when(songRequestRepository.nextRequestNumber(PARTY_CODE)).thenReturn(27);
+
+        answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska wilki", "ANY");
+        answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "ta o baśce", "ANY");
+
+        assertThat(output).contains(
+                "Party [" + PARTY_CODE + "]: verdict=accepted kind=title reason=null outcome=NEW id=9 number=27 votes=1 asked='baska wilki' song='Wilki - Baśka'",
+                "Party [" + PARTY_CODE + "]: verdict=rejected kind=title reason=OFF_VIBE outcome=NEW id=9 number=null votes=1 asked='ta o baśce' song='Wilki - Baśka'");
+        assertThat(output.toString().split("verdict=", -1)).hasSize(3);
+    }
+
     /** The row of 01.04.2026 in the history: a rejected request without a song name (the Polish prompt allowed it). */
     @Test
     void aRejectionWithoutASongName_keepsWhatTheGuestAskedFor_andHasNoLink() {
@@ -939,6 +1021,18 @@ class SongEvaluationServiceTest {
         assertThat(response.comment()).isEqualTo("Już było");
     }
 
+    /** One artist more in the request is the same song: refused before the AI is asked. */
+    @Test
+    void aBlockedSong_askedForWithAnotherArtist_isRefused() {
+        aParty(0).setHostBlocked("sanah - Szampan");
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "sanah & Wilki - Szampan", "ANY");
+
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        assertThat(prompts).isEmpty();
+    }
+
     /** Tonight's event's own "nie grać" works by itself, beside the party's list. */
     @Test
     void aSongTonightsHostsBlocked_isRefused() {
@@ -1220,7 +1314,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository).markChecked(5L);
+        verify(songRequestRepository).markChecked(5L, "Wilki - Baśka");
         assertThat(waiting.isChecked()).isTrue();
     }
 
@@ -1234,7 +1328,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository, never()).markChecked(any());
+        verify(songRequestRepository, never()).markChecked(any(), any());
         assertThat(waiting.isChecked()).isFalse();
     }
 

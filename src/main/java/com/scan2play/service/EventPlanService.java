@@ -400,7 +400,7 @@ public class EventPlanService {
     }
 
     /** The songs of tonight's plan as one text, a song a line (null for none) — the queue marks a request for one "📋 z planu" and
-     * its ETag carries the text's hash. From {@link #tonight}, so kept as it is. */
+     * its version carries the text's hash. From {@link #tonight}, so kept as it is. */
     public String tonightSongs(String partyCode, Instant now) {
         return tonight(partyCode, now).map(Tonight::songs).orElse(null);
     }

@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 import static com.scan2play.service.DjService.DECISION_REJECTED;
@@ -202,6 +203,15 @@ public class SongEvaluationService {
     /** The same, from the venue's kiosk ({@code viaKiosk}, V56): a new request is marked so, the DJ's queue shows it. */
     public DjResponse evaluateAndSaveSong(String partyCode, String guestText, String style, Set<Long> guestsOwnIds,
                                           String dedication, boolean viaKiosk) {
+        return evaluateAndSaveSong(partyCode, guestText, style, guestsOwnIds, dedication, viaKiosk, false);
+    }
+
+    /**
+     * The same, for a request the guest picked from the suggestions ({@code picked}: {@code guestText} is a song of the catalogue, "Artist –
+     * Title"): when the AI names a song of another title, the guest's pick stays ({@link #anotherTitle}).
+     */
+    public DjResponse evaluateAndSaveSong(String partyCode, String guestText, String style, Set<Long> guestsOwnIds,
+                                          String dedication, boolean viaKiosk, boolean picked) {
         String songName = forPrompt(guestText);
         String dedicationText = asDedication(dedication);
         log.info("Party [{}]: Evaluating request: '{}' with style: '{}'", partyCode, songName, style);
@@ -260,9 +270,21 @@ public class SongEvaluationService {
             eveningRefusals.count(partyCode, RefusalReason.NOT_A_SONG);
             return aiResponse;
         }
-        // the song the AI worked out from a line of the lyrics or an artist may be one the hosts asked not to play
+        // the song the AI worked out from a line of the lyrics or an artist may be one the hosts asked not to play. Asked before the guest's
+        // pick takes its place: "picked" is the word of the guest's browser, and would let any song of the list in under other words
         if (lists.blocks(aiResponse.songName())) {
             return blockedByTheHosts(partyCode, aiResponse.songName(), aiResponse.requestKind(), locale);
+        }
+        // the guest picked a song that exists: another one in its place is the AI's mistake. The name is then the guest's words, which the
+        // AI did not write: unchecked, so the other guests' phones and the TV do not show it
+        boolean keptAsPicked = picked && anotherTitle(songName, aiResponse.songName());
+        if (keptAsPicked) {
+            log.info("Party [{}]: '{}' picked from the suggestions, the AI named '{}' — the guest's pick stays", partyCode, songName,
+                    aiResponse.songName());
+            // …and its comment is about that other song: a plain sentence in its place
+            String plainly = DECISION_ACCEPTED.equals(aiResponse.decision()) ? "ai.limit.to_dj" : "ai.rejected.plainly";
+            aiResponse = aiResponse.withSongName(SongNames.tidy(asTyped(guestText)))
+                    .withVerdict(aiResponse.decision(), messageSource.getMessage(plainly, null, locale));
         }
         aiResponse = withTheHostsWish(partyCode, aiResponse, lists, recentlyPlayed, locale);
         // the song the AI worked out ("baśka wilki", a line of the lyrics) may be one of the set too: the guest is told the truth
@@ -286,8 +308,13 @@ public class SongEvaluationService {
                 : null;
 
         // 3. Database Operations: a new row, or one more vote on the same song waiting in the queue
+        RejectReason rejectReason = rejectReason(aiResponse, recentlyPlayed);
         SongRequestCommandService.Saved saved = saveSongRequest(partyCode, aiResponse, asTyped(guestText), style, trackUrl, guestsOwnIds,
-                toSave, viaKiosk, rejectReason(aiResponse, recentlyPlayed));
+                toSave, viaKiosk, rejectReason, !aiResponse.isUnchecked() && !keptAsPicked);
+        // one line a judged request, to see afterwards what the AI rejects and how it names the songs; search the log for "verdict="
+        log.info("Party [{}]: verdict={} kind={} reason={} outcome={} id={} number={} votes={} asked='{}' song='{}'", partyCode,
+                aiResponse.decision(), aiResponse.requestKind(), rejectReason, saved.outcome(), saved.request().getId(),
+                saved.request().getRequestNumber(), saved.request().getVotes(), songName, aiResponse.songName());
         if (saved.outcome() == SongRequestCommandService.Outcome.SKIPPED_BY_DJ) {
             // The DJ skipped this song lately (usually: they do not have it): nothing saved, the guest is told to pick another one
             eveningRefusals.count(partyCode, RefusalReason.SKIPPED_BY_DJ);
@@ -482,6 +509,20 @@ public class SongEvaluationService {
         return aiResponse.songName();
     }
 
+    private static final Pattern LATIN = Pattern.compile("\\p{IsLatin}");
+    private static final Pattern BRACKETS = Pattern.compile("\\([^)]*\\)|\\[[^]]*]");
+
+    /**
+     * Whether the AI's song has another title than the picked one ("Akcent - Gwiazda" became "Akcent - Przez twe oczy zielone"): none of
+     * the title's words in it. Another artist of the same title is not one — the catalogue has covers and karaoke, the AI the band people
+     * mean —, nor is a title in another alphabet, which the AI may have written in ours.
+     */
+    static boolean anotherTitle(String picked, String aiSong) {
+        int dash = picked.indexOf(" - ");
+        String title = dash < 0 ? "" : BRACKETS.matcher(picked.substring(dash + 3)).replaceAll(" ");
+        return LATIN.matcher(title).find() && SongNames.sharesNoWord(title, aiSong);
+    }
+
     /** How many ready comments the demo has ({@code demo.ai.comment.1} …). */
     static final int DEMO_COMMENTS = 4;
 
@@ -540,7 +581,7 @@ public class SongEvaluationService {
     private SongRequestCommandService.Saved saveSongRequest(String partyCode, DjResponse aiResponse, String guestText, String style,
                                                             String trackUrl, Set<Long> guestsOwnIds,
                                                             SongRequestCommandService.Dedication dedication, boolean viaKiosk,
-                                                            RejectReason rejectReason) {
+                                                            RejectReason rejectReason, boolean checked) {
         SongRequestEntity entity = SongRequestEntity.builder()
                 .partyCode(partyCode)
                 .songName(aiResponse.songName())
@@ -550,7 +591,7 @@ public class SongEvaluationService {
                 .djComment(aiResponse.comment())
                 .trackUrl(trackUrl)
                 // a visitor's request to the demo is theirs alone (DemoParty): the other visitors and the demo's TV never see it
-                .checked(!aiResponse.isUnchecked() && !DemoParty.isDemo(partyCode))
+                .checked(checked && !DemoParty.isDemo(partyCode))
                 .viaKiosk(viaKiosk)
                 .rejectReason(rejectReason)
                 .requestedAt(Instant.now())

@@ -191,12 +191,12 @@ class WishQueueIT extends PostgresIntegrationTest {
     }
 
     /**
-     * The same with the night's clearing (04:40, and after every start) of songs that have waited more than a day: it is over every party's
+     * The same with the night's clearing (04:40, and after every start) of a party quiet for two days: it is over every party's
      * rows, under no party's lock, so it takes only the ones nobody is writing.
      */
     @Test
     void theNightsClearingWhileTheWishesAreAdded_failsNeither() throws Exception {
-        whileTheWishesAreAdded("2 days", party -> retention.clearOldWaitingRequests());
+        whileTheWishesAreAdded("3 days", party -> retention.clearOldWaitingRequests());
     }
 
     /** {@value #ROUNDS} times: 300 songs waiting for {@code age}, the votes of 50 raised by "Dodaj zaznaczone", and {@code clearing} amid it. */

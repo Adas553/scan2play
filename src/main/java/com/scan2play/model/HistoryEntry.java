@@ -19,23 +19,25 @@ import java.time.Instant;
  *                    request from before V14
  * @param votes       how many guests asked for the song (V15)
  * @param skippedAt   when the DJ skipped it ("Pomiń", V20); {@code null} for every other entry
- * @param clearedAt   when the DJ cleared it with the whole queue ("Wyczyść kolejkę", V25); {@code null} for every other entry
+ * @param clearedAt   when it was cleared from the queue: by the DJ ("Wyczyść kolejkę", V25) or the app; {@code null} for every other entry
  * @param requestNumber the song's number at the party (V28, "#27"); {@code null} for one the AI rejected
  * @param tips        how many tips the DJ counted for it (V28, "💸")
  * @param addedByDj   whether the DJ or the staff added it in the panel (V44): no guest's words, no AI's verdict
  * @param viaKiosk    whether a guest sent it at the venue's kiosk (V56): marked as in the queue
  * @param fromWishes  whether it came from the event's wishes (V92): marked as in the queue, instead of {@code addedByDj}
+ * @param clearedByApp whether the app's own cleanup cleared it (V98), not the DJ
  */
 public record HistoryEntry(Long id, Instant at, String title, String trackUrl, String style, String decision, String djComment,
                            String guestText, Integer votes, Instant skippedAt, Instant clearedAt,
-                           Integer requestNumber, int tips, boolean addedByDj, boolean viaKiosk, boolean fromWishes) {
+                           Integer requestNumber, int tips, boolean addedByDj, boolean viaKiosk, boolean fromWishes,
+                           boolean clearedByApp) {
 
     /** An entry neither from the kiosk nor from the wishes. */
     public HistoryEntry(Long id, Instant at, String title, String trackUrl, String style, String decision, String djComment,
                         String guestText, Integer votes, Instant skippedAt, Instant clearedAt, Integer requestNumber, int tips,
                         boolean addedByDj) {
         this(id, at, title, trackUrl, style, decision, djComment, guestText, votes, skippedAt, clearedAt, requestNumber, tips, addedByDj,
-                false, false);
+                false, false, false);
     }
 
     /** An entry a guest asked for (not one the DJ added). */
@@ -61,9 +63,22 @@ public record HistoryEntry(Long id, Instant at, String title, String trackUrl, S
         return skippedAt != null && "rejected".equals(decision);
     }
 
-    /** Whether the DJ cleared this request with the whole queue — the history says so in place of the AI's verdict. */
-    public boolean clearedByDj() {
+    /** Whether the AI rejected this request: the history offers the DJ to take it into the queue all the same ("✓ Przyjmij"). */
+    public boolean refusedByTheAi() {
+        return "rejected".equals(decision) && skippedAt == null && clearedAt == null;
+    }
+
+    /** Whether this request was cleared from the queue, by the DJ or the app — the history says so in place of the AI's verdict. */
+    public boolean cleared() {
         return clearedAt != null && "rejected".equals(decision);
+    }
+
+    /**
+     * Whether the history offers to put it into the queue: skipped, played, rejected by the AI or cleared by the app's cleanup — not one
+     * the DJ cleared ({@code DjService.restoreSong} has the same rule).
+     */
+    public boolean mayGoBack() {
+        return skippedByDj() || "played".equals(decision) || refusedByTheAi() || (cleared() && clearedByApp);
     }
 
     /** Whether the AI's song has none of the guest's words in it: the history marks it "⚠ Sprawdź" ({@code SongNames.sharesNoWord}). */

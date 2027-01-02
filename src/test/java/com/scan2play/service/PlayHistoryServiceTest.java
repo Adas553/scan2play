@@ -97,6 +97,20 @@ class PlayHistoryServiceTest {
     }
 
     @Test
+    @DisplayName("the entry says whether the DJ or the app's own cleanup cleared the request")
+    void shouldSayWhoClearedIt() {
+        SongRequestEntity byTheApp = song(1, "The app", "rejected", NOON.minus(60, ChronoUnit.MINUTES), null);
+        byTheApp.setClearedAt(NOON);
+        byTheApp.setClearedByApp(true);
+        SongRequestEntity byTheDj = song(2, "The DJ", "rejected", NOON.minus(50, ChronoUnit.MINUTES), null);
+        byTheDj.setClearedAt(NOON);
+        givenRequests(PLAYED_AND_REJECTED, 51, byTheApp, byTheDj);
+
+        assertThat(service.getHistory(PARTY, 50).entries()).allMatch(HistoryEntry::cleared)
+                .extracting(HistoryEntry::clearedByApp).containsExactly(true, false);
+    }
+
+    @Test
     @DisplayName("one entry more than asked for is read; it is not shown, but tells there is more")
     void shouldReadOneMoreThanAsked_andSayThereIsMore() {
         givenRequests(PLAYED_AND_REJECTED, 4, IntStream.range(0, 4)
@@ -146,5 +160,35 @@ class PlayHistoryServiceTest {
         verify(songRequestRepository).findHistory(PARTY, List.of("rejected"), PageRequest.of(0, 51));
         verify(songRequestRepository).findHistory(PARTY, PLAYED_AND_REJECTED, PageRequest.of(0, 51));
         verify(songRequestRepository, never()).findHistory(eq("other"), any(), any());
+    }
+
+    @Test
+    @DisplayName("what the app cleared is counted by the history's day, and asked for only when the page shows one")
+    void shouldCountWhatTheAppClearedByDay() {
+        HistoryEntry played = new HistoryEntry(1L, NOON, "Wilki - Baśka", null, "Pop", "played", "ok", null, 1);
+        HistoryEntry cleared = new HistoryEntry(2L, NOON, "Kult - Arahja", null, "Pop", "rejected", "ok", null, 1, null, NOON, 7, 0, false, false,
+                false, true);
+        assertThat(service.clearedByTheApp(PARTY, List.of(played))).isEmpty();
+        verify(songRequestRepository, never()).countClearedByTheApp(any());
+
+        // two runs of one Polish day (the night's and a start's), one of the evening before it in UTC's day
+        when(songRequestRepository.countClearedByTheApp(PARTY)).thenReturn(List.of(run(NOON, 3), run(NOON.minus(11, ChronoUnit.HOURS), 31),
+                run(NOON.minus(13, ChronoUnit.HOURS), 2)));
+        assertThat(service.clearedByTheApp(PARTY, List.of(played, cleared))).containsExactlyInAnyOrderEntriesOf(
+                java.util.Map.of("2026-09-29", 34L, "2026-09-28", 2L));
+    }
+
+    private static SongRequestRepository.ClearedRun run(Instant at, long requests) {
+        return new SongRequestRepository.ClearedRun() {
+            @Override
+            public Instant getClearedAt() {
+                return at;
+            }
+
+            @Override
+            public long getRequests() {
+                return requests;
+            }
+        };
     }
 }
