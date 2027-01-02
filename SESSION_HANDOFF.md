@@ -43,6 +43,8 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   party (`docs/history/review-2027-01-02-party-fixes-check.md`) and its seven fixes, V102: "Zostaw na kolejną dobę", "W nocy zniknęły …
   ↩ Przywróć" above the queue, votes joined when put back, more than 400 requests, the DJ's "✓ Przyjmij" remembered for 5 days, a dedication
   kept with a rejected song, the log of a bingo not started. The privacy policy has half a sentence more. Merge #386 first, or this branch whole.
+  And "Zacznij nową imprezę" under the same code (no migration; `05-1e-party-hours-theme.md`): asks what becomes of the waiting requests,
+  the earlier "✓ Przyjmij" end — a change of the vibe ends them too. Several codes for one DJ: later, `docs/ideas.md` item 23.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to

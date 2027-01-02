@@ -51,7 +51,7 @@ class DjPartySettingsControllerKioskTest {
             return row;
         });
         return new DjPartySettingsController(settings, mock(com.scan2play.service.PartyCodeService.class),
-                helper, plans, PartySchedules.of(settings));
+                helper, plans, PartySchedules.of(settings), com.scan2play.service.NewParties.of(settings));
     }
 
     private DjSessionHelper helperAllowing() {

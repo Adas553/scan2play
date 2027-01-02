@@ -10,6 +10,7 @@ import com.scan2play.model.PosterLanguage;
 import com.scan2play.model.PosterTheme;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.model.VibeType;
+import com.scan2play.service.NewPartyService;
 import com.scan2play.service.PartyCodeService;
 import com.scan2play.service.PartyScheduleService;
 import com.scan2play.service.PartySettingsCommandService;
@@ -79,6 +80,7 @@ public class DjPartySettingsController {
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
     private final PartyScheduleService partyScheduleService;
+    private final NewPartyService newPartyService;
 
     /** "Zmień kod imprezy" a day for one organiser: each moves the party's rows in about ten tables and retires a code for good. */
     static final int CODE_CHANGES_PER_DAY = 5;
@@ -189,7 +191,7 @@ public class DjPartySettingsController {
     public String updateGlobalVibe(@RequestParam String partyCode, @RequestParam VibeType newVibe,
                                    OAuth2AuthenticationToken authentication, HttpSession session) {
         sessionHelper.require(partyCode, StaffPermission.VIBE, authentication, session);
-        partySettingsCommandService.updateSettings(partyCode, s -> s.setGlobalVibe(newVibe));
+        newPartyService.changeVibe(partyCode, s -> s.setGlobalVibe(newVibe));
         return REDIRECT_DASHBOARD;
     }
 
@@ -301,7 +303,7 @@ public class DjPartySettingsController {
         sessionHelper.require(partyCode, StaffPermission.VIBE, authentication, session);
         String note = Texts.oneLine(vibeNote, PartySettingsEntity.VIBE_NOTE_MAX);
         String name = Texts.oneLine(djName, PartySettingsEntity.DJ_NAME_MAX);
-        partySettingsCommandService.updateSettings(partyCode, s -> {
+        newPartyService.changeVibe(partyCode, s -> {
             s.setVibeNote(note.isEmpty() ? null : note);
             s.setDjName(name.isEmpty() ? null : name);
         });

@@ -413,7 +413,7 @@ public class DjService {
      * that played or were rejected are deleted. The waiting ones stay, and so do the ones the DJ skipped within
      * {@link SongRequestCommandService#SKIP_REMEMBERED} — deleting them would let the song back into the queue. The AI's duplicate
      * rule reads the songs that played, so after this it no longer knows what played before — and "Już leciało" of the night's set
-     * looks only at the songs played after it ({@link DeckSetService#historyCleared}); the set itself stays for the summary.
+     * looks only at the songs played after it ({@link DeckSetService#repeatsCountedFrom}); the set itself stays for the summary.
      * <p>
      * Under the party's lock of the guests' requests, as {@link #restoreSong}: a skip put back at the same moment is either
      * back in the queue or deleted, never half of each.
@@ -428,7 +428,7 @@ public class DjService {
                 Instant.now().minus(SongRequestCommandService.SKIP_REMEMBERED));
         // the songs' numbers start again from the highest one left — #1 with the queue empty (the owner, 2026-10-08)
         songRequestRepository.resetRequestCounter(ownerPartyCode);
-        deckSetService.historyCleared(ownerPartyCode, Instant.now());
+        deckSetService.repeatsCountedFrom(ownerPartyCode, Instant.now());
         log.info("Party [{}]: the DJ cleared the history — {} request(s) deleted", ownerPartyCode, deleted);
         return deleted;
     }

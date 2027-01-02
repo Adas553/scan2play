@@ -46,7 +46,8 @@ the DJ decides, not the AI — it gets the party's next number and the "Podejrzy
 guest to ask for the song is a vote on it, and would hear a refusal beside a yes). **The AI does not refuse that song again** for 5 days
 (`dj_accepted_at`, V102; `SongEvaluationService.withTheDjsYes`, `DJ_ACCEPTED_REMEMBERED`): after it was played or cleared the next guest's
 request goes through, with "Ta piosenka ma już zgodę DJ-a" in the AI's place — unless the AI says it played lately, or the DJ skipped it since;
-"Wyczyść historię" forgets it with the row. **The queue reads up to 2000 waiting requests**, the newest first
+"Wyczyść historię" forgets it with the row. Another vibe — the genre or the DJ's note changed (`NewPartyService.changeVibe`) — and "Zacznij
+nową imprezę" end it too (`SongRequestRepository.forgetAcceptedByTheDj`), but not for a song that waits: that one the DJ has in the queue. **The queue reads up to 2000 waiting requests**, the newest first
 (`SongRequestCommandService.QUEUE_READ`, `DjService.getWaiting`): a song is the same song, and gets its votes, however long the list. The panel
 draws 400 of them (`PanelQueue`: the 100 newest and the most voted of the rest) and says so ("Pokazujemy 400 z 430 próśb …", `#queueOver`),
 the guests' list the 400 most voted (`GuestQueueService.LISTED`). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of

@@ -1,5 +1,18 @@
 > Part of `PROJECT_CONTEXT.md` (the index, at the repo root: what is in each part) — Section 5.1 (cont.). Keep it to what is true now.
 
+**"Zacznij nową imprezę"** (`/dj/new-party`, `DjNewPartyController`, `NewPartyService`, `new-party.html`): the next party under the same
+permanent code, so that what one evening left behind does not count at the next. The organiser's alone (`requireOwner`), not in the demo;
+linked from the card "Impreza" and under "Wznów imprezę" of a closed party. A page with one plain form, no script: the vibe and the note, as they
+are now, to change. **With requests waiting it asks what becomes of them, and picks no answer**: a list collected for days looks the same
+as one the last party left. "Zostaw w kolejce" keeps them, for the next night's cleanup too (`DjService.keepWaiting`); "Przenieś do historii"
+is "Wyczyść kolejkę" (no way back). Without an answer nothing is changed and the page asks again (the browser first, `required`; then the
+server, which counts under the party's lock: a request may have come since the page was opened). Then, in one transaction: the DJ's earlier "✓ Przyjmij" are forgotten but of the
+songs that wait; songs played so far are no repeats (`history_cleared_at`); the guests' 24 h limit starts again; the party opens — unless
+it is closed with an opening planned, which then opens it (`PartyScheduleService.openUnlessPlanned`). What stays: the code, every other setting, the hosts' lists (the page says how many
+lines, with the way to them), the history, the summaries (one an evening: two parties of one day share it). The panel says once what became of the requests. In the log:
+`a new party started — vibe …, N waiting request(s) kept | moved to the history`. Tests: `NewPartyIT`, `NewPartyPageRenderTest`,
+`scenarios/new-party.js`.
+
 **The party opens and closes by itself** (V55, "Godziny imprezy"; the owner, 2026-10-30): the first card of "Ustawienia imprezy", for
 whoever may open and close the party (OPEN_CLOSE — the organiser, and the staff given it), any plan. "Otwórz o" and "Zamknij o", each a
 day and a time in Polish time, either empty; quick choices "dziś 20:00", "jutro 20:00" / "dziś 23:00", "jutro 3:00" fill the fields from

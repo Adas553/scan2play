@@ -95,6 +95,19 @@ public class PartyScheduleService {
         });
     }
 
+    /**
+     * The next party begins ({@code NewPartyService}): open from now on — unless the DJ planned when it opens. A new party made ready at
+     * noon for an evening planned at 20:00 must not let the guests in at noon.
+     */
+    public void openUnlessPlanned(String partyCode) {
+        commands.updateSettings(partyCode, s -> {
+            if (s.isActive() || s.getNextOpenAt() == null) {
+                s.setActive(true);
+                settle(s);
+            }
+        });
+    }
+
     private static void settle(PartySettingsEntity s) {
         PartySchedule.Plan settled = PartySchedule.settle(new PartySchedule.Plan(s.getNextOpenAt(), s.getNextCloseAt()), s.isActive());
         s.setNextOpenAt(settled.openAt());

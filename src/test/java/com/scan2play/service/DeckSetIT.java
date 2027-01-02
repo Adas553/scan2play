@@ -286,7 +286,7 @@ class DeckSetIT extends PostgresIntegrationTest {
         sets.keep(1, party, List.of(song("Wilki", "Baśka", Duration.ofMinutes(40)), song("Sanah", "Szampan", Duration.ofMinutes(10))), NOW);
         assertThat(sets.playedLately(party, "Wilki - Baśka", 15, NOW)).as("in memory now").isPresent();
 
-        sets.historyCleared(party, NOW.minus(Duration.ofMinutes(5)));
+        sets.repeatsCountedFrom(party, NOW.minus(Duration.ofMinutes(5)));
         assertThat(sets.playedLately(party, "Wilki - Baśka", 15, NOW)).as("played before the clear").isEmpty();
         assertThat(sets.playedLately(party, "Sanah - Szampan", 15, NOW)).isEmpty();
         sets.keep(1, party, List.of(song("Kult", "Arahja", Duration.ofMinutes(2))), NOW);

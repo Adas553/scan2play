@@ -272,6 +272,13 @@ public class PartySettingsEntity {
     /** When the party closes by itself (V55), null = not planned. */
     private Instant nextCloseAt;
 
+    /**
+     * From when the songs played count as repeats (V86): the last "Wyczyść historię" or "Zacznij nową imprezę"; null = all of tonight's.
+     * Written only by {@code DeckSetService#repeatsCountedFrom}, so a save of the settings never overwrites it.
+     */
+    @Column(insertable = false, updatable = false)
+    private Instant historyClearedAt;
+
     /** How the AI words its comment to the guest (V22); {@link CommentStyle#CLASSIC} adds nothing to the prompt. */
     @Builder.Default
     @Enumerated(EnumType.STRING)

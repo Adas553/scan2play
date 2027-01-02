@@ -66,6 +66,22 @@ public interface SongRequestRepository extends JpaRepository<SongRequestEntity, 
     List<SongRequestEntity> findAcceptedByTheDj(@Param("partyCode") String partyCode, @Param("since") Instant since, Pageable pageable);
 
     /**
+     * The DJ's "✓ Przyjmij" of the party's songs no longer hold (another vibe, the next party: {@code NewPartyService}) — but for those
+     * that wait, which the DJ has in the queue. Under the party's requests' lock.
+     *
+     * @return how many there were
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SongRequestEntity s SET s.djAcceptedAt = NULL WHERE s.partyCode = :partyCode AND s.djAcceptedAt IS NOT NULL "
+            + "AND s.decision <> 'accepted'")
+    int forgetAcceptedByTheDj(@Param("partyCode") String partyCode);
+
+    /** How many requests wait in the party's queue. */
+    @Query("SELECT COUNT(s) FROM SongRequestEntity s WHERE s.partyCode = :partyCode AND s.decision = 'accepted'")
+    long countWaiting(@Param("partyCode") String partyCode);
+
+    /**
      * The party's songs that played most recently — the ones the AI must not accept again (its duplicate rule). By the moment they
      * played, not when they were asked for: a song asked for early and played just now is one of the last. A song played before
      * V6 (no {@code played_at}) counts by its request time, as in the history. Only those played after {@code since}: a party's code

@@ -49,6 +49,9 @@
                 ▶ Resume Party and Open the Dancefloor
             </button>
         </form>
+        <!--/* or the next one under the same code (DjNewPartyController): the organiser's; not on its own page, nor in the demo */-->
+        <a th:if="${isOwner == true and demo != true and newPartyTyped == null}" id="newPartyFromClosed" class="btn btn-link mt-2"
+           th:href="@{/dj/new-party(party=${partyCode})}" th:text="#{newparty.link}">Start a new party →</a>
     </div>
 
     <!--/* The account and party buttons: a row of their own above the tab bar, so that only the tabs need to stay in view.

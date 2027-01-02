@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en" th:lang="#{html.lang}">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{newparty.page.title}">New party - Scan2Play</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- a dark page already: a browser's own dark mode (Samsung Internet) must not darken it again — it greyed our logo -->
+    <meta name="color-scheme" content="dark">
+    <link href="/webjars/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+    <link href="/css/app.css" th:href="@{/css/app.css}" rel="stylesheet">
+    <th:block th:replace="~{fragments/components :: dj-head}"></th:block>
+</head>
+<!--/* "Zacznij nową imprezę" (DjNewPartyController, NewPartyService): the next party under the same code. One plain form; the requests
+     that wait are the DJ's to decide, so neither answer is picked — the browser asks (required), and the server again (newPartyAsk). */-->
+<body class="page-dj">
+<div class="container mt-3 mt-md-5 p-3 p-md-4">
+    <div th:replace="~{fragments/components :: dj-nav(activeTab='panel', isActive=${isActive}, partyCode=${partyCode})}"></div>
+
+    <div class="s2p-mw-800 s2p-dj-page-body d-flex flex-column gap-3">
+    <a th:href="@{/dj/dashboard(party=${partyCode})}" id="backToPanel" class="s2p-back-link" th:text="#{newparty.back}">← Panel</a>
+    <div>
+        <h1 class="h3 text-white mb-2" th:text="#{newparty.title}">New party</h1>
+        <p class="s2p-card-help mb-0" th:text="#{newparty.help}">The QR code, the link and the posters stay the same.</p>
+    </div>
+
+    <div th:if="${newPartyAsk == true}" id="newPartyAsk" class="alert alert-warning py-2 mb-0" role="alert"
+         th:text="#{newparty.queue.ask}">Say what to do with the requests in the queue.</div>
+
+    <form th:action="@{/dj/new-party}" method="POST" id="newPartyForm" class="card bg-dark border-secondary p-3 m-0 d-flex flex-column gap-3">
+        <input type="hidden" name="partyCode" th:value="${partyCode}">
+
+        <fieldset th:if="${newPartyWaiting > 0}" id="newPartyQueue" role="radiogroup" class="m-0">
+            <legend class="s2p-card-title mb-2" th:text="#{newparty.queue.title(${newPartyWaiting})}">Requests in the queue: 12. What about them?</legend>
+            <div class="form-check s2p-switch-row mb-2">
+                <input class="form-check-input" type="radio" name="queue" id="newPartyKeep" value="KEEP" required
+                       th:classappend="${newPartyAsk == true} ? 'is-invalid'">
+                <label class="form-check-label text-light" for="newPartyKeep"><span><span th:text="#{newparty.queue.keep}">Leave them in the queue</span>
+                    <span class="d-block small text-secondary" th:text="#{newparty.queue.keep.help}">Guests collected them for this party.</span></span></label>
+            </div>
+            <div class="form-check s2p-switch-row mb-0">
+                <input class="form-check-input" type="radio" name="queue" id="newPartyMove" value="TO_HISTORY" required
+                       th:classappend="${newPartyAsk == true} ? 'is-invalid'">
+                <label class="form-check-label text-light" for="newPartyMove"><span><span th:text="#{newparty.queue.move}">Move them to the history</span>
+                    <span class="d-block small text-secondary" th:text="#{newparty.queue.move.help}">They are left from the last party. They cannot be put back.</span></span></label>
+            </div>
+        </fieldset>
+
+        <div>
+            <label for="newPartyVibe" class="form-label small text-light mb-1" th:text="#{dashboard.vibe.label}">Vibe</label>
+            <select id="newPartyVibe" name="vibe" class="form-select bg-black text-light border-secondary">
+                <option th:each="vibe : ${T(com.scan2play.model.VibeType).values()}" th:value="${vibe}" th:text="#{vibe.__${vibe}__}"
+                        th:selected="${vibe == newPartyTyped.vibe()}">Any</option>
+            </select>
+        </div>
+        <div>
+            <label for="newPartyNote" class="form-label small text-light mb-1" th:text="#{dashboard.vibe.note.label}">Vibe notes</label>
+            <input type="text" id="newPartyNote" name="vibeNote" maxlength="150" autocomplete="off" class="form-control bg-black text-light border-secondary"
+                   th:value="${newPartyTyped.vibeNote()}" th:placeholder="#{dashboard.vibe.note.placeholder}">
+        </div>
+
+        <!--/* what it does, before the button: the DJ's own decisions of the last party end here */-->
+        <ul class="small text-secondary mb-0 ps-3 d-flex flex-column gap-1" id="newPartyWhat">
+            <li th:text="#{newparty.what.ai}">The AI judges songs anew.</li>
+            <li th:text="#{newparty.what.repeats}">Songs played so far may be asked for again.</li>
+            <li th:text="#{newparty.what.limit}">The guests' daily limit starts again.</li>
+            <li th:unless="${isActive}" id="newPartyOpens"
+                th:text="${schedule.openText != null} ? ${schedule.openText} + '.' : #{newparty.what.opens}">The party opens at once.</li>
+            <li th:if="${schedule.closeText != null}" id="newPartyCloses" th:text="${schedule.closeText} + '.'">Closes today at 3:00.</li>
+            <li th:text="#{newparty.what.stays}">The history, the summaries and the settings stay.</li>
+            <li th:if="${hostBlockedCount + hostWantedCount > 0}" id="newPartyLists" class="text-light"><span
+                    th:text="#{newparty.what.lists(${hostBlockedCount}, ${hostWantedCount})}">The hosts' lists stay too: don't play 2, must play 1.</span>
+                <a class="link-info text-nowrap" th:href="@{/dj/settings(party=${partyCode})} + '#hostListsCard'"
+                   th:text="#{newparty.what.lists.check}">Check them →</a></li>
+        </ul>
+
+        <button type="submit" id="newPartyStart" class="btn btn-action w-100" th:text="#{newparty.start}">Start a new party</button>
+    </form>
+    </div>
+</div>
+</body>
+</html>

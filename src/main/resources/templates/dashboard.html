@@ -133,7 +133,13 @@
                  the two lines of words under one "Zapisz". Each form a column of the row: mb-0, never m-0, which took the row's gap
                  above it away too (a label stood on the field above it). */-->
             <section class="card bg-dark border-secondary p-3" id="partyCard">
-                <h2 class="s2p-card-title" th:text="#{dashboard.party.title}">Party</h2>
+                <!--/* the next party under the same code (DjNewPartyController) in the title's row, where it makes the card no taller: the
+                     queue starts in a laptop's first screen with the settings unfolded */-->
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <h2 class="s2p-card-title" th:text="#{dashboard.party.title}">Party</h2>
+                    <a th:if="${isOwner == true and demo != true}" id="newPartyLink" class="btn btn-sm btn-link p-0"
+                       th:href="@{/dj/new-party(party=${partyCode})}" th:text="#{newparty.link}">Start a new party →</a>
+                </div>
                 <p class="s2p-card-help" th:text="#{dashboard.party.help}">Guests see the vibe, the notes and who plays.</p>
                 <div class="row g-3">
                     <form th:action="@{/dj/dashboard/vibe}" method="POST" class="mb-0 col-6">

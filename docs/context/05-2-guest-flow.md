@@ -89,7 +89,7 @@ A request that 2 or 3 refused gives the guest's own place back too (`giveBack`; 
 own cooldown for requests never sent). One guest with a script can spend 3 for the whole party (60 per 10 min from one address reach
 300 in under an hour; without the cookie each request is a new session, so 1 does not hold them): the warning "Limit … wyczerpany"
 above the queue has **"Odblokuj prośby gości"** for whom may set the limits (the organiser, the staff with `LIMITS`; not a plan's
-feature) — `POST /dj/dashboard/guest-limit-reset`, `GuestRequestLimiter.resetParty`: the party's 24 h start again, the addresses keep
+feature; "Zacznij nową imprezę" does the same) — `POST /dj/dashboard/guest-limit-reset`, `GuestRequestLimiter.resetParty`: the party's 24 h start again, the addresses keep
 their windows (W4). A stricter limit per address was not added: a venue's Wi-Fi is one address for all its guests; a scripted flood is
 for the rate-limit rule in Cloudflare for `/p/*` (the owner's setting, in place since 2026-10-16).
 

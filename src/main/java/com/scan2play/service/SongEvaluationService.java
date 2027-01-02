@@ -238,7 +238,7 @@ public class SongEvaluationService {
             return repeat.get();
         }
 
-        List<String> recentlyPlayed = recentlyPlayed(partyCode, settings.getDuplicateCheckWindow());
+        List<String> recentlyPlayed = recentlyPlayed(partyCode, settings);
         String recentSongs = recentSongsContext(recentlyPlayed, settings.getDuplicateCheckWindow());
 
         // 1. External API Call: AI Evaluation (prompt language matches guest's locale)
@@ -441,13 +441,17 @@ public class SongEvaluationService {
     /**
      * The names of the party's recently PLAYED songs — the ones the AI must not accept again; none when the DJ's duplicate window is
      * 0. A song that still waits is not on the list — a request for it becomes one more vote on it ({@link SongRequestCommandService}).
-     * Only tonight's ({@link DeckSetService#TONIGHT}, as "Już leciało"): the party's earlier events do not count.
+     * Only tonight's ({@link DeckSetService#TONIGHT}, as "Już leciało"): the party's earlier events do not count,
+     * nor does one of the same day before "Zacznij nową imprezę".
      */
-    private List<String> recentlyPlayed(String partyCode, int duplicateCheckWindow) {
+    private List<String> recentlyPlayed(String partyCode, PartySettingsEntity settings) {
+        int duplicateCheckWindow = settings.getDuplicateCheckWindow();
         if (duplicateCheckWindow <= 0) {
             return List.of();
         }
-        return songRequestRepository.findRecentlyPlayed(partyCode, Instant.now().minus(DeckSetService.TONIGHT),
+        Instant tonight = Instant.now().minus(DeckSetService.TONIGHT);
+        Instant from = settings.getHistoryClearedAt();
+        return songRequestRepository.findRecentlyPlayed(partyCode, from != null && from.isAfter(tonight) ? from : tonight,
                         PageRequest.of(0, duplicateCheckWindow)).stream()
                 .map(SongRequestEntity::getSongName)
                 .toList();

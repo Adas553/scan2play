@@ -443,6 +443,14 @@ public final class ViewAttributes {
     /** The settings' card: the question asked now, or null. */
     public static final String POLL_ASKED = "pollAsked";
 
+    // --- "Zacznij nową imprezę" ---
+    /** How many requests wait: with any, the page asks what becomes of them. */
+    public static final String NEW_PARTY_WAITING = "newPartyWaiting";
+    /** The vibe and the note in the form: the party's, or what the DJ had picked ({@code DjNewPartyController.Typed}). */
+    public static final String NEW_PARTY_TYPED = "newPartyTyped";
+    /** Flash: requests wait and the DJ has not said what with them; nothing was started. */
+    public static final String NEW_PARTY_ASK = "newPartyAsk";
+
     // --- "Bingo muzyczne" (V88) ---
     /** Whether the party may play bingo at all (its plan): the guests' page keeps a place for a card only then. */
     public static final String BINGO_ON = "bingoOn";

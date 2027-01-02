@@ -80,7 +80,7 @@ class StaffPermissionEndpointsTest {
         dashboard.init();
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new DjSongController(DjSongControllerTest.restoring(), helper, com.scan2play.service.Plans.off(), songCommands, codesAsTexts()),
-                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class))),
+                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)), com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class))),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl/"),
                         new StaffController(staff, mock(PartySettingsCommandService.class), helper,
@@ -95,6 +95,8 @@ class StaffPermissionEndpointsTest {
                         WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         WishControllers.djQueue(PUB, helper, com.scan2play.service.Plans.off()),
                         new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
+                        new DjNewPartyController(com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class)), helper,
+                                com.scan2play.service.PartySchedules.texts(), com.scan2play.service.Plans.off()),
                         new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
     }
@@ -260,6 +262,9 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(post("/dj/dashboard/tip-link").param("partyCode", PUB).param("tip", "")),
                 Arguments.of(post("/dj/dashboard/booking-contact").param("partyCode", PUB).param("bookingEmail", "")),
                 Arguments.of(post("/dj/dashboard/clear-history").param("partyCode", PUB)),
+                // "Zacznij nową imprezę": may empty the queue, under the organiser's own code
+                Arguments.of(get("/dj/new-party").param("party", PUB)),
+                Arguments.of(post("/dj/new-party").param("partyCode", PUB).param("vibe", "ANY").param("queue", "TO_HISTORY")),
                 Arguments.of(post("/dj/dashboard/welcome-dismiss").param("partyCode", PUB)),
                 Arguments.of(post("/dj/dashboard/party-code").param("partyCode", PUB)),
                 // "Poranne podsumowanie" (V64): the organiser's own e-mail

@@ -1136,6 +1136,23 @@ class SongEvaluationServiceTest {
         assertThat(since.getValue()).isBetween(before.minus(DeckSetService.TONIGHT), java.time.Instant.now().minus(DeckSetService.TONIGHT));
     }
 
+    /** A wedding in the afternoon and a club at night under one code: "Zacznij nową imprezę" between them, no repeats of the wedding. */
+    @Test
+    void theDuplicateRule_readsOnlyTheSongsPlayedSinceTheNewParty() {
+        savesWithId();
+        ArgumentCaptor<java.time.Instant> since = ArgumentCaptor.forClass(java.time.Instant.class);
+        java.time.Instant newParty = java.time.Instant.now().minus(java.time.Duration.ofHours(1));
+        for (java.time.Instant from : List.of(newParty, newParty.minus(java.time.Duration.ofDays(1)))) {
+            aParty(2).setHistoryClearedAt(from);
+            answering("{\"decision\":\"rejected\",\"comment\":\"x\",\"songName\":\"C\"}").evaluateAndSaveSong(PARTY_CODE, "C", "ANY");
+        }
+
+        verify(songRequestRepository, org.mockito.Mockito.times(2)).findRecentlyPlayed(eq(PARTY_CODE), since.capture(), eq(PageRequest.of(0, 2)));
+        assertThat(since.getAllValues().get(0)).isEqualTo(newParty);
+        assertThat(since.getAllValues().get(1)).as("yesterday's: tonight's songs as ever")
+                .isCloseTo(java.time.Instant.now().minus(DeckSetService.TONIGHT), org.assertj.core.api.Assertions.within(5, java.time.temporal.ChronoUnit.SECONDS));
+    }
+
     /** Review item 4.6: the guest's text reaches the prompt as one short line, without the quotes the prompt puts around it. */
     @Test
     void theGuestsText_reachesThePromptAsOneShortLine() {
