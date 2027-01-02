@@ -201,7 +201,7 @@ public class DeckSetService {
     /**
      * From when tonight's set counts for "Już leciało": the evening's first guest's request — the party's earliest of the last
      * {@link #TONIGHT}, the DJ's own "+ Dodaj piosenkę" left out (no guest), by {@code idx_song_requests_party_guest_time} (V85) —
-     * or the last "Wyczyść historię" when it is later (V86); then from memory while it is still tonight's. None: no guest has asked
+     * or the last "Wyczyść historię" / "Zacznij nową imprezę" when it is later (V86); then from memory while it is still tonight's. None: no guest has asked
      * yet (not kept: the next request asks again).
      */
     private Optional<Instant> firstGuestRequest(String partyCode, Instant now) {
@@ -228,10 +228,11 @@ public class DeckSetService {
     }
 
     /**
-     * "Wyczyść historię" at {@code at} (V86, {@code DjService.clearHistory}): the played requests are gone, so "Już leciało" looks
-     * only at the songs played after it. The set itself stays (the summary's "Cały set").
+     * "Wyczyść historię" (V86, {@code DjService.clearHistory}) or "Zacznij nową imprezę" ({@code NewPartyService}) at {@code at}: "Już
+     * leciało" looks only at the songs played after it, and so does the AI's rule of no repeats ({@code SongEvaluationService}). The set
+     * itself stays (the summary's "Cały set").
      */
-    public void historyCleared(String partyCode, Instant at) {
+    public void repeatsCountedFrom(String partyCode, Instant at) {
         jdbc.update("UPDATE party_settings SET history_cleared_at = ? WHERE party_code = ?", Timestamp.from(at), partyCode);
         AfterCommit.run(() -> firstGuestRequest.invalidate(partyCode));
     }

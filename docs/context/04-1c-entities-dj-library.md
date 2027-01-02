@@ -4,7 +4,9 @@
 with a request ("dla Ani na 18-stkę"): `songRequestId` (FK to `song_requests`, `ON DELETE CASCADE` — the 30 days, "Wyczyść
 historię" and the account's deletion take them with the requests), `text` (≤ 100, one line), `checked` (false: the AI could not be
 asked, the queue marks it "niesprawdzona"), `createdAt`. One row per dedication: a guest who asks for a waiting song (a vote) or for
-their own waiting song adds theirs too — at most 20 a song (`SongRequestCommandService.DEDICATIONS_PER_SONG`). The song's
+their own waiting song adds theirs too — at most 20 a song (`SongRequestCommandService.DEDICATIONS_PER_SONG`). One sent with a song the AI
+rejects is kept with that row, unless the AI kept the words out: the DJ sees it once they take the song ("✓ Przyjmij"); the guest is told
+nothing of it, and the evening's summary does not count it until then. The song's
 `song_requests.dedications` counts them (an atomic `UPDATE`, under the party's requests' lock): the queue's fingerprint reads it, and
 the queue reads the table (`findNewest`, the newest 3 a song, a window query on `idx_dedication_request`) only for songs that have
 one. Only the DJ sees them (the queue), never the other guests; plan Free (the owner); the DJ can switch them off
@@ -46,15 +48,15 @@ without the address; "Nie, dziękuję"), cancelled by the organiser, or with the
 songs of the organiser's own collection, so the queue marks each waiting request "✓ Masz", "? Podobny" or "✗ Nie masz", with the tempo
 and the key of the DJ's track beside "✓" and "?" ("128 BPM · 5A", V57).
 `dj_library`: one row per party (`party_code` PK, FK ON DELETE CASCADE), `track_count`, `format` (`M3U` / `REKORDBOX`), `uploaded_at`
-(part of the panel's ETag: a new upload marks the same queue anew), `playlist` (V42: the rekordbox playlist it is, by its folders —
+(part of the version the panel's poll compares: a new upload marks the same queue anew), `playlist` (V42: the rekordbox playlist it is, by its folders —
 "Kluby / Piątek"; null for a whole collection or an M3U; cut to its 200 characters — it is only shown), `with_details` (V57: uploaded
 with the columns below; false for the libraries of before — their marks work as they did, and the card asks a rekordbox one to be
 uploaded again: "Wgraj kolekcję jeszcze raz…", `LibraryDetailsMigrationIT`). `dj_library_track` (V42):
 (`party_code` FK to `dj_library` ON DELETE CASCADE, `title_key` ≤ 200, `artists` ≤ 200, `swapped` — V43), PK of the three — the
 queue's lookup, its titles at once (`title_key = ANY(?)`). Matched by the keys alone (`util/LibraryKey`): the title without a version in
 brackets or after a dash with a version's word ("- Original Mix",
-"- 2011 Remaster", "- Live", and the producer: "- Prod. by X", "- Produced by X" — V79 cut the keys saved before the same way, from
-`title_name`) and without "feat. X", one word's two spellings made one on the key (V60, `LibraryKey.SPELLINGS`: "ing"
+"- 2011 Remaster", "- Live", "- remiks", "- na żywo", "- wersja akustyczna", and the producer: "- Prod. by X", "- Produced by X" — V79
+and V101 cut the keys saved before the same way, from `title_name`) and without "feat. X", one word's two spellings made one on the key (V60, `LibraryKey.SPELLINGS`: "ing"
 is "in" — "Livin'" and "Living" —, "number" is "no"; V60 changed the keys saved before the same way); the artists a sorted set (split at "," "&" "x" "and" "i" "feat." "vs" …, no
 leading "The"). Beside the key, only shown (V57, `DjLibraryParser.Track`, all null when the file does not say it): `artist_name` and
 `title_name` as the file writes them (one row per key: of a song's versions the shortest title, "One More Time" before "One More Time
@@ -77,7 +79,7 @@ Windows-1250 (an old Windows playlist), a name with one " - " kept the other way
 `DjLibraryService.MAX_TRACKS` = 50 000 tracks kept and 64 MB replaces the whole library in one transaction under the party row's lock
 (`DjLibraryIT`: two uploads at once end as one of them). One file is read at a time on the whole server (`DjLibraryController`, a
 semaphore: a second upload waits up to 30 s, then 503 "try again"; the file must arrive within 5 minutes — `READ_LIMIT`, then 408
-"Wgrywanie trwało za długo" — so a body sent a byte at a time cannot hold the one turn). What the settings and the panel's ETag read of it (`Info`) is
+"Wgrywanie trwało za długo" — so a body sent a byte at a time cannot hold the one turn). What the settings and the panel's poll read of it (`Info`) is
 cached (`djLibrary`, evicted after an upload's or a deletion's commit and with the party). Goes when deleted ("Usuń bibliotekę", whatever the plan), with a new upload,
 or with the party; V42 deleted the libraries of V41 (their single key could not be made into a title and artists —
 `LibraryTitlesMigrationIT`). The playlists to choose from are read from the chosen file in the browser (`js/dashboard/library.js`,

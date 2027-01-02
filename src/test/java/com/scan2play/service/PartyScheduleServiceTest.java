@@ -94,6 +94,31 @@ class PartyScheduleServiceTest {
         assertThat(row.getNextOpenAt()).isEqualTo(SATURDAY_20);
     }
 
+    /** "Zacznij nową imprezę" at noon for an evening planned at 20:00: the guests come at 20:00, not now; with no such plan, now. */
+    @Test
+    void aNewParty_opensNow_unlessItsOpenIsPlanned() {
+        row.setActive(false);
+        row.setNextOpenAt(TODAY_20);
+        row.setNextCloseAt(SATURDAY_3);
+        fridayNoon().openUnlessPlanned(PARTY);
+        assertThat(row.isActive()).isFalse();
+        assertThat(row.getNextOpenAt()).isEqualTo(TODAY_20);
+        assertThat(row.getNextCloseAt()).isEqualTo(SATURDAY_3);
+
+        row.setNextOpenAt(null);
+        row.setNextCloseAt(null);
+        fridayNoon().openUnlessPlanned(PARTY);
+        assertThat(row.isActive()).isTrue();
+
+        // open already, closing at 3:00 and open again tomorrow: as it was
+        row.setNextCloseAt(SATURDAY_3);
+        row.setNextOpenAt(SATURDAY_20);
+        fridayNoon().openUnlessPlanned(PARTY);
+        assertThat(row.isActive()).isTrue();
+        assertThat(row.getNextCloseAt()).isEqualTo(SATURDAY_3);
+        assertThat(row.getNextOpenAt()).isEqualTo(SATURDAY_20);
+    }
+
     /** The DJ opens at 19:00 a closed party that opens at 20:00 and closes at 3:00: the 20:00 is gone, the 3:00 stays. */
     @Test
     void theDjOpensEarly_theOpenIsGone_theCloseStays() {

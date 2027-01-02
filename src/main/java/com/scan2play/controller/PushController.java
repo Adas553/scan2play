@@ -2,6 +2,7 @@ package com.scan2play.controller;
 
 import com.scan2play.service.PushSubscriptionService;
 import com.scan2play.service.PushSubscriptionService.InvalidSubscriptionException;
+import com.scan2play.util.AccountIds;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -40,7 +41,7 @@ public class PushController {
                     subscription.keys().auth(), LocaleContextHolder.getLocale());
             return ResponseEntity.noContent().build();
         } catch (InvalidSubscriptionException e) {
-            log.warn("Push subscription of DJ {} refused: {}", authentication.getName(), e.getMessage());
+            log.warn("Push subscription of DJ {} refused: {}", AccountIds.forLog(authentication.getName()), e.getMessage());
             return ResponseEntity.badRequest().build();
         }
     }

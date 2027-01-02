@@ -61,6 +61,9 @@ class SongEvaluationServiceTest {
     private final PromptBuilder promptBuilder = PromptBuilder.loaded(new DefaultResourceLoader());
     private final AiHealthMonitor aiHealth = new AiHealthMonitor();
 
+    /** The queue the requests are matched with ({@code getWaiting}); empty unless a test says otherwise. */
+    private final DjService dj = org.mockito.Mockito.mock(DjService.class);
+
     /** The refusals before the AI, counted for the evening summary (V63). */
     @Mock
     private EveningRefusals refusals;
@@ -69,7 +72,7 @@ class SongEvaluationServiceTest {
     void setUp() {
         // The Gemini client is not used here; the prompts are the real ones from the classpath.
         service = new SongEvaluationService(null, new ObjectMapper(), songRequestRepository, partySettingsQueryService,
-                messageSource, PromptBuilder.loaded(new DefaultResourceLoader()), new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, Plans.off(), refusals, freeAi, deckSet, eventPlans);
+                messageSource, PromptBuilder.loaded(new DefaultResourceLoader()), new SongRequestCommandService(songRequestRepository, dedications, partyThere(), dj), aiHealth, pushNotifications, partyStaff, Plans.off(), refusals, freeAi, deckSet, eventPlans);
         service.init();
     }
 
@@ -332,7 +335,7 @@ class SongEvaluationServiceTest {
     private SongEvaluationService answering(String json) {
         SongEvaluationService answering = new SongEvaluationService(null, new ObjectMapper(), songRequestRepository,
                 partySettingsQueryService, messageSource, PromptBuilder.loaded(new DefaultResourceLoader()),
-                new SongRequestCommandService(songRequestRepository, dedications, partyThere(), org.mockito.Mockito.mock(DjService.class)), aiHealth, pushNotifications, partyStaff, plans, refusals, freeAi, deckSet, eventPlans) {
+                new SongRequestCommandService(songRequestRepository, dedications, partyThere(), dj), aiHealth, pushNotifications, partyStaff, plans, refusals, freeAi, deckSet, eventPlans) {
             @Override
             String askAi(String prompt, GenerateContentConfig config) {
                 prompts.add(prompt);
@@ -362,6 +365,88 @@ class SongEvaluationServiceTest {
             return entity;
         });
         return saved;
+    }
+
+    // ---- a song picked from the suggestions ----
+
+    private static final String ANOTHER_SONG_OF_AKCENT = "{\"decision\":\"accepted\",\"comment\":\"Jasne!\","
+            + "\"songName\":\"Akcent - Przez twe oczy zielone\",\"requestKind\":\"title\"}";
+
+    /** A suggestion is a song that exists: the AI putting another one in its place is wrong. Unchecked — the name is not the AI's. */
+    @Test
+    void aSongPickedFromTheSuggestions_keepsItsTitle_whenTheAiNamesAnother() {
+        aParty(0);
+        ArgumentCaptor<SongRequestEntity> saved = savesWithId();
+        when(messageSource.getMessage(eq("ai.limit.to_dj"), any(), any(Locale.class))).thenReturn("It went to the DJ");
+
+        DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT)
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+        answering(ANOTHER_SONG_OF_AKCENT).evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, false);
+
+        assertThat(picked.songName()).isEqualTo("Akcent - Gwiazda");
+        assertThat(picked.comment()).as("the AI's is about the other song").isEqualTo("It went to the DJ");
+        assertThat(saved.getAllValues()).extracting(SongRequestEntity::getSongName, SongRequestEntity::isChecked, SongRequestEntity::getTrackUrl)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Akcent - Gwiazda", false,
+                                "https://www.youtube.com/results?search_query=Akcent+-+Gwiazda"),
+                        // typed, not picked: the AI works the song out
+                        org.assertj.core.groups.Tuple.tuple("Akcent - Przez twe oczy zielone", true,
+                                "https://www.youtube.com/results?search_query=Akcent+-+Przez+twe+oczy+zielone"));
+    }
+
+    /** A refusal stays one — "picked" is the word of the guest's browser —, without the AI's words about the other song. */
+    @Test
+    void aSongPickedFromTheSuggestions_refusedAsAnother_hearsNothingOfTheOther() {
+        aParty(0);
+        savesWithId();
+        when(messageSource.getMessage(eq("ai.rejected.plainly"), any(), any(Locale.class))).thenReturn("Not this time");
+
+        DjResponse picked = answering(ANOTHER_SONG_OF_AKCENT.replace("accepted", "rejected"))
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent – Gwiazda", "ANY", Set.of(), null, false, true);
+
+        assertThat(List.of(picked.decision(), picked.comment(), picked.songName())).containsExactly("rejected", "Not this time", "Akcent - Gwiazda");
+    }
+
+    /** The AI may still correct the artist of a cover and leave a version out; only another title is its mistake. */
+    @Test
+    void onlyAnotherTitle_isTheAisMistake() {
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda", "Akcent - Przez twe oczy zielone")).isTrue();
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda (Radio Edit)", "Akcent - Radio Hello")).as("the version is no word of the title").isTrue();
+
+        assertThat(SongEvaluationService.anotherTitle("Akcent - Gwiazda", "Akcent - Moja Gwiazda")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Karaoke Hits - Sweet Caroline (Live)", "Neil Diamond - Sweet Caroline")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Кино - Группа крови", "Kino - Gruppa krovi")).as("written in our alphabet").isFalse();
+        assertThat(SongEvaluationService.anotherTitle("U2 - One", "U2 - One")).isFalse();
+        assertThat(SongEvaluationService.anotherTitle("Gwiazda", "Akcent - Przez twe oczy zielone")).as("no artist: no suggestion").isFalse();
+    }
+
+    /** "Picked" is the word of the guest's browser: the hosts' "do not play" is asked about the song the AI worked out too. */
+    @Test
+    void aPickedSong_theAiReadsAsOneTheHostsBlocked_isRefused() {
+        aParty(0).setHostBlocked("Przez twe oczy zielone");
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(ANOTHER_SONG_OF_AKCENT)
+                .evaluateAndSaveSong(PARTY_CODE, "Akcent - Ta z oczami", "ANY", Set.of(), null, false, true);
+
+        assertThat(response.decision()).isEqualTo("rejected");
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        verify(songRequestRepository, never()).save(any());
+    }
+
+    /** What the AI decided is in the log, a line a request — a rejection used to be seen only by counting what was missing. */
+    @Test
+    void everyVerdict_isOneLineOfTheLog(org.springframework.boot.test.system.CapturedOutput output) {
+        aParty(0);
+        savesWithId();
+        when(songRequestRepository.nextRequestNumber(PARTY_CODE)).thenReturn(27);
+
+        answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska wilki", "ANY");
+        answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "ta o baśce", "ANY");
+
+        assertThat(output).contains(
+                "Party [" + PARTY_CODE + "]: verdict=accepted kind=title reason=null outcome=NEW id=9 number=27 votes=1 asked='baska wilki' song='Wilki - Baśka'",
+                "Party [" + PARTY_CODE + "]: verdict=rejected kind=title reason=OFF_VIBE outcome=NEW id=9 number=null votes=1 asked='ta o baśce' song='Wilki - Baśka'");
+        assertThat(output.toString().split("verdict=", -1)).hasSize(3);
     }
 
     /** The row of 01.04.2026 in the history: a rejected request without a song name (the Polish prompt allowed it). */
@@ -465,8 +550,7 @@ class SongEvaluationServiceTest {
     private SongRequestEntity waitingWilki() {
         SongRequestEntity waiting = SongRequestEntity.builder().id(5L).partyCode(PARTY_CODE).songName("Wilki - Baśka")
                 .decision(DECISION_ACCEPTED).trackUrl("https://www.youtube.com/results?search_query=Wilki+-+Ba%C5%9Bka").votes(2).build();
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
-                .thenReturn(List.of(waiting));
+        when(dj.getWaiting(PARTY_CODE)).thenReturn(List.of(waiting));
         return waiting;
     }
 
@@ -557,8 +641,6 @@ class SongEvaluationServiceTest {
     @Test
     void aRejectedSong_thatDoesNotWait_isARowOfItsOwn() {
         aParty(0);
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(PARTY_CODE, List.of(DECISION_ACCEPTED)))
-                .thenReturn(List.of());
         ArgumentCaptor<SongRequestEntity> saved = savesWithId();
 
         DjResponse response = answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
@@ -939,6 +1021,18 @@ class SongEvaluationServiceTest {
         assertThat(response.comment()).isEqualTo("Już było");
     }
 
+    /** One artist more in the request is the same song: refused before the AI is asked. */
+    @Test
+    void aBlockedSong_askedForWithAnotherArtist_isRefused() {
+        aParty(0).setHostBlocked("sanah - Szampan");
+        when(messageSource.getMessage(eq("guest.host_blocked"), any(), any(Locale.class))).thenReturn("The hosts asked not to");
+
+        DjResponse response = answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "sanah & Wilki - Szampan", "ANY");
+
+        assertThat(response.comment()).isEqualTo("The hosts asked not to");
+        assertThat(prompts).isEmpty();
+    }
+
     /** Tonight's event's own "nie grać" works by itself, beside the party's list. */
     @Test
     void aSongTonightsHostsBlocked_isRefused() {
@@ -970,6 +1064,70 @@ class SongEvaluationServiceTest {
                 .isEqualTo("rejected");
     }
 
+    /**
+     * The first party (2026-12-31): the AI rejected one song four times, the DJ had no say. Taken once with "✓ Przyjmij", it is not refused to
+     * the next guest, by any of its names and whatever became of the taken row; another song is, and so is this one while it counts as
+     * played lately.
+     */
+    @Test
+    void aSongTheDjTook_rejectedByTheAi_goesToTheDjAnyway_unlessItPlayedLately() {
+        aParty(2);
+        savesWithId();
+        java.time.Instant taken = java.time.Instant.now().minusSeconds(3 * 3600);
+        when(songRequestRepository.findAcceptedByTheDj(eq(PARTY_CODE), any(), any())).thenReturn(List.of(
+                SongRequestEntity.builder().songName("Łobuzy & Akcent - Mandacik").decision("played").djAcceptedAt(taken).build()));
+        when(messageSource.getMessage(eq("guest.dj_took"), any(), any(Locale.class))).thenReturn("Taken before");
+        String rejected = "{\"decision\":\"rejected\",\"comment\":\"Nie ten klimat\",\"songName\":\"Łobuzy - Mandacik\"}";
+
+        DjResponse response = answering(rejected).evaluateAndSaveSong(PARTY_CODE, "mandacik", "Club");
+
+        assertThat(response.decision()).isEqualTo(DECISION_ACCEPTED);
+        assertThat(response.comment()).isEqualTo("Taken before");
+        ArgumentCaptor<java.time.Instant> since = ArgumentCaptor.forClass(java.time.Instant.class);
+        verify(songRequestRepository).findAcceptedByTheDj(eq(PARTY_CODE), since.capture(), eq(PageRequest.of(0, 200)));
+        assertThat(since.getValue()).isCloseTo(java.time.Instant.now().minus(SongEvaluationService.DJ_ACCEPTED_REMEMBERED),
+                org.assertj.core.api.Assertions.within(5, java.time.temporal.ChronoUnit.SECONDS));
+
+        assertThat(answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "Club").decision()).as("another song").isEqualTo("rejected");
+
+        // the DJ skipped another guest's request for it after the yes: the later word counts
+        when(songRequestRepository.findSkippedByTheDj(eq(PARTY_CODE), any(), any())).thenAnswer(call -> taken.equals(call.getArgument(1))
+                ? List.of(SongRequestEntity.builder().songName("Łobuzy - Mandacik").decision("rejected").build()) : List.of());
+        assertThat(answering(rejected).evaluateAndSaveSong(PARTY_CODE, "mandacik", "Club").decision()).as("skipped since").isEqualTo("rejected");
+        when(songRequestRepository.findSkippedByTheDj(eq(PARTY_CODE), any(), any())).thenReturn(List.of());
+
+        when(songRequestRepository.findRecentlyPlayed(eq(PARTY_CODE), any(), eq(PageRequest.of(0, 2))))
+                .thenReturn(List.of(SongRequestEntity.builder().songName("Łobuzy - Mandacik").build()));
+        assertThat(answering(rejected).evaluateAndSaveSong(PARTY_CODE, "ten o mandaciku", "Club").decision()).as("no repeats")
+                .isEqualTo("rejected");
+    }
+
+    /** The guest's own request, rejected as before: no second row, and the guest hears what the AI says now. */
+    @Test
+    void theGuestsOwnRejectedSong_rejectedAgain_isTheSameRequest_withTheFreshComment() {
+        aParty(0);
+        when(songRequestRepository.findRejectedByTheAi(PARTY_CODE, Set.of(7L))).thenReturn(List.of(SongRequestEntity.builder().id(7L)
+                .songName("Wilki - Baśka").decision("rejected").djComment("Wczorajszy komentarz").checked(true).build()));
+
+        DjResponse again = answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "Club", Set.of(7L));
+
+        assertThat(again.requestId()).isEqualTo(7L);
+        assertThat(List.of(again.decision(), again.comment())).containsExactly("rejected", "Nie na ten parkiet");
+        assertThat(again.ownSong()).as("it does not wait in the queue").isFalse();
+        verify(songRequestRepository, never()).save(any());
+    }
+
+    /** The DJ's taken songs are read only when the AI rejects: an accepted request costs no query more. */
+    @Test
+    void anAcceptedRequest_doesNotReadWhatTheDjTook() {
+        aParty(0);
+        savesWithId();
+
+        answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY");
+
+        verify(songRequestRepository, never()).findAcceptedByTheDj(any(), any(), any());
+    }
+
     @Test
     void thePrompt_getsTheRecentlyPlayedSongs_forTheDuplicateRule_notTheWaitingOnes() {
         aParty(2);
@@ -998,6 +1156,23 @@ class SongEvaluationServiceTest {
 
         verify(songRequestRepository).findRecentlyPlayed(eq(PARTY_CODE), since.capture(), eq(PageRequest.of(0, 2)));
         assertThat(since.getValue()).isBetween(before.minus(DeckSetService.TONIGHT), java.time.Instant.now().minus(DeckSetService.TONIGHT));
+    }
+
+    /** A wedding in the afternoon and a club at night under one code: "Zacznij nową imprezę" between them, no repeats of the wedding. */
+    @Test
+    void theDuplicateRule_readsOnlyTheSongsPlayedSinceTheNewParty() {
+        savesWithId();
+        ArgumentCaptor<java.time.Instant> since = ArgumentCaptor.forClass(java.time.Instant.class);
+        java.time.Instant newParty = java.time.Instant.now().minus(java.time.Duration.ofHours(1));
+        for (java.time.Instant from : List.of(newParty, newParty.minus(java.time.Duration.ofDays(1)))) {
+            aParty(2).setHistoryClearedAt(from);
+            answering("{\"decision\":\"rejected\",\"comment\":\"x\",\"songName\":\"C\"}").evaluateAndSaveSong(PARTY_CODE, "C", "ANY");
+        }
+
+        verify(songRequestRepository, org.mockito.Mockito.times(2)).findRecentlyPlayed(eq(PARTY_CODE), since.capture(), eq(PageRequest.of(0, 2)));
+        assertThat(since.getAllValues().get(0)).isEqualTo(newParty);
+        assertThat(since.getAllValues().get(1)).as("yesterday's: tonight's songs as ever")
+                .isCloseTo(java.time.Instant.now().minus(DeckSetService.TONIGHT), org.assertj.core.api.Assertions.within(5, java.time.temporal.ChronoUnit.SECONDS));
     }
 
     /** Review item 4.6: the guest's text reaches the prompt as one short line, without the quotes the prompt puts around it. */
@@ -1147,6 +1322,27 @@ class SongEvaluationServiceTest {
         assertThat(response.dedicationOk()).isTrue();
     }
 
+    /**
+     * With a song the AI rejects it is kept on that row, for when the DJ takes the song, unless the AI found it offensive; the guest hears
+     * nothing of it: the song is not in the queue.
+     */
+    @Test
+    void aDedicationWithARejectedSong_isKept_andTheGuestIsToldNothingOfIt() {
+        aParty(0);
+        savesWithId();
+        String rejected = "{\"decision\":\"rejected\",\"comment\":\"Nie dziś\",\"songName\":\"Nirvana - Lithium\",\"requestKind\":\"title\",";
+
+        DjResponse offensive = askedInPolish(answering(rejected + "\"dedicationOk\":false}"), "dla Ani");
+        assertThat(offensive.dedicationOk()).isNull();
+        verify(dedications, never()).save(any());
+
+        DjResponse response = askedInPolish(answering(rejected + "\"dedicationOk\":true}"), "dla Ani");
+        assertThat(response.decision()).isEqualTo("rejected");
+        assertThat(response.dedicationOk()).isNull();
+        verify(dedications).save(any());
+        verify(songRequestRepository).addDedication(9L);
+    }
+
     /** An offensive dedication (or an answer without the field): the song goes to the DJ without it, and the guest is told. */
     @Test
     void aDedicationTheAiRefuses_isNotSaved_butTheSongIs() {
@@ -1179,19 +1375,6 @@ class SongEvaluationServiceTest {
         assertThat(response.dedicationOk()).isTrue();
     }
 
-    /** A rejected song is not in the queue: its dedication is not saved, and nothing is said about it. */
-    @Test
-    void aRejectedSong_takesNoDedication() {
-        aParty(0);
-        savesWithId();
-
-        DjResponse response = askedInPolish(answering("{\"decision\":\"rejected\",\"comment\":\"Nie dziś\",\"songName\":\"Nirvana - Lithium\","
-                + "\"requestKind\":\"title\",\"dedicationOk\":true}"), "dla Ani");
-
-        verify(dedications, never()).save(any());
-        assertThat(response.dedicationOk()).isNull();
-    }
-
     /**
      * The review of 2026-10-21, S1: a request the AI could not be asked about is the guest's own words — saved unchecked (V39), so the
      * guests' list and the TV screen leave it out; a request the AI judged is saved checked.
@@ -1220,7 +1403,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_ACCEPTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository).markChecked(5L);
+        verify(songRequestRepository).markChecked(5L, "Wilki - Baśka");
         assertThat(waiting.isChecked()).isTrue();
     }
 
@@ -1234,7 +1417,7 @@ class SongEvaluationServiceTest {
 
         answering(WILKI_REJECTED).evaluateAndSaveSong(PARTY_CODE, "baska", "ANY", Set.of());
 
-        verify(songRequestRepository, never()).markChecked(any());
+        verify(songRequestRepository, never()).markChecked(any(), any());
         assertThat(waiting.isChecked()).isFalse();
     }
 

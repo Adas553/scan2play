@@ -26,12 +26,12 @@ import static org.mockito.Mockito.when;
 
 /**
  * The X-Guest-Limits header of the queue poll (review item 4.1): the dashboard shows a warning while a server limit stops guest
- * songs, and it learns that from every poll — the 304s too, since reaching a limit does not change the queue.
+ * songs, and it learns that from every poll — the 204s too, since reaching a limit does not change the queue.
  */
 class DjDashboardControllerGuestLimitsTest {
 
     private static final String PARTY = "ABC12";
-    private static final String ETAG = "\"q-3-42\"";
+    private static final String VERSION = DjDashboardController.queueVersion("3-42");
 
     private DjService djService;
     private DjSessionHelper sessionHelper;
@@ -53,10 +53,10 @@ class DjDashboardControllerGuestLimitsTest {
         when(sessionHelper.access(eq(PARTY), any(), any())).thenReturn(new PartyStaffService.Access(party, true, StaffPermission.all()));
     }
 
-    /** Polls the queue; {@code unchanged} = the client already has this version (the answer is a 304). */
+    /** Polls the queue; {@code unchanged} = the client already has this version (the answer is a 204). */
     private MockHttpServletResponse poll(boolean unchanged) {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        if (unchanged) request.addHeader("If-None-Match", ETAG);
+        if (unchanged) request.addHeader(DjDashboardController.QUEUE_VERSION_HEADER, VERSION);
         MockHttpServletResponse response = new MockHttpServletResponse();
         controller.getDashboardUpdates(PARTY, new ExtendedModelMap(), request, response, null, new MockHttpSession());
         return response;
@@ -66,18 +66,45 @@ class DjDashboardControllerGuestLimitsTest {
     void noLimitReached_sayNone() {
         MockHttpServletResponse response = poll(true);
 
-        assertThat(response.getStatus()).isEqualTo(304);
+        assertThat(response.getStatus()).isEqualTo(204);
         assertThat(response.getHeader(DjDashboardController.GUEST_LIMITS_HEADER)).isEqualTo("none");
     }
 
     @Test
-    void aReachedLimit_isOnA304_too() {
+    void aReachedLimit_isOnA204_too() {
         when(limiter.isPartyLimitReached(PARTY)).thenReturn(true);
 
         MockHttpServletResponse response = poll(true);
 
-        assertThat(response.getStatus()).isEqualTo(304);
+        assertThat(response.getStatus()).isEqualTo(204);
         assertThat(response.getHeader(DjDashboardController.GUEST_LIMITS_HEADER)).isEqualTo("party-full");
+    }
+
+    /**
+     * The proxies in front of the server take an {@code ETag} off a page's answer, so the panel has none to send back: the version goes
+     * in a header of our own, and an {@code If-None-Match} says nothing here.
+     */
+    @Test
+    void theVersion_isAHeaderOfOurOwn_notTheETagTheProxiesTakeAway() {
+        MockHttpServletResponse unchanged = poll(true);
+        assertThat(unchanged.getStatus()).isEqualTo(204);
+        assertThat(unchanged.getHeader(DjDashboardController.QUEUE_VERSION_HEADER)).isEqualTo(VERSION);
+        assertThat(unchanged.getHeader("ETag")).as("a strong one would also keep Tomcat from compressing the queue").isNull();
+        assertThat(poll(false).getHeader("ETag")).isNull();
+    }
+
+    /**
+     * The rows say "dziś" and "wczoraj", and how many the next clearing takes: a panel open past midnight, or past the clearing at 04:40,
+     * gets them anew, with the queue as it was.
+     */
+    @Test
+    void midnightAndTheClearing_areNewVersionsOfTheQueue() {
+        java.util.function.Function<String, String> version = polishTime -> DjDashboardController.queueVersion("3-42",
+                java.time.LocalDateTime.parse(polishTime).atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant());
+
+        assertThat(version.apply("2026-12-31T20:00:00")).isEqualTo(version.apply("2026-12-31T23:59:59"));
+        assertThat(version.apply("2027-01-01T00:00:00")).isNotEqualTo(version.apply("2026-12-31T23:59:59"));
+        assertThat(version.apply("2027-01-01T04:40:00")).isNotEqualTo(version.apply("2027-01-01T04:39:59"));
     }
 
     @Test
@@ -87,13 +114,13 @@ class DjDashboardControllerGuestLimitsTest {
         MockHttpServletResponse response = poll(false);
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(response.getHeader("ETag")).isEqualTo(ETAG);
+        assertThat(response.getHeader(DjDashboardController.QUEUE_VERSION_HEADER)).isEqualTo(VERSION);
         assertThat(response.getHeader(DjDashboardController.GUEST_LIMITS_HEADER)).isEqualTo("party-full");
     }
 
     /**
      * The review of 2026-10-21, O2 (the owner, 2026-10-24): three requests in a row the AI did not judge — the bar "AI chwilowo nie
-     * ocenia próśb" above the queue of every panel, from the same header (a 304 too), alongside a reached limit; gone with an answer.
+     * ocenia próśb" above the queue of every panel, from the same header (a 204 too), alongside a reached limit; gone with an answer.
      */
     @Test
     void theAiDown_isAFlagOfEveryAnswer_untilTheAiAnswersAgain() {
@@ -109,7 +136,7 @@ class DjDashboardControllerGuestLimitsTest {
     }
 
     @Test
-    void theUseOfTheLimits_isOnEveryAnswer_a304Too() {
+    void theUseOfTheLimits_isOnEveryAnswer_a204Too() {
         when(limiter.busiestClientRequestsUsed(PARTY)).thenReturn(24);
         when(limiter.partyRequestsUsed(PARTY)).thenReturn(5);
 
@@ -119,9 +146,9 @@ class DjDashboardControllerGuestLimitsTest {
         assertThat(poll(false).getHeader(DjDashboardController.GUEST_LIMITS_USE_HEADER)).isEqualTo("24,5");
     }
 
-    /** The party ended in another window (the DJ's phone): every window learns it from its next poll, a 304 too. */
+    /** The party ended in another window (the DJ's phone): every window learns it from its next poll, a 204 too. */
     @Test
-    void whetherThePartyIsOpen_isOnEveryAnswer_a304Too() {
+    void whetherThePartyIsOpen_isOnEveryAnswer_a204Too() {
         assertThat(poll(true).getHeader(DjDashboardController.PARTY_ACTIVE_HEADER)).isEqualTo("true");
 
         party.setActive(false);
@@ -135,24 +162,24 @@ class DjDashboardControllerGuestLimitsTest {
         party.setHostWanted("Hej sokoły");
         MockHttpServletResponse withWishes = poll(true);
         assertThat(withWishes.getStatus()).as("the old version is not this one any more").isEqualTo(200);
-        String etag = withWishes.getHeader("ETag");
+        String version = withWishes.getHeader(DjDashboardController.QUEUE_VERSION_HEADER);
 
         party.setHostWanted("Hej sokoły\nAkcent");
-        assertThat(poll(false).getHeader("ETag")).isNotEqualTo(etag).startsWith("\"q-3-42-w");
+        assertThat(poll(false).getHeader(DjDashboardController.QUEUE_VERSION_HEADER)).isNotEqualTo(version).startsWith("q-3-42-w");
     }
     /**
      * The organiser's plan changes, the queue stays (V35): Free and Pro are two versions of the rows (without Pro no "💸" and no ⭐),
-     * so the window that had Pro's rows gets the Free ones, not a 304.
+     * so the window that had Pro's rows gets the Free ones, not a 204.
      */
     @Test
     void aChangeOfThePlan_isANewVersionOfTheQueue() {
         party.setOwnerId("organiser");
         party.setHostWanted("Hej sokoły");
-        String pro = etagWith(com.scan2play.service.Plans.enforced("organiser"));
-        String free = etagWith(com.scan2play.service.Plans.enforced());
+        String pro = versionWith(com.scan2play.service.Plans.enforced("organiser"));
+        String free = versionWith(com.scan2play.service.Plans.enforced());
 
-        assertThat(pro).isEqualTo("\"q-3-42-w" + Integer.toHexString("Hej sokoły".hashCode()) + "\"");
-        assertThat(free).as("no hosts' wishes, no tips").isEqualTo("\"q-3-42-f\"").isNotEqualTo(pro);
+        assertThat(pro).isEqualTo(DjDashboardController.queueVersion("3-42-w" + Integer.toHexString("Hej sokoły".hashCode())));
+        assertThat(free).as("no hosts' wishes, no tips").isEqualTo(DjDashboardController.queueVersion("3-42-f")).isNotEqualTo(pro);
     }
 
     /** The Free plan's AI checks of the evening (FreeAiLimit): the poll says how many, and "ai-limit" once they are used. */
@@ -174,10 +201,10 @@ class DjDashboardControllerGuestLimitsTest {
         assertThat(poll(false).getHeader(DjDashboardController.GUEST_LIMITS_HEADER)).isEqualTo("ai-limit");
     }
 
-    private String etagWith(com.scan2play.service.PlanService plans) {
+    private String versionWith(com.scan2play.service.PlanService plans) {
         controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class), mock(QrCodeService.class), sessionHelper,
                 mock(PlayHistoryService.class), limiter, mock(PushNotificationService.class), mock(com.scan2play.service.PartyStaffService.class),
                 mock(com.scan2play.service.StaffInvitationService.class), plans, new com.scan2play.service.AiHealthMonitor(), com.scan2play.service.PartySchedules.texts(), mock(com.scan2play.service.WelcomeEmailService.class), com.scan2play.service.FreeAiLimit.off(), org.mockito.Mockito.mock(com.scan2play.service.WishService.class), org.mockito.Mockito.mock(com.scan2play.service.PollService.class), org.mockito.Mockito.mock(com.scan2play.service.EventPlanService.class), org.mockito.Mockito.mock(com.scan2play.service.WishPickList.class));
-        return poll(false).getHeader("ETag");
+        return poll(false).getHeader(DjDashboardController.QUEUE_VERSION_HEADER);
     }
 }

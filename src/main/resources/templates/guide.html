@@ -157,7 +157,8 @@
             <figcaption>The panel during a party — a made-up wedding.</figcaption>
         </figure>
         <div class="s2p-guide-row s2p-guide-text"><p>New requests appear in the queue by themselves. A guest asking for a song that already
-            waits counts as a vote. Sort by "Votes" to have the most wanted on top.</p></div>
+            waits counts as a vote. Sort by "Votes" to have the most wanted on top. A remix or a live version is a vote for the same song
+            too, and under it you then see "Another version: …".</p></div>
         <div class="s2p-guide-row">
             <span class="btn btn-sm btn-action s2p-btn-played" aria-hidden="true">▶ Played</span>
             <p>When you play the song. It leaves the queue for the history, and the AI won't let it through again. With the program
@@ -170,7 +171,9 @@
         <div class="s2p-guide-row">
             <span class="btn btn-sm btn-action" aria-hidden="true">Undo</span>
             <p>A mistake? After "Played" and "Skip" there's "Undo" at the bottom of the screen for 8 seconds. Later, in the history:
-                <span class="btn btn-sm btn-outline-warning s2p-guide-inline" aria-hidden="true">↩ Restore</span> (for played and skipped songs alike).</p>
+                <span class="btn btn-sm btn-outline-warning s2p-guide-inline" aria-hidden="true">↩ Restore</span> (for songs played, skipped or cleared automatically).
+                A request the AI turned down wrongly goes into the queue with
+                <span class="btn btn-sm btn-outline-warning s2p-guide-inline" aria-hidden="true">✓ Accept</span>.</p>
         </div>
         <div class="s2p-guide-row">
             <span class="btn btn-sm btn-outline-light" aria-hidden="true">+ Add a song</span>
@@ -206,11 +209,18 @@
         </div>
         <div class="s2p-guide-row">
             <span class="btn btn-sm btn-outline-danger" aria-hidden="true">Clear the queue</span>
-            <p>Everything that waits goes to the history as cleared.</p>
+            <p>Everything that waits goes to the history as cleared. Requests older than 24 h leave the queue by themselves, at night. A
+                yellow line above the queue says so the day before, with "Keep for another day". In the morning "↩ Restore" is in the same place,
+                and in the history (⌛) at each request. Collecting songs before a party? Use Events: there they wait for its day.</p>
         </div>
         <div class="s2p-guide-row">
             <span class="btn btn-sm btn-outline-warning fw-semibold" aria-hidden="true">End Party</span>
             <p>Guests can't send requests, and the queue stays. "Resume the party" opens it again, e.g. after a break.</p>
+        </div>
+        <div class="s2p-guide-row" id="guideNewParty">
+            <span class="btn btn-sm btn-outline-light" aria-hidden="true">Start a new party</span>
+            <p>The next party under the same QR code: you pick its vibe and whether the requests in the queue stay or go to the history.
+                Your earlier “✓ Accept” no longer holds, and songs already played may be asked for again. The link is in the panel under “Party and QR code”.</p>
         </div>
         <div class="s2p-guide-row" id="guidePolls">
             <span class="btn btn-sm btn-outline-secondary" aria-hidden="true">🗳 Question for the guests</span>

@@ -23,6 +23,8 @@ import java.util.regex.Pattern;
  * A guest's song request whose page was open longer than the session lives (30 minutes): the form's CSRF token went with the session,
  * and Spring Security refused it — the error page "403", the typed song lost (review 2026-10-14). Such a request goes back to the
  * party's page with what the guest typed — the song and the dedication — and a note to send it again; the page has a new session and token.
+ * A guest's 👍, an answer to the DJ's question or a swap on the bingo card: back to the party's page, a 👍 of an event's guest to the
+ * event's. A 👍 sent in the background keeps a plain 403: guest-party.js gets a new token and sends it once more.
  * The same at the venue's kiosk (V56, {@code /k/{token}}): a request back to the kiosk's page with what was typed, a 👍 or "Następny
  * gość" back to it alone; a wish before an event (V68, {@code /w/{token}}) back to its page, saying to send it again; a form of the login
  * or of a password account (V72) back to its page — with the e-mail's link, if it came by one —, saying to try again. Every other
@@ -33,8 +35,14 @@ class GuestFormExpiredHandler implements AccessDeniedHandler {
     private static final Pattern GUEST_REQUEST = Pattern.compile("/p/([A-Za-z0-9]{1,10})/request");
     /** The venue's kiosk (V56): its request, its 👍 and "Następny gość" — the tablet's page back, a new session and token. */
     private static final Pattern KIOSK_FORM = Pattern.compile("/k/([A-Za-z0-9_-]{1,64})/(request|vote|next)");
-    /** "Pytanie do gości" (V74): an answer — the party's page back, the question on it with a new token. */
-    private static final Pattern POLL_FORM = Pattern.compile("/p/([A-Za-z0-9]{1,10})/poll/[0-9]{1,19}");
+    /**
+     * An answer to "Pytanie do gości" (V74) or "⇄ Wymień" of the music bingo (V90): the party's page back, with a new token. Sent in the
+     * background too — the bingo card is drawn from the session, so the one on the old page is not the guest's any more: its script loads
+     * the page again, and never repeats the swap on another card.
+     */
+    private static final Pattern PARTY_FORM = Pattern.compile("(/p/[A-Za-z0-9]{1,10})/(?:poll/[0-9]{1,19}|bingo/swap)");
+    /** A 👍 on the party's page, or on the guests' songs of an event (V94), and the page it is on. */
+    private static final Pattern VOTE = Pattern.compile("(/p/[A-Za-z0-9]{1,10}|/w/[A-Za-z0-9_-]{1,32})/vote");
     /** "Życzenia przed imprezą" (V68): a guest's wish — the event's page back, a new session and token. */
     private static final Pattern WISH_FORM = Pattern.compile("/w/([A-Za-z0-9_-]{1,32})");
     /** The login's and the password accounts' forms (V72) and the page each comes from; nothing typed comes back (a password never). */
@@ -69,9 +77,18 @@ class GuestFormExpiredHandler implements AccessDeniedHandler {
             response.sendRedirect(request.getContextPath() + "/w/" + wishForm.group(1));
             return;
         }
-        Matcher pollForm = POLL_FORM.matcher(path);
-        if (refused instanceof CsrfException && "POST".equals(request.getMethod()) && pollForm.matches()) {
-            response.sendRedirect(request.getContextPath() + "/p/" + pollForm.group(1));
+        Matcher partyForm = PARTY_FORM.matcher(path);
+        if (refused instanceof CsrfException && "POST".equals(request.getMethod()) && partyForm.matches()) {
+            response.sendRedirect(request.getContextPath() + partyForm.group(1));
+            return;
+        }
+        Matcher vote = VOTE.matcher(path);
+        if (refused instanceof CsrfException && "POST".equals(request.getMethod()) && vote.matches()) {
+            if ("fetch".equals(request.getHeader("X-Requested-With"))) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);   // the script reads the status alone: no error page drawn
+            } else {
+                response.sendRedirect(request.getContextPath() + vote.group(1));
+            }
             return;
         }
         String accountPage = ACCOUNT_FORMS.get(path);

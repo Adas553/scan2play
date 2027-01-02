@@ -465,3 +465,12 @@ piece of work or when a task names an item. A finished item stays here until its
    MC's domain, not the guests'). **Not:** a photo wall or the
    guests' words on the TV (moderation, the privacy policy), the tables' ranking with points, games of reaction time (the guest's page
    asks only when looked at).
+
+23. **Several parties of one DJ, each with its own code — later** (the owner, 2027-01-02: "co jakbyśmy wprowadzili dużą zmianę - że DJ może
+   mieć kilka imprez i kilka kodów"). Gains: each party its own vibe, lists, queue, history and summary; songs collected for Saturday while
+   Friday's party plays; a club with two rooms, an agency; the old code stops working after its party; a reason to pay (one party in Free).
+   Costs: the DJ looks at the wrong party's panel while the guests scan the other code (the worst of them); more to decide — the first real
+   party's DJ took the simplest way; printed codes; the AI's limits counted by the account; no easy way back. Size L: `party_settings` holds
+   the DJ's own (name, links, logo, library, computer) and the party's (vibe, lists, limits) in one row, and `owner_id` is unique.
+   **First, built instead:** "Zacznij nową imprezę" under the same code (`docs/context/05-1e-party-hours-theme.md`). Start this one when
+   DJs ask for it by themselves, or a club or an agency comes.

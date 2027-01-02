@@ -63,7 +63,7 @@ class DjPartySettingsControllerScheduleTest {
         sessionHelper = mock(DjSessionHelper.class);
         when(sessionHelper.require(eq(PARTY), eq(StaffPermission.OPEN_CLOSE), any(), any())).thenReturn(row);
         mockMvc = MockMvcBuilders.standaloneSetup(new DjPartySettingsController(settingsService, mock(com.scan2play.service.PartyCodeService.class), sessionHelper, com.scan2play.service.Plans.off(),
-                PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON))).build();
+                PartySchedules.of(settingsService, PartySchedules.FRIDAY_NOON), com.scan2play.service.NewParties.of(settingsService), com.scan2play.service.PartySchedules.messages())).build();
         token = new OAuth2AuthenticationToken(
                 new DefaultOAuth2User(AuthorityUtils.createAuthorityList("ROLE_USER"), Map.of("sub", "owner"), "sub"),
                 AuthorityUtils.createAuthorityList("ROLE_USER"), "google");

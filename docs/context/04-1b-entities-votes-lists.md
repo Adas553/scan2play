@@ -1,10 +1,18 @@
 > Part of `PROJECT_CONTEXT.md` (the index, at the repo root: what is in each part) — Section 4.1 (cont.). Keep it to what is true now.
 
 **Votes** (`SongRequestCommandService.saveOrVote`, V15): an accepted request for a song that already waits in the party's queue (the
-same name by `util/SongNames.comparable` — case, accents, punctuation ignored) is not a row of its own: the waiting song gets
+same name by `util/SongNames.comparable` — case, accents, punctuation ignored —, or the same title with an artist in common, `SongIndex`
+over `LibraryKey`, as the wishes: a duet by one of its artists and by both is one song, a version in brackets too; the same title of
+another artist is not) is not a row of its own: the waiting song gets
 `votes + 1` (a conditional `UPDATE … WHERE decision = 'accepted'`; when the DJ played it meanwhile, the request is a new row) and
-keeps its name, link and first guest's words. The guest's own waiting song asked for again changes nothing and gives the guest's limit
-back (`DjResponse.ownSong`). Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
+keeps its name, link and first guest's words. **Another version** of it — the remix, or the original where the remix waits
+(`LibraryKey.versionOf`: what the brackets or the last dash name with a version's word, "DJ X Remix", "Live", "remiks", "na żywo"; another spelling, a longer
+title, "(Radio Edit)" or "- 2011 Remaster" is no other version) — goes by its whole name to the row's `other_versions` (V100, `noteVersion`:
+each once, at most three), and the DJ reads "Inna wersja: Live" / "Inne wersje: DJ X Remix · Live" under the song, two lines at most, the whole
+names in the title, on a phone's folded card too (`queue-other-version`); the guests, the TV and the demo's visitors never do: it may be a
+guest's own words. A song the AI did not check that gets a vote from a request it accepted takes the AI's spelling (`markChecked`). The
+guest's own waiting song asked for again is no vote and gives the guest's limit back (`DjResponse.ownSong`); another version of it is named all
+the same. Under a per-party advisory lock ("S2PR" in the key's upper half, the code packed in the lower — six bits
 a character, so two parties never share a key: `lockKey`, `RequestsLockKeyTest`), so guests asking at once make one row (`SongRequestVotesIT`,
 20 rounds × 16 guests — red without the lock). A request the AI rejected this time for a song that waits is a vote too, and the
 guest hears the verdict the song was taken with (the AI does not judge a song the same way every time — 2026-10-04, a song accepted
@@ -22,13 +30,36 @@ again. **A skip or a "Zagrane" by mistake is undone** ("Cofnij" in a bar for 8 s
 Przywróć" at the request in the history, at any time; `POST /dj/dashboard/restore`, `DjService.restoreSong`, under the same lock):
 the request waits again in its old place with its votes, the guest's words and its tips, `skipped_at` / `played_at` cleared — a
 played one no longer counts as played, so the AI's duplicate rule lets it through again (the owner, 2026-10-10: "Zagrane" by mistake
-had no way back, and the AI then refused the song as played) — unless the same song waits already. Never a request the AI rejected
-or one cleared with the queue. "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
+had no way back, and the AI then refused the song as played) — unless the same song waits already: then nothing changes and the DJ
+reads which one waits ("Ta piosenka już czeka w kolejce: … (#27)", `DjService.Restored`; from the standalone history page as the
+panel's note). One the app's cleanup cleared goes back the same way (`HistoryEntry.mayGoBack`), never one the DJ cleared with the queue.
+**One the cleanup cleared, or the AI rejected, joins the same song that waits**: guests asked for it again meanwhile, and its votes would
+be lost. The waiting row gets its votes, tips, dedications and other versions (`DjService.join`, `SongRequestRepository.joinWaiting`,
+`SongRequestDedicationRepository.moveTo`) and the row of the history is deleted, so nothing is counted twice, by a second click or by the
+summary; of two rows from an event's wishes the votes are the higher number, not the sum: the same guests (`SongRequestVotesIT`).
+**A whole day of those goes back at once** ("↩ Przywróć wszystkie (34)" at the day's heading, when the app cleared more than one that
+day; asks first; `POST /dj/dashboard/restore-day`, `DjService.restoreCleared`, the same lock): the most wanted first, a song that waits
+already gets its votes, and what is over the 2000 requests the queue reads (`QUEUE_READ`) stays in the history; the DJ reads how many went
+back, how many joined and how many stayed. By the day, not the whole history: a day is one night's run, so
+the leftovers of earlier parties stay where they are. **A request the AI rejected goes into the queue the same way** ("✓ Przyjmij" in the history, the same endpoint):
+the DJ decides, not the AI — it gets the party's next number and the "Podejrzyj" link, the AI's comment and `reject_reason` go (the next
+guest to ask for the song is a vote on it, and would hear a refusal beside a yes). **The AI does not refuse that song again** for 5 days
+(`dj_accepted_at`, V102; `SongEvaluationService.withTheDjsYes`, `DJ_ACCEPTED_REMEMBERED`): after it was played or cleared the next guest's
+request goes through, with "Ta piosenka ma już zgodę DJ-a" in the AI's place — unless the AI says it played lately, or the DJ skipped the song
+since, this request or another for it ("Cofnij" of that skip brings the yes back); "Wyczyść historię" forgets it with the row. Another vibe — the genre or the DJ's
+note changed (`NewPartyService.changeVibe`; not a comma or a capital letter of the note) — and "Zacznij nową imprezę" end it too
+(`SongRequestRepository.forgetAcceptedByTheDj`), but not for a song that waits: that one the DJ has in the queue. After a change of the vibe the
+DJ reads how many ended ("Zapisane. AI oceni od nowa piosenki przyjęte wcześniej …: 3."). **A guest the AI refuses three times has one
+request** (`Outcome.REJECTED_AGAIN`, by the requests the guest's session remembers): every rejected row may be taken, and each brings its
+vote. **The queue reads up to 2000 waiting requests**, the newest first
+(`SongRequestCommandService.QUEUE_READ`, `DjService.getWaiting`): a song is the same song, and gets its votes, however long the list. The panel
+draws 400 of them (`PanelQueue`: the 100 newest and the most voted of the rest) and says so ("Pokazujemy 400 z 430 próśb …", `#queueOver`),
+the guests' list the 400 most voted (`GuestQueueService.LISTED`). "Zagrane" itself is one conditional `UPDATE` (`SongRequestRepository.markPlayed`): only a request of
 the party that waits or has played already — a window with an old list cannot play a request skipped, cleared or rejected meanwhile
-(review 2026-10-14 W5). The queue's ETag follows every waiting row (`computeFingerprint`: count-maxId-md5 of each row's id, votes,
-tips and dedications — V38: a dedication on the guest's own waiting song changes no vote —, so a 👍 or 💸 moved from one song to another, or a "Zagrane" and a restore at once, changes it — review W6), and when it changed the
+(review 2026-10-14 W5). The queue's version in the DJ's poll follows every waiting row (`computeFingerprint`: count-maxId-md5 of each row's id, votes,
+tips, dedications and `restored_at` — V38: a dedication on the guest's own waiting song changes no vote —, so a 👍 or 💸 moved from one song to another, or a "Zagrane" and a restore at once, changes it — review W6), and when it changed the
 poll renders the queue read now, not the 3 s cache (`DjService.getWaiting` — review K1: the cache the guests' page fills gave the old
-list under the new ETag, and every later poll was a 304 over it). The DJ's queue and
+list under the new version, and every later poll was "unchanged" over it). The DJ's queue and
 history have a "Głosy" column (sorted most-first on the first click, `data-sort-first="desc"`; the history sorted by it is the
 party's ranking); the guest page's list is sorted by them (below) and the result page says "Ktoś już o to prosił — dodaliśmy
 Twój głos! Głosów: N".
@@ -53,7 +84,7 @@ The song (one line, ≤ 150, `SongNames.tidy`) goes into the queue as an accepte
 "Podejrzyj" link, `checked` (the guests' list and the TV show it, the guests 👍 it), no guest's words, no AI's comment, no style; the
 same song waiting is a vote on it (the row stays the guest's; `SongRequestVotesIT`). No AI, no guest's limit, no notification; a song
 the DJ skipped lately comes back (the DJ asks for it — the guests still hear "not now"); the hosts' "🚫 nie grać" does not stop it:
-the queue marks a song on that list "🚫 Gospodarze: nie grać" (computed when shown, the list's hash in the ETag,
+the queue marks a song on that list "🚫 Gospodarze: nie grać" (computed when shown, the list's hash in the poll's version,
 as ⭐). The queue and the history mark the song "🎧 Dodana przez DJ-a" (a phone's folded line of the history "🎧" alone, as "⚠" —
 the whole badge cut the song to "sanah …"; 2026-10-28, `history-added-by-dj-phone`); the evening summary counts it in the requests and apart
 ("Dodane przez Ciebie"), its first vote left out of the guests' votes; the CSV's column "Dodana przez DJ-a" says "tak".
@@ -65,12 +96,16 @@ never sent to the AI). Under each list, as it is typed, "37 z 100 pozycji" and o
 pierwszych." (`js/song-list-count.js`, the server's way of counting — `SongList.entries`; 2026-10-16: 120 lines were saved as 100
 without a word); the hosts' page after such a save says "Zapisane, ale lista mieści najwyżej 100 pozycji…" (`hostDropped`). A line matches a
 song when its words stand in the song's name one after another, as people read them (case, accents, "ł" and punctuation ignored;
-whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. In
+whole words: "Szampan" is not "Szampany"): "Akcent" is every song of Akcent, "Przez twe oczy zielone" that song by anyone. A line
+with an artist and a title is also that song by the artist **with others**, in any order and any version (`LibraryKey.withGuests`, a
+"feat." of the title counted as an artist) — as the queue tells songs apart; the same for ⭐ and the plan's songs. A line that names a
+version ("Akcent – Gwiazda (Remix)") goes by its words alone: it is no "nie grać" for the original. In
 `SongEvaluationService`: a request whose guest's words name a blocked one is refused **before the AI is asked**; one the AI worked
-out to a blocked song is refused after it — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie
+out to a blocked song is refused after it, also when the guest picked another name from the suggestions (`picked` comes from the
+guest's browser) — not saved, `guest.host_blocked` ("Gospodarze poprosili DJ-a, żeby tej piosenki dziś nie
 grać"), the guest's limit given back. A song on the wish list the AI rejected is **accepted** anyway, with `guest.host_wanted` as
 its comment (`withTheHostsWish`) — unless it played within the DJ's duplicate window: then the AI's refusal stands. The DJ's queue
-marks a song of the wish list "⭐ Życzenie gospodarzy" (computed when shown; the queue's ETag has the list's hash, so a change of it
+marks a song of the wish list "⭐ Życzenie gospodarzy" (computed when shown; the poll's version has the list's hash, so a change of it
 sends the queue again). The lists are edited in a card under the limits, side by side (`POST /dj/dashboard/host-lists`) and by the hosts
 themselves, **without an account**, on `/h/{token}` (`HostController`, `host.html`: two textareas, "Zapisz listę"; `noindex`,
 `no-referrer`; an unknown or old secret is a 404): the DJ makes the link ("🔗 Utwórz link"), a new one makes the old one dead (asks

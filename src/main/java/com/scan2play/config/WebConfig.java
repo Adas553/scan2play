@@ -3,10 +3,12 @@ package com.scan2play.config;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -32,6 +34,12 @@ public class WebConfig implements WebMvcConfigurer {
     static final Locale POLISH = Locale.forLanguageTag("pl");
     private static final Duration LANG_COOKIE_AGE = Duration.ofDays(365);
 
+    private final ObjectProvider<CookieSerializer> sessionCookies;
+
+    public WebConfig(ObjectProvider<CookieSerializer> sessionCookies) {
+        this.sessionCookies = sessionCookies;
+    }
+
     @Bean
     public LocaleResolver localeResolver() {
         AcceptHeaderLocaleResolver byHeader = new AcceptHeaderLocaleResolver() {
@@ -56,7 +64,7 @@ public class WebConfig implements WebMvcConfigurer {
         return byHeader;
     }
 
-    /** {@code ?lang} names a language of ours: the person's pick, kept for their next pages. */
+    /** {@code ?lang} names a language of ours: the person's pick, kept for their next pages. And the guests {@link RememberedGuest}. */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new HandlerInterceptor() {
@@ -71,6 +79,7 @@ public class WebConfig implements WebMvcConfigurer {
                 return true;
             }
         });
+        registry.addInterceptor(new RememberedGuest(sessionCookies)).addPathPatterns(RememberedGuest.PAGES);
     }
 
     /** Polish or English for "pl" / "en" in any case, with or without a region ("en-US"); null for anything else. */

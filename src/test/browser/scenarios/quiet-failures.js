@@ -39,10 +39,10 @@
 
     S2P.scenario({
         name: 'guest-vote-failure-says-so',
-        title: 'the guest page: a 👍 the server refuses (the session ran out) says it did not go through, and can be tapped again',
+        title: 'the guest page: a 👍 the server refuses, with a new token too, says it did not go through, and can be tapped again',
         page: 'guest-many',
         viewport: '390,844',
-        setup: { postStatus: { '/p/ABC12/vote': 403 } },
+        setup: { guestToken: 'new', postStatus: { '/p/ABC12/vote': 403 } },
         run: async function (t) {
             const button = rowOf('Top song').querySelector('.s2p-vote-btn');
             const count = button.textContent.trim();
@@ -50,8 +50,45 @@
             await t.waitFor(function () { return document.getElementById('voteNote'); }, 'the note', 3000).catch(function () {});
             const note = document.getElementById('voteNote');
             t.step('a note says it did not go through', !!note && /Nie udało się/.test(note.textContent), true);
+            t.step('sent once more with a new token, not for ever', await t.stand.count('POST /p/ABC12/vote'), 2);
             t.step('the 👍 as it was, and it can be tapped again', [button.textContent.trim(), button.disabled, button.isConnected],
                 [count, false, true]);
+        }
+    });
+
+    // New Year's Eve: a phone back after an hour had the page with the token of a session that was gone, and every 👍 on it was a 403 —
+    // the same token was sent again with each tap. Two at once: one new token for both (two lists fetched without a session's cookie
+    // would be two sessions, and the first one's token no good).
+    S2P.scenario({
+        name: 'guest-vote-after-the-session',
+        title: 'the guest page open longer than the session: a 👍 goes through at the first tap, with the token of the list fetched again',
+        page: 'guest-many',
+        viewport: '390,844',
+        setup: { guestToken: 'new', delays: { '/p/ABC12/queue': 0.3 } },
+        run: async function (t) {
+            document.querySelectorAll('form[method="post" i]').forEach(function (form) {   // as Spring put it there an hour ago
+                const field = document.createElement('input');
+                field.type = 'hidden';
+                field.name = '_csrf';
+                field.value = 'old';
+                form.append(field);
+            });
+            const names = Array.from(document.querySelectorAll('#guestRequests .s2p-vote-btn')).slice(0, 2).map(function (button) {
+                const row = button.closest('li');
+                button.click();
+                return row.dataset.songId;
+            });
+            const sent = async function () {
+                return (await t.stand.requests('POST /p/ABC12/vote')).map(function (r) { return [r.q.id, r.q._csrf]; });
+            };
+            const until = Date.now() + 5000;
+            while ((await sent()).length < 4 && Date.now() < until) await t.sleep(100);
+            t.step('each 👍 refused with the old token, sent once more with the new one', (await sent()).sort(),
+                [[names[0], 'new'], [names[0], 'old'], [names[1], 'new'], [names[1], 'old']].sort());
+            t.step('the token asked for once', await t.stand.count('GET /p/ABC12/queue'), 1);
+            await t.sleep(300);
+            t.step('no "did not go through"', document.getElementById('voteNote'), null);
+            t.step('the song\'s form has the new token too', document.querySelector('#requestForm input[name="_csrf"]').value, 'new');
         }
     });
 
@@ -68,6 +105,28 @@
             const note = document.getElementById('voteNote');
             t.step('a note says it did not go through', !!note && /Nie udało się/.test(note.textContent), true);
             t.step('the list stays, the button works again', [!!rowOf('Top song'), button.disabled], [true, false]);
+        }
+    });
+
+    // Every poll of New Year's Eve carried the whole queue, unchanged or not: the proxies in front of the server took the ETag off.
+    S2P.scenario({
+        name: 'poll-of-an-unchanged-queue-brings-nothing',
+        title: 'the poll sends back the version of the queue it shows: unchanged, the table is not touched; changed, the new rows come',
+        setup: { queue: [{ id: 901,   /* not one of the page's own rows */ name: 'Wilki - Baśka', url: 'https://www.youtube.com/results?search_query=Wilki' }] },
+        run: async function (t) {
+            const polls = async function () { return (await t.stand.requests('GET /dj/dashboard/updates')).map(function (r) { return r.q['X-Queue-Version']; }); };
+            await t.waitFor(function () { return document.querySelector('#song-list [data-song-id="901"]'); }, 'the queue poll', 8000);
+            const row = document.querySelector('#song-list [data-song-id="901"]');
+            const before = (await polls()).length;
+            while ((await polls()).length < before + 2) await t.sleep(200);
+            await t.sleep(200);
+            const versions = await polls();
+            t.step('the first poll has no version yet, the next ones send the one they got', [versions[0], /^q-/.test(versions[1]), versions[2] === versions[1]],
+                [null, true, true]);
+            t.step('the row is the same element: nothing was put in its place', document.querySelector('#song-list [data-song-id="901"]') === row, true);
+            await t.stand.config({ queue: [{ id: 902, name: 'sanah - Szampan', url: 'https://www.youtube.com/results?search_query=sanah' }] });
+            await t.waitFor(function () { return document.querySelector('#song-list [data-song-id="902"]'); }, 'the new queue', 8000);
+            t.step('a changed queue comes', !!document.querySelector('#song-list [data-song-id="901"]'), false);
         }
     });
 

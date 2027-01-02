@@ -23,6 +23,12 @@ public class GuestQueueService {
     /** How many of the waiting requests the page shows before "Pokaż wszystkie prośby". */
     static final int SHOWN = 5;
 
+    /**
+     * How many of them the page lists in all, the most wanted: a list collected for days is not for a phone on a venue's Wi-Fi. A song past
+     * them is still found when a guest asks for it — one more vote on it.
+     */
+    static final int LISTED = 400;
+
     /** How many songs the screen for a TV shows: what a room reads from across the hall. */
     static final int TV_SHOWN = 10;
 
@@ -30,7 +36,7 @@ public class GuestQueueService {
 
     /**
      * @param shown     the first {@value #SHOWN} of the waiting requests, by {@link #byVotes}
-     * @param more      the rest of them (the queue's 400 at most), folded on the page
+     * @param more      the rest of them (with {@code shown} at most {@value #LISTED}), folded on the page
      * @param myIds     the guest's own requests (to mark them in the list)
      * @param mySong    the name of the guest's waiting song when exactly one waits, else null — of several, naming one made the
      *                  guest think the AI had mixed up the songs (the owner, 2026-10-07): the page counts them instead
@@ -63,6 +69,7 @@ public class GuestQueueService {
         List<SongRequestEntity> songs = byVotes(queue.stream()
                 .filter(song -> song.isChecked() || myIds.contains(song.getId()))
                 .toList());
+        songs = songs.subList(0, Math.min(LISTED, songs.size()));
         int shown = Math.min(SHOWN, songs.size());
         return new GuestQueue(songs.subList(0, shown), songs.subList(shown, songs.size()), myIds, mySong, mine.size(), myVotes);
     }

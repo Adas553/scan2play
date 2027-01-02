@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 /**
  * The DJ's queue poll with the real 3 s cache of the waiting requests ({@code dashboardQueue}, {@link AppConfig}) — review
  * 2026-10-14 K1: the guest page fills that cache too, and a guest's request committed within its 3 s must not be answered with
- * the new version's ETag over the old list. That froze the DJ's queue: every later poll matched the ETag and got a 304, and the
+ * the new version over the old list. That froze the DJ's queue: every later poll matched the version and got a 204, and the
  * request stayed invisible until something else changed the queue.
  */
 @SpringJUnitConfig(DjDashboardControllerQueueCacheTest.Config.class)
@@ -112,21 +112,21 @@ class DjDashboardControllerQueueCacheTest {
     /** The queue in the database is now {@code songs}, with the fingerprint {@code fingerprint}. */
     private void queueIs(String fingerprint, SongRequestEntity... songs) {
         when(songRequestRepository.computeFingerprint(eq(PARTY), anyCollection())).thenReturn(fingerprint);
-        when(songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(eq(PARTY), anyCollection()))
-                .thenReturn(List.of(songs));
+        when(songRequestRepository.findNewestWaiting(eq(PARTY), any()))
+                .thenReturn(List.of(songs).reversed());
     }
 
-    private record Answer(int status, String etag, List<SongRequestEntity> queue) {
+    private record Answer(int status, String version, List<SongRequestEntity> queue) {
     }
 
     @SuppressWarnings("unchecked")
-    private Answer poll(String etag) {
+    private Answer poll(String version) {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        if (etag != null) request.addHeader("If-None-Match", etag);
+        if (version != null) request.addHeader(DjDashboardController.QUEUE_VERSION_HEADER, version);
         MockHttpServletResponse response = new MockHttpServletResponse();
         ExtendedModelMap model = new ExtendedModelMap();
         controller.getDashboardUpdates(PARTY, model, request, response, null, new MockHttpSession());
-        return new Answer(response.getStatus(), response.getHeader("ETag"), (List<SongRequestEntity>) model.get(ViewAttributes.HISTORY));
+        return new Answer(response.getStatus(), response.getHeader(DjDashboardController.QUEUE_VERSION_HEADER), (List<SongRequestEntity>) model.get(ViewAttributes.HISTORY));
     }
 
     @Test
@@ -141,40 +141,40 @@ class DjDashboardControllerQueueCacheTest {
         // …and another guest's request commits within the cache's 3 s
         queueIs("2-13-b", first, waiting(13, "sanah - Szampan"));
 
-        Answer changed = poll(before.etag());
+        Answer changed = poll(before.version());
         assertThat(changed.status()).isEqualTo(200);
-        assertThat(changed.queue()).as("the list the new ETag stands for").extracting(SongRequestEntity::getId)
+        assertThat(changed.queue()).as("the list the new version stands for").extracting(SongRequestEntity::getId)
                 .containsExactly(12L, 13L);
-        // the next poll with that ETag: nothing new, and nothing was hidden behind it
-        assertThat(poll(changed.etag()).status()).isEqualTo(304);
+        // the next poll with that version: nothing new, and nothing was hidden behind it
+        assertThat(poll(changed.version()).status()).isEqualTo(204);
     }
 
     /**
      * Tonight's party plan (V77): a request for one of its songs is marked "📋 z planu" — the poll's rows get the plan's songs, and a
-     * change of them (the hosts or the DJ saved the plan) changes the ETag, so the queue as it was comes again with its marks.
+     * change of them (the hosts or the DJ saved the plan) changes the version, so the queue as it was comes again with its marks.
      */
     @Test
     void tonightsPlansSongs_markTheQueue_andTheirChangeSendsItAgain() {
         queueIs("1-12-a", waiting(12, "Wilki - Baśka"));
         Answer before = poll(null);
-        assertThat(poll(before.etag()).status()).isEqualTo(304);
+        assertThat(poll(before.version()).status()).isEqualTo(204);
 
         when(eventPlans.tonightSongs(eq(PARTY), any())).thenReturn("Wilki - Baśka\nZespół - Na Koniec");
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("If-None-Match", before.etag());
+        request.addHeader(DjDashboardController.QUEUE_VERSION_HEADER, before.version());
         MockHttpServletResponse response = new MockHttpServletResponse();
         ExtendedModelMap model = new ExtendedModelMap();
         controller.getDashboardUpdates(PARTY, model, request, response, null, new MockHttpSession());
 
         assertThat(response.getStatus()).as("the plan changed: the rows again").isEqualTo(200);
-        assertThat(response.getHeader("ETag")).isNotEqualTo(before.etag());
+        assertThat(response.getHeader(DjDashboardController.QUEUE_VERSION_HEADER)).isNotEqualTo(before.version());
         com.scan2play.util.SongList songs = (com.scan2play.util.SongList) model.get(ViewAttributes.PLAN_SONGS);
         assertThat(songs.matches("Wilki - Baśka")).isTrue();
         assertThat(songs.matches("sanah - Szampan")).isFalse();
     }
 
     /**
-     * Every answer of the poll, 304 too, carries tonight's plan's version: "-" without a plan, another text when there is one or it
+     * Every answer of the poll, a 204 too, carries tonight's plan's version: "-" without a plan, another text when there is one or it
      * changes — the panel says "Plan wieczoru się zmienił" (plan-card.js).
      */
     @Test
@@ -183,9 +183,9 @@ class DjDashboardControllerQueueCacheTest {
         Answer first = poll(null);
         MockHttpServletResponse none = new MockHttpServletResponse();
         MockHttpServletRequest again = new MockHttpServletRequest();
-        again.addHeader("If-None-Match", first.etag());
+        again.addHeader(DjDashboardController.QUEUE_VERSION_HEADER, first.version());
         controller.getDashboardUpdates(PARTY, new ExtendedModelMap(), again, none, null, new MockHttpSession());
-        assertThat(none.getStatus()).isEqualTo(304);
+        assertThat(none.getStatus()).isEqualTo(204);
         assertThat(none.getHeader(DjDashboardController.PLAN_TONIGHT_HEADER)).isEqualTo("-");
 
         com.scan2play.service.EventPlanService.Tonight tonight = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele",
@@ -209,13 +209,13 @@ class DjDashboardControllerQueueCacheTest {
                 java.time.LocalDate.of(2027, 6, 12), List.of(), "Akcent", null, List.of());
         when(eventPlans.tonight(eq(PARTY), any())).thenReturn(java.util.Optional.of(listed));
         Answer before = poll(null);
-        assertThat(poll(before.etag()).status()).isEqualTo(304);
+        assertThat(poll(before.version()).status()).isEqualTo(204);
 
         com.scan2play.service.EventPlanService.Tonight picked = new com.scan2play.service.EventPlanService.Tonight(7L, "Wesele",
                 listed.evening(), List.of(), "Akcent", null, List.of("Wilki - Baśka"));
         when(eventPlans.tonight(eq(PARTY), any())).thenReturn(java.util.Optional.of(picked));
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader("If-None-Match", before.etag());
+        request.addHeader(DjDashboardController.QUEUE_VERSION_HEADER, before.version());
         ExtendedModelMap model = new ExtendedModelMap();
         MockHttpServletResponse response = new MockHttpServletResponse();
         controller.getDashboardUpdates(PARTY, model, request, response, null, new MockHttpSession());

@@ -46,7 +46,7 @@ public class DjLibraryService {
     static final int INSERT_CHUNK = 5_000;
 
     /**
-     * The parties' {@link Info} by the party code: the panel's poll asks for it every 3 seconds (its ETag), so it is read from memory,
+     * The parties' {@link Info} by the party code: the panel's poll asks for it every 3 seconds (the queue's version), so it is read from memory,
      * the row only after an upload or a deletion (evicted after their commit) or the party's deletion ({@code AccountDeletionService}).
      */
     public static final String CACHE = "djLibrary";

@@ -20,7 +20,7 @@
 - The review of 2026-09-30 (`docs/history/review-2026-09-30.md`) is done; the one point left open is 2.3 (single instance, above).
 
 ### Front end
-- Polling every 3 s (ETag / 304), no WebSockets; a hidden window rests until it is shown (review 3.4).
+- Polling every 3 s (an unchanged queue is a 204 by `X-Queue-Version`), no WebSockets; a hidden window rests until it is shown (review 3.4).
 - `<html lang>` follows the bundle that wrote the texts (`th:lang="#{html.lang}"`; `HtmlLangDeclarationTest`). The English texts are
   `messages.properties` itself: a browser in any language without a bundle (English, German…) gets them, whatever the server's own
   language (`spring.messages.fallback-to-system-locale=false`; before it, Polish on a Polish machine — `SmokeTest`).

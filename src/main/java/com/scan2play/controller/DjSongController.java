@@ -1,13 +1,18 @@
 package com.scan2play.controller;
 
+import com.scan2play.entity.SongRequestEntity;
 import com.scan2play.model.PlanFeature;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.service.DjService;
 import com.scan2play.service.PlanService;
 import com.scan2play.service.SongRequestCommandService;
+import com.scan2play.util.Times;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.MessageSource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.util.Locale;
+import java.util.Optional;
 
 import static com.scan2play.controller.ViewAttributes.REDIRECT_DASHBOARD;
 
@@ -29,7 +37,7 @@ import static com.scan2play.controller.ViewAttributes.REDIRECT_DASHBOARD;
  * <ul>
  *     <li>Adding a song the DJ was asked for at the booth</li>
  *     <li>Marking songs as played by the DJ (the DJ's program on the computer marks them by {@link DeviceApiController})</li>
- *     <li>Skipping a song, clearing the queue</li>
+ *     <li>Skipping a song, putting one back, clearing the queue</li>
  * </ul>
  * Dashboard views are handled by {@link DjDashboardController}.
  * Party settings are handled by {@link DjPartySettingsController}.
@@ -43,6 +51,7 @@ public class DjSongController {
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
     private final SongRequestCommandService songRequestCommandService;
+    private final MessageSource messageSource;
 
     /**
      * Adds a song to the queue by hand ("Dodaj piosenkę", V44): a guest asked at the booth. For whom may work the queue; no AI,
@@ -93,18 +102,120 @@ public class DjSongController {
     }
 
     /**
-     * Puts a request the DJ skipped or marked played back in the queue ("Cofnij" right after it, "↩ Przywróć" in the history). Only
-     * the authenticated DJ's own party, only a skipped or a played request ({@link DjService#restoreSong}).
+     * Puts a request the DJ skipped or marked played back in the queue ("Cofnij" right after it, "↩ Przywróć" in the history), one the
+     * app's cleanup cleared, or one the AI rejected into it ("✓ Przyjmij" there). Only the authenticated DJ's own party ({@link DjService#restoreSong}).
      *
      * @param id The ID of the song request.
-     * @return Redirects back to the dashboard (the standalone history page's form lands there, with the song in the queue).
+     * @return Redirects back to the dashboard, where the standalone history page's form lands, with what became of the request as the
+     *         panel's note.
      */
     @PostMapping("/dashboard/restore")
     public String restore(@RequestParam Long id, @RequestParam(required = false) String partyCode,
-                          OAuth2AuthenticationToken authentication, HttpSession session) {
+                          OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
         String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
-        djService.restoreSong(id, ownerPartyCode);
+        whatBecameOf(djService.restoreSong(id, ownerPartyCode), locale).ifPresent(line -> sessionHelper.note(session, PanelLine.note(line)));
         return REDIRECT_DASHBOARD;
+    }
+
+    /**
+     * {@link #restore} sent in the background (forms.js, {@code X-Requested-With: fetch}: the panel's History tab, "Cofnij"): the same
+     * words as one line of text; 204 when there is nothing to put back.
+     */
+    @PostMapping(path = "/dashboard/restore", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> restoreInPlace(@RequestParam Long id, @RequestParam(required = false) String partyCode,
+                                                 OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        return whatBecameOf(djService.restoreSong(id, ownerPartyCode), locale).map(PanelLine::answer)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /**
+     * "↩ Przywróć wszystkie" at a day of the history: what the app's cleanup cleared on it goes back into the queue
+     * ({@link DjService#restoreCleared}), for whom may work the queue.
+     *
+     * @return to the dashboard, with how many went back as the panel's note
+     */
+    @PostMapping("/dashboard/restore-day")
+    public String restoreDay(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                             @RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
+                             Locale locale) {
+        sessionHelper.note(session, PanelLine.note(restoredDay(day, partyCode, authentication, session, locale)));
+        return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #restoreDay} sent in the background (forms.js): the same words as one line of text. */
+    @PostMapping(path = "/dashboard/restore-day", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> restoreDayInPlace(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                                                    @RequestParam(required = false) String partyCode,
+                                                    OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        return PanelLine.answer(restoredDay(day, partyCode, authentication, session, locale));
+    }
+
+    /**
+     * "Zostaw na kolejną dobę" in the line above the queue: what the next night would clear waits for one day more
+     * ({@link DjService#keepWaiting}), for whom may work the queue.
+     *
+     * @return to the dashboard, with how many stay as the panel's note
+     */
+    @PostMapping("/dashboard/keep-queue")
+    public String keepQueue(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication, HttpSession session,
+                            Locale locale) {
+        sessionHelper.note(session, PanelLine.note(kept(partyCode, authentication, session, locale)));
+        return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #keepQueue} sent in the background (forms.js): the same words as one line of text. */
+    @PostMapping(path = "/dashboard/keep-queue", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> keepQueueInPlace(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication,
+                                                   HttpSession session, Locale locale) {
+        return PanelLine.answer(kept(partyCode, authentication, session, locale));
+    }
+
+    private String kept(String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        int kept = djService.keepWaiting(ownerPartyCode);
+        // none: a page opened before the night's run, clicked after it — the requests it promised to keep are gone
+        return kept == 0 ? messageSource.getMessage("dashboard.queue.clearing.kept.none", null, locale)
+                : messageSource.getMessage("dashboard.queue.clearing.kept", new Object[]{kept}, locale);
+    }
+
+    private String restoredDay(LocalDate day, String partyCode, OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        String ownerPartyCode = sessionHelper.require(partyCode, StaffPermission.QUEUE, authentication, session).getPartyCode();
+        // the days the history has: a request goes the night after its last day. A date far outside them fits no moment in time
+        LocalDate today = LocalDate.now(Times.DISPLAY_ZONE);
+        if (day.isAfter(today) || day.isBefore(today.minusDays(SongRequestEntity.MAX_AGE_DAYS + 1))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        DjService.RestoredDay done = djService.restoreCleared(ownerPartyCode, day);
+        boolean allJoined = done.back() == 0 && done.joined() > 0;
+        StringBuilder said = new StringBuilder(allJoined
+                ? messageSource.getMessage("history.restore.all.joined.only", new Object[]{done.joined()}, locale)
+                : messageSource.getMessage("history.restore.all.done", new Object[]{done.back()}, locale));
+        if (done.joined() > 0 && !allJoined) {
+            said.append(' ').append(messageSource.getMessage("history.restore.all.joined", new Object[]{done.joined()}, locale));
+        }
+        if (done.left() > 0) {
+            said.append(' ').append(messageSource.getMessage("history.restore.all.left", new Object[]{done.left()}, locale));
+        }
+        return said.toString();
+    }
+
+    /**
+     * What the DJ is told of a request put back: it is in the queue — the row leaves the history, which alone does not say where it
+     * went —, or the same song waits already and how many votes the request brought to it. The song as the panel names it ("Wilki -
+     * Baśka (#27)"). Empty when nothing was put back.
+     */
+    private Optional<String> whatBecameOf(DjService.Restored restored, Locale locale) {
+        SongRequestEntity song = restored.song();
+        if (song == null) {
+            return Optional.empty();
+        }
+        String named = song.getSongName() + (song.getRequestNumber() == null ? "" : " (#" + song.getRequestNumber() + ")");
+        if (restored.done()) {
+            return Optional.of(messageSource.getMessage("history.restore.back", new Object[]{named}, locale));
+        }
+        return Optional.of(messageSource.getMessage(restored.votes() > 0 ? "history.restore.joined" : "history.restore.waits",
+                new Object[]{named, restored.votes()}, locale));
     }
 
     /**

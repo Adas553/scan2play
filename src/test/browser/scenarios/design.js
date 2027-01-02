@@ -184,7 +184,8 @@
     // beside "Zakończ" and "Konto", the settings as two cards, the rare settings on a page of their own.
     S2P.scenario({
         name: 'dashboard-heading-one-row',
-        title: 'the dashboard on a phone: our logo, "Zakończ" and "Konto" in one row — the first request comes higher',
+        title: 'the dashboard on a phone: our logo, "Zakończ" and "Konto" in one row — the first request comes higher, under two lines about the clearing',
+        page: 'dashboard-cards',
         viewport: '390,844',
         run: async function (t) {
             const logo = document.querySelector('.s2p-logo');
@@ -197,7 +198,7 @@
             // the rendered rows (the stand-in's poll replaces them in 3 s)
             const first = document.querySelector('#song-list tr[data-song-id]');
             const top = Math.round(first.getBoundingClientRect().top);
-            t.check('the first request comes higher than the 382 px of four rows: at ' + top + ' px', top < 340);
+            t.check('the first request comes higher than the 382 px of four rows: at ' + top + ' px', top < 382);
         }
     });
 

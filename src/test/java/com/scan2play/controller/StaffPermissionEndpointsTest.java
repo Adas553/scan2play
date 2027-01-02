@@ -79,8 +79,8 @@ class StaffPermissionEndpointsTest {
         ReflectionTestUtils.setField(dashboard, "rawBaseUrl", "http://localhost:8080");
         dashboard.init();
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new DjSongController(mock(DjService.class), helper, com.scan2play.service.Plans.off(), songCommands),
-                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class))),
+                        new DjSongController(DjSongControllerTest.restoring(), helper, com.scan2play.service.Plans.off(), songCommands, codesAsTexts()),
+                        new DjPartySettingsController(mock(PartySettingsCommandService.class), mock(com.scan2play.service.PartyCodeService.class), helper, com.scan2play.service.Plans.off(), com.scan2play.service.PartySchedules.of(mock(PartySettingsCommandService.class)), com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class)), codesAsTexts()),
                         dashboard,
                         new DjSummaryController(oneEvening(), helper, codesAsTexts(), com.scan2play.service.Plans.off(), "https://www.scan2play.com.pl/"),
                         new StaffController(staff, mock(PartySettingsCommandService.class), helper,
@@ -95,6 +95,9 @@ class StaffPermissionEndpointsTest {
                         WishControllers.djPlan(wishes, helper, com.scan2play.service.Plans.off(), codesAsTexts()),
                         WishControllers.djQueue(PUB, helper, com.scan2play.service.Plans.off()),
                         new DjPollsController(PollControllers.polls(PUB), helper, com.scan2play.service.Plans.off(), codesAsTexts()),
+                        new DjNewPartyController(com.scan2play.service.NewParties.of(mock(PartySettingsCommandService.class)), helper,
+                                com.scan2play.service.PartySchedules.texts(), com.scan2play.service.Plans.off(),
+                                mock(com.scan2play.service.BingoService.class), mock(com.scan2play.service.PollService.class), codesAsTexts()),
                         new DjBingoController(PollControllers.bingo(PUB), helper, com.scan2play.service.Plans.off()))
                 .setViewResolvers(new InternalResourceViewResolver("/WEB-INF/views/", ".html")).build();
     }
@@ -113,6 +116,11 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/play").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/dismiss").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").param("id", "1").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore").header("X-Requested-With", "fetch").param("id", "1").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").param("day", "2027-01-02").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/keep-queue").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/keep-queue").header("X-Requested-With", "fetch").param("partyCode", PUB)),
+                Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/restore-day").header("X-Requested-With", "fetch").param("day", "2027-01-02").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.QUEUE, post("/dj/dashboard/add-song").param("song", "Wilki - Baśka").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.TIPS, post("/dj/dashboard/tip-count").param("id", "1").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.CLEAR_QUEUE, post("/dj/dashboard/clear-queue").param("partyCode", PUB)),
@@ -120,6 +128,10 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(StaffPermission.OPEN_CLOSE, post("/dj/start-party").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.HISTORY, get("/dj/history-view/fragment").param("partyCode", PUB)),
                 Arguments.of(StaffPermission.HISTORY, get("/dj/history-view").param("party", PUB)),
+                Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/vibe").header("X-Requested-With", "fetch").param("partyCode", PUB)
+                        .param("newVibe", "ANY")),
+                Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/party-words").header("X-Requested-With", "fetch").param("partyCode", PUB)
+                        .param("vibeNote", "wesele")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/vibe").param("partyCode", PUB).param("newVibe", "ANY")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/comment-style").param("partyCode", PUB).param("commentStyle", "FUNNY")),
                 Arguments.of(StaffPermission.VIBE, post("/dj/dashboard/dedications").param("partyCode", PUB).param("on", "false")),
@@ -255,6 +267,9 @@ class StaffPermissionEndpointsTest {
                 Arguments.of(post("/dj/dashboard/tip-link").param("partyCode", PUB).param("tip", "")),
                 Arguments.of(post("/dj/dashboard/booking-contact").param("partyCode", PUB).param("bookingEmail", "")),
                 Arguments.of(post("/dj/dashboard/clear-history").param("partyCode", PUB)),
+                // "Zacznij nową imprezę": may empty the queue, under the organiser's own code
+                Arguments.of(get("/dj/new-party").param("party", PUB)),
+                Arguments.of(post("/dj/new-party").param("partyCode", PUB).param("vibe", "ANY").param("queue", "TO_HISTORY")),
                 Arguments.of(post("/dj/dashboard/welcome-dismiss").param("partyCode", PUB)),
                 Arguments.of(post("/dj/dashboard/party-code").param("partyCode", PUB)),
                 // "Poranne podsumowanie" (V64): the organiser's own e-mail

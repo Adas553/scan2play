@@ -187,19 +187,205 @@ S2P.scenario({
 });
 
 // The owner (2026-10-10): with "↩ Przywróć" at the played ones too, the buttons stood at different places — right after "ZAGRANE",
-// further after the longer "POMINIĘTE". The words take one width (the longest of those with a button), so the buttons form a column.
+// further after the longer "POMINIĘTE". The words take one width (the longest of those with a button), so the buttons form a column —
+// with "✓ Przyjmij" of the ones the AI rejected.
 S2P.scenario({
     name: 'history-wide-restore-aligned',
-    title: 'the history on a wide screen: every "↩ Przywróć" (after "ZAGRANE" or "POMINIĘTE") starts at the same place',
+    title: 'the history on a wide screen: every "↩ Przywróć" (after "ZAGRANE" or "POMINIĘTE") and "✓ Przyjmij" (after "ODRZUCONE") starts at the same place',
     setup: {},
     run: async function (t) {
         document.querySelector('[data-dj-tab="history"]').click();
         await t.waitFor(function () { return document.querySelector('#history-content tr[data-song-name="Rejected Beat"]'); }, 'the history', 5000);
+        document.querySelector('#history-content [data-history-more]').click();   // the one the AI rejected is older than the first four
+        await t.waitFor(function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"]'); }, 'the older entries', 5000);
         const buttons = Array.from(document.querySelectorAll('#history-content form[action="/dj/dashboard/restore"] button'))
             .filter(function (b) { return b.getClientRects().length > 0; });
         const lefts = buttons.map(function (b) { return Math.round(b.getBoundingClientRect().left); });
         const words = buttons.map(function (b) { return b.closest('td').innerText.replace(b.innerText, '').trim(); });
-        t.step('after a played and a skipped one', [words.indexOf('ZAGRANE') >= 0, words.indexOf('POMINIĘTE') >= 0], [true, true]);
+        t.step('after a played, a skipped and a rejected one', ['ZAGRANE', 'POMINIĘTE', 'ODRZUCONE'].map(function (word) {
+            return words.indexOf(word) >= 0;
+        }), [true, true, true]);
         t.check('one column of buttons (left edges ' + lefts.join(', ') + ')', Math.max.apply(null, lefts) - Math.min.apply(null, lefts) <= 1);
     }
 });
+
+// The longest word before a button, with "automatycznie" under it — in English the second line is the longer one.
+const clearedLinedUp = function (words) {
+    return async function (t) {
+        const left = function (b) { return Math.round(b.getBoundingClientRect().left); };
+        const middle = function (el) { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+        const buttons = Array.from(document.querySelectorAll('form[action="/dj/dashboard/restore"] button'));
+        const cleared = document.querySelector('tr[data-song-name="Boney M. - Rasputin"] td[class*="status-"]');
+        const word = cleared.querySelector('.s2p-decision-word');
+        t.step('its word', word.innerText.split('\n').slice(0, 2), words);
+        t.step('a button in every row', buttons.length, document.querySelectorAll('tr[data-decision]').length);
+        t.step('one column of buttons', new Set(buttons.map(left)).size, 1);
+        t.check('beside both lines', Math.abs(middle(word) - middle(cleared.querySelector('button'))) <= 2);
+    };
+};
+S2P.scenario({
+    name: 'history-cleared-restore-aligned',
+    title: 'the history on a wide screen with a request the app cleared: its "↩ Przywróć" starts where the others do, beside the middle of both its lines',
+    page: 'history-page',
+    setup: {},
+    run: clearedLinedUp(['WYCZYSZCZONE', 'automatycznie'])
+});
+S2P.scenario({
+    name: 'history-cleared-restore-aligned-en',
+    title: 'the same in English',
+    page: 'history-page-en',
+    setup: {},
+    run: clearedLinedUp(['CLEARED', 'automatically'])
+});
+
+// The AI rejected about one request in fourteen at the first real party, some of them songs the DJ then typed in by hand.
+S2P.scenario({
+    name: 'history-accept-rejected',
+    title: 'a request the AI rejected has "✓ Przyjmij" in the history: one click sends it to the queue in the background',
+    setup: {},
+    run: async function (t) {
+        document.querySelector('[data-dj-tab="history"]').click();
+        await t.waitFor(function () { return document.querySelector('#history-content [data-history-more]'); }, 'the history', 5000);
+        document.querySelector('#history-content [data-history-more]').click();
+        const row = function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"]'); };
+        await t.waitFor(row, 'the older entries', 5000);
+        const button = row().querySelector('form[action="/dj/dashboard/restore"] button');
+        t.step('what it says', [button.textContent.trim(), /mimo decyzji AI/.test(button.title)], ['✓ Przyjmij', true]);
+        const fetched = await t.stand.count('GET /dj/history-view/fragment');
+        button.click();
+        for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === 0; i++) await t.sleep(100);
+        t.step('sent: which request, of which party', (await t.stand.requests('POST /dj/dashboard/restore')).map(function (r) {
+            return [r.q.id, !!r.q.partyCode];
+        }), [['9', true]]);
+        for (let i = 0; i < 40 && await t.stand.count('GET /dj/history-view/fragment') === fetched; i++) await t.sleep(100);
+        t.check('the history fetched again', await t.stand.count('GET /dj/history-view/fragment') > fetched);
+    }
+});
+
+S2P.scenario({
+    name: 'history-accept-waits-already',
+    title: '"✓ Przyjmij" of a song that waits already: the panel says which one waits, for a few seconds, where "Cofnij" stands and never over it; put back, it says that the song is in the queue',
+    setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }], restoreWaits: 'Ta piosenka już czeka w kolejce: Golf <b> (#27)' },
+    run: async function (t) {
+        const note = document.getElementById('restoreNote');
+        // the rendered row has the buttons (the stand-in's polled rows do not): kept for the skip below
+        const waiting = document.querySelector('#song-list tr[data-song-id="1"]').cloneNode(true);
+        const button = function () { return document.querySelector('#history-content tr[data-song-name="Rejected Golf"] form[action="/dj/dashboard/restore"] button'); };
+        document.querySelector('[data-dj-tab="history"]').click();
+        // the history fetched after each click shows its newest entries only
+        const accept = async function (what) {
+            await t.waitFor(function () { return !button() && document.querySelector('#history-content [data-history-more]'); }, 'the history, ' + what, 5000);
+            document.querySelector('#history-content [data-history-more]').click();
+            await t.waitFor(button, 'the older entries, ' + what, 5000);
+            button().click();
+        };
+        t.step('nothing said before', note.hidden, true);
+        await accept('first');
+        await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+        t.step('the server\'s line, as text', [note.textContent, note.querySelector('b')], ['Ta piosenka już czeka w kolejce: Golf <b> (#27)', null]);
+        const place = note.getBoundingClientRect();
+        t.check('on the screen', place.left >= 0 && place.right <= document.documentElement.clientWidth && place.bottom <= window.innerHeight);
+        t.check('not taken for a refusal', document.querySelector('[data-form-refused]').hidden);
+        await t.waitFor(function () { return note.hidden; }, 'gone by itself', 10000);
+
+        await accept('before a skip');
+        await t.waitFor(function () { return !note.hidden; }, 'the line before a skip', 5000);
+        document.querySelector('#song-list').appendChild(waiting);
+        waiting.querySelector('form[action="/dj/dashboard/dismiss"] button').click();
+        await t.waitFor(function () { return !document.getElementById('undoSkip').hidden; }, '"Cofnij" of a song skipped meanwhile', 5000);
+        t.step('"Cofnij" is not covered by the line', note.hidden, true);
+
+        await accept('before one put back');
+        await t.waitFor(function () { return !note.hidden; }, 'the line before one put back', 5000);
+        await t.stand.config({ restoreWaits: null });
+        await accept('put back');
+        await t.waitFor(function () { return !note.hidden && /w kolejce\.$/.test(note.textContent); }, 'the line after one put back', 5000);
+        t.step('put back: which one, and where it is', note.textContent, 'Rejected Golf (#28): w kolejce.');
+    }
+});
+
+S2P.scenario({
+    name: 'undo-waits-already',
+    title: '"Cofnij" of a song that waits again meanwhile: the panel says which one waits; a page in place of the answer (a Wi-Fi login) is no message',
+    setup: { queue: [{ id: 1, name: 'Wilki - Baśka', url: '' }], restoreWaits: 'Ta piosenka już czeka w kolejce: Wilki - Baśka (#27)' },
+    run: async function (t) {
+        const note = document.getElementById('restoreNote');
+        const undo = document.getElementById('undoSkip');
+        // the rendered row has the buttons (the stand-in's polled rows do not)
+        const row = document.querySelector('#song-list tr[data-song-id="1"]').cloneNode(true);
+        const skipAndUndo = async function (what) {
+            const sent = await t.stand.count('POST /dj/dashboard/restore');
+            document.querySelector('#song-list').appendChild(row.cloneNode(true));
+            document.querySelector('#song-list tr:last-child form[action="/dj/dashboard/dismiss"] button').click();
+            await t.waitFor(function () { return !undo.hidden; }, '"Cofnij", ' + what, 5000);
+            undo.querySelector('[data-undo-button]').click();
+            for (let i = 0; i < 40 && await t.stand.count('POST /dj/dashboard/restore') === sent; i++) await t.sleep(100);
+        };
+        await skipAndUndo('first');
+        await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+        t.step('which one waits, in place of "Cofnij"', [note.textContent, undo.hidden], ['Ta piosenka już czeka w kolejce: Wilki - Baśka (#27)', true]);
+
+        await t.stand.config({ restoreWaits: '<h1>Wi-Fi</h1>', restoreWaitsType: 'text/html' });
+        await skipAndUndo('with a page for an answer');
+        await t.sleep(400);
+        t.step('nothing said', note.hidden, true);
+    }
+});
+
+(function () {
+    const open = async function (t) {
+        document.querySelector('[data-dj-tab="history"]').click();
+        await t.waitFor(function () { return document.querySelector('#history-content [data-day-heading] form'); }, 'the history', 5000);
+        return document.querySelector('#history-content [data-day-heading] form');
+    };
+
+    S2P.scenario({
+        name: 'history-restore-all',
+        title: '"↩ Przywróć wszystkie" at a day the app cleared: asks first, sends the day, the panel says how many went back, the history fetched again',
+        setup: { historyPage: 'history-cleared.html' },
+        run: async function (t) {
+            const form = await open(t);
+            const button = form.querySelector('button');
+            t.step('what it says', button.textContent.trim(), '↩ Przywróć wszystkie (34)');
+            const asked = [];
+            let answer = false;
+            window.confirm = function (text) { asked.push(text); return answer; };
+            button.click();
+            await t.sleep(300);
+            t.step('"no": nothing sent', [asked.length, await t.stand.count('POST /dj/dashboard/restore-day')], [1, 0]);
+
+            const fetched = await t.stand.count('GET /dj/history-view/fragment');
+            answer = true;
+            button.click();
+            const note = document.getElementById('restoreNote');
+            await t.waitFor(function () { return !note.hidden; }, 'the line', 5000);
+            t.step('how many', note.textContent, 'Wróciło do kolejki: 34.');
+            t.step('sent: which day, of which party', (await t.stand.requests('POST /dj/dashboard/restore-day')).map(function (r) {
+                return [r.q.day, !!r.q.partyCode];
+            }), [['2026-09-29', true]]);
+            for (let i = 0; i < 40 && await t.stand.count('GET /dj/history-view/fragment') === fetched; i++) await t.sleep(100);
+            t.check('the history fetched again', await t.stand.count('GET /dj/history-view/fragment') > fetched);
+        }
+    });
+
+    S2P.scenario({
+        name: 'history-restore-all-phone',
+        title: '"↩ Przywróć wszystkie" on a phone: in the day\'s heading, inside the screen, big enough for a thumb',
+        viewport: '390,844',
+        setup: { historyPage: 'history-cleared.html' },
+        run: async function (t) {
+            const button = (await open(t)).querySelector('button');
+            const box = button.getBoundingClientRect();
+            t.check('inside the screen', box.left >= 0 && box.right <= document.documentElement.clientWidth);
+            t.check('at least 44 px high (' + Math.round(box.height) + ')', box.height >= 43.5);
+            const heading = button.closest('td').getBoundingClientRect();
+            const card = document.querySelector('#history-content tr[data-decision]').getBoundingClientRect();
+            t.step('the heading as wide as the cards under it', [heading.left, heading.right].map(Math.round), [card.left, card.right].map(Math.round));
+            const day = button.closest('td').querySelector('span');
+            day.textContent = 'wczoraj — poniedziałek, 28.09.2026';
+            const wrapped = button.getBoundingClientRect();
+            t.check('under a long date too the button ends where the cards do (' + Math.round(card.right - wrapped.right) + ' px)',
+                wrapped.top >= day.getBoundingClientRect().bottom && card.right - wrapped.right < 8);
+        }
+    });
+})();

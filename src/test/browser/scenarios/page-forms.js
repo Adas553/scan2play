@@ -29,6 +29,36 @@
             const saved = (await t.stand.requests('POST /dj/dashboard/vibe'))[0].q;
             t.step('the chosen vibe is sent', saved.newVibe, other.value);
             t.check('the page did not reload (the select is the same element)', document.getElementById('vibeSelect') === select);
+            await t.sleep(200);
+            t.step('nothing ended by it: no words', document.getElementById('restoreNote').hidden, true);
+        }
+    });
+
+    // Another vibe ends the DJ's "✓ Przyjmij" of songs that no longer wait: said at once, not by a guest's refused request
+    S2P.scenario({
+        name: 'vibe-change-says-what-it-ends',
+        title: 'a change of the vibe or of its words that ends earlier "✓ Przyjmij" says how many, on a phone too (390 × 780)',
+        viewport: '390,780',
+        setup: { vibeSaid: 'Zapisane. AI oceni od nowa piosenki przyjęte wcześniej przyciskiem „✓ Przyjmij”: 3.' },
+        run: async function (t) {
+            const note = document.getElementById('restoreNote');
+            const said = async function (what) {
+                await t.waitFor(function () { return !note.hidden; }, 'the line, ' + what, 5000);
+                t.step('the server\'s line, ' + what, note.textContent, 'Zapisane. AI oceni od nowa piosenki przyjęte wcześniej przyciskiem „✓ Przyjmij”: 3.');
+                const place = note.getBoundingClientRect();
+                t.check('on the screen, ' + what, place.left >= 0 && place.right <= document.documentElement.clientWidth && place.bottom <= window.innerHeight);
+            };
+            document.getElementById('settingsToggle').click();
+            const select = document.getElementById('vibeSelect');
+            select.value = Array.from(select.options).find(function (o) { return !o.selected; }).value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            await said('the vibe');
+            note.hidden = true;
+            const words = document.getElementById('partyWordsForm');
+            words.querySelector('[name="vibeNote"]').value = 'wesele 40+, bez rapu';
+            submitButton(words).click();
+            await said('its words');
+            t.check('the button says ✓ as well', submitButton(words).textContent === '✓');
         }
     });
 

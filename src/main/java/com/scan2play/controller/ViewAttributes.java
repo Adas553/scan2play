@@ -66,6 +66,9 @@ public final class ViewAttributes {
     // --- Dashboard Attributes ---
     public static final String HISTORY = "history";
     public static final String HISTORY_HAS_MORE = "historyHasMore";
+
+    /** How many requests the app's cleanup cleared on each of the history's days ({@code PlayHistoryService.clearedByTheApp}). */
+    public static final String HISTORY_CLEARED = "historyCleared";
     /**
      * Whether the party has any history, whatever the filter shows: "Podsumowanie wieczoru" and "Wyczyść historię" are about all
      * of it, so a filter with nothing in it ("Zagrane" before a song played) does not take them away.
@@ -144,6 +147,10 @@ public final class ViewAttributes {
     public static final String LIBRARY_HINTS_SAVED = "libraryHintsSaved";
     /** Whether the guests may add a dedication (V38, {@code PartySettingsEntity.dedicationsOn}). */
     public static final String DEDICATIONS_ON = "dedicationsOn";
+    /** What the panel says of the queue as a whole ({@code PanelQueue}: how many wait, how many the next night takes); not in the demo. */
+    public static final String PANEL_QUEUE = "panelQueue";
+    /** The latest night that took requests off the queue and left some to put back ({@code DjService.lastCleared}); null for none. */
+    public static final String CLEARED_NIGHT = "clearedNight";
     /** The newest dedications of the queue's songs (V38), by the song's id ({@code DjService.dedicationsOf}). */
     public static final String DEDICATIONS = "dedications";
     /**
@@ -435,6 +442,18 @@ public final class ViewAttributes {
     public static final String POLL_DONE = "pollDone";
     /** The settings' card: the question asked now, or null. */
     public static final String POLL_ASKED = "pollAsked";
+
+    // --- "Zacznij nową imprezę" ---
+    /** How many requests wait: with any, the page asks what becomes of them. */
+    public static final String NEW_PARTY_WAITING = "newPartyWaiting";
+    /** The vibe and the note in the form: the party's, or what the DJ had picked ({@code DjNewPartyController.Typed}). */
+    public static final String NEW_PARTY_TYPED = "newPartyTyped";
+    /** Flash: requests wait and the DJ has not said what with them; nothing was started. */
+    public static final String NEW_PARTY_ASK = "newPartyAsk";
+    /** Whether a bingo game runs now: it would go on into the new party. */
+    public static final String NEW_PARTY_BINGO = "newPartyBingo";
+    /** The same of a question to the guests. */
+    public static final String NEW_PARTY_POLL = "newPartyPoll";
 
     // --- "Bingo muzyczne" (V88) ---
     /** Whether the party may play bingo at all (its plan): the guests' page keeps a place for a card only then. */

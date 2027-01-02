@@ -10,14 +10,19 @@ come first, "✓ DJ ma": `GET /p/{partyCode}/library/has?song=…` for the sugge
 library listed —, at most 120 asks a minute of an address and a party (`LibraryHintService.ASKS_A_MINUTE`, a 429 past it), waited for at most 600 ms, else the list as iTunes gave it; nothing is refused by it, `LibraryHintService`; a song iTunes's
 search hides (marked explicit) comes a moment later from its artist's songs, and a line under the suggestions, or alone when there
 are none, says that any song may be typed, "Wykonawca – Tytuł") →
-`POST /p/{partyCode}/request` (`songName`; an async `Callable`) → the result page (decision, the AI's
-comment, the votes). A request the AI reads as a mood is not saved: the guest is back at the form with the text and
+`POST /p/{partyCode}/request` (`songName`, `picked` — the suggestion taken last, written by `song-autocomplete.js`; an async `Callable`) → the result page (decision, the AI's
+comment, the votes). While the field still says the suggestion taken from the list, the song keeps its title: when the AI names one of another
+title (none of the picked title's words in it, `SongEvaluationService.anotherTitle` — "Akcent - Gwiazda" became "Przez twe oczy zielone";
+another artist, a version or another alphabet is the AI's to correct), the pick stays, unchecked (`checked` false: the field comes
+from the guest's browser, so its words do not reach the other phones or the TV, and only a request of the very same name joins it), with a
+plain sentence in place of the AI's comment, which is about the other song (`ai.limit.to_dj`; refused: `ai.rejected.plainly`) —
+unless the song the AI named is on the hosts' "nie grać" list: then the request is refused. A request the AI reads as a mood is not saved: the guest is back at the form with the text and
 `guest.error.song_only` (the DJ sets the mood) — with the dedication too — and, while the DJ takes dedications, a second line
 under it: "Chcesz coś przekazać DJ-owi? Wpisz piosenkę, a swoje słowa dopisz w „💌 Dodaj dedykację”."
 (`guest.error.song_only.hint`, `ERROR_HINT`; the kiosk too): a wish reaches the DJ as a dedication, checked by the AI — there is no
 message to the DJ of its own (`docs/ideas.md` item 11). Under the field "💌 Dodaj dedykację" (a `details`, no
 script, V38): an optional line of ≤ 100 characters only the DJ sees; the result page says "💌 Dedykacja trafiła do DJ-a." or that
-the AI kept it out (`DjResponse.dedicationOk`); the DJ's queue shows the newest 3 under the song ("💌 „…”", "niesprawdzona", "+N
+the AI kept it out (`DjResponse.dedicationOk`), and nothing when the song was rejected (Section 4.1: it waits with the song for the DJ's yes); the DJ's queue shows the newest 3 under the song ("💌 „…”", "niesprawdzona", "+N
 więcej") — on a phone's folded card only "💌 3" beside the votes (the owner's screenshot, 2026-10-17: three filled half the
 screen), a tap shows them, each on a line of its own. An empty request (only spaces) goes back at once with `guest.error.empty` — no
 limit used, no AI asked. Under the form: "Twoja prośba „…” czeka u DJ-a" — or, with several, "Czekają u DJ-a Twoje prośby: 3" — and
@@ -40,8 +45,18 @@ under "Zarezerwuj tego DJ-a na swoją imprezę" (`components :: djBooking`; also
 with the DJ's e-mail and phone for bookings above them when given (V67, Section 4.1 `bookingEmail`).
 Until 2026-10-08 there were "🔥 Najwięcej głosów" and "Ostatnio wysłane" as well — one song showed up to three times (the owner:
 too much). Fetched again when the guest comes back to the page and on "↻ Odśwież", no timer; the keyboard's focus stays on its
-place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in). A 👍 or a "↻ Odśwież" that does not go
-through (no network, the session ran out) shows the floating note "Nie udało się. Sprawdź połączenie albo odśwież stronę."
+place in the new list ("↻ Odśwież", the search, the same song's 👍 — in the unfolded rest once it is in).
+**A guest is remembered for 24 h without a visit** once they did something: a request, a 👍, an answer to the DJ's question, a bingo card
+(`RememberedGuest`, an interceptor; before, 30 minutes for everyone — the songs were no longer "Twoja" and a second 👍 counted). It is the
+same session, its id unchanged (the answers and the bingo cards hang on it): its own `MAX_INACTIVE_INTERVAL`, and its cookie sent again with
+`Max-Age` 24 h at each visit. Who only opens the page keeps the usual session; a person logged in keeps their login's, and a login from a
+remembered session is the usual one again; the kiosk is not among its pages, nor is anything shared caches keep (the logo)
+(`RememberedGuestTest`, `RememberedGuestIT`). The privacy policy says the 24 h. A 👍 on a page open longer
+than the session (30 minutes for a guest who has only looked), or loaded twice at once without one, goes through at the first tap: refused (403), `guest-party.js` fetches the
+list for a token of the session there is now — one fetch for all the 👍 waiting —, puts it in every form of the page and sends the vote
+once more; without JavaScript the guest is back on the page (`GuestFormExpiredHandler`, `GuestVoteSessionWebTest`, scenario
+`guest-vote-after-the-session`). A 👍 or a "↻ Odśwież" that does not go
+through (no network, refused again) shows the floating note "Nie udało się. Sprawdź połączenie albo odśwież stronę."
 (`guest.queue.failed`, `guest-party.js`); the button works again. In the installed app (the dashboard on
 the Home Screen) the guest page, the result page and the "party ended" page have "← Twój panel DJ-a" (`components.html`,
 `back-to-dashboard`; shown by `@media (display-mode: standalone)` only): the app takes every address of the site (`scope: "/"`), so
@@ -67,14 +82,14 @@ decided by the server (`GuestController.styleOf`): the DJ's vibe when set, else 
    `GuestController.waitText` says it: whole minutes rounded up from a minute on ("3 min"), seconds below it ("45 s");
 2. client IP + party: `guest.limit.per-ip-party` (60) per `guest.limit.per-ip-window-minutes` (10) — loose, a venue's Wi-Fi is one
    address — `guest.error.too_many_requests`;
-3. party: `guest.limit.per-party-daily` (300) per 24 h, or `guest.limit.per-party-daily-pro` (400) for a party whose organiser has Pro — every party while the plans are not enforced (`GuestRequestLimiter.perPartyLimit`; the DJ's queue is bounded by the same 400, `findTop400…`: raise both together) — `guest.error.party_daily_limit`. Once spent, a request is refused before
+3. party: `guest.limit.per-party-daily` (300) per 24 h, or `guest.limit.per-party-daily-pro` (400) for a party whose organiser has Pro — every party while the plans are not enforced (`GuestRequestLimiter.perPartyLimit`; the DJ's panel draws as many requests, `PanelQueue.SHOWN`) — `guest.error.party_daily_limit`. Once spent, a request is refused before
    2 is counted: no address window is kept for it (an IPv6 flood, a new address each request, would fill the party's map).
 
 A request that 2 or 3 refused gives the guest's own place back too (`giveBack`; review 2026-10-14 W2: the guest was then held by their
 own cooldown for requests never sent). One guest with a script can spend 3 for the whole party (60 per 10 min from one address reach
 300 in under an hour; without the cookie each request is a new session, so 1 does not hold them): the warning "Limit … wyczerpany"
 above the queue has **"Odblokuj prośby gości"** for whom may set the limits (the organiser, the staff with `LIMITS`; not a plan's
-feature) — `POST /dj/dashboard/guest-limit-reset`, `GuestRequestLimiter.resetParty`: the party's 24 h start again, the addresses keep
+feature; "Zacznij nową imprezę" does the same) — `POST /dj/dashboard/guest-limit-reset`, `GuestRequestLimiter.resetParty`: the party's 24 h start again, the addresses keep
 their windows (W4). A stricter limit per address was not added: a venue's Wi-Fi is one address for all its guests; a scripted flood is
 for the rate-limit rule in Cloudflare for `/p/*` (the owner's setting, in place since 2026-10-16).
 

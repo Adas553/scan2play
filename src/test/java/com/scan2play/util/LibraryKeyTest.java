@@ -21,6 +21,55 @@ class LibraryKeyTest {
         return LibraryKey.of(asked).markIn(java.util.Arrays.stream(library).map(LibraryKey::of).toList());
     }
 
+    @ParameterizedTest(name = "\"{0}\" and \"{1}\": the same version {2}")
+    @DisplayName("a version is what the title has beside the song, without its guests")
+    @CsvSource(delimiter = '|', value = {
+            "Modjo - Lady                | Modjo - Lady (Live)                       | false",
+            "Modjo - Lady (Live)         | Modjo - Lady (Remix)                      | false",
+            "Modjo - Lady - Remix        | MODJO – lady (remix)                      | true",
+            "Modjo - Lady                | Modjo & X - Lady (feat. Y)                | true",
+            "Modjo - Lady (Remix)        | Modjo - Lady feat. Y (Remix)              | true",
+            "Avicii - Livin' On Levels   | Avicii - Living on Levels                 | true",
+            "Pink Floyd - Brick (Part 1) | Pink Floyd - Brick (Part 2)               | false",
+            "Weekend - Za miłość         | Weekend - Za miłość (remiks)              | false",
+            "Weekend - Za miłość - remiks | Weekend - Za miłość (Remiks)             | true",
+            // one recording under two names
+            "Kult - Arahja               | kult arahja                               | true",
+            "Modjo - Lady                | Modjo - Lady (Hear Me Tonight)            | true",
+            "Modjo - Lady                | Modjo - Lady (Radio Edit)                 | true",
+            "Avicii - Levels             | Avicii - Levels - Original Mix            | true",
+            "Queen - Don't Stop Me Now   | Queen - Don't Stop Me Now - 2011 Remaster | true",
+    })
+    void tellsTheVersionsApart(String one, String other, boolean same) {
+        assertThat(LibraryKey.sameVersion(one, other)).isEqualTo(same);
+    }
+
+    @ParameterizedTest(name = "\"{0}\": \"{1}\"")
+    @DisplayName("the version as the DJ reads it under the song")
+    @CsvSource(delimiter = '|', value = {
+            "Skaner - Lato w Kołobrzegu (DJ Sequence Remix)      | DJ Sequence Remix",
+            "Modjo - Lady (Hear Me Tonight) [Tiësto Radio Edit]  | Tiësto Radio Edit",
+            "Kult - Arahja - Live                                | Live",
+            "Kult - Arahja feat. Ktoś - Live at Wembley          | Live at Wembley",
+            "Kult - Arahja (wersja akustyczna)                   | wersja akustyczna",
+            "Taylor Swift - Love Story (Taylor’s Version)        | Taylor’s Version",
+            "Modjo - Lady (Radio Edit) (Live) [Karaoke]          | Live, Karaoke",
+            "Skaner - Lato w Kołobrzegu (DJ Bocian remiks 2024)  | DJ Bocian remiks 2024",
+            "Weekend - Za miłość - NA ŻYWO                       | NA ŻYWO",
+            "Kult - Arahja (koncert w Jarocinie)                 | koncert w Jarocinie",
+            "Kult - Arahja (Nightcore)                           | Nightcore",
+            "Weekend - Za miłość (oryginalny miks)               | ''",
+            // a guest whose name has a version's word
+            "Jason Derulo - Secret Love Song (feat. Little Mix)  | ''",
+            "CNCO - Reggaetón Lento feat. Little Mix - Live      | Live",
+            "Opus - Live Is Life                                 | ''",
+            "Modjo - Lady (Album Version)                        | ''",
+            "karaoke                                             | ''",
+    })
+    void namesTheVersion(String name, String version) {
+        assertThat(LibraryKey.versionOf(name)).isEqualTo(version);
+    }
+
     @ParameterizedTest(name = "\"{0}\" is \"{1}\"")
     @DisplayName("the same song: ✓")
     @CsvSource(delimiter = '|', value = {
@@ -36,6 +85,12 @@ class LibraryKeyTest {
             "Avicii - Levels                                 | Avicii - Levels - Original Mix",
             "Queen - Don't Stop Me Now                       | Queen - Don't Stop Me Now - 2011 Remaster",
             "Lady Pank - Mniej niż zero - Live               | Lady Pank - Mniej niż zero",
+            // the same words in Polish (V101)
+            "Weekend - Za miłość - remiks                    | Weekend - Za miłość",
+            "Weekend - Za miłość - DJ Bocian REMIKS 2024     | Weekend - Za miłość",
+            "Lady Pank - Mniej niż zero - na żywo            | Lady Pank - Mniej niż zero",
+            "Lady Pank - Mniej niż zero - Na Żywo w Sopocie  | Lady Pank - Mniej niż zero",
+            "Kult - Arahja - wersja akustyczna               | Kult - Arahja",
             // the producer named in the title (V79), after a dash or in brackets
             "Bebeshito – Toketeo                             | Bebeshito, Dj Honda, DJ Jerry - Toketeo - Prod. by Dj Honda x DJ Jerry",
             "Bebeshito - Toketeo                             | Bebeshito - Toketeo - Prod by Dj Honda",

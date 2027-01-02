@@ -103,6 +103,9 @@ class DashboardPageRenderTest {
     private static com.scan2play.service.WishService wishEvents = mock(com.scan2play.service.WishService.class);
 
     /** What the controller does for a DJ with these settings, rendered like the view resolver would. */
+    /** What the last night took off the queue ({@code DjService.lastCleared}); none unless a test says so. */
+    private static DjService.ClearedNight clearedNight;
+
     private static String renderDashboard(PartySettingsEntity settings, List<SongRequestEntity> queue, Locale locale) {
         return renderDashboard(settings, queue, locale, new GuestRequestLimiter(30, 10, 300, ""));
     }
@@ -141,6 +144,7 @@ class DashboardPageRenderTest {
         when(djService.dedicationsOf(queue)).thenReturn(dedications);
         when(djService.libraryMarksOf(PARTY, queue)).thenReturn(libraryMarks);
         when(djService.libraryOf(PARTY)).thenReturn(library);
+        when(djService.lastCleared(org.mockito.ArgumentMatchers.eq(PARTY), any())).thenReturn(java.util.Optional.ofNullable(clearedNight));
         when(qrCodeService.generateQrCodeBase64(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         DjDashboardController controller = new DjDashboardController(djService, mock(PartySettingsCommandService.class),
@@ -547,7 +551,7 @@ class DashboardPageRenderTest {
         ConcurrentModel full = new ConcurrentModel();
         controller.add(5L, PARTY, ticked("Kult - Arahja"), full, ownerToken(), new MockHttpSession());
         assertThat(engine.process("fragments/wishes-queue", java.util.Set.of("done"), new org.thymeleaf.context.Context(PL, full.asMap())))
-                .contains("Dodane do kolejki: 3.", "Już w kolejce albo dziś zagrane: 2.", "Nie zmieściło się: 45 — kolejka jest pełna (400).");
+                .contains("Dodane do kolejki: 3.", "Już w kolejce albo dziś zagrane: 2.", "Nie zmieściło się: 45 — kolejka jest pełna (2\u00A0000).");
 
         assertThatThrownBy(() -> controller.list(6L, PARTY, new ConcurrentModel(), ownerToken(), new MockHttpSession()))
                 .as("another evening's event").hasMessageContaining("404");
@@ -1016,6 +1020,8 @@ class DashboardPageRenderTest {
                 numbered(11, 12, "Daft Punk - One More Time", "daft punk one more time", 4, 2),
                 numbered(12, 13, "sanah - Szampan", "orła cień", 1, 0),
                 numbered(13, 14, "Golec uOrkiestra - Hej sokoły", "hej sokoły dla babci", 2, 0));
+        // this evening's: the line above them is the quiet rule, not the yellow one about tonight
+        queue.forEach(request -> request.setRequestedAt(java.time.Instant.now()));
         // the first one with four guests' dedications (V38): the newest three shown, "+1 więcej"; a phone folds them to "💌 4"
         queue.getFirst().setDedications(4);
         dedications = Map.of(11L, List.of(dedication(11, "Dla Zosi"), dedication(11, "Dla Ani"),
@@ -1034,6 +1040,7 @@ class DashboardPageRenderTest {
         assertThat(owner).contains("s2p-btn-copy", ">Kopiuj<", "data-copied=\"Skopiowano\"",
                 "id=\"queueKeys\"", ">Skróty klawiszowe<", "<kbd>Enter</kbd> <span class=\"s2p-key-what\">zagrane</span>",
                 "<kbd>S</kbd> <span class=\"s2p-key-what\">pomiń</span>", "<kbd>Backspace</kbd> <span class=\"s2p-key-what\">cofnij</span>");
+        assertThat(owner).contains("id=\"queueClearing\"", ">Prośby znikają z kolejki po 24\u00A0h.<").doesNotContain("data-clearing=");
         assertThat(owner).as("the way out of a spent day (W4)").contains(">Odblokuj prośby gości<");
         write("dashboard-cards.html", owner);
 
@@ -1047,6 +1054,54 @@ class DashboardPageRenderTest {
                 .doesNotContain("action=\"/dj/dashboard/play\"", "action=\"/dj/dashboard/tip-count\"", "<kbd>Enter</kbd>",
                         "action=\"/dj/dashboard/guest-limit-reset\"");
         write("dashboard-cards-viewer.html", viewer);
+
+        // a remix asked for after the original: the DJ reads it on the folded card too ({@code queue-other-version}), however long its name
+        SongRequestEntity song = numbered(14, 15, "Skaner - Lato w Kołobrzegu", "lato w kołobrzegu", 3, 0);
+        song.setOtherVersions("Skaner - Lato w Kołobrzegu (DJ Sequence Remix)\nSkaner - Lato w Kołobrzegu (Live)");
+        SongRequestEntity longNames = numbered(15, 16, "Modjo - Lady (Hear Me Tonight)", "modjo lady", 4, 0);
+        longNames.setOtherVersions("Modjo - Lady (" + "Bardzo Długa Nazwa Wersji ".repeat(6) + "Remix)\nModjo - Lady ("
+                + "Jeszcze Dłuższa Nazwa Wersji ".repeat(6) + "Edit)\nModjo - Lady (Live)");
+        write("dashboard-other-version.html", renderDashboard(party(), List.of(song, longNames), PL));
+    }
+
+    /**
+     * The line above the queue: requests leave it after a day. The way to the events is for whom may open them, in a plan that has them;
+     * the rest read the rule alone.
+     */
+    @Test
+    void theQueueSaysItsRequestsLeaveAfterADay_withTheWayToTheEvents_forWhomMayOpenThem() {
+        String rule = "Prośby starsze niż 24\u00a0h znikają z kolejki i trafiają do historii.";
+        String events = "href=\"/dj/wishes?party=" + PARTY + "\">Użyj Wydarzeń →</a>";
+        List<SongRequestEntity> queue = List.of(song(1, "Alpha"));
+        PartySettingsEntity party = party();
+
+        assertThat(renderDashboard(party, queue, PL)).contains("id=\"queueClearing\"", rule, "Zbierasz piosenki przed imprezą?", events);
+        assertThat(renderStaffPanel(StaffRole.QUEUE, List.of())).contains(rule).doesNotContain(events);
+        assertThat(renderDashboard(party, queue, PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(), mock(PartyStaffService.class),
+                new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()), null,
+                com.scan2play.service.Plans.enforced())).as("the Free plan").contains(rule).doesNotContain(events);
+    }
+
+    /**
+     * The morning of a DJ who collects songs: a night has taken 152 requests, the next one takes two more. One button puts the first back,
+     * one keeps the others; who may only look reads both lines without them. {@code dashboard-morning.html} for the browser tests.
+     */
+    @Test
+    void aCollectedQueueInTheMorning_offersToPutBackAndToKeep() throws IOException {
+        List<SongRequestEntity> queue = List.of(numbered(11, 12, "Wilki - Baśka", "baśka", 3, 0), numbered(12, 13, "sanah - Szampan", "szampan", 1, 0));
+        clearedNight = new DjService.ClearedNight(java.time.LocalDate.of(2026, 12, 30).atTime(4, 40)
+                .atZone(com.scan2play.util.Times.DISPLAY_ZONE).toInstant(), 152);
+        try {
+            String html = renderDashboard(party(), queue, PL);
+            assertThat(html).contains("id=\"queueCleared\"", "action=\"/dj/dashboard/restore-day\"", ">↩ Przywróć<", "action=\"/dj/dashboard/keep-queue\"",
+                    ">Zostaw na kolejną dobę<", "data-cleared-day=\"2026-12-30\"", "data-clearing=\"2 prośby znikną");
+            write("dashboard-morning.html", html);
+
+            assertThat(renderStaffPanel(StaffRole.VIEWER, List.of())).contains("id=\"queueCleared\"", "data-cleared-day=\"2026-12-30\"")
+                    .doesNotContain("/dj/dashboard/restore-day", "/dj/dashboard/keep-queue");
+        } finally {
+            clearedNight = null;
+        }
     }
 
     /**
@@ -1168,6 +1223,9 @@ class DashboardPageRenderTest {
         return "rejected".equals(entry.decision()) ? filter.includesRejected() : filter.includesPlayed();
     }
 
+    /** What the app's cleanup cleared on each day, for the next {@link #renderHistory}. */
+    private static Map<String, Long> clearedDays = Map.of();
+
     /** The History tab's fragment as {@code DjDashboardController.historyFragment} builds it for what the service answers, rendered in Polish. */
     private static String renderHistory(HistoryFilter filter, int limit, List<HistoryEntry> entries, boolean hasMore) {
         return renderHistory(filter, limit, entries, hasMore, true, com.scan2play.service.Plans.off());
@@ -1178,6 +1236,7 @@ class DashboardPageRenderTest {
                                         com.scan2play.service.PlanService plans) {
         PlayHistoryService history = mock(PlayHistoryService.class);
         when(history.getHistory(PARTY, limit, filter)).thenReturn(new PlayHistoryService.Page(entries, hasMore));
+        when(history.clearedByTheApp(PARTY, entries)).thenReturn(clearedDays);
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         PartyStaffService.Access owner = new PartyStaffService.Access(party(), isOwner, StaffPermission.all());
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
@@ -1233,6 +1292,21 @@ class DashboardPageRenderTest {
         }
     }
 
+    /** The history the morning after a night's cleanup ({@code history-cleared.html}): one click puts the night's requests back. */
+    @Test
+    void shouldRenderAClearedDayForTheBrowserTests() throws IOException {
+        List<HistoryEntry> night = java.util.stream.LongStream.rangeClosed(1, 3).mapToObj(i -> new HistoryEntry(i, historyAt(1), "Cleared " + i,
+                null, "Pop", "rejected", "ok", null, 1, null, historyAt(1), (int) i, 0, false, false, false, true)).toList();
+        clearedDays = Map.of(com.scan2play.util.Times.dayKey(historyAt(1)), 34L);
+        try {
+            String html = renderHistory(HistoryFilter.ALL, 50, night, true);
+            assertThat(html).contains("↩ Przywróć wszystkie (34)").doesNotContain("??");
+            write("history-cleared.html", html);
+        } finally {
+            clearedDays = Map.of();
+        }
+    }
+
     /**
      * The standalone history page ({@code /dj/history-view?party=}) as {@code DjDashboardController.historyView} builds it: a first
      * page with older entries to show — written to {@code history-page.html} for the browser scenario that checks its filter and
@@ -1246,9 +1320,12 @@ class DashboardPageRenderTest {
                 "https://www.youtube.com/results?search_query=sanah", "Pop", "played", null, null, 1, null, null, 9, 0, true);
         // and one from the wishes (V92): "📝" alone there too
         HistoryEntry wished = new HistoryEntry(12L, historyAt(1), "Ich Troje - Zawsze z Tobą", "https://www.youtube.com/results?search_query=troje",
-                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true);
+                "Pop", "played", null, null, 9, null, null, 10, 0, true, false, true, false);
+        // and one the app's cleanup cleared (V98): the longest word before a button ({@code history-cleared-restore-aligned})
+        HistoryEntry cleared = new HistoryEntry(13L, historyAt(3), "Boney M. - Rasputin", "https://www.youtube.com/results?search_query=rasputin",
+                "Pop", "rejected", "ok", "rasputin", 5, null, historyAt(3), 8, 0, false, false, false, true);
         when(history.getHistory(PARTY, 50, HistoryFilter.ALL)).thenReturn(new PlayHistoryService.Page(List.of(
-                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished), true));
+                historyEntry(1, "Played Alpha", "played"), historyEntry(2, "Rejected Beat", "rejected"), added, wished, cleared), true));
         DjSessionHelper sessionHelper = mock(DjSessionHelper.class);
         PartyStaffService.Access owner = new PartyStaffService.Access(party(), true, StaffPermission.all());
         when(sessionHelper.access(any(), any(), any())).thenReturn(owner);
@@ -1260,19 +1337,23 @@ class DashboardPageRenderTest {
         ConcurrentModel model = new ConcurrentModel();
         assertThat(controller.historyView(50, null, PARTY, model, ownerToken(), new MockHttpSession())).isEqualTo("history");
 
-        MockServletContext servletContext = new MockServletContext();
-        WebContext context = new WebContext(
-                JakartaServletWebApplication.buildApplication(servletContext)
-                        .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()), PL);
-        context.setVariables(model.asMap());
-        context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "harness-csrf-token"));
-        String html = engine.process("history", context);
-
+        String html = historyPage(model, PL);
         assertThat(html).contains("id=\"partyCode\"", "value=\"" + PARTY + "\"", "data-history-more", "data-list-filter=\"played\"",
                         "s2p-added-by-dj", ">🎧 Dodana przez DJ-a<", ">📝 od gości, sprzed imprezy<")
                 .doesNotContain("??");
         assertNothingInline(html);
         write("history-page.html", html);
+        write("history-page-en.html", historyPage(model, Locale.ENGLISH));   // other words, other widths before the buttons
+    }
+
+    private static String historyPage(ConcurrentModel model, Locale locale) {
+        MockServletContext servletContext = new MockServletContext();
+        WebContext context = new WebContext(
+                JakartaServletWebApplication.buildApplication(servletContext)
+                        .buildExchange(new MockHttpServletRequest(servletContext), new MockHttpServletResponse()), locale);
+        context.setVariables(model.asMap());
+        context.setVariable("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "harness-csrf-token"));
+        return engine.process("history", context);
     }
 
     // ---------------------------------------------------------------- the plans (V35)
@@ -1360,7 +1441,7 @@ class DashboardPageRenderTest {
         String staffs = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), kasia(),
                 mock(PartyStaffService.class), new MockHttpSession(),
                 new PartyStaffService.Access(party, false, StaffRole.CO_ORGANISER.permissions()), null, plans);
-        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła:")
+        assertThat(staffs).contains("⚠ Oceny AI na ten wieczór wykorzystane. Prośby gości nadal przychodzą", "title=\"AI nie działało, gdy przyszła, albo podało inną piosenkę")
                 .doesNotContain("planie Free", "planu Free");
         String owners = renderDashboard(party, List.of(unchecked), PL, new GuestRequestLimiter(30, 10, 300, ""), ownerToken(),
                 mock(PartyStaffService.class), new MockHttpSession(), new PartyStaffService.Access(party, true, StaffPermission.all()),

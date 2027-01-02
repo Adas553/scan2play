@@ -7,7 +7,7 @@ the queue and the history in place, `tabs.js`, the lit tab is the list that show
 too — the old "Kolejka" led where "Panel DJ-a" did; from another page a tab opens its page at the top — `#top` on the panel's and
 the history's link, so `scroll-restore.js` keeps a page's scroll only for a reload after a form or "Wstecz"), then the
 button "Impreza i kod QR" (named for what it holds, not "Ustawienia" — that is the tab; the staff without a settings card: "Kod QR"); the page's h1 "Panel DJ-a" is for screen readers — the first request
-of a phone is at 316 px (was 382). **The settings fold** under that button on every screen (`.s2p-settings`; folded by `app.css` alone,
+of a phone is at 366 px, under the two lines about the clearing (`dashboard-heading-one-row`). **The settings fold** under that button on every screen (`.s2p-settings`; folded by `app.css` alone,
 `settings-toggle.js` opens them and keeps the choice for the tab in `sessionStorage`) and hold only what the DJ uses during a party
 (they were seven cards, 4900 px of a phone): the card **"Impreza"** (the vibe and the AI's comments saved as soon as picked, the vibe
 note and "Kto gra" under one "Zapisz") and **"Kod QR"** (small, beside the guests' link, "Kopiuj", "Drukuj plakat i karty", "📺 Ekran na TV").
@@ -57,13 +57,22 @@ sends anything. Unfolded cards are remembered by the request's id and opened aga
 list is forgotten — a request put back comes back folded). The staff's "Podgląd" (no buttons) sees one line per request. Folded A
 (one line, actions unfolded: two taps for "Zagrane"), a swipe (unseen, accidental, against the poll and the phone's own back gesture)
 and icon buttons ▶ ⏭ ("▶" reads as "play", and a played song has no undo) were measured and turned down. A wide screen is the table as
-before (no "▾", a click on a row does nothing); its "Kopiuj" and "Podejrzyj" are quiet — no edge, muted words — until the row is under
+before (no "▾", a click on a row does nothing); on a tablet held upright (768–991 px) "Kopiuj" and "Podejrzyj" stand under the song, so
+"⏭ Pomiń" and "💸" are whole (`queue-fits-a-tablet`); its "Kopiuj" and "Podejrzyj" are quiet — no edge, muted words — until the row is under
 the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zagrane" and "⏭ Pomiń" are what a row shows (2026-10-28,
 `queue-row-quiet-wide`).
 
-**The active queue** has five columns — ID, the time, the song (under it the guest's words, "AI: …" the AI's comment in one line, ⭐ / ⚠),
+**The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a remix or a live version was asked for too, "AI: …" the AI's comment in one line, ⭐ / ⚠),
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
-1280 px screen). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
+1280 px screen). Above it, while a request waits, one line (`#queueClearing`): "Prośby starsze niż 24 h znikają z kolejki i trafiają do
+historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some, with "Zostaw na kolejną dobę" (`[data-clearing-keep]`, `POST
+/dj/dashboard/keep-queue`, Section 4.1) — counted by the server with the rows
+(`PanelQueue.goingTonight`, `data-clearing` of the `<tbody>`; `showQueueLines` of `polling.js`; the clearing's hour is part of the queue's
+version) —, with "Zbierasz piosenki przed imprezą? Użyj Wydarzeń →" for whom may open the events (WISHES, a plan that has them; on a phone not in the yellow line, which has its button); not in the
+demo (`queue-clearing-line`). On a phone the rule has fewer words, two lines, so three cards stay in the first screen (`queue-cards-folded`). Two more lines stand there when there is something to say: `#queueCleared`, what
+the last night took, with "↩ Przywróć" for that day and ✕ (`data-cleared`, `data-cleared-day`; above an empty queue too; closed for that night
+on this device, `localStorage` `s2p-cleared-seen`; `queue-cleared-line`), and `#queueOver`, "Pokazujemy 400 z 430 próśb" (`data-over`; the
+count in the heading is then `data-waiting`, all that wait; `queue-over-line`). Who may not change the queue reads them without the buttons. With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
 jest pusta", the QR code, "Drukuj plakat i karty", "Kopiuj link" and, for the owner, "Ustaw klimat" (`data-open-settings`:
 `settings-toggle.js` opens the settings at the "Impreza" card), and "Pierwszy raz? Zobacz, jak to działa" (the guide, 2026-10-12); folded under them "🖨 Nie masz drukarki?" (`#noPrinter`, a
 `details`): the link to the guests' chat (the "Kopiuj link" above named), "📺 Ekran na TV", and the sheet to write by hand drawn as
@@ -171,8 +180,8 @@ song older than 12 h, or without a title, never; a failure is logged and never f
 (`SongEvaluationService`, `DeckSetService.playedLately`) — a guest's song among the party's last N of tonight's set, N being the DJ's
 "Bez powtórek z ostatnich N" (0: repeats allowed, nothing checked; the owner, 2026-11-27: one rule the DJ knows), by its title and an
 artist in common (a title alone matches nothing), only songs since the evening's first guest's request (a soundcheck before the
-guests came is none; the first request checks nothing; after "Wyczyść historię" only the songs played later — V86
-`party_settings.history_cleared_at`): "Ta piosenka już dziś leciała — o 21:30. Poproś o coś innego!" under an amber "JUŻ GRAŁO", not a red
+guests came is none; the first request checks nothing; after "Wyczyść historię" or "Zacznij nową imprezę" only the songs played later — V86
+`party_settings.history_cleared_at`, `DeckSetService.repeatsCountedFrom`; the AI's own rule of no repeats starts there too): "Ta piosenka już dziś leciała — o 21:30. Poproś o coś innego!" under an amber "JUŻ GRAŁO", not a red
 "NIE" (`DjResponse.KIND_REPEAT`, the same for the unchecked "leciała przed chwilą"), nothing saved, counted as
 `ALREADY_PLAYED` in the summary's "Zatrzymane, zanim zapytano AI"; checked on the guest's own words before the AI (no Gemini call) and
 again on the AI's song name when it differs ("baśka wilki"); the kiosk the same. **"Co to było?"** on the guest's page

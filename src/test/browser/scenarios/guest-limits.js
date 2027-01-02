@@ -4,7 +4,7 @@
 // the row "Limity gości" of the settings shows the guests' own limit, and from 80 % of a server limit its use in yellow ("Impreza
 // 250/300", "Sieć 26/30"); above the queue a warning from 80 % of the party's limit, and when the party has used its 300 — the limit
 // that stops guest songs — "wyczerpany". The page learns it from the X-Guest-Limits and X-Guest-Limits-Use headers of every queue poll,
-// the 304s included: the queue does not change when a limit is reached. The page "Ustawienia imprezy" has the use in one line, what the
+// the 204s included: the queue does not change when a limit is reached. The page "Ustawienia imprezy" has the use in one line, what the
 // limits are unfolded (30 requests from one network per 10 min, 300 per party per 24 h — the values the render tests use).
 (function () {
     const polls = async function (t) { return t.stand.count('GET /dj/dashboard/updates'); };
@@ -37,7 +37,7 @@
 
             await t.stand.config({ guestLimits: 'party-full' });
             await afterPolls(t);
-            t.step('the party limit is reached: its warning shows (the poll answered 304)', shown(), ['party-full']);
+            t.step('the party limit is reached: its warning shows (the poll answered 204)', shown(), ['party-full']);
             t.step('…in a few words (and the way out beside them, W4)', [warning('party-full').querySelector('span').textContent.trim(),
                 warning('party-full').querySelector('button').textContent.trim()],
                 ['⚠ Limit 300 próśb na dobę wyczerpany — goście nie mogą teraz wysyłać.', 'Odblokuj prośby gości']);
@@ -65,7 +65,7 @@
 
             await t.stand.config({ guestLimits: 'ai-down' });
             await afterPolls(t);
-            t.step('the AI down: the bar shows (the poll answered 304)', showing(bar), true);
+            t.step('the AI down: the bar shows (the poll answered 204)', showing(bar), true);
             t.step('…says what to do', bar.textContent.trim(),
                 '⚠ AI chwilowo nie ocenia próśb: nowe trafiają na listę z plakietką „bez oceny AI” — przejrzyj je przed zagraniem.');
 

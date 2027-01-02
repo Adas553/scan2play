@@ -64,6 +64,8 @@
                            aria-describedby="songInputHelp" th:data-suggestions-hint="#{suggestions.hint}" th:data-suggestions-label="#{suggestions.label}"
                            th:data-library-url="${libraryHints == true} ? @{/p/{c}/library/has(c=${partyCode})} : null"
                            th:data-library-label="${libraryHints == true} ? #{guest.suggestions.dj_has} : null">
+                    <!--/* the suggestion taken last (song-autocomplete.js): a song picked from the list keeps its title */-->
+                    <input type="hidden" name="picked">
                     <!-- Dropdown injected here by song-autocomplete.js -->
                 </div>
                 <div id="songInputHelp" class="form-text text-secondary mt-2"

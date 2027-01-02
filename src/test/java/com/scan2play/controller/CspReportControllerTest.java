@@ -41,6 +41,24 @@ class CspReportControllerTest {
     }
 
     @Test
+    void theClickIdOfALinkFromFacebook_isNotInTheLog(CapturedOutput output) {
+        controller.report(report(INLINE_SCRIPT.replace("\"source-file\":\"https://scan2play.com.pl/p/ABC12\"",
+                "\"source-file\":\"https://scan2play.com.pl/p/ABC12?fbclid=IwAR123\"")));
+
+        assertThat(output.getOut()).contains("(from https://scan2play.com.pl/p/ABC12:113)").doesNotContain("fbclid");
+    }
+
+    @Test
+    void theScriptOfFacebooksOwnBrowser_isNotLogged_anotherOneOfFacebookIs(CapturedOutput output) {
+        controller.report(report(INLINE_SCRIPT.replace("\"inline\"", "\"https://connect.facebook.net/en_US/pcm.js\"")));
+        controller.report(report(INLINE_SCRIPT.replace("\"inline\"", "\"https://connect.facebook.net/pl_PL/pcm.js\"")));
+        assertThat(output.getOut()).doesNotContain("CSP violation");
+
+        controller.report(report(INLINE_SCRIPT.replace("\"inline\"", "\"https://connect.facebook.net/en_US/sdk.js\"")));
+        assertThat(output.getOut()).contains("CSP violation: script-src-elem blocked 'https://connect.facebook.net/en_US/sdk.js'");
+    }
+
+    @Test
     void anythingElse_isAnswered204_andNotLogged(CapturedOutput output) {
         assertThat(controller.report(report("not json")).getStatusCode().value()).isEqualTo(204);
         assertThat(controller.report(report("{\"other\":1}")).getStatusCode().value()).isEqualTo(204);

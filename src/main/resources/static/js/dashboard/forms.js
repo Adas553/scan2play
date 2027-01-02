@@ -29,15 +29,24 @@ const RELOADS = new Set(['/dj/logout', '/dj/delete-account', '/dj/dashboard/host
     '/dj/library/delete', '/dj/logo/delete', '/dj/dashboard/party-code', '/dj/dashboard/schedule', '/dj/dashboard/kiosk-link',
     '/dj/dashboard/guest-theme', '/dj/dashboard/morning-summary', '/dj/dashboard/news-emails', '/dj/library/hints',
     '/dj/account/password']);
-/** The forms after which the queue is fetched at once (a song played, skipped, put back; the hosts' lists; a tip; ...). */
+/** The forms after which the queue is fetched at once (a song played, skipped, put back, kept; the hosts' lists; a tip; ...). */
 const CHANGE_THE_QUEUE = new Set(['/dj/dashboard/play', '/dj/dashboard/dismiss', '/dj/dashboard/clear-queue', '/dj/dashboard/restore',
-    '/dj/dashboard/host-lists', '/dj/dashboard/guest-limit-reset', '/dj/dashboard/tip-count', '/dj/dashboard/add-song',
+    '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue', '/dj/dashboard/host-lists', '/dj/dashboard/guest-limit-reset', '/dj/dashboard/tip-count', '/dj/dashboard/add-song',
     '/dj/dashboard/schedule/cancel', '/dj/end-party', '/dj/start-party']);
 /** The forms after which the history is fetched again. */
-const CHANGE_THE_HISTORY = new Set(['/dj/dashboard/restore', '/dj/dashboard/clear-history']);
+const CHANGE_THE_HISTORY = new Set(['/dj/dashboard/restore', '/dj/dashboard/restore-day', '/dj/dashboard/clear-history']);
 /** The forms whose button does not say ✓: what follows shows it (the history fetched again, the new count, the party's state). */
-const NO_FLASH = new Set(['/dj/dashboard/restore', '/dj/dashboard/tip-count', '/dj/dashboard/clear-history', '/dj/end-party',
+const NO_FLASH = new Set(['/dj/dashboard/restore', '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue', '/dj/dashboard/tip-count', '/dj/dashboard/clear-history', '/dj/end-party',
     '/dj/start-party', '/dj/dashboard/schedule/cancel']);
+
+/** A request back into the queue, or one the AI rejected into it. */
+const RESTORE = '/dj/dashboard/restore';
+/**
+ * The forms sent as a fetch the server can answer with a line for the DJ (sayWhatHappened): RESTORE, all of a day's ("↩ Przywróć
+ * wszystkie"), "Zostaw na kolejną dobę"; the vibe and its words, when the change ended the DJ's earlier "✓ Przyjmij".
+ */
+const ANSWERED = new Set([RESTORE, '/dj/dashboard/restore-day', '/dj/dashboard/keep-queue', '/dj/dashboard/vibe', '/dj/dashboard/party-words']);
+const IN_PLACE = { 'X-Requested-With': 'fetch' };
 
 /** The form's path ("/dj/dashboard/play"), without the address and the query. */
 function pathOf(form) {
@@ -70,10 +79,11 @@ function pathOf(form) {
         const btn = e.submitter || form.querySelector('button[type="submit"]');
         const sender = e.submitter;
         if (sender) sender.disabled = true;
+        const offered = undosOffered;
 
         fetch(action, {
             method: 'POST',
-            headers: csrfHeaders(),
+            headers: ANSWERED.has(path) ? Object.assign(csrfHeaders(), IN_PLACE) : csrfHeaders(),
             body: withParty(new FormData(form)),
             redirect: 'manual'
         }).then(function(response) {
@@ -98,6 +108,7 @@ function pathOf(form) {
             // A request put back (it is no longer in the history) or the history cleared (what is left of it: a skip that still
             // keeps its song out): the history fetched again
             if (CHANGE_THE_HISTORY.has(path)) emit(EVENTS.HISTORY_CHANGED);
+            if (ANSWERED.has(path)) sayWhatHappened(response, offered);
             // A skip or a "Zagrane" that went through: "Cofnij" for a few seconds (the server answers with a redirect, read as
             // opaqueredirect) — "Zagrane" is the button tapped most, so the one tapped by mistake most (the owner, 2026-10-10)
             if (path === '/dj/dashboard/dismiss' || path === '/dj/dashboard/play') {
@@ -187,6 +198,7 @@ function accepted(response) {
 
 const UNDO_MS = 8000;
 let undoTimer = null;
+let undosOffered = 0;
 
 function offerUndo(form, kind) {
     const bar = document.getElementById('undoSkip');
@@ -198,6 +210,8 @@ function offerUndo(form, kind) {
     });
     bar.querySelector('[data-undo-song]').textContent = row ? row.getAttribute('data-song-name') : '';
     bar.setAttribute('data-undo-id', idInput.value);
+    hideWhatHappened();
+    undosOffered++;
     bar.hidden = false;
     clearTimeout(undoTimer);
     undoTimer = setTimeout(hideUndo, UNDO_MS);
@@ -206,6 +220,32 @@ function offerUndo(form, kind) {
 function hideUndo() {
     const bar = document.getElementById('undoSkip');
     if (bar) bar.hidden = true;
+}
+
+let lineTimer = null;
+
+function hideWhatHappened() {
+    const note = document.getElementById('restoreNote');
+    if (note) note.hidden = true;
+}
+
+/**
+ * The server's answer is a line for the DJ (204: none) — the song is in the queue, or which one waits there already and got the votes; how many
+ * of a day's requests went back; how many stay for another day; how many songs the AI judges again —, shown where "Cofnij" stands. Only its
+ * plain text: a Wi-Fi login page in its place is not a message for the DJ. Both stand in one place, so a "Cofnij" offered since the form was
+ * sent (offered: how many there were then) stays: a late answer must not take away the way back of the song just marked.
+ */
+async function sayWhatHappened(response, offered) {
+    hideWhatHappened();
+    const note = document.getElementById('restoreNote');
+    if (!note || !(response.headers.get('Content-Type') || '').startsWith('text/plain')) return;
+    const line = await response.text();
+    if (offered !== undosOffered) return;
+    note.textContent = line;
+    hideUndo();
+    note.hidden = false;
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(hideWhatHappened, UNDO_MS);
 }
 
 const undoButton = document.querySelector('#undoSkip [data-undo-button]');
@@ -217,7 +257,8 @@ if (undoButton) {
         withParty(body);
         clearTimeout(undoTimer);
         hideUndo();
-        fetch('/dj/dashboard/restore', { method: 'POST', headers: csrfHeaders(), body: body, redirect: 'manual' })
+        const offered = undosOffered;
+        fetch(RESTORE, { method: 'POST', headers: Object.assign(csrfHeaders(), IN_PLACE), body: body, redirect: 'manual' })
             .then(function (response) {
                 // refused (the session ran out): say so — the song is not back (it said nothing before)
                 if (!accepted(response)) {
@@ -226,6 +267,7 @@ if (undoButton) {
                 }
                 emit(EVENTS.GUEST_QUEUE_CHANGED);
                 emit(EVENTS.HISTORY_CHANGED);
+                sayWhatHappened(response, offered);
             })
             .catch(function (err) {
                 console.error('[Dashboard] Undo error:', err);

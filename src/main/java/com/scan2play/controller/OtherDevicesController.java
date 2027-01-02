@@ -1,6 +1,7 @@
 package com.scan2play.controller;
 
 import com.scan2play.service.AccountSessions;
+import com.scan2play.util.AccountIds;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +25,7 @@ public class OtherDevicesController {
     @PostMapping("/dj/logout-others")
     public String logOutOthers(Authentication authentication, HttpSession session) {
         sessions.endAllBut(authentication.getName(), session.getId());
-        log.info("Account {}: the other devices logged out", authentication.getName());
+        log.info("Account {}: the other devices logged out", AccountIds.forLog(authentication.getName()));
         return "redirect:/dj/dashboard";
     }
 }

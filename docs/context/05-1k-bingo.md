@@ -21,7 +21,8 @@ artist matches by any artist in common, as the queue compares them (`LibraryKey`
 does — the queue's keys cut it from the title, so a library's title still matches); the DJ's list says "🙋 22:14 · feat." then, the song in
 the marker's `title` (`Play.song` / `guest`; the guests never see it). Three
 bounded reads (`LIMIT 1000`), kept `PLAYS_FRESH` = 10 s in memory per game (a DJ's tick reads them again at once): a room of phones reads
-them once. The warm-up before "Zacznij grę" counts for nothing.
+them once. The warm-up before "Zacznij grę" counts for nothing. A game that did not start leaves its reason in the log ("bingo not started — 3
+different artist(s) in the list, 12 to 60 needed", or the party's 30 games; `DjBingoController.start`), never the artists' names.
 
 **A card** (`party_bingo_card`, PK `(bingo_id, voter)`): `voter` is the guest's token (`PollService.voterOf`, the first 128 bits of the
 SHA-256 of the session's id); the card's nine places are not kept — drawn from `SHA-256(game id : voter)` (`cellsOf`, a partial
@@ -56,7 +57,8 @@ code — the game's `MAX_WINS` given — has no form and no such line) (two list
 fields disabled, "Na wykonawcę z listy DJ-a" — the artists played already last, "Wilki — już zagrane": one will hardly play again
 and a swap for them is lost —, "Wymień"; a tap on a field not ticked opens it with that field picked and outlined on the
 card; sent in the background, its button off until the answer, the card back in place, a note when it was not swapped,
-`guest.bingo.note.*`; an expired form reloads the page, a failure says so under the form; the card fetched again — back on the
+`guest.bingo.note.*`; an expired form reloads the page (`GuestFormExpiredHandler`; the card is drawn from the session, a new one has another card, so the
+swap is never sent again by itself), a failure says so under the form; the card fetched again — back on the
 page, "↻" — keeps the form open with its picks, or folded when the field has played or the artist is no longer offered; no card is
 fetched while a swap goes, and one fetched before it never covers its answer; the server reads a card into its memory through the
 cache's loader, so a swap's forgetting never leaves a row from before it). The help says a field may be swapped only

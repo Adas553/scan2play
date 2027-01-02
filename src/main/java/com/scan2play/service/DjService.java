@@ -7,15 +7,23 @@ import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
+import com.scan2play.util.Times;
+import com.scan2play.util.YouTubeSearchLinks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,7 +67,7 @@ public class DjService {
 
     /**
      * Computes a lightweight fingerprint of the active queue.
-     * Used for ETag-based 304 Not Modified responses — avoids full DB fetch
+     * Part of the version the panel's poll compares (a 204 when nothing changed) — avoids full DB fetch
      * and Thymeleaf rendering when the queue hasn't changed between polls.
      *
      * @param partyCode The unique code of the party.
@@ -71,28 +79,25 @@ public class DjService {
     }
 
     /**
-     * Returns the accepted songs (waiting in queue) for the dashboard in FIFO order.
-     * Oldest request is at the top — DJ sees what will be played next immediately.
-     * Limited to the 400 oldest pending entries (a day's requests of a party, see the repository).
+     * Returns the accepted songs (waiting in queue) in FIFO order: {@link #getWaiting} through a 3 s cache, for the pages that do not
+     * have to show a change at once. The panel shows a part of a very long one ({@link PanelQueue}).
      *
      * @param partyCode The unique code of the party.
-     * @return List of accepted song requests (max 400), oldest first.
+     * @return List of accepted song requests (max {@value SongRequestCommandService#QUEUE_READ}), oldest first.
      */
     @Cacheable(value = QUEUE_CACHE, key = "#partyCode")
     public List<SongRequestEntity> getDashboardQueue(String partyCode) {
-        return songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                partyCode, List.of(DECISION_ACCEPTED)
-        );
+        return getWaiting(partyCode);
     }
 
     /**
-     * The party's waiting requests, read now — not through the 3 s cache of {@link #getDashboardQueue}. The DJ's poll renders
+     * The party's waiting requests, the oldest first, read now — not through the 3 s cache of {@link #getDashboardQueue}. The DJ's poll renders
      * from it when the queue's fingerprint changed (review 2026-10-14 K1): the cache, filled by a guest's page a moment before a
-     * new request committed, gave the old list under the new ETag, and every later poll was a 304 over it. Read after the
-     * fingerprint, so the list is never older than the ETag it is sent with.
+     * new request committed, gave the old list under the new version, and every later poll was a 204 over it. Read after the
+     * fingerprint, so the list is never older than the version it is sent with.
      */
     public List<SongRequestEntity> getWaiting(String partyCode) {
-        return songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(partyCode, List.of(DECISION_ACCEPTED));
+        return songRequestRepository.findNewestWaiting(partyCode, PageRequest.of(0, SongRequestCommandService.QUEUE_READ)).reversed();
     }
 
     /** How many of a song's dedications the queue shows: the newest; "+N" says how many more there are. */
@@ -111,14 +116,14 @@ public class DjService {
                 .collect(Collectors.groupingBy(SongRequestDedicationEntity::getSongRequestId, LinkedHashMap::new, Collectors.toList()));
     }
 
-    /** The party's library (V41) as the settings show it, and its version for the panel's ETag; empty when it has none. */
+    /** The party's library (V41) as the settings show it, and its part of the version the panel's poll compares; empty when it has none. */
     public Optional<DjLibraryService.Info> libraryOf(String partyCode) {
         return libraryService.info(partyCode);
     }
 
     /**
      * For each of the songs, by its id: "✓", "?" or "✗" by the party's library (V41, V42; {@link LibraryKey#markIn}), with the tempo
-     * and the key of the DJ's track (V57). One lookup for all of them (the queue is at most its 400); none, and no marks, when the
+     * and the key of the DJ's track (V57). One lookup for all of them (the panel shows a bounded part of the queue); none, and no marks, when the
      * party has no library.
      */
     public Map<Long, DjLibraryService.Match> libraryMarksOf(String partyCode, List<SongRequestEntity> songs) {
@@ -181,39 +186,191 @@ public class DjService {
      * Undoes a skip or a "Zagrane" ("Cofnij" right after it, "↩ Przywróć" in the history — at any time, the owner 2026-10-10): the
      * request waits in the queue again, in its old place (by its request time), with its votes, the guest's words and its tips. A skip
      * no longer keeps the song out of the queue; a "Zagrane" by mistake no longer counts as played — the AI's duplicate rule ("już
-     * leciała") reads only the played ones, so the guests may ask for it again. Only a request skipped by the DJ or played — not one
-     * the AI rejected, not one cleared with the queue — and only the DJ's own.
+     * leciała") reads only the played ones, so the guests may ask for it again.
+     * <p>
+     * A request the AI rejected goes into the queue the same way ("✓ Przyjmij" in the history: the DJ decides, not the AI), with what an
+     * accepted one has: the party's next number, its "Podejrzyj" link. The AI's comment goes: it says no, and the next guest to ask for
+     * the song would hear it beside a yes. So does one the app's cleanup cleared; not one the DJ cleared with the queue, and only the DJ's own.
      * <p>
      * Under the party's lock of the guests' requests ({@code SongRequestCommandService}): when the same song waits in the queue
-     * already (asked for again meanwhile), nothing changes — the song is in the queue.
+     * already (asked for again meanwhile), no second row — a request the night cleared or the AI rejected joins it, votes and all
+     * ({@link #join}); a skip or a "Zagrane" changes nothing: the DJ has dealt with those votes.
      *
-     * @return whether the request went back to the queue
+     * @return whether the request went back to the queue, and if not, the same song that waits there already
      */
     @Transactional
-    public boolean restoreSong(Long id, String ownerPartyCode) {
+    public Restored restoreSong(Long id, String ownerPartyCode) {
         songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
         SongRequestEntity song = songRequestRepository.findById(id).orElse(null);
         if (song == null || !song.getPartyCode().equals(ownerPartyCode)) {
             log.warn("Restore refused: DJ party {} asked for song {} (not theirs, or gone)", ownerPartyCode, id);
-            return false;
+            return Restored.NOT;
         }
         boolean skipped = DECISION_REJECTED.equals(song.getDecision()) && song.getSkippedAt() != null;
-        if (!skipped && !DECISION_PLAYED.equals(song.getDecision())) {
-            return false;
+        boolean refusedByTheAi = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.getClearedAt() == null;
+        boolean clearedByTheApp = DECISION_REJECTED.equals(song.getDecision()) && !skipped && song.isClearedByApp();
+        if (!skipped && !refusedByTheAi && !clearedByTheApp && !DECISION_PLAYED.equals(song.getDecision())) {
+            return Restored.NOT;
         }
-        boolean alreadyWaiting = getWaiting(ownerPartyCode).stream()
-                .anyMatch(waiting -> SongNames.same(waiting.getSongName(), song.getSongName()));
-        if (alreadyWaiting) {
+        Optional<SongRequestEntity> waiting = SongRequestCommandService.sameSong(getWaiting(ownerPartyCode), song.getSongName());
+        if (waiting.isPresent()) {
+            SongRequestEntity there = waiting.get();
+            if ((clearedByTheApp || refusedByTheAi) && join(there, song, refusedByTheAi ? Instant.now() : song.getDjAcceptedAt())) {
+                evictDashboardQueueAfterCommit(ownerPartyCode);
+                log.info("Party [{}]: '{}' (ID={}, {} vote(s)) joined the same song that waits, ID={}", ownerPartyCode, song.getSongName(), id,
+                        song.getVotes(), there.getId());
+                return new Restored(false, there, song.getVotes());
+            }
             log.info("Party [{}]: '{}' not restored — the same song waits already", ownerPartyCode, song.getSongName());
-            return false;
+            return new Restored(false, there, 0);
         }
         song.setDecision(DECISION_ACCEPTED);
         song.setSkippedAt(null);   // with the AI's comment, as before the skip
         song.setPlayedAt(null);    // …or the "Zagrane"
+        song.setClearedAt(null);   // …or the app's cleanup
+        song.setClearedByApp(false);
+        song.setRestoredAt(Instant.now());
+        if (refusedByTheAi) {
+            log.info("Party [{}]: the DJ takes '{}' the AI rejected ({})", ownerPartyCode, song.getSongName(), song.getRejectReason());
+            song.setDjAcceptedAt(Instant.now());
+            song.setRejectReason(null);
+            song.setDjComment(null);
+            song.setTrackUrl(YouTubeSearchLinks.forQuery(SongNames.sharesNoWord(song.getGuestText(), song.getSongName())
+                    ? song.getGuestText() : song.getSongName()));
+            Integer number = songRequestRepository.nextRequestNumber(ownerPartyCode);
+            song.setRequestNumber(number != null ? number : songRequestRepository.maxRequestNumber(ownerPartyCode) + 1);
+        }
         songRequestRepository.save(song);
         evictDashboardQueueAfterCommit(ownerPartyCode);
-        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id, skipped ? "skipped" : "played", ownerPartyCode);
+        log.info("Song ID={} ({}) restored to the queue by the DJ of party {}", id,
+                skipped ? "skipped" : refusedByTheAi ? "rejected by the AI" : clearedByTheApp ? "cleared by the app" : "played", ownerPartyCode);
+        return new Restored(true, song, 0);
+    }
+
+    /**
+     * What {@link #restoreSong} did: the request waits in the queue again ({@code done}), or not. {@code song}: that request, or the same
+     * song that waited already — the DJ is told which, as it may be there by another of its names —, null when there is neither;
+     * {@code votes}: how many the request brought to the song that waited, 0 when nothing changed.
+     */
+    public record Restored(boolean done, SongRequestEntity song, int votes) {
+
+        static final Restored NOT = new Restored(false, null, 0);
+    }
+
+    /**
+     * {@code gone}, a request from the history for a song that waits, joins the waiting one: its votes, tips, dedications and version go
+     * to that row, and its own is deleted — left in the history, a second "↩ Przywróć" would add the votes again and the summary would
+     * count them twice.
+     *
+     * @return false when the song has just left the queue: nothing changed
+     */
+    private boolean join(SongRequestEntity waiting, SongRequestEntity gone, Instant djAcceptedAt) {
+        // the wishes of one event put into the queue on two evenings are the same guests: as many votes as guests, not twice
+        int votes = waiting.isFromWishes() && gone.isFromWishes() ? Math.max(0, gone.getVotes() - waiting.getVotes()) : gone.getVotes();
+        if (songRequestRepository.joinWaiting(waiting.getId(), votes, gone.getTips(), gone.getDedications(), djAcceptedAt) == 0) {
+            return false;
+        }
+        waiting.setVotes(waiting.getVotes() + votes);   // detached by the update: for the next one that joins it
+        boolean named = SongRequestCommandService.addVersion(waiting, gone.getSongName());
+        for (String version : gone.otherVersionNames()) {
+            named |= SongRequestCommandService.addVersion(waiting, version);
+        }
+        if (named) {
+            songRequestRepository.setOtherVersions(waiting.getId(), waiting.getOtherVersions());
+        }
+        if (gone.getDedications() > 0) {
+            dedicationRepository.moveTo(waiting.getId(), gone.getId());
+        }
+        songRequestRepository.deleteById(gone.getId());
         return true;
+    }
+
+    /**
+     * Puts back into the queue all that the app's cleanup cleared on {@code day} (Polish time; the history's day, which has one night's
+     * run under one heading): each as {@link #restoreSong} does, the most wanted first — one whose song waits already joins it. What the
+     * queue has no room for stays in the history: past {@value SongRequestCommandService#QUEUE_READ} a request finds no match.
+     */
+    @Transactional
+    public RestoredDay restoreCleared(String ownerPartyCode, LocalDate day) {
+        songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
+        Page<SongRequestEntity> cleared = songRequestRepository.findClearedByTheApp(ownerPartyCode,
+                day.atStartOfDay(Times.DISPLAY_ZONE).toInstant(), day.plusDays(1).atStartOfDay(Times.DISPLAY_ZONE).toInstant(),
+                PageRequest.of(0, SongRequestCommandService.QUEUE_READ));
+        List<SongRequestEntity> waiting = getWaiting(ownerPartyCode);
+        SongIndex<SongRequestEntity> queue = new SongIndex<>();
+        waiting.forEach(song -> SongRequestCommandService.addTo(queue, song));
+        List<Long> back = new ArrayList<>();
+        Map<SongRequestEntity, SongRequestEntity> joining = new LinkedHashMap<>();
+        for (SongRequestEntity song : cleared) {
+            Optional<SongRequestEntity> there = queue.find(SongIndex.Key.of(song.getSongName()));
+            if (there.isPresent()) {
+                joining.put(song, there.get());
+            } else if (waiting.size() + back.size() < SongRequestCommandService.QUEUE_READ) {
+                SongRequestCommandService.addTo(queue, song);
+                back.add(song.getId());
+            }
+        }
+        if (!back.isEmpty()) {
+            songRequestRepository.restoreCleared(back, Instant.now());
+        }
+        int joined = 0;   // after the others are back: one may join a song of the same night
+        for (Map.Entry<SongRequestEntity, SongRequestEntity> pair : joining.entrySet()) {
+            joined += join(pair.getValue(), pair.getKey(), pair.getKey().getDjAcceptedAt()) ? 1 : 0;
+        }
+        if (!back.isEmpty() || joined > 0) {
+            evictDashboardQueueAfterCommit(ownerPartyCode);
+        }
+        log.info("Party [{}]: {} of {} request(s) the app cleared on {} restored to the queue by the DJ, {} joined a song that waits",
+                ownerPartyCode, back.size(), cleared.getTotalElements(), day, joined);
+        return new RestoredDay(back.size(), joined, cleared.getTotalElements() - back.size() - joined);
+    }
+
+    /**
+     * What {@link #restoreCleared} did: how many wait in the queue again, how many joined a song that waited already, and how many stayed in
+     * the history.
+     */
+    public record RestoredDay(int back, int joined, long left) {
+    }
+
+    /**
+     * "Zostaw na kolejną dobę" above the queue: what the next night would clear waits for one day more, as if put back now. The night after
+     * takes it, unless the DJ says so again: a list forgotten still ends.
+     *
+     * @return how many requests stay
+     */
+    @Transactional
+    public int keepWaiting(String ownerPartyCode) {
+        songRequestRepository.lockRequests(SongRequestCommandService.lockKey(ownerPartyCode));
+        Instant now = Instant.now();
+        int kept = songRequestRepository.keepWaiting(ownerPartyCode, QueueClearing.cutoff(now), now);
+        evictDashboardQueueAfterCommit(ownerPartyCode);
+        log.info("Party [{}]: the DJ keeps {} waiting request(s) for another day", ownerPartyCode, kept);
+        return kept;
+    }
+
+    /** How long the panel says what a night took off the queue: a DJ collecting songs does not open it every day. */
+    static final Duration CLEARED_TOLD = Duration.ofDays(3);
+
+    /** A night the app's cleanup took requests off the queue: when, and how many of that day's can still be put back. */
+    public record ClearedNight(Instant at, long requests) {
+    }
+
+    /**
+     * The latest such night within {@link #CLEARED_TOLD}, for the line above the queue; empty when nothing of it is left to put back.
+     *
+     * @param partySince since when the party is this one ({@code historyClearedAt}; null: always): a night before "Zacznij nową
+     *                   imprezę" took the last party's requests, and one tap on the line would bring them to this one. The history
+     *                   still has them.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ClearedNight> lastCleared(String partyCode, Instant partySince) {
+        Instant told = Instant.now().minus(CLEARED_TOLD);
+        Instant since = partySince != null && partySince.isAfter(told) ? partySince : told;
+        List<SongRequestRepository.ClearedRun> runs = songRequestRepository.countClearedByTheApp(partyCode);
+        return runs.stream().map(SongRequestRepository.ClearedRun::getClearedAt).filter(at -> at.isAfter(since)).max(Comparator.naturalOrder())
+                .map(latest -> new ClearedNight(latest, runs.stream()
+                        .filter(run -> Times.dayKey(run.getClearedAt()).equals(Times.dayKey(latest)))   // "↩ Przywróć" takes the whole day
+                        .mapToLong(SongRequestRepository.ClearedRun::getRequests).sum()));
     }
 
     /**
@@ -262,7 +419,7 @@ public class DjService {
      * that played or were rejected are deleted. The waiting ones stay, and so do the ones the DJ skipped within
      * {@link SongRequestCommandService#SKIP_REMEMBERED} — deleting them would let the song back into the queue. The AI's duplicate
      * rule reads the songs that played, so after this it no longer knows what played before — and "Już leciało" of the night's set
-     * looks only at the songs played after it ({@link DeckSetService#historyCleared}); the set itself stays for the summary.
+     * looks only at the songs played after it ({@link DeckSetService#repeatsCountedFrom}); the set itself stays for the summary.
      * <p>
      * Under the party's lock of the guests' requests, as {@link #restoreSong}: a skip put back at the same moment is either
      * back in the queue or deleted, never half of each.
@@ -277,7 +434,7 @@ public class DjService {
                 Instant.now().minus(SongRequestCommandService.SKIP_REMEMBERED));
         // the songs' numbers start again from the highest one left — #1 with the queue empty (the owner, 2026-10-08)
         songRequestRepository.resetRequestCounter(ownerPartyCode);
-        deckSetService.historyCleared(ownerPartyCode, Instant.now());
+        deckSetService.repeatsCountedFrom(ownerPartyCode, Instant.now());
         log.info("Party [{}]: the DJ cleared the history — {} request(s) deleted", ownerPartyCode, deleted);
         return deleted;
     }

@@ -93,6 +93,13 @@ def default_state():
         # {card: true} adds what a phone's card folds (cards.js): the guest's words, the AI's comment, the votes and the "▾".
         # The rendered page itself has two rows, but the first poll replaces them with these.
         'queue': [],
+        # What the rows say of the next night's clearing (data-clearing, e.g. "34 prośby znikną dziś w nocy …"); None: it takes none
+        'clearing': None,
+        # …and of the last one (data-cleared, data-cleared-day): ["W nocy 30.12 zniknęły z kolejki 152 prośby.", "2026-12-30"]; None: nothing
+        # to put back. Not in the version, as in the real server.
+        'cleared': None,
+        # More wait than the table shows (data-over, data-waiting): ["Pokazujemy 400 z 430 …", 430]; None: it shows them all
+        'over': None,
         # The X-Guest-Limits header of every poll answer: 'none', or the server limits that stop guest songs now, e.g.
         # 'party-full' (the dashboard shows a warning for each)
         'guestLimits': 'none',
@@ -105,6 +112,13 @@ def default_state():
         'kioskList': 'kiosk-list',
         'kioskVoteAnswer': 'kiosk-list-voted',
         'kioskVoteStatus': None,
+        # POST /dj/dashboard/restore: the line the real server answers when the same song waits already, nothing put back (None: put back,
+        # with the line that says so); its type — 'text/html' stands for a Wi-Fi login page in its place
+        'restoreWaits': None,
+        'restoreWaitsType': 'text/plain',
+        # POST /dj/dashboard/vibe and /party-words: the line the real server answers when the change ended the DJ's "✓ Przyjmij" (None: 204)
+        'vibeSaid': None,
+        'historyPage': None,           # another rendered history for the History tab (e.g. 'history-cleared.html') than its filter's
         # what the kiosk's own page (/k/<token>, and /k by its cookie) answers: kiosk.js asks for it before it loads it (None: 200, a page)
         'kioskPageStatus': None,
         # whether the tablet has the kiosk's cookie: without it /k is a 404 (the real KioskController.kioskByCookie)
@@ -127,7 +141,7 @@ def default_state():
         'libraryHintsAnswer': 'settings-library-hints-answer',
         # The poll's own answer (V32): e.g. 403 — the organiser took the person's access away (the page loads itself again)
         'updatesStatus': None,
-        # The poll's body instead of the queue, answered 200 without an ETag: e.g. a Wi-Fi login page that took the request over
+        # The poll's body instead of the queue, answered 200 without the queue's version: e.g. a Wi-Fi login page that took the request over
         'updatesBody': None,
         # The X-Panel-Access header of every poll answer (V32): what the person may do ('owner', or the permissions' names); None = no
         # header. Another value than the page was made with: the organiser changed it, the page loads itself again
@@ -175,6 +189,9 @@ def default_state():
         'bingoSwap': 'guest-bingo-card-swapped',
         'bingoLive': 'bingo-live',
         'wishVoteAnswer': 'wish-vote-answer',   # what POST /w/<token>/vote answers
+        # The CSRF token of the guest's session now: the lists fetched again carry it in every form, and a 👍 sent with another one is a
+        # 403 (the page was open longer than the session lives). None: no token is asked for, as the pages are rendered
+        'guestToken': None,
         'voteAnswer': 'guest-vote-answer',   # what POST /p/ABC12/vote answers ('guest-vote-gone': the song was played meanwhile)
         'requests': [],
     }
@@ -292,6 +309,16 @@ class Handler(BaseHTTPRequestHandler):
         """The refusal a scenario asked for; 302 as Spring Security answers without a login: to the login page, itself a 200."""
         self._send(status, headers={'Location': '/login'} if status == 302 else None)
 
+    def _list(self, name):
+        """A rendered list of a guest's page, its forms with the session's token as Spring puts it there (state 'guestToken')."""
+        with open(os.path.join(self.stand.rendered, name + '.html'), encoding='utf-8') as f:
+            text = f.read()
+        token = self.stand.state['guestToken']
+        if token:
+            field = '<input type="hidden" name="_csrf" value="%s"/>' % html.escape(token, True)
+            text = re.sub(r'(<form [^>]*method="post"[^>]*>)', lambda form: form.group(1) + field, text)
+        self._send(200, text, 'text/html; charset=utf-8')
+
     def _json(self, value, status=200, headers=None):
         self._send(status, json.dumps(value), headers=headers)
 
@@ -358,7 +385,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/__log':
             with stand.lock:
                 return self._json(stand.state)
-        self._note('GET', path, self._fields(query, b'', ''))
+        fields = self._fields(query, b'', '')
+        if path in ('/dj/dashboard/updates', '/demo/updates'):
+            fields['X-Queue-Version'] = self.headers.get('X-Queue-Version')
+        self._note('GET', path, fields)
         state = stand.state
         if re.match(r'/dj/wishes/\d+/queue$', path):   # tonight's wishes to pick from (V92, wishes-card.js)
             if state['wishQueueStatus']:
@@ -422,8 +452,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/p/') and path.endswith('/queue'):   # the guest's list fetched again: as the real server renders it
             if state['guestQueueStatus']:
                 return self._send(state['guestQueueStatus'])
-            with open(os.path.join(stand.rendered, 'guest-queue.html'), encoding='utf-8') as f:
-                return self._send(200, f.read(), 'text/html; charset=utf-8')
+            return self._list('guest-queue')
         if path in ('/dj/dashboard/updates', '/demo/updates'):   # the demo's panel polls its own (DemoController), the same rows
             with stand.lock:
                 if state['updatesStatus']:
@@ -431,16 +460,20 @@ class Handler(BaseHTTPRequestHandler):
                 if state['updatesBody'] is not None:
                     return self._send(200, state['updatesBody'], 'text/html; charset=utf-8')
                 queue = list(state['queue'])
+                clearing = state['clearing']
+                cleared = state['cleared']
+                over = state['over']
                 limits = {'X-Guest-Limits': state['guestLimits'], 'X-Guest-Limits-Use': state['guestLimitsUse'],
                           'X-Party-Active': 'true' if state['partyActive'] else 'false'}
                 if state['panelAccess'] is not None:
                     limits['X-Panel-Access'] = state['panelAccess']
                 if state['partySchedule'] is not None:
                     limits['X-Party-Schedule'] = state['partySchedule']
-            # Like the real server: the ETag is a fingerprint of the guest queue only. X-Guest-Limits(-Use) is on every answer, 304 too.
-            etag = '"q-%08x"' % zlib.crc32(json.dumps(queue, sort_keys=True).encode('utf-8'))
-            if self.headers.get('If-None-Match') == etag:
-                return self._send(304, headers=dict(limits, ETag=etag))
+            # Like the real server: the version stands for the guest queue only, and X-Guest-Limits(-Use) is on every answer, a 204 too. No
+            # ETag: the proxies in front of the real server take it off.
+            limits['X-Queue-Version'] = 'q-%08x' % zlib.crc32(json.dumps([queue, clearing], sort_keys=True).encode('utf-8'))
+            if self.headers.get('X-Queue-Version') == limits['X-Queue-Version']:
+                return self._send(204, headers=limits)
             # a row has the song cell that the column sort reads (data-sort-value / data-val) and, after the rows, the real
             # "nothing matches" row that the search box shows and hides
             rows = ''.join('<tr data-song-id="%d" data-song-name="%s" data-track-url="%s"%s><td class="song-cell" data-sort-value="song" data-val="%s"><span class="song-title">%s</span>%s%s</td>%s%s</tr>'
@@ -460,8 +493,11 @@ class Handler(BaseHTTPRequestHandler):
                                '<button type="submit" class="btn btn-sm s2p-btn-tip">%s</button></form></td>'
                                % (r['id'], '💸 %d' % r.get('tips', 0) if r.get('tips', 0) else '💸')) if 'number' in r else '')
                            for r in queue)
-            body = '<tbody id="song-list">%s%s</tbody>' % (rows, stand.nomatch_row())
-            return self._send(200, body, 'text/html; charset=utf-8', dict(limits, ETag=etag))
+            says = {'data-clearing': clearing, 'data-cleared': cleared and cleared[0], 'data-cleared-day': cleared and cleared[1],
+                    'data-over': over and over[0], 'data-waiting': over and over[1]}
+            body = '<tbody id="song-list"%s>%s%s</tbody>' % (''.join(' %s="%s"' % (name, html.escape(str(said), True))
+                                                                     for name, said in says.items() if said), rows, stand.nomatch_row())
+            return self._send(200, body, 'text/html; charset=utf-8', limits)
         if path == '/dj/history-view/fragment':
             # the REAL history fragment as DashboardPageRenderTest renders it through the real controller: one file per filter
             # (all, played, rejected) — the first page — and a "-more" one for "Show more" (a request with a limit)
@@ -469,6 +505,7 @@ class Handler(BaseHTTPRequestHandler):
                 if state['historyStatus']:
                     return self._send(state['historyStatus'])
             name = 'history-%s%s.html' % (re.sub(r'[^a-z]', '', query.get('filter', ['all'])[0].lower()) or 'all', '-more' if 'limit' in query else '')
+            name = state['historyPage'] or name
             listing = os.path.join(stand.rendered, name)
             if not os.path.isfile(listing):
                 return self._send(404, ('no rendered ' + name).encode('utf-8'), 'text/plain')
@@ -535,6 +572,8 @@ class Handler(BaseHTTPRequestHandler):
         refused = state['postStatus'].get(path)
         if refused:
             return self._refuse(refused)
+        if state['guestToken'] and path.startswith(('/p/', '/w/')) and path.endswith('/vote') and fields.get('_csrf') != state['guestToken']:
+            return self._send(403)
         if path.startswith('/p/') and '/poll/' in path:   # an answer to the DJ's question (V74): the card with the results
             with open(os.path.join(stand.rendered, state['pollAnswer'] + '.html'), encoding='utf-8') as f:
                 return self._send(200, f.read(), 'text/html; charset=utf-8')
@@ -581,11 +620,25 @@ class Handler(BaseHTTPRequestHandler):
                         r['tips'] = max(0, r.get('tips', 0) + (-1 if fields.get('add') == 'false' else 1))
             return self._send(302, headers={'Location': '/dj/dashboard'})
         if path == '/dj/dashboard/restore':           # a skipped or played request back in the queue ("Cofnij", "↩ Przywróć")
+            if state.get('restoreWaits'):
+                return self._send(200, state['restoreWaits'], state['restoreWaitsType'] + '; charset=utf-8')
             with stand.lock:
                 back = [r for r in state.get('skipped', []) if str(r['id']) == str(fields.get('id'))]
                 state['skipped'] = [r for r in state.get('skipped', []) if str(r['id']) != str(fields.get('id'))]
                 state['queue'] = sorted(state['queue'] + back, key=lambda r: int(r['id']))
-            return self._json({})
+            return self._send(200, '%s: w kolejce.' % (back[0]['name'] if back else 'Rejected Golf (#28)'), 'text/plain; charset=utf-8')
+        if path == '/dj/dashboard/restore-day':       # all that the app cleared on a day back in the queue ("↩ Przywróć wszystkie"): how many
+            with stand.lock:
+                state['cleared'] = None
+            return self._send(200, 'Wróciło do kolejki: 34.', 'text/plain; charset=utf-8')
+        if path == '/dj/dashboard/keep-queue':        # "Zostaw na kolejną dobę": the next night takes nothing, and how many stay
+            with stand.lock:
+                state['clearing'] = None
+            return self._send(200, 'Zostają na kolejną dobę: 152. Dziś w nocy nic nie zniknie.', 'text/plain; charset=utf-8')
+        if path == '/dj/dashboard/clear-history':     # the history gone, and with it what the night took; a redirect, as the real server
+            with stand.lock:
+                state['cleared'] = None
+            return self._send(302, headers={'Location': '/dj/history-view'})
         if path == '/dj/dashboard/add-song':          # a song the DJ added (V44): at the end of the queue, and a redirect, as the real server
             with stand.lock:
                 taken = [int(r['id']) for r in state['queue'] + state.get('skipped', [])]
@@ -674,7 +727,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(302, headers={'Location': '/dj/dashboard'})
         if path == '/dj/dashboard/party-code':        # a new party code (V49): the page "Ustawienia imprezy" again, as the real server
             return self._send(302, headers={'Location': '/dj/settings'})
-        if path in ('/dj/dashboard/limits', '/dj/dashboard/vibe', '/dj/dashboard/party-words', '/dj/dashboard/comment-style',
+        if path in ('/dj/dashboard/vibe', '/dj/dashboard/party-words'):
+            return self._send(200, state['vibeSaid'], 'text/plain; charset=utf-8') if state['vibeSaid'] else self._send(204)
+        if path in ('/dj/dashboard/limits', '/dj/dashboard/comment-style',
                     '/dj/end-party', '/dj/start-party'):
             return self._json({})
         return self._send(404, b'not found', 'text/plain')

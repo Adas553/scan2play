@@ -6,6 +6,7 @@ import com.scan2play.repository.PartySettingsRepository;
 import com.scan2play.repository.SongRequestDedicationRepository;
 import com.scan2play.repository.SongRequestRepository;
 import com.scan2play.util.CodeGenerator;
+import com.scan2play.util.LibraryKey;
 import com.scan2play.util.SongNames;
 import com.scan2play.util.Texts;
 import com.scan2play.util.YouTubeSearchLinks;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 
@@ -39,14 +42,14 @@ import static com.scan2play.service.DjService.DECISION_ACCEPTED;
 public class SongRequestCommandService {
 
     /**
-     * What happened to a request: a new row, a vote on a waiting song, or nothing — the guest's own song already waits, or the DJ
-     * skipped this song lately.
+     * What happened to a request: a new row, a vote on a waiting song, or nothing — the guest's own song already waits, the DJ
+     * skipped this song lately, or the AI rejected it as it rejected the same guest's request for it before.
      */
-    public enum Outcome { NEW, VOTE, ALREADY_YOURS, SKIPPED_BY_DJ }
+    public enum Outcome { NEW, VOTE, ALREADY_YOURS, SKIPPED_BY_DJ, REJECTED_AGAIN }
 
     /**
      * @param request the row the request is in now: the new one, or the waiting song it was counted on (with its votes), or the
-     *                request the DJ skipped ({@link Outcome#SKIPPED_BY_DJ}; nothing was saved)
+     *                request the DJ skipped ({@link Outcome#SKIPPED_BY_DJ}; nothing was saved), or the guest's earlier rejected one
      */
     public record Saved(Outcome outcome, SongRequestEntity request, boolean dedicationAdded) {
 
@@ -75,17 +78,23 @@ public class SongRequestCommandService {
      */
     static final Duration SKIP_REMEMBERED = Duration.ofHours(2);
 
+    /** How many other versions a song's row names ({@link #noteVersion}): enough to tell the DJ, and a row that stays short. */
+    static final int VERSIONS_NAMED = 3;
+
     /** The longest song the DJ adds in the panel: as long as a guest's words may be. */
     public static final int DJ_SONG_MAX = 150;
 
     /** The most wishes put into the queue at once (V92): more would bury the requests of the guests in the room. */
     public static final int WISHES_AT_ONCE = 50;
 
-    /** The most requests that wait: as many as the queue reads ({@code findTop400…}) — a song past them would find no match. */
-    public static final int QUEUE_READ = 400;
+    /**
+     * The most requests that wait: as many as the queue reads ({@code DjService.getWaiting}) — a song past them would find no match. Five
+     * days of the most a party may send in one ({@code guest.limit.per-party-daily-pro}), as the DJ may keep them past the night.
+     */
+    public static final int QUEUE_READ = 2000;
 
     /** The most of the DJ's skips a request is compared with (a bounded read; two hours have far fewer). */
-    private static final int SKIPS_READ = 100;
+    static final int SKIPS_READ = 100;
 
     private final SongRequestRepository songRequestRepository;
     private final SongRequestDedicationRepository dedicationRepository;
@@ -97,7 +106,9 @@ public class SongRequestCommandService {
      * (and keeps its name, its link, its verdict and the words of the guest who asked first). A guest's own waiting song is not
      * counted again ({@link Outcome#ALREADY_YOURS}). That holds for a request the AI rejected too: the AI does not judge a song the
      * same way every time, and the party took this one already — the caller tells the guest the verdict the song was taken with.
-     * A rejected request for a song that does not wait is a row of its own — the history shows it.
+     * A rejected request for a song that does not wait is a row of its own — the history shows it —, but one a guest: the DJ may take
+     * each row ("✓ Przyjmij"), and each brings its vote, so a guest who asked three times would have three
+     * ({@link Outcome#REJECTED_AGAIN}).
      * <p>
      * A song the DJ skipped ("Pomiń" — usually "I do not have it") within {@link #SKIP_REMEMBERED} is not saved again: it would
      * come back to the queue with every guest who asks for it ({@link Outcome#SKIPPED_BY_DJ}). Clearing the whole queue is not
@@ -119,14 +130,14 @@ public class SongRequestCommandService {
 
     /**
      * The same, with the guest's dedication (V38; null: none): saved on the song's row — the new one, the waiting song a vote was
-     * counted on, or the guest's own waiting song asked again — and counted there, under the same lock. Not with a rejected request
-     * (not in the queue) nor a song the DJ skipped; not past {@link #DEDICATIONS_PER_SONG} on one song.
+     * counted on, or the guest's own waiting song asked again — and counted there, under the same lock. With a rejected request too: the
+     * DJ may take it ("✓ Przyjmij") and then reads it in the queue. Not with a song the DJ skipped (nothing is saved); not past
+     * {@link #DEDICATIONS_PER_SONG} on one song.
      */
     @Transactional
     public Saved saveOrVote(SongRequestEntity request, Set<Long> guestsOwnIds, Dedication dedication) {
         Saved saved = save(request, guestsOwnIds);
-        boolean inTheQueue = saved.outcome() != Outcome.SKIPPED_BY_DJ && DECISION_ACCEPTED.equals(saved.request().getDecision());
-        if (dedication == null || !inTheQueue || saved.request().getDedications() >= DEDICATIONS_PER_SONG) {
+        if (dedication == null || saved.outcome() == Outcome.SKIPPED_BY_DJ || saved.request().getDedications() >= DEDICATIONS_PER_SONG) {
             return saved;
         }
         SongRequestEntity song = saved.request();
@@ -277,6 +288,10 @@ public class SongRequestCommandService {
         if (waiting.isPresent()) {
             SongRequestEntity song = waiting.get();
             if (guestsOwnIds.contains(song.getId())) {
+                // no second vote, but the DJ is told which version the guest would rather have
+                if (noteVersion(song, request.getSongName())) {
+                    djService.refreshQueue(request.getPartyCode());
+                }
                 return new Saved(Outcome.ALREADY_YOURS, song);
             }
             if (songRequestRepository.addVote(song.getId()) > 0) {
@@ -284,9 +299,12 @@ public class SongRequestCommandService {
                 if (!song.isChecked() && request.isChecked() && DECISION_ACCEPTED.equals(request.getDecision())) {
                     // the AI has just accepted a song of the same name (V39): the guests' list and the TV may show it. Not on a
                     // rejection — the AI may have rejected the very words that must not be on the TV
-                    songRequestRepository.markChecked(song.getId());
+                    String name = SongRequestEntity.fittingName(request.getSongName());
+                    songRequestRepository.markChecked(song.getId(), name);
+                    song.setSongName(name);
                     song.setChecked(true);
                 }
+                noteVersion(song, request.getSongName());
                 djService.refreshQueue(request.getPartyCode());
                 log.info("Party [{}]: one more vote for '{}' ({} now)", request.getPartyCode(), song.getSongName(), song.getVotes());
                 return new Saved(Outcome.VOTE, song);
@@ -305,26 +323,73 @@ public class SongRequestCommandService {
             request.setRequestNumber(number != null ? number : songRequestRepository.maxRequestNumber(request.getPartyCode()) + 1);
             // the guests' list shows the new song with its next read, not up to 3 s later (review 2026-10-14 K1)
             djService.refreshQueue(request.getPartyCode());
+        } else {
+            Optional<SongRequestEntity> before = rejectedBefore(request, guestsOwnIds);
+            if (before.isPresent()) {
+                return new Saved(Outcome.REJECTED_AGAIN, before.get());
+            }
         }
         return new Saved(Outcome.NEW, songRequestRepository.save(request));
     }
 
-    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}: the same name ({@link SongNames#same}). */
-    private Optional<SongRequestEntity> sameSongSkippedByTheDj(SongRequestEntity request) {
-        List<SongRequestEntity> skipped = songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
-                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ));
-        return skipped.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+    /** The guest's own earlier request for the same song that the AI rejected and the DJ has not taken, if any. */
+    private Optional<SongRequestEntity> rejectedBefore(SongRequestEntity request, Set<Long> guestsOwnIds) {
+        return guestsOwnIds.isEmpty() ? Optional.empty()
+                : sameSong(songRequestRepository.findRejectedByTheAi(request.getPartyCode(), guestsOwnIds), request.getSongName());
     }
 
-    /** The waiting song of the party that is the same as the request: the same name ({@link SongNames#same}). */
+    /**
+     * The request that joined the waiting {@code song} was for another version of it — the remix, or the original where the remix waits:
+     * its name goes to the song's row for the DJ, each version once and at most {@value #VERSIONS_NAMED}.
+     *
+     * @return whether the row names one more
+     */
+    private boolean noteVersion(SongRequestEntity song, String askedFor) {
+        boolean added = addVersion(song, askedFor);
+        if (added) {
+            songRequestRepository.setOtherVersions(song.getId(), song.getOtherVersions());
+        }
+        return added;
+    }
+
+    /** {@link #noteVersion} on the entity alone: whether it names one version more; the caller saves it. */
+    static boolean addVersion(SongRequestEntity song, String askedFor) {
+        List<String> named = song.otherVersionNames();
+        if (named.size() >= VERSIONS_NAMED || LibraryKey.sameVersion(askedFor, song.getSongName())
+                || named.stream().anyMatch(name -> LibraryKey.sameVersion(askedFor, name))) {
+            return false;
+        }
+        song.setOtherVersions(Stream.concat(named.stream(), Stream.of(SongRequestEntity.fittingName(askedFor))).collect(Collectors.joining("\n")));
+        return true;
+    }
+
+    /** The song of the request, if the DJ skipped it within {@link #SKIP_REMEMBERED}, as {@link #sameSong} tells it. */
+    private Optional<SongRequestEntity> sameSongSkippedByTheDj(SongRequestEntity request) {
+        return sameSong(songRequestRepository.findSkippedByTheDj(request.getPartyCode(),
+                Instant.now().minus(SKIP_REMEMBERED), PageRequest.of(0, SKIPS_READ)), request.getSongName());
+    }
+
+    /** The waiting song of the party that is the same as the request, as {@link #sameSong} tells it. */
     private Optional<SongRequestEntity> sameSongWaiting(SongRequestEntity request) {
-        List<SongRequestEntity> waiting = songRequestRepository.findTop400ByPartyCodeAndDecisionInOrderByRequestedAtAsc(
-                request.getPartyCode(), List.of(DECISION_ACCEPTED));
-        return waiting.stream()
-                .filter(song -> SongNames.same(song.getSongName(), request.getSongName()))
-                .findFirst();
+        return sameSong(djService.getWaiting(request.getPartyCode()), request.getSongName());
+    }
+
+    /**
+     * The one of {@code songs} that is {@code name}: the same name, or the same title with an artist in common ({@link SongIndex}) — a
+     * duet asked for by one of its artists and by both is one song, and its votes are not split between two rows.
+     * <p>
+     * One the AI did not check is the same by its name alone: that name is a guest's own words, and a request joined to it answers
+     * with them, shows them to the other guests and on the TV ({@link #save}), and is refused when the DJ skipped them.
+     */
+    static Optional<SongRequestEntity> sameSong(List<SongRequestEntity> songs, String name) {
+        SongIndex<SongRequestEntity> index = new SongIndex<>();
+        songs.forEach(song -> addTo(index, song));
+        return index.find(SongIndex.Key.of(name));
+    }
+
+    /** Adds {@code song} as {@link #sameSong} looks it up. */
+    static void addTo(SongIndex<SongRequestEntity> index, SongRequestEntity song) {
+        index.add(song, song.isChecked() ? SongIndex.Key.of(song.getSongName()) : SongIndex.Key.ofNameAlone(song.getSongName()));
     }
 
     /**

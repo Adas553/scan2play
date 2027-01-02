@@ -199,6 +199,23 @@
     S2P.scenario({ name: 'day-theme-reads-settings', page: 'settings', title: READS + 'settings', run: reads });
     S2P.scenario({ name: 'day-theme-reads-settings-account', page: 'settings-account', title: READS + 'settings-account', run: reads });
     S2P.scenario({ name: 'day-theme-reads-history-page', page: 'history-page', title: READS + 'history-page', run: reads });
+    S2P.scenario({ name: 'day-theme-reads-dashboard-other-version', page: 'dashboard-other-version', title: READS + 'the other versions asked for', run: reads });
+    S2P.scenario({
+        name: 'day-theme-reads-queue-clearing', page: 'dashboard-other-version', title: READS + 'the requests that go tonight, in yellow',
+        setup: { updatesStatus: 204 },
+        run: async function (t) {
+            t.check('the yellow line is there', document.getElementById('queueClearing').classList.contains('alert-warning'));
+            await reads(t);
+        }
+    });
+    S2P.scenario({
+        name: 'day-theme-reads-queue-cleared', page: 'dashboard-morning', title: READS + 'what the night took, and the two buttons',
+        setup: { updatesStatus: 204 },
+        run: async function (t) {
+            t.check('the line is there', document.getElementById('queueCleared').getClientRects().length > 0);
+            await reads(t);
+        }
+    });
     S2P.scenario({ name: 'day-theme-reads-staff', page: 'staff', title: READS + 'staff', run: reads });
     S2P.scenario({ name: 'day-theme-reads-bingo', page: 'bingo', title: READS + 'bingo', run: reads });
     S2P.scenario({ name: 'day-theme-reads-polls', page: 'polls', title: READS + 'polls', run: reads });

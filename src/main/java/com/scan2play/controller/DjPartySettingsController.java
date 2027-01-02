@@ -10,11 +10,13 @@ import com.scan2play.model.PosterLanguage;
 import com.scan2play.model.PosterTheme;
 import com.scan2play.model.StaffPermission;
 import com.scan2play.model.VibeType;
+import com.scan2play.service.NewPartyService;
 import com.scan2play.service.PartyCodeService;
 import com.scan2play.service.PartyScheduleService;
 import com.scan2play.service.PartySettingsCommandService;
 import com.scan2play.service.PartyStaffService;
 import com.scan2play.service.PlanService;
+import com.scan2play.util.AccountIds;
 import com.scan2play.util.BookingContact;
 import com.scan2play.util.CodeGenerator;
 import com.scan2play.util.PartySchedule;
@@ -27,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
@@ -44,7 +47,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.scan2play.controller.ViewAttributes.*;
@@ -78,6 +83,8 @@ public class DjPartySettingsController {
     private final DjSessionHelper sessionHelper;
     private final PlanService planService;
     private final PartyScheduleService partyScheduleService;
+    private final NewPartyService newPartyService;
+    private final MessageSource messageSource;
 
     /** "Zmień kod imprezy" a day for one organiser: each moves the party's rows in about ten tables and retires a code for good. */
     static final int CODE_CHANGES_PER_DAY = 5;
@@ -107,7 +114,7 @@ public class DjPartySettingsController {
     public String endParty(@RequestParam(required = false) String partyCode, OAuth2AuthenticationToken authentication,
                            HttpSession session) {
         PartySettingsEntity settings = sessionHelper.require(partyCode, StaffPermission.OPEN_CLOSE, authentication, session);
-        log.info("Ending party {} by {}", settings.getPartyCode(), authentication.getName());
+        log.info("Ending party {} by {}", settings.getPartyCode(), AccountIds.forLog(authentication.getName()));
         partyScheduleService.setActive(settings.getPartyCode(), false);
         return REDIRECT_DASHBOARD;
     }
@@ -182,14 +189,34 @@ public class DjPartySettingsController {
     }
 
     /**
-     * Updates the global music vibe/theme for the event.
+     * Updates the global music vibe/theme for the event. When that ends the DJ's earlier "✓ Przyjmij" ({@link NewPartyService#changeVibe}),
+     * the panel's note says so.
      */
     @PostMapping("/dashboard/vibe")
     public String updateGlobalVibe(@RequestParam String partyCode, @RequestParam VibeType newVibe,
-                                   OAuth2AuthenticationToken authentication, HttpSession session) {
-        sessionHelper.require(partyCode, StaffPermission.VIBE, authentication, session);
-        partySettingsCommandService.updateSettings(partyCode, s -> s.setGlobalVibe(newVibe));
+                                   OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        consentsEnded(changeVibe(partyCode, newVibe, authentication, session), locale)
+                .ifPresent(line -> sessionHelper.note(session, PanelLine.note(line)));
         return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #updateGlobalVibe} sent in the background (forms.js): that note as one line of text, 204 when there is none. */
+    @PostMapping(path = "/dashboard/vibe", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> updateGlobalVibeInPlace(@RequestParam String partyCode, @RequestParam VibeType newVibe,
+                                                          OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        return consentsEnded(changeVibe(partyCode, newVibe, authentication, session), locale).map(PanelLine::answer)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    private int changeVibe(String partyCode, VibeType newVibe, OAuth2AuthenticationToken authentication, HttpSession session) {
+        sessionHelper.require(partyCode, StaffPermission.VIBE, authentication, session);
+        return newPartyService.changeVibe(partyCode, s -> s.setGlobalVibe(newVibe));
+    }
+
+    /** What the DJ is told when a change of the vibe ended {@code consents} earlier "✓ Przyjmij"; nothing when it ended none. */
+    private Optional<String> consentsEnded(int consents, Locale locale) {
+        return consents == 0 ? Optional.empty()
+                : Optional.of(messageSource.getMessage("dashboard.vibe.consents_ended", new Object[]{consents}, locale));
     }
 
     /**
@@ -291,20 +318,35 @@ public class DjPartySettingsController {
      * The card "Impreza"'s words, under one "Zapisz" (the design review, 2026-10-10: each field had its own): the DJ's own words
      * about the vibe (V16) — one line, at most {@value PartySettingsEntity#VIBE_NOTE_MAX} characters; the AI is given it with every
      * request, the guests see it on the party page — and who plays (V17), e.g. "DJ Koko" — at most
-     * {@value PartySettingsEntity#DJ_NAME_MAX}; the guests see "🎧 Gra: DJ Koko". Empty clears either.
+     * {@value PartySettingsEntity#DJ_NAME_MAX}; the guests see "🎧 Gra: DJ Koko". Empty clears either. Other words about the vibe end
+     * the DJ's earlier "✓ Przyjmij", as {@link #updateGlobalVibe} does.
      */
     @PostMapping("/dashboard/party-words")
     public String updatePartyWords(@RequestParam String partyCode, @RequestParam(required = false) String vibeNote,
                                    @RequestParam(required = false) String djName,
-                                   OAuth2AuthenticationToken authentication, HttpSession session) {
+                                   OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        consentsEnded(changeWords(partyCode, vibeNote, djName, authentication, session), locale)
+                .ifPresent(line -> sessionHelper.note(session, PanelLine.note(line)));
+        return REDIRECT_DASHBOARD;
+    }
+
+    /** {@link #updatePartyWords} sent in the background (forms.js): that note as one line of text, 204 when there is none. */
+    @PostMapping(path = "/dashboard/party-words", headers = "X-Requested-With=fetch")
+    public ResponseEntity<String> updatePartyWordsInPlace(@RequestParam String partyCode, @RequestParam(required = false) String vibeNote,
+                                                          @RequestParam(required = false) String djName,
+                                                          OAuth2AuthenticationToken authentication, HttpSession session, Locale locale) {
+        return consentsEnded(changeWords(partyCode, vibeNote, djName, authentication, session), locale).map(PanelLine::answer)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    private int changeWords(String partyCode, String vibeNote, String djName, OAuth2AuthenticationToken authentication, HttpSession session) {
         sessionHelper.require(partyCode, StaffPermission.VIBE, authentication, session);
         String note = Texts.oneLine(vibeNote, PartySettingsEntity.VIBE_NOTE_MAX);
         String name = Texts.oneLine(djName, PartySettingsEntity.DJ_NAME_MAX);
-        partySettingsCommandService.updateSettings(partyCode, s -> {
+        return newPartyService.changeVibe(partyCode, s -> {
             s.setVibeNote(note.isEmpty() ? null : note);
             s.setDjName(name.isEmpty() ? null : name);
         });
-        return REDIRECT_DASHBOARD;
     }
 
     /**

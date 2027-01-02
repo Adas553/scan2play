@@ -251,7 +251,9 @@ export function applyListFilters(list) {
 
     const count = list.querySelector('[data-list-count]');
     if (count) {
-        count.textContent = (filtering ? shown + ' / ' + rows.length : String(rows.length))
+        // the queue's table may show a part of a very long list (data-waiting: how many wait in all)
+        const queue = list.querySelector('tbody[data-waiting]');
+        count.textContent = (filtering ? shown + ' / ' + rows.length : queue ? queue.dataset.waiting : String(rows.length))
             + (count.getAttribute('data-suffix') || '');
     }
 }

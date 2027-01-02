@@ -133,7 +133,13 @@
                  the two lines of words under one "Zapisz". Each form a column of the row: mb-0, never m-0, which took the row's gap
                  above it away too (a label stood on the field above it). */-->
             <section class="card bg-dark border-secondary p-3" id="partyCard">
-                <h2 class="s2p-card-title" th:text="#{dashboard.party.title}">Party</h2>
+                <!--/* the next party under the same code (DjNewPartyController) in the title's row, where it makes the card no taller: the
+                     queue starts in a laptop's first screen with the settings unfolded */-->
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <h2 class="s2p-card-title" th:text="#{dashboard.party.title}">Party</h2>
+                    <a th:if="${isOwner == true and demo != true}" id="newPartyLink" class="btn btn-sm btn-link p-0"
+                       th:href="@{/dj/new-party(party=${partyCode})}" th:text="#{newparty.link}">Start a new party →</a>
+                </div>
                 <p class="s2p-card-help" th:text="#{dashboard.party.help}">Guests see the vibe, the notes and who plays.</p>
                 <div class="row g-3">
                     <form th:action="@{/dj/dashboard/vibe}" method="POST" class="mb-0 col-6">
@@ -414,7 +420,7 @@
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <h4 class="text-white mb-0">
                     <span th:text="#{dashboard.active.queue}">Active Queue</span>
-                    <span class="badge text-bg-secondary ms-1" data-list-count th:text="${#lists.size(history)}">0</span>
+                    <span class="badge text-bg-secondary ms-1" data-list-count th:text="${panelQueue == null ? #lists.size(history) : panelQueue.waiting()}">0</span>
                 </h4>
                 <!--/* Every waiting request out of the queue at once (a party code is permanent: what waited at the last party would wait
                      at the next one) — as rejected, so it stays in the history; asks first (data-confirm, dj-nav.js). Shown only while
@@ -454,6 +460,44 @@
                        th:placeholder="#{dashboard.list.search}" autocomplete="off">
             </div>
         </div>
+        <!--/* What the last night took off the queue (DjService.lastCleared), with one tap to put it back: the DJ who comes back to a list
+             collected for days sees where it went. Also over an empty queue. The words and the day from the rows (data-cleared,
+             data-cleared-day), so a panel left open through the night says it too: showCleared (polling.js). ✕ hides that night's line on
+             this device. */-->
+        <div th:unless="${demo == true}" id="queueCleared" class="alert alert-info small py-2 mb-2 s2p-cleared" role="status" hidden>
+            <strong data-cleared-words></strong>
+            <form th:if="${access == null or access.may('QUEUE')}" th:action="@{/dj/dashboard/restore-day}" method="post" class="m-0">
+                <input type="hidden" name="partyCode" th:value="${partyCode}">
+                <input type="hidden" name="day" value="">
+                <button type="submit" class="btn btn-sm btn-outline-light text-nowrap" th:title="#{dashboard.queue.cleared.restore.title}"
+                        th:text="#{dashboard.queue.cleared.restore}">↩ Restore</button>
+            </form>
+            <button type="button" class="btn-close btn-close-white ms-auto" data-cleared-close
+                    th:attr="aria-label=#{dashboard.queue.cleared.close}"></button>
+        </div>
+        <!--/* A request leaves the queue by itself after a day (QueueClearing): said where a DJ collecting songs before a party sees it, with
+             the way to the events, which keep them (for whom may open them, in a plan that has them). In yellow, with the number and a button
+             that keeps them for one day more, while the next night is to take some: showClearing (polling.js), from the rows' data-clearing. Shown while a request waits (app.css,
+             :has). On a phone the rule in fewer words: two lines, so that three cards stay in the first screen. Not in the demo: its queue
+             is its own. */-->
+        <div th:unless="${demo == true}" class="small text-secondary mb-2 s2p-clearing" id="queueClearing" role="status">
+            <span data-clearing-rule><span class="d-none d-md-inline" th:text="#{dashboard.queue.clearing}">Requests older than 24 h leave the
+                queue and go to the history.</span><span class="d-md-none" th:text="#{dashboard.queue.clearing.short}">Requests leave the queue
+                after 24 h.</span></span>
+            <strong data-clearing-tonight hidden></strong>
+            <form th:if="${access == null or access.may('QUEUE')}" th:action="@{/dj/dashboard/keep-queue}" method="post"
+                  class="m-0 s2p-clearing-keep" data-clearing-keep hidden>
+                <input type="hidden" name="partyCode" th:value="${partyCode}">
+                <button type="submit" class="btn btn-sm btn-warning text-nowrap" th:title="#{dashboard.queue.clearing.keep.title}"
+                        th:text="#{dashboard.queue.clearing.keep}">Keep for another day</button>
+            </form>
+            <span th:if="${(access == null or access.may('WISHES')) and (plan == null or plan.allows('WISHES'))}" class="s2p-clearing-events">
+                <span th:text="#{dashboard.queue.clearing.before}">Collecting songs before the party?</span>
+                <a class="link-info text-nowrap" th:href="@{/dj/wishes(party=${partyCode})}" th:text="#{dashboard.queue.clearing.events}">Use Events →</a>
+            </span>
+        </div>
+        <!--/* More wait than the table shows (PanelQueue): how many, and which are shown — from the rows' data-over (polling.js) */-->
+        <p id="queueOver" class="small text-secondary mb-2" role="status" hidden></p>
         <!--/* The song as typed or picked from the suggestions (song-autocomplete.js, the guests' "Artist – Title"); sent in the
              background, the field emptied for the next one (forms.js). It waits as a guest's request, marked "🎧" in the row. */-->
         <form th:if="${access == null or access.may('QUEUE')}" th:action="@{/dj/dashboard/add-song}" method="post"
@@ -631,7 +675,22 @@
                 <th th:text="#{dashboard.table.header.action}">Action</th>
             </tr>
             </thead>
-            <tbody id="song-list" th:fragment="songTableBody">
+            <!--/* What the lines above the queue say, for polling.js; nothing to say, and the demo (no panelQueue): no attribute.
+                 data-clearing: how many requests the next night takes; data-cleared (and its day): how many the last one took that can be put
+                 back; data-over and data-waiting: the table shows a part of the queue, and how many wait in all */-->
+            <tbody id="song-list" th:fragment="songTableBody"
+                   th:with="going=${panelQueue == null ? 0 : panelQueue.goingTonight()},
+                            clearingKey=${'dashboard.queue.clearing.' + T(com.scan2play.util.Texts).polishPlural(going, 'one', 'few', 'many')},
+                            gone=${panelQueue == null or clearedNight == null ? 0 : clearedNight.requests()},
+                            clearedKey=${'dashboard.queue.cleared.' + T(com.scan2play.util.Texts).polishPlural(gone, 'one', 'few', 'many')},
+                            night=${gone == 0 ? '' : T(com.scan2play.util.Times).day(clearedNight.at())},
+                            nightKey=${gone == 0 ? '' : T(com.scan2play.util.Times).dayKey(clearedNight.at())},
+                            partly=${panelQueue != null and panelQueue.partly()}"
+                   th:attr="data-clearing=${going == 0} ? null : #{${clearingKey}(${going})},
+                            data-cleared=${gone == 0} ? null : #{${clearedKey}(${gone}, ${night})},
+                            data-cleared-day=${gone == 0} ? null : ${nightKey},
+                            data-over=${partly} ? #{dashboard.queue.over(${history.size()}, ${panelQueue.waiting()})} : null,
+                            data-waiting=${partly} ? ${panelQueue.waiting()} : null">
             <tr th:each="req : ${history}" th:with="shownAt=${T(com.scan2play.util.Times).display(req.requestedAt)},
                           sortAt=${T(com.scan2play.util.Times).sortKey(req.requestedAt)}"
                 th:attr="data-song-id=${req.id},data-song-name=${req.songName},data-track-url=${req.trackUrl},data-song-number=${req.requestNumber}">
@@ -698,6 +757,15 @@
                                   th:text="#{dashboard.request.unchecked}">not checked by the AI</span>
                             <span th:unless="${#strings.isEmpty(req.guestText)}" class="small text-secondary fst-italic text-break guest-text"
                                   th:text="#{dashboard.guest_text(${req.guestText})}">Guest: “…”</span>
+                            <!--/* the remix, live … version was asked for too, a vote on this row: the DJ is told which one before playing or
+                                 skipping it — on a phone's folded card too. The version alone, the whole names in the title. Not in the demo: a
+                                 name may be another visitor's words */-->
+                            <span th:unless="${#strings.isEmpty(req.otherVersions) or demo == true}" class="small text-warning text-break s2p-other-version"
+                                  th:with="names=${req.otherVersionNames()}"
+                                  th:title="#{dashboard.other_version.title(${#strings.listJoin(names, ' · ')})}"><th:block
+                                  th:text="${names.size() == 1} ? #{dashboard.other_version} : #{dashboard.other_versions}">Other versions:</th:block> <th:block
+                                  th:each="name, at : ${names}" th:with="version=${T(com.scan2play.util.LibraryKey).versionOf(name)}"
+                                  th:text="${at.first ? '' : ' · '} + (${version.isEmpty()} ? #{dashboard.other_version.original} : ${version})">Live</th:block></span>
                             <!--/* the guests' dedications (V38): the newest few, "niesprawdzona" when the AI was down, "+N" for the rest */-->
                             <th:block th:if="${dedications != null}" th:with="notes=${dedications.get(req.id)}">
                                 <span th:each="note : ${notes}" class="small text-break s2p-dedication"><th:block
@@ -854,6 +922,9 @@
         <button type="button" class="btn btn-action flex-shrink-0 ms-auto" data-undo-button
                 th:text="#{dashboard.undo.button}">Undo</button>
     </div>
+    <!--/* What a form did that the page alone does not show, in the server's one line: the song put back is in the queue, or waits there
+         already; how many requests stay another day; how many songs the AI judges again (forms.js, sayWhatHappened) */-->
+    <div id="restoreNote" class="s2p-undo-toast text-break" role="status" aria-live="polite" hidden></div>
     <div th:replace="~{fragments/components :: formRefused}"></div>
 </div>
 
