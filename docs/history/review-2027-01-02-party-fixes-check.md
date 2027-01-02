@@ -169,6 +169,21 @@ naliczyłem 2257, a nie 2175. Stara zasada nadal działa: w nocy 2.01 o 4:40 zab
 
 Żaden punkt nie wstrzymuje scalenia.
 
+> **Zrobione tego samego dnia, wszystkie siedem**, na gałęzi tego raportu (na wierzchu PR #386, migracja V102). Opis każdego punktu niżej zostaje
+> taki, jaki był przed poprawką. Sprawdzone na uruchomionej aplikacji z przesuwanym zegarem (trzy wieczory, dwie noce o 4:40):
+>
+> | Punkt | Co jest teraz | Wynik próby |
+> | --- | --- | --- |
+> | 1 | „Zostaw na kolejną dobę” w żółtej linii | 12 próśb i 19 głosów przed nocą, tyle samo po. Bez kliknięcia następna noc zabiera 12 |
+> | 2 | Rano „W nocy 08.01 zniknęło z kolejki 12 próśb. ↩ Przywróć”, przez 3 dni albo do zamknięcia ✕ | Linia znika po przywróceniu |
+> | 3 | Przywracana prośba oddaje głosy, napiwki i dedykacje tej, która już czeka | 5 + 2 = 7 i 3 + 1 = 4 głosy. Drugie kliknięcie nic nie dodaje |
+> | 4 | Kolejka czyta do 2000 próśb, panel pokazuje 400: najnowsze i najczęściej wybierane | Przy 430 najnowsza widoczna, głos na niewidoczną policzony |
+> | 5 | Piosenki przyjętej przez DJ-a AI nie odrzuca przez 5 dni | Zagrana, po dwóch dniach następny gość: w kolejce, choć AI znów odmówiło |
+> | 6 | Dedykacja zostaje przy odrzuconej piosence | Po „✓ Przyjmij” widać ją w panelu |
+> | 7 | `bingo not started — 3 different artist(s) in the list, 12 to 60 needed` | Linia jest w logu |
+>
+> Punkt 5 trwa 5 dni, a nie „do końca imprezy”, bo DJ może imprezy nie zamknąć. Wersja z samego PR #386 uruchomiła się na bazie po V102 bez błędów.
+
 1. **Ostrzeżenie bez wyjścia.** DJ zbierający piosenki kilka dni przeczyta, że znikną, i nie będzie mógł tego zatrzymać. Poprawka: przycisk
    „Zostaw na kolejną dobę” w żółtej linii. Kolumna, która to umożliwia, już jest (V99). **S, przed następną imprezą ze zbieraniem.**
 2. **Rano panel milczy.** DJ zobaczy krótszą listę bez wyjaśnienia, jak 29.12. Poprawka: „W nocy zniknęły 152 prośby. ↩ Przywróć” nad
@@ -191,7 +206,7 @@ i „cleared by the app” pojawią się dopiero po wdrożeniu PR.
 
 | Co | Filtr albo miejsce | Dobrze, gdy |
 | --- | --- | --- |
-| Start i migracje | `logs{service=scan2play "Successfully applied"}` | „4 migrations … now at version v101” |
+| Start i migracje | `logs{service=scan2play "Successfully applied"}` | „4 migrations … now at version v101”, z siedmioma poprawkami: „5 migrations … v102” |
 | Panel nie pobiera listy | `http{service=scan2play path=/dj/dashboard/updates} rollup count by http_status` | 204 to ponad 80% przy panelu otwartym 10 minut |
 | Błędy serwera | `http{service=scan2play http_status>=500} rollup count by path` | 0 |
 
@@ -199,8 +214,8 @@ i „cleared by the app” pojawią się dopiero po wdrożeniu PR.
 
 | Co | Filtr albo miejsce | Dobrze, gdy |
 | --- | --- | --- |
-| Linia nad kolejką | Panel | Szara. Żółta oznacza, że w nocy coś zniknie |
-| Licznik kolejki | Panel | Poniżej 400 |
+| Linia nad kolejką | Panel | Szara. Żółta oznacza, że w nocy coś zniknie: „Zostaw na kolejną dobę” |
+| Licznik kolejki | Panel | Poniżej 400. Z siedmioma poprawkami większy nie szkodzi: panel mówi „Pokazujemy 400 z …” |
 | Odrzucenia AI | Historia → „Odrzucone” | DJ widzi „✓ Przyjmij” i używa go przy dobrych piosenkach |
 | Głosy | `http{service=scan2play method=POST path="/p/*/vote"} rollup count by http_status` | 403 poniżej 5% i po każdym następuje 200 |
 
@@ -213,6 +228,7 @@ i „cleared by the app” pojawią się dopiero po wdrożeniu PR.
 | Wybór z podpowiedzi obroniony | `logs{service=scan2play "the guest's pick stays"}` | Kilka najwyżej. Więcej znaczy, że AI często myli tytuły |
 | Limity | `logs{service=scan2play "refused before the AI"}` | Najwyżej co dziesiąta prośba |
 | Zabrane w nocy | `logs{service=scan2play "cleared by the app"}` | Liczba równa temu, co zapowiadała żółta linia |
+| Bingo | `logs{service=scan2play "bingo not started"}` | Brak linii. Jeśli jest, mówi dlaczego |
 | Błędy gości | `http{service=scan2play path="/p/*" http_status>=400} rollup count by method, http_status` | 405: zero. 403: tylko pojedyncze |
 | Ruch panelu | `http{service=scan2play path=/dj/dashboard/updates} rollup sum(tx_bytes)` | Poniżej 20 MB na godzinę otwartego panelu |
 

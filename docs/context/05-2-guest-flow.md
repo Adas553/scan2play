@@ -22,7 +22,7 @@ under it: "Chcesz coś przekazać DJ-owi? Wpisz piosenkę, a swoje słowa dopisz
 (`guest.error.song_only.hint`, `ERROR_HINT`; the kiosk too): a wish reaches the DJ as a dedication, checked by the AI — there is no
 message to the DJ of its own (`docs/ideas.md` item 11). Under the field "💌 Dodaj dedykację" (a `details`, no
 script, V38): an optional line of ≤ 100 characters only the DJ sees; the result page says "💌 Dedykacja trafiła do DJ-a." or that
-the AI kept it out (`DjResponse.dedicationOk`); the DJ's queue shows the newest 3 under the song ("💌 „…”", "niesprawdzona", "+N
+the AI kept it out (`DjResponse.dedicationOk`), and nothing when the song was rejected (Section 4.1: it waits with the song for the DJ's yes); the DJ's queue shows the newest 3 under the song ("💌 „…”", "niesprawdzona", "+N
 więcej") — on a phone's folded card only "💌 3" beside the votes (the owner's screenshot, 2026-10-17: three filled half the
 screen), a tap shows them, each on a line of its own. An empty request (only spaces) goes back at once with `guest.error.empty` — no
 limit used, no AI asked. Under the form: "Twoja prośba „…” czeka u DJ-a" — or, with several, "Czekają u DJ-a Twoje prośby: 3" — and
@@ -82,7 +82,7 @@ decided by the server (`GuestController.styleOf`): the DJ's vibe when set, else 
    `GuestController.waitText` says it: whole minutes rounded up from a minute on ("3 min"), seconds below it ("45 s");
 2. client IP + party: `guest.limit.per-ip-party` (60) per `guest.limit.per-ip-window-minutes` (10) — loose, a venue's Wi-Fi is one
    address — `guest.error.too_many_requests`;
-3. party: `guest.limit.per-party-daily` (300) per 24 h, or `guest.limit.per-party-daily-pro` (400) for a party whose organiser has Pro — every party while the plans are not enforced (`GuestRequestLimiter.perPartyLimit`; the DJ's queue is bounded by the same 400, `findTop400…`: raise both together) — `guest.error.party_daily_limit`. Once spent, a request is refused before
+3. party: `guest.limit.per-party-daily` (300) per 24 h, or `guest.limit.per-party-daily-pro` (400) for a party whose organiser has Pro — every party while the plans are not enforced (`GuestRequestLimiter.perPartyLimit`; the DJ's panel draws as many requests, `PanelQueue.SHOWN`) — `guest.error.party_daily_limit`. Once spent, a request is refused before
    2 is counted: no address window is kept for it (an IPv6 flood, a new address each request, would fill the party's map).
 
 A request that 2 or 3 refused gives the guest's own place back too (`giveBack`; review 2026-10-14 W2: the guest was then held by their

@@ -95,7 +95,8 @@ everything else by the AI's name — decided when saved), `playedAt`
 (V6; set only when the DJ marks it played), `skippedAt` (V20, "Pomiń"), `clearedAt` (V25: cleared from the queue — the AI's
 comment kept, the history says "WYCZYSZCZONE" — on a phone 🧹; unlike a skip, no song kept out and no "↩ Przywróć"), `clearedByApp`
 (V98: the app's own cleanup did it, not the DJ — the history says "automatycznie" under the word, on a phone ⌛, and has "↩ Przywróć"),
-`restoredAt` (V99: when the DJ last put it back into the queue — the cleanup counts from then), `otherVersions` (V100, 800: the other
+`restoredAt` (V99: when the DJ last put it back into the queue, or kept it there for another day — the cleanup counts from then),
+`djAcceptedAt` (V102: when the DJ took it against the AI, "✓ Przyjmij" — the AI does not refuse the song again, Section 4.1 "Votes"), `otherVersions` (V100, 800: the other
 versions later guests asked for, Section 4.1 "Votes"), `rejectReason`
 (V62, `RejectReason`: DUPLICATE — the song was on the recently played list the AI was given —, OFF_VIBE — any other refusal; set by
 `SongEvaluationService.rejectReason` when an AI's rejection is saved, the prompt unchanged; null otherwise and before V62; the evening
@@ -104,8 +105,11 @@ truncates the long fields. **Retention: 30 days from `requestedAt`** — `SongRe
 batches of 1000, at most 200 batches a night; and with the account. **What has waited over 24 hours leaves the queue by itself:** at 04:40 (Polish time) the same service clears it from every
 queue (`QueueClearing`, `clearOldWaitingRequests` → `SongRequestRepository.clearWaitingSinceBefore`: rejected with `cleared_at` and
 `cleared_by_app`; a row someone is writing at that moment is left for the next run, `SKIP LOCKED`: waiting for it was a deadlock with
-"Dodaj zaznaczone", `WishQueueIT`), counted from when the request came or the DJ put it back (`waitsSince()`). The queue is the party's 400
-oldest waiting requests and a DJ keeps one code for every event, so last week's would stand above tonight's and, past 400, hide them. Songs
+"Dodaj zaznaczone", `WishQueueIT`), counted from when the request came or the DJ put it back or kept it (`waitsSince()`): a DJ keeps one
+code for every event, so last week's would stand among tonight's. **"Zostaw na kolejną dobę"** in the yellow line keeps what the next
+night would take (`POST /dj/dashboard/keep-queue`, `DjService.keepWaiting` → `SongRequestRepository.keepWaiting`: `restored_at` = now, on
+those rows alone); the night after takes them unless kept again. **What the last night took is said above the queue** ("W nocy 30.12 zniknęły
+z kolejki 152 prośby", `DjService.lastCleared`: the latest night of the last 3 days with a request that may still go back), with that day's "↩ Przywróć". Songs
 collected for days before a party belong to its event (the wishes, `05-1i-wishes.md`), and the panel says so above the queue (`#queueClearing`,
 `05-1d-panel-heading-queue.md`). Both also run after every start (`atStart`, `ApplicationReadyEvent`; a failure is logged and never stops the
 start), so a night the app was down skips nothing; the queues as the last night should have left them, so a deploy in the evening takes

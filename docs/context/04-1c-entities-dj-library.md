@@ -4,7 +4,9 @@
 with a request ("dla Ani na 18-stkę"): `songRequestId` (FK to `song_requests`, `ON DELETE CASCADE` — the 30 days, "Wyczyść
 historię" and the account's deletion take them with the requests), `text` (≤ 100, one line), `checked` (false: the AI could not be
 asked, the queue marks it "niesprawdzona"), `createdAt`. One row per dedication: a guest who asks for a waiting song (a vote) or for
-their own waiting song adds theirs too — at most 20 a song (`SongRequestCommandService.DEDICATIONS_PER_SONG`). The song's
+their own waiting song adds theirs too — at most 20 a song (`SongRequestCommandService.DEDICATIONS_PER_SONG`). One sent with a song the AI
+rejects is kept with that row, unless the AI kept the words out: the DJ sees it once they take the song ("✓ Przyjmij"); the guest is told
+nothing of it, and the evening's summary does not count it until then. The song's
 `song_requests.dedications` counts them (an atomic `UPDATE`, under the party's requests' lock): the queue's fingerprint reads it, and
 the queue reads the table (`findNewest`, the newest 3 a song, a window query on `idx_dedication_request`) only for songs that have
 one. Only the DJ sees them (the queue), never the other guests; plan Free (the owner); the DJ can switch them off

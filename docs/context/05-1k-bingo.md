@@ -21,7 +21,8 @@ artist matches by any artist in common, as the queue compares them (`LibraryKey`
 does — the queue's keys cut it from the title, so a library's title still matches); the DJ's list says "🙋 22:14 · feat." then, the song in
 the marker's `title` (`Play.song` / `guest`; the guests never see it). Three
 bounded reads (`LIMIT 1000`), kept `PLAYS_FRESH` = 10 s in memory per game (a DJ's tick reads them again at once): a room of phones reads
-them once. The warm-up before "Zacznij grę" counts for nothing.
+them once. The warm-up before "Zacznij grę" counts for nothing. A game that did not start leaves its reason in the log ("bingo not started — 3
+different artist(s) in the list, 12 to 60 needed", or the party's 30 games; `DjBingoController.start`), never the artists' names.
 
 **A card** (`party_bingo_card`, PK `(bingo_id, voter)`): `voter` is the guest's token (`PollService.voterOf`, the first 128 bits of the
 SHA-256 of the session's id); the card's nine places are not kept — drawn from `SHA-256(game id : voter)` (`cellsOf`, a partial

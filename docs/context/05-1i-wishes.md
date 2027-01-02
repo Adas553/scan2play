@@ -230,7 +230,7 @@ found by the song — `WishQueue.named`: guests writing meanwhile may have given
 `SongRequestCommandService.addWishes`: under the party's requests' lock, each a row with `added_by_dj` and `from_wishes`, the party's next
 number and as many votes as wishes, a microsecond apart; a song that waits gets its votes raised to that number, never added to — a second
 click changes nothing. "Wyczyść kolejkę" takes the same lock (`DjService.clearQueue`): both write the waiting rows, and the two at once were
-a deadlock. Refused or cut off, the page's notice says to send again — the ticks stay (`showRefused('again')`). The answer counts every ticked song: added, raised, there already, without room (the queue reads its 400 oldest). The
+a deadlock. Refused or cut off, the page's notice says to send again — the ticks stay (`showRefused('again')`). The answer counts every ticked song: added, raised, there already, without room (the queue reads 2000 requests at most). The
 form's traps: the server takes 50 parts of a multipart form, so `partyCode` goes in the address, and 32 KB of its names and values
 (`server.tomcat.max-http-form-post-size`: 50 names of 150 characters, in any alphabet); Spring splits a single value of a
 `List<String>` at its commas ("Earth, Wind & Fire - September"), so `song` is read from the whole form — in "★" and

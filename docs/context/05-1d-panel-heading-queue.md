@@ -65,11 +65,14 @@ the pointer or chosen (↑ ↓) or the button has the keyboard's focus: "▶ Zag
 **The active queue** has five columns — ID, the time, the song (under it the guest's words, "Inna wersja: …" when a remix or a live version was asked for too, "AI: …" the AI's comment in one line, ⭐ / ⚠),
 the votes, the buttons (2026-10-09: the vibe, "ZAAKCEPTOWANE" and the AI's energy rating said the same in every row and pushed "Pomiń" and 💸 off a
 1280 px screen). Above it, while a request waits, one line (`#queueClearing`): "Prośby starsze niż 24 h znikają z kolejki i trafiają do
-historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some ("Co najmniej …" under a full list of 400: more
-may wait past it) — counted by the server with the rows
-(`QueueClearing.goingTonight`, `data-clearing` of the `<tbody>`; `showClearing` of `polling.js`; the clearing's hour is part of the queue's
+historii", and in yellow "34 prośby znikną dziś w nocy …" when the next night takes some, with "Zostaw na kolejną dobę" (`[data-clearing-keep]`, `POST
+/dj/dashboard/keep-queue`, Section 4.1) — counted by the server with the rows
+(`PanelQueue.goingTonight`, `data-clearing` of the `<tbody>`; `showQueueLines` of `polling.js`; the clearing's hour is part of the queue's
 version) —, with "Zbierasz piosenki przed imprezą? Użyj Wydarzeń →" for whom may open the events (WISHES, a plan that has them); not in the
-demo (`queue-clearing-line`). On a phone the rule has fewer words, two lines, so three cards stay in the first screen (`queue-cards-folded`). With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
+demo (`queue-clearing-line`). On a phone the rule has fewer words, two lines, so three cards stay in the first screen (`queue-cards-folded`). Two more lines stand there when there is something to say: `#queueCleared`, what
+the last night took, with "↩ Przywróć" for that day and ✕ (`data-cleared`, `data-cleared-day`; above an empty queue too; closed for that night
+on this device, `localStorage` `s2p-cleared-seen`; `queue-cleared-line`), and `#queueOver`, "Pokazujemy 400 z 430 próśb" (`data-over`; the
+count in the heading is then `data-waiting`, all that wait; `queue-over-line`). Who may not change the queue reads them without the buttons. With nothing waiting, the table and its search give way to the next step (`#queueEmpty`, shown by `:has`): "Kolejka
 jest pusta", the QR code, "Drukuj plakat i karty", "Kopiuj link" and, for the owner, "Ustaw klimat" (`data-open-settings`:
 `settings-toggle.js` opens the settings at the "Impreza" card), and "Pierwszy raz? Zobacz, jak to działa" (the guide, 2026-10-12); folded under them "🖨 Nie masz drukarki?" (`#noPrinter`, a
 `details`): the link to the guests' chat (the "Kopiuj link" above named), "📺 Ekran na TV", and the sheet to write by hand drawn as

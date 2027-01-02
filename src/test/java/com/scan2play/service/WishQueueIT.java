@@ -130,12 +130,12 @@ class WishQueueIT extends PostgresIntegrationTest {
                 "Artist 3 - Title 3 accepted 58");
     }
 
-    /** The queue reads its 400 oldest: a song past them would be on no list. What does not fit is counted, not dropped in silence. */
+    /** The queue reads so many songs at most: one past them would be on no list. What does not fit is counted, not dropped in silence. */
     @Test
     void aFullQueue_takesWhatFits_andSaysTheRest() {
         String party = newParty();
         jdbc.update("INSERT INTO song_requests (party_code, song_name, decision, requested_at) SELECT ?, 'Guest ' || i || ' - Song ' || i,"
-                + " 'accepted', now() - interval '1 hour' FROM generate_series(1, 398) i", party);
+                + " 'accepted', now() - interval '1 hour' FROM generate_series(1, ?) i", party, SongRequestCommandService.QUEUE_READ - 2);
         List<Wish> picked = List.of(wish("Wilki - Baśka", 9), wish("Guest 7 - Song 7", 8), wish("Kult - Arahja", 7),
                 wish("Dżem - Whisky", 6), wish("Boys - Wolność", 5));
 

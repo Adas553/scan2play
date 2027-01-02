@@ -1,4 +1,4 @@
-# Session Handoff — 2027-01-01
+# Session Handoff — 2027-01-02
 
 The current state only: the branch, what waits for the owner, what comes next. **Kept short: the whole file ≤ 15 KB, "Start here"
 ≤ 4 KB, an item ≤ 4 lines.** After each release move to `docs/history/session-handoff-<date>.md`, word for word: the released
@@ -13,7 +13,7 @@ the songs iTunes's search hides, the browser tests that filled a table of Window
 review's fixes, the hosts' plan changes V91, the DJ's day theme), `-2026-11-29.md` (#319 / #320, "Teraz leci"), `-2026-11-27.md`
 (#272 … #318).
 Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. Reviews: `docs/history/review-*.md` (the latest
-`review-2026-12-29-wishes-queue-per-guest.md`).
+`review-2027-01-02-party-fixes-check.md`).
 
 ## Start here
 
@@ -39,6 +39,10 @@ Working agreements: `CLAUDE.md`. Architecture and rules: `PROJECT_CONTEXT.md`. R
   The third review (`docs/history/review-2027-01-01-pr-386-3.md`, "Co poprawiono") and its fixes 1–7 are on it
   too. Polish "remiks" and "na żywo" are versions (V101), a hosts' line with a version
   leaves the original alone.
+- **Waits for the owner — the branch `claude/pensive-cori-2ixrp0`, on top of PR #386** (2027-01-02, no PR): the check of #386 against the
+  party (`docs/history/review-2027-01-02-party-fixes-check.md`) and its seven fixes, V102: "Zostaw na kolejną dobę", "W nocy zniknęły …
+  ↩ Przywróć" above the queue, votes joined when put back, more than 400 requests, the DJ's "✓ Przyjmij" remembered for 5 days, a dedication
+  kept with a rejected song, the log of a bingo not started. The privacy policy has half a sentence more. Merge #386 first, or this branch whole.
 - **Waits for the owner — the newest, on a phone** (released 12-29 … 12-31), with the real AI: "Piosenek na gościa" (V93), "Popraw" and "Usuń"
   of a song without its artist, the guests' votes 👍 (V94 … V96); the suggestions — "American id" after #381, a venue's Wi-Fi, a screen reader.
 - **Waits for the owner — a look on a phone / TV / in daylight** (all released): "Teraz" on the TV and the kiosk, "JUŻ GRAŁO", "Co to
